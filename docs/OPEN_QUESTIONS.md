@@ -13,12 +13,16 @@ For the design session after the browser prototype is shared.
 - One weapon per character, or swappable?
 
 ## Timing and inbetweens
-- Reference frame rate for holds (24 fps?) and how it maps to the game's 60 ticks.
+- Reference frame rate for holds and how it maps to the game's 60 ticks. 24 fps is no longer a fixed rule (Dawid, 2026-12-14): motion should be smoother, with per-frame durations.
 - Which spacing presets, and how a custom chart is edited.
 - Can inbetweens be edited by hand, and do edits survive key changes?
 
 ## Smears
 - Smear frames (stretched poses), trails, multiples: which ones, generated where (editor or runtime)?
+
+## Effects and impact frames
+- Are effects baked into the character's sprite frames (as in the browser prototype) or drawn as a separate layer in game (particles, shaders), so they can scale with the camera and carry their own hitboxes?
+- Which impact-frame presets exist, and are they screen-wide in game or limited to the sprite frame?
 
 ## Move data and skills
 - Which gameplay fields live in Stickframe and which stay in the game?
