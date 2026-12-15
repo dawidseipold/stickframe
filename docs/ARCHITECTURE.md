@@ -29,6 +29,11 @@ addons/stickframe/
    └─ sf_event_bus.gd            delivers timeline events to game code
 ```
 
+## Repository layout
+- `addons/stickframe/`: the plugin, the only part a game copies.
+- `project.godot` (root): a development project with the plugin enabled, so this repository opens directly in Godot. `docs/` and `tools/` carry a `.gdignore` so Godot doesn't import the doc images.
+- `tests/`: headless checks and the runtime-only export test (`export_presets.cfg`, preset "Runtime only (test)"); see [tests/README.md](../tests/README.md).
+
 ## Editor vs runtime
 - The **editor** part is an `EditorPlugin` with a **main screen** (a tab next to 2D / 3D / Script) so it gets the whole window, plus optional docks. Everything that needs `EditorInterface` lives under `editor/`.
 - The **runtime** part has no editor dependencies. The game can export with only `core/` and `runtime/`.

@@ -4,7 +4,10 @@
 
 The first (and for now only) game using it is *The Destroyers*, a local 1v1 2.5D fighter (repository `dawidseipold/the-destroyers`).
 
-> **Status: documentation only.** No plugin code exists yet. A browser prototype (Stickframe v45, built with another AI) proved the ideas and the visual style; it is archived as a reference in [`docs/legacy/`](docs/legacy/). The plugin is built from these docs.
+> **Status: plugin skeleton.** `addons/stickframe/` enables in Godot 4.8 and shows an empty Stickframe main screen; features come stage by stage ([ROADMAP](docs/ROADMAP.md)). A browser prototype (Stickframe v45, built with another AI) proved the ideas and the visual style; it is archived as a reference in [`docs/legacy/`](docs/legacy/). The plugin is built from these docs.
+
+## Working on the plugin
+Open this folder in Godot 4.8 (`project.godot` at the root is a development project with the plugin enabled), then click the **Stickframe** tab at the top. Headless checks: [tests/README.md](tests/README.md).
 
 ## Read in this order
 | Doc | What it answers |

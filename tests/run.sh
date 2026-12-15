@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Runs every Stickframe check headless. Works in Git Bash on Windows too.
+#   GODOT=/path/to/Godot_v4.8-stable tests/run.sh
+set -euo pipefail
+cd "$(dirname "$0")/.."
+GODOT="${GODOT:-godot}"
+
+echo "== import"
+"$GODOT" --headless --path . --import >/dev/null 2>&1 || true
+
+echo "== unit checks"
+"$GODOT" --headless --path . --script res://tests/run_tests.gd
+
+echo "== export with only core/ and runtime/"
+mkdir -p build
+"$GODOT" --headless --path . --export-pack "Runtime only (test)" build/runtime_only.pck >/dev/null 2>&1
+run_dir="$(mktemp -d)"
+(cd "$run_dir" && "$GODOT" --headless --main-pack "$OLDPWD/build/runtime_only.pck" res://tests/export/runtime_smoke.tscn)
+rm -rf "$run_dir"
+echo "== all good"
