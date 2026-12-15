@@ -1,0 +1,100 @@
+@tool
+class_name SFPhysicsTuning
+extends SFVersionedResource
+## Tunables of the authoring physics (docs/PHYSICS.md §1-3). Units: m, kg, N, N·m, s, degrees.
+## Defaults come from the MuJoCo prototype (tools/physics_proto/tuning.json, PR #60); names match it.
+## Shared by the editor (MuJoCo) and the runtime (Jolt), so both use the same masses and strengths.
+
+## Muscle groups. Every humanoid joint belongs to one (docs/PHYSICS.md §2).
+const GROUPS: Array[StringName] = [&"neck", &"trunk", &"shoulder", &"elbow", &"wrist", &"hip", &"knee", &"ankle"]
+## Body segments with a share of the body mass (docs/PHYSICS.md §1).
+const SEGMENTS: Array[StringName] = [&"head", &"trunk", &"upper_arm", &"forearm_hand", &"thigh", &"shin_foot"]
+
+@export_group("World")
+## Game gravity relative to Earth's 9.81 m/s² (Dawid 2026-12-15: 1.8, snappier jumps and falls).
+@export_range(0.1, 5.0, 0.01) var gravity_scale: float = 1.8
+## Scale muscle strength and stiffness with gravity, so a pose that holds on Earth still holds.
+@export var scale_strength_with_gravity: bool = true
+@export_range(1, 50) var substeps: int = 10
+@export_range(1, 240) var ticks_per_second: int = 60
+
+@export_group("Character")
+## Per-character strength factor over a real human (Dawid 2026-12-15: 3.3, so red's 5 kg sword
+## feels like 1.5 kg to us). Scales every torque limit, not the stiffness.
+@export_range(0.1, 10.0, 0.01) var strength_multiplier: float = 3.3
+
+@export_group("Body")
+## Used when the character's SFBodyParams.mass is 0.
+@export_range(1.0, 500.0, 0.1, "suffix:kg") var default_mass: float = 80.0
+## Standard share of the body mass per segment, per side for limbs. Overridden per character by
+## SFBodyParams.mass_distribution.
+@export var mass_fraction: Dictionary[StringName, float] = {
+	&"head": 0.08, &"trunk": 0.5, &"upper_arm": 0.03, &"forearm_hand": 0.02, &"thigh": 0.1, &"shin_foot": 0.06,
+}
+## Segment lengths used when SFBodyParams leaves them at 0.
+@export var default_length: Dictionary[StringName, float] = {
+	&"thigh": 0.44, &"shin": 0.43, &"ankle_height": 0.07, &"upper_arm": 0.3, &"forearm": 0.26,
+	&"abdomen": 0.2, &"chest": 0.24, &"neck": 0.26, &"shoulder_width": 0.38, &"hip_width": 0.18,
+}
+## Contact shapes match the drawn stickman (big round head, thick limbs). They carry no mass.
+@export var collision: Dictionary[StringName, float] = {
+	&"head_radius": 0.2, &"head_center": 0.42, &"trunk_radius": 0.15, &"upper_arm_radius": 0.07,
+	&"forearm_radius": 0.06, &"hand_radius": 0.06, &"thigh_radius": 0.09, &"shin_radius": 0.07,
+}
+
+@export_group("Muscles")
+## Maximum torque of a real adult man per joint group, N·m (docs/PHYSICS.md §2).
+@export var strength: Dictionary[StringName, float] = {
+	&"neck": 30.0, &"trunk": 200.0, &"shoulder": 70.0, &"elbow": 60.0,
+	&"wrist": 15.0, &"hip": 200.0, &"knee": 220.0, &"ankle": 130.0,
+}
+## How tightly each group follows its key, N·m per radian.
+@export var stiffness: Dictionary[StringName, float] = {
+	&"neck": 60.0, &"trunk": 900.0, &"shoulder": 300.0, &"elbow": 150.0,
+	&"wrist": 120.0, &"hip": 1200.0, &"knee": 1200.0, &"ankle": 1500.0,
+}
+## Motor damping as a fraction of stiffness (kv = damping_ratio_kv × kp).
+@export_range(0.0, 1.0, 0.001) var damping_ratio_kv: float = 0.06
+## Effort above this counts as "not possible for this body" (docs/PHYSICS.md §3).
+@export_range(0.1, 2.0, 0.01) var effort_limit: float = 1.0
+
+@export_group("Default weapon")
+## Used when the character's SFWeapon has no mass. Red's slab sword: 5 kg, tip-heavy.
+@export_range(0.0, 50.0, 0.01, "suffix:kg") var sword_mass: float = 5.0
+@export_range(0.0, 1.0, 0.01, "suffix:m") var sword_grip_length: float = 0.2
+@export_range(0.0, 3.0, 0.01, "suffix:m") var sword_blade_length: float = 1.0
+## Share of the blade mass in its outer half.
+@export_range(0.0, 1.0, 0.01) var sword_tip_heavy_share: float = 0.65
+## Share of the weapon mass in the grip.
+@export_range(0.0, 1.0, 0.01) var sword_grip_mass_share: float = 0.08
+## Hammer grip: degrees between the forearm and the blade at a neutral wrist.
+@export_range(0.0, 180.0, 0.1) var grip_neutral_angle: float = 100.0
+## How far the wrist tips the blade down (little finger) / up (thumb) / sideways.
+@export_range(0.0, 90.0, 0.1) var grip_ulnar_limit: float = 35.0
+@export_range(0.0, 90.0, 0.1) var grip_radial_limit: float = 20.0
+@export_range(0.0, 90.0, 0.1) var grip_side_limit: float = 40.0
+
+
+func get_current_version() -> int:
+	return 1
+
+
+## Gravity in m/s² (positive number).
+func get_gravity() -> float:
+	return 9.81 * gravity_scale
+
+
+## Torque limit of a joint group for this character, N·m.
+func get_strength(group: StringName) -> float:
+	var value: float = strength.get(group, 0.0) * strength_multiplier
+	if scale_strength_with_gravity:
+		value *= gravity_scale
+	return value
+
+
+## Stiffness of a joint group, N·m/rad.
+func get_stiffness(group: StringName) -> float:
+	var value: float = stiffness.get(group, 0.0)
+	if scale_strength_with_gravity:
+		value *= gravity_scale
+	return value

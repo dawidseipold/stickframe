@@ -60,6 +60,27 @@ public:
 	// Joint position address in qpos for each actuator (hinges only).
 	PackedInt32Array get_actuator_qpos_addresses() const;
 
+	// Force limit of each actuator (N·m for hinge muscles).
+	PackedFloat64Array get_actuator_force_limits() const;
+	// Dof address in qvel for each actuator (hinges only).
+	PackedInt32Array get_actuator_dof_addresses() const;
+	int find_body(const String &p_name) const;
+	double get_body_mass(int p_body) const;
+	// Centre of mass of one body (not its subtree), Godot space.
+	Vector3 get_body_center_of_mass(int p_body) const;
+	// Velocity that moves qpos_a to qpos_b in dt (handles the root quaternion).
+	PackedFloat64Array differentiate_qpos(const PackedFloat64Array &p_qpos_a, const PackedFloat64Array &p_qpos_b, double p_dt) const;
+
+	// Sets the state and recomputes positions (no time step).
+	void set_state(const PackedFloat64Array &p_qpos, const PackedFloat64Array &p_qvel);
+
+	// Joint loads for a keyed frame (docs/PHYSICS.md §3): the generalized forces the muscles need to
+	// hold qpos and produce qacc (gravity + inertia), without contacts, limits or damping. When the
+	// root is a free joint and stance bodies are given, those bodies take the root's residual as one
+	// minimum-norm wrench each, so stance legs carry the body above them. Returns one value per dof.
+	PackedFloat64Array compute_loads(const PackedFloat64Array &p_qpos, const PackedFloat64Array &p_qvel,
+			const PackedFloat64Array &p_qacc, const PackedInt32Array &p_stance_bodies);
+
 	PackedFloat64Array get_qpos() const;
 	PackedFloat64Array get_qvel() const;
 	// 64-bit FNV-1a over time, qpos, qvel, act and ctrl, as 16 hex digits.
@@ -74,6 +95,7 @@ private:
 
 	mjModel_ *model = nullptr;
 	mjData_ *data = nullptr;
+	mjData_ *scratch = nullptr; // compute_loads works here, never on the simulated state
 	String last_error;
 	int frame_rate = 60;
 	int substeps = 10;
