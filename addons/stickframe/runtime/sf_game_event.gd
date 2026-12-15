@@ -11,6 +11,8 @@ extends SFVersionedResource
 @export var end_tick: int = -1
 ## Typed parameters of the event type. Exact payloads are fixed by the event tracks (#27).
 @export var payload: Dictionary = {}
+## Method the game's handler object implements for this type (SFEventType.handler_name).
+@export var handler: StringName
 ## A range that stays open when the animation is cancelled (docs/EVENTS.md §4).
 @export var persist: bool = false
 

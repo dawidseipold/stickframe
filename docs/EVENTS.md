@@ -44,6 +44,7 @@ The owner wants to define new mechanics without changing the plugin.
 - **Variables**: an animation (and a character) can declare variables (e.g. `heat_gain: int = 1`, `can_ignite: bool`). Events can read them in payload fields as `$heat_gain`. The game can override them at runtime.
 - **Functions**: an event type can name a **handler** method. At runtime `SFEventBus` emits `event_fired(type, payload, fighter)`; the game connects handlers by type name. In the editor preview, a handler can be a small preview script so the effect is visible without the game.
 - No code is executed from animation files themselves (safety and determinism): files only name handlers, game code implements them.
+- In code: custom types are `SFEventType` resources in `stickframe/event_types/`, loaded with the built-ins by `SFEventTypes` (a custom type can't reuse a built-in name; handler names must be plain method names). `$name` payload values are filled by `SFVariables` when the event fires, from the baked variables (character, then animation) and the fighter's `SFSpritePlayer.variable_overrides`; unknown names stay as written and are warned about. `SFEventBus` calls the game's `handler_object.<handler>(type, payload, fighter)`, besides its signals and per-type callables. The bake refuses a payload that holds a script.
 
 ## 4. Firing rules
 - Events fire on game **ticks**, deterministic. If the game skips ticks, missed events in between still fire in order (none are lost).
