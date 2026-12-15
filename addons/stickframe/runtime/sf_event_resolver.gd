@@ -59,6 +59,12 @@ func _resolve_event(anim: SFAnimation, event: SFEvent, types: Dictionary) -> SFG
 	game_event.type = event.type
 	game_event.tick = start
 	game_event.persist = event.persist
+	if type != null:
+		game_event.handler = type.handler_name
+	var code: String = _find_code(event.payload)
+	if not code.is_empty():
+		errors.append("%s: %s payload holds a script (%s); animation files may only name handlers" % [anim.id, event.type, code])
+		return null
 	game_event.payload = _payload_with_defaults(event, type)
 	if not event.bone.is_empty():
 		game_event.payload[&"bone"] = event.bone
@@ -74,6 +80,25 @@ func _resolve_event(anim: SFAnimation, event: SFEvent, types: Dictionary) -> SFG
 		errors.append("%s: %s is a range type but the event has no end" % [anim.id, event.type])
 		return null
 	return game_event
+
+
+## Path of the first Script found in [param value] (nested), or "".
+func _find_code(value: Variant) -> String:
+	if value is Script:
+		return (value as Script).resource_path if not (value as Script).resource_path.is_empty() else "inline script"
+	if value is Object and value != null and (value as Object).get_script() != null and not (value is SFVersionedResource):
+		return "object with a script"
+	if value is Array:
+		for item in value:
+			var found: String = _find_code(item)
+			if not found.is_empty():
+				return found
+	if value is Dictionary:
+		for item in (value as Dictionary).values():
+			var found: String = _find_code(item)
+			if not found.is_empty():
+				return found
+	return ""
 
 
 func _payload_with_defaults(event: SFEvent, type: SFEventType) -> Dictionary:

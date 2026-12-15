@@ -31,6 +31,9 @@ signal frame_changed(frame: int)
 
 ## Bus that receives the events. Several players (both fighters) can share one.
 var event_bus: SFEventBus = SFEventBus.new()
+## Variables the game sets for this fighter; they win over the animation's baked variables when
+## "$name" payload values are filled in (docs/EVENTS.md §3).
+var variable_overrides: Dictionary = {}
 
 var animation: SFGameAnimation:
 	get:
@@ -71,7 +74,7 @@ func play(anim: SFGameAnimation) -> void:
 func cancel() -> void:
 	for event in _open_ranges:
 		if not event.persist:
-			event_bus.end_range(event, _get_fighter())
+			event_bus.end_range(event, _get_fighter(), _payload(event))
 	_open_ranges.clear()
 	_animation = null
 	_finished = true
@@ -126,7 +129,7 @@ func _fire_tick(local_tick: int) -> void:
 	var fighter_node: Object = _get_fighter()
 	for event in _animation.events:
 		if event.tick == local_tick:
-			event_bus.fire(event, fighter_node)
+			event_bus.fire(event, fighter_node, _payload(event))
 			if event.is_range():
 				_open_ranges.append(event)
 
@@ -137,7 +140,7 @@ func _end_ranges(should_end: Callable) -> void:
 	for event in _open_ranges.duplicate():
 		if should_end.call(event):
 			_open_ranges.erase(event)
-			event_bus.end_range(event, fighter_node)
+			event_bus.end_range(event, fighter_node, _payload(event))
 
 
 func _show_frame(frame: int) -> void:
@@ -165,6 +168,20 @@ func _apply_to_sprite() -> void:
 		if sprite is Node3D:
 			offset.y = -offset.y  # Sprite3D offsets point up, image pixels point down.
 		sprite.set(&"offset", offset)
+
+
+## The event's payload with "$name" values filled from the animation's variables and
+## [member variable_overrides]. Unknown names stay as written, with a warning.
+func _payload(event: SFGameEvent) -> Dictionary:
+	if _animation == null or (_animation.variables.is_empty() and variable_overrides.is_empty()):
+		return event.payload
+	var vars: Dictionary = _animation.variables.duplicate()
+	vars.merge(variable_overrides, true)
+	var missing := PackedStringArray()
+	var out: Dictionary = SFVariables.substitute(event.payload, vars, missing)
+	if not missing.is_empty():
+		push_warning("%s: %s uses unknown variables %s" % [_animation.id, event.type, ", ".join(missing)])
+	return out
 
 
 func _get_fighter() -> Object:
