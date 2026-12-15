@@ -16,7 +16,7 @@ Stickframe's physics is a **helper for the animator**, not a replacement. Keys s
 - **Runtime:** Godot's Jolt for the live ragdoll and hit reactions (§8-9). Same masses, limits and strengths as the editor model, tuned until both look the same.
 
 ## 2. Muscle strength (Dawid, 2026-12-15)
-The body is not a puppet: every joint is driven by muscles with a limited strength. Each humanoid joint (and axis where it matters) has a **maximum torque** in N·m. The starting table below is a rough guess for an adult man, to be tuned by eye and checked against measured data; it lives in a resource, scaled per character.
+The body is not a puppet: every joint is driven by muscles with a limited strength. Each humanoid joint (and axis where it matters) has a **maximum torque** in N·m. The starting table below is a rough guess for an adult man, to be tuned by eye and checked against measured data ([PHYSICS_REFERENCES.md §2](PHYSICS_REFERENCES.md#2-muscle-strength-adult-men): elbow and shoulder match; the wrist is ~15 N·m lifting the tip but ~27 N·m dropping it); it lives in a resource, scaled per character.
 
 | Joint | Relative strength | Starting max torque (N·m) |
 |---|---|---|
@@ -31,13 +31,15 @@ The body is not a puppet: every joint is driven by muscles with a limited streng
 
 Two hands on one weapon share its load (each arm carries part of it, the wrist load drops a lot).
 
+**Superhuman fighters (Dawid, 2026-12-15).** The table above is a real adult man. Every character has a **strength multiplier** on top of it (default ~3.3 = 5 kg / 1.5 kg): weapons keep their real mass and hit with it, but the fighters handle a 5 kg sword the way a person handles 1.5 kg. A weaker or stronger character just gets a different multiplier ([PHYSICS_REFERENCES.md §5](PHYSICS_REFERENCES.md#5-suggested-tuningjson-values)).
+
 ## 3. Load and effort
 - **Load** on a joint = the torque needed to hold or move everything beyond it: gravity (mass × horizontal distance of each segment and item from the joint) plus the dynamic part (moment of inertia × angular acceleration, so a fast swing of a heavy, far tip needs a lot of torque).
 - Example (Dawid's dumbbell test): arm straight forward with red's sword. The sword's centre of mass is about 1.1 m from the shoulder, so the shoulder needs roughly 5 kg × 9.81 × 1.1 ≈ 54 N·m for the sword plus about 10 N·m for the arm itself: close to its limit, and the wrist alone would need ~25 N·m (over its limit), so the blade dips or the second hand joins. Stepping forward and leaning lowers the load on the trunk and legs but **not** on the shoulder: it stays heavy.
 - **Effort** = load / max torque, per joint per frame. Over 100 % means the pose or the speed is not possible for that body; the stabiliser (§4) reacts and `check_animation` reports it. The editor shows an **effort map**: joints coloured by effort.
 - The dynamic part also limits **speed**: a heavy tip cannot be swung arbitrarily fast. The **swing time check** warns when a strike is faster than the strength allows, with an explicit "anime cheat" override.
 - **Weapon momentum:** a swung weapon keeps its angular momentum and pulls the body; the follow-through is simulated on top of the keys, not only keyed. Stopping it is a damped settle (overshoot, then each swing back about 66 % of the previous one, i.e. a damping ratio around 0.13; tunable), limited by the strength of the wrist and shoulder; a surface it hits stops it with a bounce.
-- **Validation:** Dawid will record reference clips (e.g. a dumbbell held and swung) to compare against the simulation; they load as ghost layers ([AI_AND_MCP.md](AI_AND_MCP.md) `import_reference`).
+- **Validation:** against measured data instead of our own recordings (Dawid, 2026-12-15: recording himself is a chore and dumbbells don't behave like blades): muscle strength, sword mass and balance, swing timing and an open sword-fighting mocap set with tracked blade tips are collected in [PHYSICS_REFERENCES.md](PHYSICS_REFERENCES.md). Reference clips can still be loaded as ghost layers ([AI_AND_MCP.md](AI_AND_MCP.md) `import_reference`).
 
 ## 4. Automatic stabilisation (Dawid, 2026-12-15)
 The character tries to stay balanced and straighten itself, the way a person would, on top of the keys.
