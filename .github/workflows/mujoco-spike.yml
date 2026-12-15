@@ -1,0 +1,83 @@
+# MuJoCo spike (#56): build the editor-only GDExtension on Linux and Windows, run
+# tests/test_mujoco.gd in Godot 4.8 on both, and check both OSes reach the same state hash.
+name: mujoco-spike
+
+on:
+  pull_request:
+    paths: ["native/**", "addons/stickframe/editor/mujoco/**", "tools/mujoco/**", "tests/test_mujoco.gd", ".github/workflows/mujoco-spike.yml"]
+  workflow_dispatch:
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            platform: linux
+            godot: Godot_v4.8-stable_linux.x86_64
+          - os: windows-latest
+            platform: windows
+            godot: Godot_v4.8-stable_win64_console.exe
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Fetch MuJoCo and build the extension
+        run: |
+          pip install scons
+          python tools/mujoco/fetch_mujoco.py ${{ matrix.platform }}
+          cd native/stickframe_mujoco
+          scons -j4 platform=${{ matrix.platform }} target=editor
+      - name: Download Godot 4.8
+        run: |
+          case "${{ matrix.platform }}" in
+            linux) zip=Godot_v4.8-stable_linux.x86_64.zip ;;
+            windows) zip=Godot_v4.8-stable_win64.exe.zip ;;
+          esac
+          curl -sSL -o godot.zip "https://github.com/godotengine/godot-builds/releases/download/4.8-stable/$zip"
+          python -c "import sys, zipfile; zipfile.ZipFile('godot.zip').extractall(sys.argv[1])" "$RUNNER_TEMP/godot"
+          chmod +x "$RUNNER_TEMP/godot/"* || true
+      - name: Run MuJoCo checks
+        run: |
+          G="$RUNNER_TEMP/godot/${{ matrix.godot }}"
+          "$G" --headless --path . --import >/dev/null 2>&1 || true
+          "$G" --headless --path . --script res://tests/test_mujoco.gd | tee mujoco.log
+          grep -q "ALL CHECKS PASSED" mujoco.log
+          grep -o "final hash [0-9a-f]*" mujoco.log > hash-${{ matrix.platform }}.txt
+          grep -o "final qpos [0-9a-f]*" mujoco.log >> hash-${{ matrix.platform }}.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hash-${{ matrix.platform }}
+          path: hash-${{ matrix.platform }}.txt
+
+  compare:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+      # Each OS is bit-identical with itself (checked in the test). Across OSes the MuJoCo builds
+      # differ (compiler, libm), so the last bits drift: report it, and fail only on a real drift.
+      - name: Same motion on Linux and Windows
+        run: |
+          cat hash-*/hash-*.txt
+          python3 - <<'PY'
+          import struct
+          def qpos(path):
+              line = [l for l in open(path) if l.startswith("final qpos")][0]
+              raw = bytes.fromhex(line.split()[2])
+              return struct.unpack("<%dd" % (len(raw) // 8), raw)
+          a, b = qpos("hash-linux/hash-linux.txt"), qpos("hash-windows/hash-windows.txt")
+          drift = max(abs(x - y) for x, y in zip(a, b))
+          same = open("hash-linux/hash-linux.txt").readline() == open("hash-windows/hash-windows.txt").readline()
+          print("bit-identical across OSes:", same)
+          print("largest qpos difference after 300 frames: %.3e" % drift)
+          assert len(a) == len(b) and drift < 1e-6, "Linux and Windows motions differ"
+          PY

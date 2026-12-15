@@ -1,0 +1,29 @@
+#!/usr/bin/env python
+# Builds the editor-only MuJoCo GDExtension for Stickframe (issue #56).
+#   python ../../tools/mujoco/fetch_mujoco.py      # once: prebuilt MuJoCo into native/mujoco/
+#   scons platform=linux   target=editor          # or platform=windows (MSVC, or use_mingw=yes)
+# Output goes to addons/stickframe/editor/mujoco/bin/ next to the MuJoCo shared library.
+import os
+
+env = SConscript("../godot-cpp/SConstruct", {"api_version": "4.8"})
+
+mujoco_dir = ARGUMENTS.get("mujoco_dir", os.path.join("..", "mujoco", env["platform"]))
+bin_dir = os.path.join("..", "..", "addons", "stickframe", "editor", "mujoco", "bin")
+
+env.Append(CPPPATH=["src", os.path.join(mujoco_dir, "include")])
+env.Append(LIBPATH=[os.path.join(mujoco_dir, "lib")])
+env.Append(LIBS=["mujoco"])
+if env["platform"] == "linux":
+    # Find libmujoco.so next to our library, wherever the addon is copied.
+    env.Append(LINKFLAGS=["-Wl,-rpath,'$$ORIGIN'"])
+elif env["platform"] == "windows" and env.get("use_mingw"):
+    # mingw links straight against the official MSVC-built mujoco.dll (plain C API).
+    env["LIBS"].remove("mujoco")
+    env.Append(LIBS=[File(os.path.join(mujoco_dir, "bin", "mujoco.dll"))])
+
+sources = Glob("src/*.cpp")
+library = env.SharedLibrary(
+    os.path.join(bin_dir, "libstickframe_mujoco{}{}".format(env["suffix"], env["SHLIBSUFFIX"])),
+    source=sources,
+)
+Default(library)
