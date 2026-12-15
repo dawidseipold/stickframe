@@ -1,0 +1,27 @@
+# Decisions
+
+Owner: Dawid. Newest first. A newer line wins over an older one and over everything in [legacy/](legacy/). Add a line whenever Dawid decides something; never rewrite history, strike it through instead.
+
+## 2026-12-15: direction for the real tool
+- **The browser prototype (v45) is frozen.** No more work on it. It stays as a reference for ideas, style and data; its clips are placeholders.
+- **Stickframe becomes a Godot 4.8 plugin, written in GDScript**, used inside the game project. Reason: animations carry gameplay mechanics (a launching kick must fire the launch event, damage values, custom variables), so authoring inside the game avoids a second tool and an export step for logic.
+- **3D in, 2D out.** Animations are authored on a 3D stickman in the plugin, then **baked into 2D pixel-art sprites** in the house style, together with a game animation whose timeline holds the scripted events.
+- **Live too.** Some things are generated live in the game (ragdoll, hit reactions): the runtime also processes the 3D stickman live and renders it in the same style. Hybrid: sprites for repeatable actions, live rig where it must react.
+- **Authoring = keyframes + timing.** The animator sets keyframes and places them on the timeline. Bezier/spacing curves generate inbetweens. Timing must be thought of in animation terms (holds on 1s/2s/3s, spacing 1/2, 1/4, 1/8), not raw milliseconds ("milliseconds are treacherous").
+- **2D exaggeration on top of 3D:** per-frame deformation (longer neck on an uppercut, longer nose when hit, squash and stretch), smears, weapon effects, all controllable.
+- **Physics in the authoring:** centre of mass, balance (swing a heavy sword back, a leg lifts to rebalance), item weights, physics strength as a percentage per moment so it is fun rather than fully realistic. **Ragdoll is required.**
+- **Parametric character model** based on the red stickman: editable height, limb lengths, thickness, weight. Always the same look. Each character still gets its own animations (a fat character runs differently).
+- **Camera director:** free-view camera, cameras on the timeline, follow, look-at, FOV, fisheye, film filters, shutter, pixelation per camera. Used for ults **and** some skills (e.g. a side zoom).
+- **UI quality is a top requirement.** The v45 UI is hard to search and click. Godot UI must not make it worse.
+- **Smart effects:** smears from acceleration (as in v45), impact frames added automatically from hit force (e.g. newtons) and also manually.
+- **AI via MCP:** an AI can create keyframes from references and add inbetweens following documented best practices. The docs must contain the practices **with images** so an AI sees them every time.
+- **Ults:** probably pre-rendered per character, because some shots can't be done live; the background is the problem (generic background, or per-map backgrounds chosen in advance). A hybrid (engine for shots touching the opponent, pre-rendered close-ups and FX) is possible. Not final, see [ULTS.md](ULTS.md).
+- **Characters:** only red has animations (from v45, placeholders, to be replaced). An animation status table per character is kept ([ANIMATION_STATUS.md](ANIMATION_STATUS.md)). Green wields **two** knuckle-guard curved blades (a bit like Cyberpunk mantis blades); the v45 half-moons are dropped. Green is meant to be "cracked".
+- The v45 clip list is **not** a backlog to recreate.
+- Solo project: teammates don't work on Stickframe. No onboarding docs.
+- Yellow's original sprite sheets (the inspiration) are someone else's work under a free licence (link to be added to the credits); red is Dawid's. Sample frames may be committed as references.
+
+## 2026-12-14
+- Stickframe lives in its own repository (IP reasons), the game only references it.
+- Impact = multi-frame anime sequence, not one flash. Effects are simulated and move every frame; presets that only scale read as static. Charge long, strike fast. 24 fps is not a rule.
+- Red: sword in the right hand on the right shoulder; the left hand joins only for power moves; while turning, the sword stays behind the head.

@@ -1,0 +1,56 @@
+# Gameplay events
+
+Animations in Stickframe are not only pictures: their timeline carries **gameplay**. A move's damage, launch, hitboxes, sounds, effects and any custom logic are placed on the same timeline as the keys, so timing changes move the gameplay with them.
+
+## 1. What an event is
+An event is a marker (one tick) or a range (from–to) on an **event track** of an animation.
+
+| Field | Notes |
+|---|---|
+| `type` | Built-in type or a user-defined one (§3). |
+| anchor | Bound to a **key** (moves when the key moves) or to an absolute frame. Default: bound to the nearest key. |
+| `offset` | Ticks after the anchor key. |
+| `payload` | Typed parameters of the event type. |
+| `bone` (optional) | Bone or item point the event follows (hitbox on the sword, FX at the weapon tip). |
+
+Ranges show on the timeline as coloured bars (startup / active / recovery like a fighting-game frame data view).
+
+## 2. Built-in event types
+| Type | Payload (examples) | Game meaning |
+|---|---|---|
+| `hitbox` (range) | shape, size, bone/offset, damage, poise damage, hit force N, hitstun, hitstop, knockback vector, launch flag, hit group id | Active hit area. Same hit group hits once. |
+| `hurtbox_override` (range) | shape per bone, invulnerable flag | Changes vulnerability (i-frames, armor if the game allows it). |
+| `launch` | direction, strength | Explicit launch, independent of a hitbox. |
+| `cancel_window` (range) | into: normals / specials / jump / any, condition: on hit / on block / always | When the move may be cancelled. |
+| `move` (range) | root motion curve or impulse | Fighter displacement owned by gameplay. |
+| `fx` | effect id, anchor bone, seed | Spawns an effect ([FX.md](FX.md)). |
+| `impact` | strength (or auto from hit force) | Impact frame sequence + hitstop + shake. |
+| `sound` | sound id, volume, pitch range | Audio cue. |
+| `camera` | shake / zoom / shot switch | Only in cinematics and skills with a director track ([CAMERA_DIRECTOR.md](CAMERA_DIRECTOR.md)). |
+| `phase` | startup / active / recovery / loop start / loop end | Labels used by the game's state machine (charge loops, hang). |
+| `projectile` | scene/resource id, spawn bone, velocity | For skills that shoot. |
+| `status` | status id, duration, stacks | Applies burn etc. (red: burn). |
+
+The set maps onto the game's contracts (`MoveData`, `HitboxData`, `Events.hit_landed` in The Destroyers' ARCHITECTURE.md). Anything the game doesn't know yet is still stored and forwarded by name.
+
+## 3. Custom events, variables and functions
+The owner wants to define new mechanics without changing the plugin.
+
+- **Event types are resources** (`SFEventType`): name, colour, icon, typed parameter list (int, float, bool, vector, enum, string, resource), optional range flag. Created in the editor UI; saved in the project.
+- **Variables**: an animation (and a character) can declare variables (e.g. `heat_gain: int = 1`, `can_ignite: bool`). Events can read them in payload fields as `$heat_gain`. The game can override them at runtime.
+- **Functions**: an event type can name a **handler** method. At runtime `SFEventBus` emits `event_fired(type, payload, fighter)`; the game connects handlers by type name. In the editor preview, a handler can be a small preview script so the effect is visible without the game.
+- No code is executed from animation files themselves (safety and determinism): files only name handlers, game code implements them.
+
+## 4. Firing rules
+- Events fire on game **ticks**, deterministic. If the game skips ticks, missed events in between still fire in order (none are lost).
+- Hitstop pauses the animation clock; events inside it wait.
+- When an animation is cancelled, its open ranges close (`range_end` fires) unless marked `persist`.
+- Mirroring (facing left) mirrors positions and directions in payloads automatically.
+
+## 5. Baked vs live
+- **Baked sprite animation**: events are copied into the game animation resource with their tick times; hitboxes keep their bone positions as per-tick shapes (sprites have no bones).
+- **Live 3D fighter**: hitboxes follow real bones.
+Both produce the same events at the same ticks for the same animation.
+
+## 6. Debug view
+In preview: hitboxes red, hurtboxes blue/green, events as labels when fired, frame data counter (startup/active/recovery ticks, frame advantage when a target dummy is present).

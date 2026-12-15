@@ -1,38 +1,26 @@
 # Open questions
 
-For the design session after the browser prototype is shared.
+Undecided points. When Dawid decides one, move it to [DECISIONS.md](DECISIONS.md) with the date and update the affected docs.
 
-## Scope and platform
-- Is the browser version the real editor, or a prototype before an editor inside Godot?
-- Does the editor need to run offline / as a desktop app?
-- Who besides The Destroyers should be able to use it (public tool, or team-only)?
+## Ults
+- **Strategy and backgrounds.** Pre-rendered per character (likely), live, or hybrid (shots that touch the opponent/map live in engine, face close-ups and big FX pre-rendered). If pre-rendered: one generic ult background, or per-map pre-chosen backgrounds? ([ULTS.md](ULTS.md))
+- How the opponent appears in a pre-rendered ult (stand-in model in the opponent's colours? per matchup renders are too many).
 
-## Rig
-- Fixed bone set or configurable? 2D rig or 3D rig posed on a plane?
-- How are different body sizes and proportions handled?
-- One weapon per character, or swappable?
+## Editor UI
+- **Browser UI controlling Godot.** Possible: embed a web view in the editor (GDCEF https://www.godotengine.org/asset-library/asset/2508, godot-wry https://awesome.ecosyste.ms/projects/github.com%2Fdoceazedo%2Fgodot_wry) or run a local web UI that talks to the editor over a socket. Recommendation: native Godot main screen with a custom Theme (no extra runtime, works offline, direct access to the 3D viewport); a web UI only if the native one can't reach the quality bar. Decision needed before Stage 0 UI work. ([ARCHITECTURE.md](ARCHITECTURE.md))
 
-## Timing and inbetweens
-- Reference frame rate for holds and how it maps to the game's 60 ticks. 24 fps is no longer a fixed rule (Dawid, 2026-12-14): motion should be smoother, with per-frame durations.
-- Which spacing presets, and how a custom chart is edited.
-- Can inbetweens be edited by hand, and do edits survive key changes?
+## Rendering
+- Sprite cell size and pixel scale in game (reference sheets use 128×64 cells): final value per character body size?
+- Directions: mirror with dominant-hand correction for every animation, or bake both sides for some moves?
+- Effects baked into sprite frames or as a separate layer by default (current proposal: separate).
 
-## Smears
-- Smear frames (stretched poses), trails, multiples: which ones, generated where (editor or runtime)?
+## Motion sources
+- Reference import: only video frames as ghosts, or also mocap files (BVH/FBX) and AI pose estimation from video?
 
-## Effects and impact frames
-- Are effects baked into the character's sprite frames (as in the browser prototype) or drawn as a separate layer in game (particles, shaders), so they can scale with the camera and carry their own hitboxes?
-- Which impact-frame presets exist, and are they screen-wide in game or limited to the sprite frame?
+## Game integration
+- Exact mapping of events to The Destroyers' `MoveData` / `HitboxData` and who owns frame data (Stickframe or the game's data files).
+- How the game pulls the plugin (git submodule vs copied addon) given the IP split (the plugin repo is not given to the university).
 
-## Move data and skills
-- Which gameplay fields live in Stickframe and which stay in the game?
-- How are hitboxes drawn and bound to bones?
-- How much of the skill system (charges, cooldowns, types, statuses) belongs in the editor?
-
-## Export and integration
-- File format and versioning.
-- Godot: import into the game's existing resources, or use a Stickframe runtime?
-- How is the dependency referenced from the game repository (addon, submodule, package)?
-
-## Ownership and license
-- License of the repository and of exported data.
+## Licences
+- Yellow sprites: link to the original and its licence text (Dawid has it). Needed for the credit in [STYLE.md](STYLE.md).
+- Licence of this repository and of exported data.

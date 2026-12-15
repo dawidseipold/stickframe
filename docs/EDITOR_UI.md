@@ -1,0 +1,69 @@
+# Editor and UI
+
+Dawid looks at this UI for hours. If it is ugly or annoying, nobody wants to animate. The v45 prototype worked but was "slop": hard to find things, hard to click. This doc sets the bar and lists what must exist.
+
+## Quality bar
+- **Findable:** every action is in one obvious place, grouped by task (Move, Pose, FX, Camera, Events, Notes). Search for commands (a command palette) and for clips.
+- **Calm:** dark, consistent theme; one accent colour; clear hierarchy; no walls of buttons; tooltips on everything; icons with labels where space allows.
+- **Direct:** grab a limb in the viewport and move it; drag keys on the timeline; scroll to zoom; space to play. Few modal dialogs.
+- **Fast:** no waiting on common actions; preview updates live while dragging.
+- **Safe:** unlimited undo/redo (Godot's `EditorUndoRedoManager`), autosave, nothing destructive without a clear undo.
+- **Consistent with the game:** what plays in the editor is exactly what the game shows (same evaluator, same renderer).
+- Shortcuts must not fire while typing in a text field.
+
+## Layout (main screen)
+```
+┌──────────────────────────────────────────────────────────────────────────────┐
+│ Top bar: project · character · clip · mode (Animate / Direct / Bake) · search│
+├───────────────┬───────────────────────────────────────────┬──────────────────┤
+│ Library       │                 Viewport                  │ Inspector         │
+│ · characters  │  3D set (free view) or a shot camera,     │ tabs:             │
+│ · clips by    │  styled preview toggle (3D ↔ pixel bake), │ Move · Pose · FX  │
+│   category    │  gizmos, onion skin, trajectories         │ Camera · Events   │
+│ · combos      │                                           │ Notes             │
+│ · search      │                                           │                   │
+├───────────────┴───────────────────────────────────────────┴──────────────────┤
+│ Transport: play/pause, loop, step ±1, speed, frame/tick/time readout          │
+│ Timeline: keys with hold length, breakdowns, inbetweens (ghost), phases,      │
+│ markers (in/out/air cut/return/cancel), event lanes, camera shots, FX lanes,  │
+│ curve editor (spacing, bones, root, weapon angle)                             │
+└──────────────────────────────────────────────────────────────────────────────┘
+```
+- The **Viewport** shows the 3D set with a free-view camera (fly with WASD + mouse, orbit, frame selection) or looks through a shot camera. A toggle shows the **styled pixel result** live, side by side or overlaid.
+- Facing/direction switches take little space (v45 feedback).
+
+## Modes
+1. **Animate:** pose, key, time, curves, physics layer, exaggeration, FX, events.
+2. **Direct:** place cameras and shots, filters, cuts, second actor, background (see [CAMERA_DIRECTOR.md](CAMERA_DIRECTOR.md)).
+3. **Bake:** choose outputs (angles/directions, resolution, palette), preview the sheet and the game animation, export (see [RENDERING.md](RENDERING.md)).
+
+## Feature list (carried over from v45 and extended)
+| Area | Must do |
+|---|---|
+| Library | Characters, clip categories with icons, search, combo marker. Template vs own copy. New clip from the current pose. Transfer a motion from one character to another as a starting point. |
+| New character | Name, colour, weapon, body parameters with an instant preview ([CHARACTER_MODEL.md](CHARACTER_MODEL.md)). |
+| Player | Playback speed, loop, step, grid, background colour switch, fit, bone visibility, onion skin 1-12 frames, trajectory of any joint or the weapon tip. |
+| Timeline | Thumbnails, per-key hold, phases, combo parts, in/out, apex, return, cancel windows, A/B diff, zoom. Keys show animation timing (holds in 1s/2s/3s at the chosen rate) and the matching game ticks. |
+| Pose | Drag joints (IK) and the whole body by the hips, bone lengths per clip where allowed, spine bend, support selection (both feet, one, none), mirror, copy/paste pose, pose library. |
+| Layers | Front/back limb order, shadow side, gaze, weapon draw order, per frame or per clip. |
+| Weapon/item | Leading hand A, optional second hand B, snap, hand-over, detach, rotate, draw order, weight. Two-handed grip stays connected. |
+| A/B | Compare original and edited, or two clips, in the main player, overlay or side by side. |
+| Physics | Blend 0-200 %, instability, exaggeration, mass and inertia; remembered per character ([PHYSICS.md](PHYSICS.md)). |
+| Curves | Hips X/Y, computed speed, weapon angle (with wrap-around), spine, time remap. Jump to frame, smooth. |
+| FX | Isolate body smears, steel trails and fire; reset history at cuts; manual overrides; impact frames, shake, flash ([FX.md](FX.md)). |
+| Events | Lanes for damage, hitboxes, launch, custom events and variables ([EVENTS.md](EVENTS.md)). |
+| Notes | Notes pinned to character, clip, frame; original vs edit; a text report of all notes. |
+| Save/export | Project resources, single frame PNG, sprite sheet + timing, FX layers, game animation. |
+
+## Transitions tester (from v45)
+Pick clip A and B, number of repeats, transition length, preview, reverse order, jump to the join, then save the result as a recipe (not as a copy of every pair). Use cases: run ×3 → walk; stance → run start → run; run → brake → turn → run start; run → run jump → air attack; hang → look up → look back.
+
+## Markers on a clip
+- **In / Out:** usable part for chaining; the clip may contain a lead-in and a return.
+- **Air cut:** leave a jump into an air action before landing.
+- **Cancel window:** ranges where the next move may start (game rules decide when it is legal).
+- **Return:** start of the return to base pose; lets you cut the tail or split the clip.
+- **Root motion:** world displacement over time, separate from body sway and camera movement.
+
+## Shortcuts (initial)
+Space play/pause · ←/→ step · Shift+←/→ jump to key · K set key · D duplicate key · Ctrl+C/V copy/paste pose · Ctrl+Z / Ctrl+Shift+Z undo/redo · F frame selection · Tab toggle styled preview · Ctrl+P command palette. Shift while dragging rotates the end segment.
