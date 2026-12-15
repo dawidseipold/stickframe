@@ -69,7 +69,9 @@ Distance from the wrist axis to the sword's centre of mass = PoB + ~5 cm guard t
 | Katana | 0.24 m | 2.6 N·m | 17 % |
 | **Prototype sword** (5 kg, 1 m blade, `tip_heavy_share` 0.65) | **0.67 m** | **32.9 N·m** | **220 %** |
 
-The prototype sword is ~3× the mass of a real one with its centre of mass ~3× further out, so it needs ~10× the wrist torque, and its moment of inertia about the wrist (~2.8 kg·m²) is roughly 13× a longsword's (estimate ~0.2 kg·m²). **No human wrist can lift it alone**, so the knocked blade not coming back with a 15 N·m wrist is correct physics, not a bug. Real people with a weapon that heavy lift it with the elbow and shoulder, use both hands (the two hands act as a lever, so the wrists barely work), or carry it upright or on the shoulder (as red does). Whether to keep that, make the wrist superhuman or make the sword lighter is Dawid's call ([OPEN_QUESTIONS.md](OPEN_QUESTIONS.md)).
+The prototype sword is ~3× the mass of a real one with its centre of mass ~3× further out, so it needs ~10× the wrist torque, and its moment of inertia about the wrist (~2.8 kg·m²) is roughly 13× a longsword's (estimate ~0.2 kg·m²). **No human wrist can lift it alone**, so the knocked blade not coming back with a 15 N·m wrist is correct physics, not a bug. Real people with a weapon that heavy lift it with the elbow and shoulder, use both hands (the two hands act as a lever, so the wrists barely work), or carry it upright or on the shoulder (as red does).
+
+**Decision (Dawid, 2026-12-15):** the sword keeps its 5 kg and hits like 5 kg; the stickmen are superhuman and feel it like a person feels about 1.5 kg. See the strength multiplier in §5.
 
 Two-hand grip (estimate): with the hands 18 cm apart and the centre of mass 0.6 m in front of the front hand, the rear hand pulls down ~160 N and the front hand pushes up ~210 N. That load goes to the elbows and shoulders (~60 N·m at the shoulder with a bent arm), which is at their limit: two hands make the 5 kg blade holdable, not easy.
 
@@ -96,12 +98,16 @@ What this means:
 
 | Key | Now | Suggested | Why |
 |---|---|---|---|
-| `strength.wrist` | 15 | split: lift 15, drop 27 (asymmetric `forcerange` on `wr_y`) | Peleg 2025 radial vs ulnar deviation |
-| `strength.elbow` | 60 | keep 60 (or flex 60 / extend 48) | Frey-Law 2012 |
-| `strength.shoulder` | 70 | keep | Harbo 2012 (61 isometric, all ages) |
-| `sword.mass`, `tip_heavy_share` | 5.0, 0.65 | **Dawid decides**: keep 5 kg (heavy, arm-driven, matches the design) or a real 1.5-2 kg with PoB ~10-15 cm | §3 |
+| `strength.*` | human-ish guesses | **real-human base table**: wrist split lift 15 / drop 27 (asymmetric `forcerange` on `wr_y`), elbow 60 (or flex 60 / extend 48), shoulder 70, rest as now | Peleg 2025, Frey-Law 2012, Harbo 2012 |
+| `body.strength_multiplier` (new, per character) | - | **3.3** (= 5 kg / 1.5 kg), multiplies every group | Dawid 2026-12-15 |
+| `sword.mass`, `tip_heavy_share` | 5.0, 0.65 | **keep** (Dawid 2026-12-15) | |
 | strike time check | - | warn when a cut is faster than ~15 ticks for a real-weight sword | Renk |
 | `wobble.damping_ratio` | 0.13 | keep; no measured follow-through damping found. Check against the sword-tip tracks in the Touché dataset | gap |
+
+### What the multiplier gives (estimate)
+With 3.3 × the base table, a stickman's wrist lifts with ~50 N·m and drops with ~90 N·m; elbow ~200, shoulder ~230 N·m. Holding the 5 kg prototype sword level from the wrist alone then costs ~33 / 50 = **66 % effort**, exactly what a 1.5 kg sword of the same shape costs a real person (9.9 / 15 N·m). So the blade is liftable, a fast swing still strains the wrist, and the shoulder and two hands are still needed for big swings: heavy, but in control. Effort scales linearly: 2.5 feels like ~2 kg, 4 like ~1.25 kg.
+- The multiplier works on top of `scale_strength_with_gravity` (1.8 g), so the feel stays the same at game gravity.
+- It also makes balance and get-ups stronger (legs ×3.3). Knockback distance comes from the hit impulse (5 kg × tip speed) and the hit-reaction tuning, not from strength, so strong fighters can still fly across the map; if they start shrugging hits off, the legs may need a lower multiplier than the arms (later, if it shows up in tests).
 
 ## 6. How to use the data
 - **Touché (CC BY 4.0)**: download `animation_data.zip`, plot the sword-tip paths of attacks and blocks, and compare tip speed and follow-through with the prototype. Credit the dataset if anything derived from it ships.

@@ -31,6 +31,8 @@ The body is not a puppet: every joint is driven by muscles with a limited streng
 
 Two hands on one weapon share its load (each arm carries part of it, the wrist load drops a lot).
 
+**Superhuman fighters (Dawid, 2026-12-15).** The table above is a real adult man. Every character has a **strength multiplier** on top of it (default ~3.3 = 5 kg / 1.5 kg): weapons keep their real mass and hit with it, but the fighters handle a 5 kg sword the way a person handles 1.5 kg. A weaker or stronger character just gets a different multiplier ([PHYSICS_REFERENCES.md §5](PHYSICS_REFERENCES.md#5-suggested-tuningjson-values)).
+
 ## 3. Load and effort
 - **Load** on a joint = the torque needed to hold or move everything beyond it: gravity (mass × horizontal distance of each segment and item from the joint) plus the dynamic part (moment of inertia × angular acceleration, so a fast swing of a heavy, far tip needs a lot of torque).
 - Example (Dawid's dumbbell test): arm straight forward with red's sword. The sword's centre of mass is about 1.1 m from the shoulder, so the shoulder needs roughly 5 kg × 9.81 × 1.1 ≈ 54 N·m for the sword plus about 10 N·m for the arm itself: close to its limit, and the wrist alone would need ~25 N·m (over its limit), so the blade dips or the second hand joins. Stepping forward and leaning lowers the load on the trunk and legs but **not** on the shoulder: it stays heavy.

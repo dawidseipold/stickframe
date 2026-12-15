@@ -11,7 +11,7 @@ Undecided points. When Dawid decides one, move it to [DECISIONS.md](DECISIONS.md
 - Effects baked into sprite frames or as a separate layer by default (current proposal: separate).
 
 ## Sword weight vs wrist (from [PHYSICS_REFERENCES.md](PHYSICS_REFERENCES.md), 2026-12-15)
-- The 5 kg tip-heavy sword needs ~33 N·m to hold level from the wrist; a real wrist gives ~15 N·m lifting the tip. Options: keep 5 kg and let elbow/shoulder/two hands do the lifting (realistic, heavy), make the wrist superhuman (~35 N·m), or a real 1.5-2 kg sword. Dawid decides.
+- ~~Keep 5 kg, superhuman wrist, or a real 1.5-2 kg sword?~~ Decided 2026-12-15: 5 kg, superhuman fighters with a per-character strength multiplier ([DECISIONS.md](DECISIONS.md)).
 - Asymmetric wrist limits (lift 15, drop 27 N·m) and a separate "hold" (eccentric) limit: proposal.
 
 ## Motion sources
