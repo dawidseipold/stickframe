@@ -2,6 +2,13 @@
 
 All Stickframe data is Godot resources saved as text (`.tres`) so it diffs well in git. Every resource carries `format_version: int`; loaders upgrade older versions in place (one migration function per version step, never silent data loss).
 
+How versioning works (code in `addons/stickframe/core/data/`):
+- Every resource extends `SFVersionedResource` and declares its version in `get_current_version()`. `format_version` is always written to the file.
+- Load with `SFData.load_resource(path)`. It upgrades the resource and every versioned resource inside it, one `_migrate_step(from)` per version (`from` → `from + 1`).
+- A field the class no longer declares is kept in `legacy_properties`: a migration reads it with `take_legacy()`, anything left over is reported as a warning and written back on save, so nothing is lost.
+- A file newer than the plugin is refused with an error instead of being half-read.
+- Structures not designed yet (curves, layers, event tracks, cameras, shots) are typed dictionaries for now; their issues replace them with resources and add a migration.
+
 ## 1. Project layout (inside a game repo)
 ```
 stickframe/                        # authoring data (not needed at runtime)
@@ -22,11 +29,11 @@ Baked output is regenerated from authoring data; it is committed so the game bui
 ## 2. Authoring resources
 | Resource | Key fields |
 |---|---|
-| `SFCharacter` | id, display name, model params (height, limb lengths, thickness, weight), palette, weapons (mesh, mass, CoM, grip points, tip points), physics tunables, bake profile, variables |
-| `SFAnimation` | id, authoring rate, keys (pose per bone + root, hold, spacing to next, breakdown flags), curves (root, item angles, physics blend, exaggeration), layers, event tracks, phase markers (IN/OUT, air cut, return, loop), notes |
+| `SFCharacter` | id, display name, model params (`SFBodyParams`: height, limb lengths, thickness, weight), palette (colour, shadow colour, eye colour), weapons (`SFWeapon`: mesh, mass, CoM, grip points, tip points), physics tunables, bake profile, variables |
+| `SFAnimation` | id, authoring rate, keys (`SFKey`: frame, kind key/breakdown/override, `SFPose`, hold, spacing to next), curves (root, item angles, physics blend, exaggeration), layers, event tracks, phase markers (IN/OUT, air cut, return, loop), notes |
 | `SFPose` | bone rotations (quaternions), root transform, item attachments (hand A/B, detached), pins (foot/hand contacts) |
-| `SFScene` | actors (character + animation + transform per actor), cameras (`SFCamera` data), shot track, time track, FX, audio cues |
-| `SFEventType` | name, colour, icon, params (typed), range flag, handler name |
+| `SFScene` | actors (`SFActor`: character + animation + transform), cameras (`SFCamera` data), shot track, time track, FX, audio cues |
+| `SFEventType` | name, colour, icon, params (`SFEventParam`, typed), range flag, handler name |
 | `SFEffect` | simulation type, seed, parameters, palette ramp |
 
 Keys store **rotations, not positions**, so a pose survives changing the character's proportions. IK targets and pins are stored as world/local targets and re-solved.

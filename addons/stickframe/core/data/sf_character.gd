@@ -1,0 +1,36 @@
+@tool
+class_name SFCharacter
+extends SFVersionedResource
+## One character: body parameters, colours, weapons and tunables (docs/DATA_FORMATS.md §2).
+
+@export var id: StringName
+@export var display_name: String = ""
+@export var body: SFBodyParams
+@export_group("Palette")
+@export var colour: Color = Color.WHITE
+## Far-side limbs. Alpha 0 means automatic (colour × 0.73, docs/CHARACTER_MODEL.md).
+@export var shadow_colour: Color = Color(0, 0, 0, 0)
+## Flat eye colour (docs/STYLE.md: eyes only, one colour per character).
+@export var eye_colour: Color = Color.WHITE
+@export_group("")
+@export var weapons: Array[SFWeapon] = []
+## Physics tunables remembered per character (docs/PHYSICS.md). Keys fixed by #19-#22.
+@export var physics: Dictionary[StringName, Variant] = {}
+## Bake settings (angles, cell size, palette). Fixed by the sprite bake (#25).
+@export var bake_profile: Dictionary[StringName, Variant] = {}
+## Character variables readable by events as $name (docs/EVENTS.md §3).
+@export var variables: Dictionary[StringName, Variant] = {}
+
+## Shadow multiplier used when [member shadow_colour] is automatic.
+const AUTO_SHADOW_FACTOR: float = 0.73
+
+
+func get_current_version() -> int:
+	return 1
+
+
+## The far-side colour: [member shadow_colour], or the automatic one.
+func get_shadow_colour() -> Color:
+	if shadow_colour.a > 0.0:
+		return shadow_colour
+	return Color(colour.r * AUTO_SHADOW_FACTOR, colour.g * AUTO_SHADOW_FACTOR, colour.b * AUTO_SHADOW_FACTOR, colour.a)

@@ -22,7 +22,8 @@ addons/stickframe/
 │  ├─ deform/                    2D exaggeration (bone scale/stretch per frame)
 │  ├─ fx/                        smear, impact-frame, fire, particle generators (seeded)
 │  ├─ render/                    stylised render: palette, cel bands, outlines, pixelation
-│  └─ events/                    event definitions, variables, dispatch helpers
+│  ├─ events/                    event definitions, variables, dispatch helpers
+│  └─ data/                      versioned resources (SFCharacter, SFAnimation, SFPose ...) and SFData load/save
 └─ runtime/                      what the game uses
    ├─ sf_sprite_player.gd        plays a baked animation (sprites + events) on ticks
    ├─ sf_live_fighter.gd         live 3D stickman (ragdoll, hit reactions) rendered in style
