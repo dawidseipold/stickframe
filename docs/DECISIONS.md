@@ -9,7 +9,7 @@ Owner: Dawid. Newest first. A newer line wins over an older one and over everyth
 - **Every weapon gets its own animations.** No sharing animations between weapons of one kind: weight and length differ, and each character has its own personality.
 - **Red's ground overhead has its own input (down + attack),** not one of the 5 standing directions.
 - **Red is a later character.** Work now goes into general animation tooling, not red's move set.
-- **Weapon types and a weapon creator** (requested): draw the weapon's shape, set its properties (one-handed, two-handed, ...); each hand has its own weapon slot, so a character can carry two weapons, like attaching an item to a hand in v44. Design details in [CHARACTER_MODEL.md](CHARACTER_MODEL.md#weapon-creator-proposal) are a proposal until Dawid confirms them.
+- **Weapon types and a weapon creator** (requested): draw the weapon's shape, set its properties (one-handed, two-handed, ...); each hand has its own weapon slot, so a character can carry two weapons, like attaching an item to a hand in v44. Design in [CHARACTER_MODEL.md](CHARACTER_MODEL.md#weapon-creator-proposal).
 
 ## 2026-12-15: review of red's attack storyboards
 - **Physics engines: hybrid.** Authoring physics (muscle strength, stabilisation, motion inference, editor ragdoll) uses **MuJoCo** inside the Godot editor through a GDExtension; the game's live ragdoll and hit reactions use Godot's built-in **Jolt**. Masses and strengths are tuned to match in both. The editor stays a Godot plugin, not a browser app (Dawid chose this over a web editor). MuJoCo is editor-only, so the runtime part never needs it. Prototypes of the model (Python + MuJoCo / pymunk) live outside the repo for now.
