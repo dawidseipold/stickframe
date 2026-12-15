@@ -5,13 +5,25 @@ extends SFVersionedResource
 
 @export var id: StringName
 @export var display_name: String = ""
-@export var body: SFBodyParams
+@export var body: SFBodyParams:
+	set(value):
+		body = value
+		emit_changed()
 @export_group("Palette")
-@export var colour: Color = Color.WHITE
+@export var colour: Color = Color.WHITE:
+	set(value):
+		colour = value
+		emit_changed()
 ## Far-side limbs. Alpha 0 means automatic (colour × 0.73, docs/CHARACTER_MODEL.md).
-@export var shadow_colour: Color = Color(0, 0, 0, 0)
+@export var shadow_colour: Color = Color(0, 0, 0, 0):
+	set(value):
+		shadow_colour = value
+		emit_changed()
 ## Flat eye colour (docs/STYLE.md: eyes only, one colour per character).
-@export var eye_colour: Color = Color.WHITE
+@export var eye_colour: Color = Color.WHITE:
+	set(value):
+		eye_colour = value
+		emit_changed()
 @export_group("")
 @export var weapons: Array[SFWeapon] = []
 ## Physics tunables remembered per character (docs/PHYSICS.md). Keys fixed by #19-#22.
