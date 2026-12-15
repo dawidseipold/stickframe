@@ -1,38 +1,68 @@
-# Architecture (planned)
+# Architecture
 
-A first sketch to fix the vocabulary. Formats and technology are decided in the design session.
+Godot **4.8**, **GDScript**, static typing. Units follow the game: **1 unit = 1 m**, gameplay time in **ticks (60 per second)**, Y up, the fighter faces **+X**.
 
-## Building blocks
+## Big picture
 ```
-┌────────────────────────── Stickframe editor ──────────────────────────┐
-│  Rig + pose editor   Timeline (keys, holds, spacing)   Move / skill   │
-│                      Inbetween + smear generator       data panels    │
-│                      Preview player                                   │
-└───────────────────────────────┬────────────────────────────────────────┘
-                                │ export
-                                ▼
-                    Project files (versioned data)
-                                │ import
-                                ▼
-┌──────────────────── Engine integration (Godot first) ──────────────────┐
-│  Importer → engine resources      Runtime player (stepped timing,      │
-│  (animations, move data)          inbetweens, smears) used by the game │
-└────────────────────────────────────────────────────────────────────────┘
+addons/stickframe/
+├─ plugin.cfg / plugin.gd        EditorPlugin: registers the main screen, docks, importers, MCP bridge
+├─ editor/                       EDITOR ONLY (never loaded by an exported game)
+│  ├─ ui/                        main screen, panels, theme (see EDITOR_UI.md)
+│  ├─ stage/                     the 3D "set": SubViewport, free-view camera, gizmos, onion skin
+│  ├─ posing/                    selection, IK handles, mirror, copy/paste, pose library
+│  ├─ timeline/                  keys, holds, spacing curves, tracks, markers, event lanes
+│  ├─ director/                  camera rigs, shots, cuts, filters (CAMERA_DIRECTOR.md)
+│  ├─ bake/                      sprite baking, sheet packing, game animation export (RENDERING.md)
+│  ├─ mcp/                       local bridge for AI agents (AI_AND_MCP.md)
+│  └─ legacy_import/             optional importer for v45 JSON (reference only)
+├─ core/                         SHARED by editor and runtime, no editor APIs
+│  ├─ model/                     parametric stickman: build skeleton + meshes from parameters
+│  ├─ anim/                      evaluation: keys → spacing → inbetweens → layers → final pose
+│  ├─ physics/                   CoM, balance solver, weights, springs, ragdoll setup
+│  ├─ deform/                    2D exaggeration (bone scale/stretch per frame)
+│  ├─ fx/                        smear, impact-frame, fire, particle generators (seeded)
+│  ├─ render/                    stylised render: palette, cel bands, outlines, pixelation
+│  └─ events/                    event definitions, variables, dispatch helpers
+└─ runtime/                      what the game uses
+   ├─ sf_sprite_player.gd        plays a baked animation (sprites + events) on ticks
+   ├─ sf_live_fighter.gd         live 3D stickman (ragdoll, hit reactions) rendered in style
+   └─ sf_event_bus.gd            delivers timeline events to game code
 ```
 
-## Data
-- **Project**: characters, shared settings (reference fps, game tick rate).
-- **Character**: rig proportions, weapon, list of moves.
-- **Animation**: keys (pose + hold + spacing to the next key), generated / overridden inbetweens, smear settings.
-- **Move**: an animation plus frame data, hitboxes / hurtboxes, movement, flow (chains, cancels) and, for skills, the skill rules.
-- Files are plain text (e.g. JSON) so they diff and merge well in git. The format is versioned.
+## Editor vs runtime
+- The **editor** part is an `EditorPlugin` with a **main screen** (a tab next to 2D / 3D / Script) so it gets the whole window, plus optional docks. Everything that needs `EditorInterface` lives under `editor/`.
+- The **runtime** part has no editor dependencies. The game can export with only `core/` and `runtime/`.
+- **Evaluation is shared.** The same `core/anim` code that previews a pose in the editor evaluates it at bake time and, for live parts, in the game. What you see in the editor is what the game gets.
 
-## Principles
-- **One source of truth** for a move: animation and frame data together.
-- **Engine-agnostic core**: the editor and file format don't depend on Godot; the Godot part is an adapter.
-- **Gameplay stays in the game**: Stickframe describes moves, the game decides what they do.
-- **Deterministic timing**: everything is expressed in keys and ticks, never in wall-clock time, so playback matches at any frame rate.
+## Main data flow
+```
+CharacterModel (params)  ─┐
+SFAnimation (keys, curves, layers, events, cameras, fx) ─┼─► Evaluator(t) ─► Pose3D + FX state + camera
+                           │                                     │
+                           │                     ┌───────────────┴───────────────┐
+                           │                     ▼                               ▼
+                           │              Stylised renderer               Event timeline
+                           │              (per camera, pixelated)         (ticks)
+                           │                     │                               │
+                           ▼                     ▼                               ▼
+                       Bake ───────► SpriteSheet + SFGameAnimation (frames ↔ ticks ↔ events)
+```
 
-## Using it from a game
-- The game references Stickframe (addon / submodule / package) and imports exported files.
-- The Destroyers currently keeps move data in its own Godot resources (`MoveData`, `CharacterData`); the importer will map to those, or the game will switch to Stickframe's runtime. To be decided.
+## How the game consumes it
+- The game repo includes Stickframe as an addon (git submodule or copied release under `addons/stickframe/`). The IP stays in this repository.
+- **Baked moves:** a `SFGameAnimation` resource per move: sprite frames, per-frame duration in ticks, pivot/root motion per frame, hitbox/hurtbox shapes per tick, and the event list. `SFSpritePlayer` plays it on the fighter's tick clock (gameplay never depends on render FPS).
+- **Mapping to the game's contracts.** The Destroyers already has `CharacterData`, `MoveData`, `HitboxData` and an `Events` autoload (see the game's `docs/ARCHITECTURE.md`). The bake writes into those (or a `MoveData` references a `SFGameAnimation`), so combat code keeps working. Exact mapping is decided in the integration milestone and documented in both repos.
+- **Live parts:** `SFLiveFighter` hosts the 3D stickman for ragdoll and physical reactions and renders it through the same style pipeline into the fighter's sprite slot, so live and baked frames look identical.
+
+## Determinism
+- Fixed evaluation step for physics and FX during bakes; seeded random generators stored in the animation; no dependence on editor frame rate.
+- Scrubbing the timeline never fires gameplay logic; it only re-evaluates poses. FX that depend on history (smears, fire) rebuild the needed history window or use cached state.
+
+## UI technology
+- **Decision so far:** native Godot UI in a main-screen plugin with a fully custom `Theme` (own fonts, spacing, colours, icons), not the default editor look. Godot's Control nodes can look modern if designed on purpose.
+- **Alternative considered:** a browser UI controlling Godot. Possible in two ways: (a) embed a web view inside Godot through a GDExtension such as GDCEF (Chromium) or godot-wry; (b) the plugin runs a local WebSocket/HTTP server and a separate browser tab is the UI. Both add a second tech stack, state sync and platform risks. Decided 2026-12-15: native UI; revisit only if it becomes annoying to use ([DECISIONS.md](DECISIONS.md)).
+
+## Performance targets (initial)
+- Editor preview at 60 fps for one character with FX at bake resolution.
+- Bake of a 3 s move from all needed angles in under a minute.
+- Live fighter (ragdoll + stylised render) cheap enough for two fighters at 60 fps on a mid-range Windows PC.

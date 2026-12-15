@@ -1,19 +1,39 @@
 # Stickframe
 
-**Stickframe** is an animation, move and combo editor for stickman fighting games. You pose a simple stick rig on keyframes, time it like hand-drawn animation, attach the gameplay data of a move (hitboxes, frame data, skill rules) to the same timeline, and export it all for the game engine.
+**Stickframe** is a Godot 4.8 plugin for authoring the animations, cinematics and gameplay events of stickman fighters. You pose a parametric **3D stickman** on keyframes, time it like hand-drawn anime, let curves, a balance/physics layer and an effects system fill in the rest, direct cameras like a film set, and **bake** the result into pixel-art sprites in a fixed 2D style together with a game animation whose timeline carries the move's gameplay events (damage, launch, hitboxes, custom events). At runtime the same rig can also be simulated live (ragdoll, hit reactions) and rendered in the same style.
 
-It is a standalone tool with its own repository. Games use it as a dependency; they don't contain it. The first game using it is *The Destroyers* (Godot 4.8).
+The first (and for now only) game using it is *The Destroyers*, a local 1v1 2.5D fighter (repository `dawidseipold/the-destroyers`).
 
-> Status: **early planning**. A browser prototype is being built; these docs describe the intent, not a finished design. Details will be decided in a design session once the prototype is shared.
+> **Status: documentation only.** No plugin code exists yet. A browser prototype (Stickframe v45, built with another AI) proved the ideas and the visual style; it is archived as a reference in [`docs/legacy/`](docs/legacy/). The plugin is built from these docs.
 
-## Documentation
-- [Overview](docs/OVERVIEW.md): what Stickframe is, who it's for, the main parts.
-- [Features](docs/FEATURES.md): planned features per area, at a high level.
-- [Architecture](docs/ARCHITECTURE.md): the planned building blocks and how a game consumes the output.
-- [Roadmap](docs/ROADMAP.md): rough stages.
-- [Open questions](docs/OPEN_QUESTIONS.md): what still has to be decided.
+## Read in this order
+| Doc | What it answers |
+|---|---|
+| [Vision](docs/VISION.md) | What Stickframe is, the pipeline in one page, what "done" feels like. |
+| [Decisions](docs/DECISIONS.md) | Every decision the owner made, with dates. Wins over anything older. |
+| [Architecture](docs/ARCHITECTURE.md) | Modules, plugin layout, editor vs runtime, how the game consumes it. |
+| [Editor and UI](docs/EDITOR_UI.md) | Screens, workflows, UI quality bar, feature list. |
+| [Character model](docs/CHARACTER_MODEL.md) | The parametric stickman (height, limbs, thickness, weight) and its rig. |
+| [Animation system](docs/ANIMATION_SYSTEM.md) | Keys, timing on 1s/2s/3s, spacing curves, inbetweens, exaggeration, layers. |
+| [Physics and balance](docs/PHYSICS.md) | Centre of mass, counterbalance, item weight, secondary motion, ragdoll, blend %. |
+| [Gameplay events](docs/EVENTS.md) | The event framework: damage, launch, hitboxes, custom variables and functions. |
+| [Camera director](docs/CAMERA_DIRECTOR.md) | Free-view set, cameras on the timeline, follow / look-at, FOV, fisheye, filters, shutter. |
+| [Effects](docs/FX.md) | Smears from motion, impact frames from hit force, fire, particles, shaders. |
+| [Rendering and baking](docs/RENDERING.md) | 3D to pixel art, per-camera pixelation, palettes, sprite baking, live rendering. |
+| [Ultimates](docs/ULTS.md) | Cinematic ults: pre-rendered vs live, backgrounds, the opponent. |
+| [Data formats](docs/DATA_FORMATS.md) | Resources and files, versioning, what the game imports. |
+| [AI and MCP](docs/AI_AND_MCP.md) | How an AI drives the plugin through MCP and which rules it must follow. |
+| [Animation principles](docs/animation/PRINCIPLES.md) | Best practices with pictures. **Mandatory reading before animating.** |
+| [Learning resources](docs/animation/RESOURCES.md) | Real tutorials, books and GDC talks on animation, grouped by topic. |
+| [Motion rules](docs/animation/MOTION_RULES.md) | Concrete rules from the owner's reviews (jumps, weight, weapons, diagnostics). |
+| [Visual style](docs/STYLE.md) | The 2D look every bake must match, with reference images. |
+| [Animation status](docs/ANIMATION_STATUS.md) | Every animation of every character and its state. |
+| [Roadmap](docs/ROADMAP.md) | Stages and milestones; issues live on GitHub. |
+| [Open questions](docs/OPEN_QUESTIONS.md) | What is still undecided. |
+| [Legacy v45](docs/legacy/V45.md) | What the browser prototype did, and what to keep from it. |
 
 ## Repository rules
-- Code, comments, commits and docs in English.
-- Work on branches off `main` and merge through pull requests.
-- Commit messages follow Conventional Commits (`feat:`, `fix:`, `docs:` ...).
+- Code, comments, commits and docs in English. The owner (Dawid) talks in Polish.
+- Solo project: Dawid is the only director and the main animator.
+- Branches off `main`, merged through pull requests, only after the owner says OK. Conventional Commits (`feat:`, `fix:`, `docs:` ...).
+- Issues use the same label scheme as the game: `area:*`, `type:*`, `priority:*`, `status:*`.
