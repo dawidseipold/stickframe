@@ -17,6 +17,9 @@ const SEGMENTS: Array[StringName] = [&"head", &"trunk", &"upper_arm", &"forearm_
 @export var scale_strength_with_gravity: bool = true
 @export_range(1, 50) var substeps: int = 10
 @export_range(1, 240) var ticks_per_second: int = 60
+## Extra solver passes that stop planted feet from creeping on the floor (MuJoCo's soft contacts
+## let them slide ~1 cm in 2 s without it; with 3 it is ~1 mm). Not in the prototype.
+@export_range(0, 20) var noslip_iterations: int = 3
 
 @export_group("Character")
 ## Per-character strength factor over a real human (Dawid 2026-12-15: 3.3, so red's 5 kg sword
@@ -74,6 +77,52 @@ const SEGMENTS: Array[StringName] = [&"head", &"trunk", &"upper_arm", &"forearm_
 @export_range(0.0, 90.0, 0.1) var grip_radial_limit: float = 20.0
 @export_range(0.0, 90.0, 0.1) var grip_side_limit: float = 40.0
 
+@export_group("Wobble")
+## The wrist's damping is set from the weapon's inertia so it swings with this damping ratio
+## (0.13 = each swing ~66 % of the previous one).
+@export_range(0.0, 1.0, 0.01) var wobble_damping_ratio: float = 0.13
+## When the blade lags its key, the elbow turns to carry it back (degrees per degree, capped).
+@export_range(0.0, 2.0, 0.01) var arm_assist: float = 0.6
+@export_range(0.0, 180.0, 0.1) var arm_assist_max: float = 70.0
+
+@export_group("Balance")
+## Human reaction delay before the balance response starts, s.
+@export_range(0.0, 1.0, 0.01, "suffix:s") var reaction_delay: float = 0.12
+## Ankle strategy: degrees per metre of capture-point error, forward and sideways.
+@export var ankle_gain: float = 45.0
+@export var ankle_gain_lat: float = -45.0
+## Hip strategy through the spine, degrees per metre (0 = off).
+@export var trunk_gain: float = 0.0
+## Step when the capture point is closer than this to the edge of the support (m; 0 = at the edge).
+@export var comfort_margin: float = 0.0
+## How far ahead the capture point looks (1 = classic capture point).
+@export_range(0.0, 3.0, 0.01) var capture_lookahead: float = 1.0
+## How far the stance legs may push the pelvis towards the support centre, m.
+@export_range(0.0, 0.5, 0.01, "suffix:m") var pelvis_reach: float = 0.1
+## Virtual force through the stance legs that pushes the centre of mass back.
+@export_range(0.0, 5.0, 0.01) var force_gain: float = 1.0
+## Stance hips keep the pelvis upright: stiffness and damping.
+@export var posture_kp: float = 200.0
+@export var posture_kd: float = 350.0
+## Physics substeps between two runs of the controller.
+@export_range(1, 50) var control_every: int = 5
+
+@export_group("Step")
+@export_range(0.05, 1.0, 0.01, "suffix:s") var step_duration: float = 0.18
+@export_range(0.0, 0.5, 0.01, "suffix:m") var step_lift: float = 0.1
+## The foot lands this far beyond the predicted capture point.
+@export_range(0.0, 0.5, 0.01, "suffix:m") var step_overshoot: float = 0.06
+@export_range(0.0, 1.0, 0.01, "suffix:m") var step_min_width: float = 0.16
+## Largest sideways distance between the feet after a step (9 = no limit).
+@export_range(0.0, 9.0, 0.01, "suffix:m") var step_max_width: float = 9.0
+@export_range(0.0, 2.0, 0.01, "suffix:m") var step_max_length: float = 0.55
+## Minimum time between a touchdown and the next step.
+@export_range(0.0, 1.0, 0.01, "suffix:s") var step_cooldown: float = 0.08
+## Share of the swing during which the landing spot is still re-aimed.
+@export_range(0.0, 1.0, 0.01) var step_retarget_until: float = 0.6
+## How much the stance leg keeps fighting the fall during a step (0 = not at all).
+@export_range(0.0, 1.0, 0.01) var step_stance_feedback: float = 0.0
+
 
 func get_current_version() -> int:
 	return 1
@@ -98,3 +147,18 @@ func get_stiffness(group: StringName) -> float:
 	if scale_strength_with_gravity:
 		value *= gravity_scale
 	return value
+
+
+## Flat dictionary for SFMujocoBalance.setup().
+func to_balance_params() -> Dictionary:
+	return {
+		"reaction_delay": reaction_delay, "ankle_gain": ankle_gain, "ankle_gain_lat": ankle_gain_lat,
+		"trunk_gain": trunk_gain, "comfort_margin": comfort_margin, "capture_lookahead": capture_lookahead,
+		"pelvis_reach": pelvis_reach, "force_gain": force_gain, "posture_kp": posture_kp, "posture_kd": posture_kd,
+		"control_every": control_every, "step_duration": step_duration, "step_lift": step_lift,
+		"step_overshoot": step_overshoot, "step_min_width": step_min_width, "step_max_width": step_max_width,
+		"step_max_length": step_max_length, "step_cooldown": step_cooldown, "step_retarget_until": step_retarget_until,
+		"step_stance_feedback": step_stance_feedback, "wobble_damping_ratio": wobble_damping_ratio,
+		"arm_assist": arm_assist, "arm_assist_max": arm_assist_max,
+		"thigh": default_length[&"thigh"], "shin": default_length[&"shin"], "hip_width": default_length[&"hip_width"],
+	}

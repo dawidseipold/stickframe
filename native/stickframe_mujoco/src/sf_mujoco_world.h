@@ -86,6 +86,10 @@ public:
 	// 64-bit FNV-1a over time, qpos, qvel, act and ctrl, as 16 hex digits.
 	String get_state_hash() const;
 
+	// Native access for other classes of this extension (SFMujocoBalance).
+	mjModel_ *native_model() const { return model; }
+	mjData_ *native_data() const { return data; }
+
 protected:
 	static void _bind_methods();
 

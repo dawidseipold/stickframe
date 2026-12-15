@@ -1,3 +1,4 @@
+#include "sf_mujoco_balance.h"
 #include "sf_mujoco_world.h"
 
 #include <gdextension_interface.h>
@@ -13,6 +14,7 @@ static void initialize_stickframe_mujoco(ModuleInitializationLevel p_level) {
 		return;
 	}
 	GDREGISTER_CLASS(SFMujocoWorld);
+	GDREGISTER_CLASS(SFMujocoBalance);
 }
 
 static void uninitialize_stickframe_mujoco(ModuleInitializationLevel p_level) {

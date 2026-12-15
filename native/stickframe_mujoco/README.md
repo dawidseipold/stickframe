@@ -37,6 +37,18 @@ Measured with the default tuning (`tests/test_muscles.gd`), arm straight forward
 - Stickman (×3.3, 1.8 g): shoulder 23 %, wrist 30 %.
 - Raising the sword arm 90° with an eased curve: fine in 60 ticks; in 30 ticks the rigid wrist goes over its limit from the blade's momentum (the keyed wrist doesn't give). Weapon follow-through that lets the wrist give is the simulation part of #54.
 
+## Automatic stabilisation (#54)
+
+- `SFMujocoBalance` (C++): the balance controller of the prototype (`tools/physics_proto/ctrl.py`, PR #60) line by line: legs by IK (planted feet stay put, the pelvis is pulled over the support), ankle strategy, a virtual force through the stance legs, the stance hips keep the pelvis upright, and a step when the capture point leaves the support (landing spot = capture point predicted at touchdown + overshoot, re-aimed during the swing). Also the gravity and velocity feed-forward of the muscles, the wrist damping from the sword's inertia (wobble) and the elbow helping the wrist.
+- Parity: with the same model and the same timestep (1/600 s) the port gives exactly the prototype's steps (times and feet) on the push scenes. The prototype used 0.0016667 s, and that tiny difference already changes some outcomes: the controller is chaotic, so judge tuning on many cases, never on one.
+- `SFPhysicsTuning` gains the wobble, balance and step groups (same numbers as `tuning.json`) and `noslip_iterations` = 3: without it MuJoCo's soft contacts let planted feet creep ~1 cm in 2 s; with it ~1 mm.
+- `editor/mujoco/SFStabiliser`: runs keyed upper-body poses (degrees per joint, one dictionary per tick) from a stance with optional pushes; returns the stabilised pose per tick (legs included), root, centre of mass, capture point, efforts per group and the **step proposals** (`time`, `tick`, `side`, `from`, `to`).
+- `editor/mujoco/preview/sf_stabiliser_preview.tscn`: push and thrust scenes in the editor (tick **Running**): sticks, centre of mass (red), capture point (orange), planted feet (blue), step proposals (green).
+
+Pushes of 80 ms on the chest from the guard stance, 3 s (2026-12-15): 10 of 12 caught. 500 N to the sword side falls while 800 and 1100 N to the same side are caught: chaotic, as in the prototype.
+
+Not done yet: second hand on the grip and a shorter lever as proposals, strength via blend % (needs the physics layer, #21), and the acceptance case "sword straight forward on a straight arm makes him step forward and lean": with the hammer grip the blade points up when the arm is straight, and with strength ×3.3 a thrust from guard (7 or 18 ticks) is held by the ankles without a step (shoulder effort peaks at 33-38 %).
+
 ## Build
 
 Needs Python 3, `pip install scons`, and a C++ compiler (MSVC or mingw on Windows, GCC/Clang on Linux).
