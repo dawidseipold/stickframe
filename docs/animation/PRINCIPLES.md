@@ -2,6 +2,8 @@
 
 Tutorials, books and talks to learn from are in [RESOURCES.md](RESOURCES.md).
 
+**Next reads:** each of the 12 principles in depth, with pictures: [12_PRINCIPLES.md](12_PRINCIPLES.md). The step-by-step process from script to bake: [WORKFLOW.md](WORKFLOW.md). Phase breakdowns per move (walk, run, jumps, attacks, block, reactions...): [patterns/](patterns/README.md).
+
 This is the mandatory reading for anyone, human or AI, who makes or edits an animation in Stickframe. Look at every picture. The concrete rules from Dawid's reviews are in [MOTION_RULES.md](MOTION_RULES.md); the look is in [../STYLE.md](../STYLE.md).
 
 **About the pictures.** Every figure here is a real frame of Dawid's red character, rendered by the prototype in the house style, with the frame times as he set them. They are the reference for how our stickman looks and moves. Diagrams on top (dots, lines, timing bars) were measured from those frames, not drawn by hand. (Clips are from the v44 prototype; the motion is the reference, the plugin will redo them in 3D.)
@@ -111,6 +113,8 @@ Big effects grow, break up and fade; every frame changes shape.
 2D animators stretch anatomy for 1-3 frames to sell force: a longer neck on an uppercut, a stretched arm on a punch, a squashed body on landing. In Stickframe this lives on the exaggeration layer ([../ANIMATION_SYSTEM.md](../ANIMATION_SYSTEM.md)), never in the base keys. If you notice it at normal speed, it's too much. Don't change an item's real length to fit the frame. (No picture yet: the prototype's 2D rig can't show it well; add one from the plugin once it exists.)
 
 ## 10. The 12 principles, short
+One line each; the full version with mistakes and pictures is [12_PRINCIPLES.md](12_PRINCIPLES.md).
+
 | Principle | In Stickframe terms |
 |---|---|
 | Squash and stretch | Exaggeration layer on landings and impacts; stickman limbs stretch 1–2 frames. |
@@ -135,6 +139,8 @@ Big effects grow, break up and fade; every frame changes shape.
 6. Timing: is the wind-up long and the strike short?
 7. Then turn FX on, one layer at a time. Nothing hides the impact.
 8. Render a contact sheet and look at it.
+
+The full review order, with the diagnostics mapped to the stage that fixes them, is [WORKFLOW.md §13](WORKFLOW.md) and the [review-animation skill](../../.claude/skills/review-animation/SKILL.md).
 
 ## Sources
 Full list of tutorials, books and talks: **[RESOURCES.md](RESOURCES.md)**. Sources used for this page:
