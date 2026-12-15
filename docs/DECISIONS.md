@@ -3,6 +3,7 @@
 Owner: Dawid. Newest first. A newer line wins over an older one and over everything in [legacy/](legacy/). Add a line whenever Dawid decides something; never rewrite history, strike it through instead.
 
 ## 2026-12-15: direction for the real tool
+- **Faces:** eyes are plain black shapes, the mouth is a black shape; teeth are white, only when shown. Nothing else on the face.
 - **The browser prototype (v45) is frozen.** No more work on it. It stays as a reference for ideas, style and data; its clips are placeholders.
 - **Stickframe becomes a Godot 4.8 plugin, written in GDScript**, used inside the game project. Reason: animations carry gameplay mechanics (a launching kick must fire the launch event, damage values, custom variables), so authoring inside the game avoids a second tool and an export step for logic.
 - **3D in, 2D out.** Animations are authored on a 3D stickman in the plugin, then **baked into 2D pixel-art sprites** in the house style, together with a game animation whose timeline holds the scripted events.

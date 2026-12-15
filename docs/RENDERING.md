@@ -15,7 +15,7 @@ Stickframe turns a 3D stickman into the fixed 2D pixel-art look described in [ST
 
 ## 2. Shading
 - Toon shader with exactly **3 bands** per material (house style). Band thresholds and light direction are per-scene settings, so a sheet stays consistent.
-- Face: no realistic eyes or nose. Direction of gaze reads from the **head shadow shape**; in close-ups eyes and mouth come from shadow shapes too (see the Yellow close-up in [STYLE.md](STYLE.md)).
+- Face: no realistic eyes or nose. Direction of gaze reads from the **head shadow shape**; in close-ups the eyes and mouth are plain **black shapes** (teeth white, only when shown) (see the Yellow close-up in [STYLE.md](STYLE.md)).
 - Items use their own palette entries (red's sword: steel greys + heat glow).
 
 ## 3. Pixelation

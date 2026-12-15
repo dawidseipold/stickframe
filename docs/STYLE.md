@@ -3,7 +3,7 @@
 **The style is fixed. Do not change it.** New features and modules are welcome; a different look is not. Every bake, preview and cinematic must match this page.
 
 ## 1. The look in one paragraph
-Stick figures with a round head and limbs as thick lines, rendered as low-resolution pixel art. Flat colour, three tones per character (light, base, shadow), no gradients and no anti-aliasing. Faces have no features: eyes and mouth are only shadow shapes. Motion is sold by jagged smears and by black-and-white impact frames. Backgrounds are simple and dark or flat, so the silhouette reads.
+Stick figures with a round head and limbs as thick lines, rendered as low-resolution pixel art. Flat colour, three tones per character (light, base, shadow), no gradients and no anti-aliasing. Faces have no detail: eyes and mouth are plain black shapes; teeth are white, only when shown. Motion is sold by jagged smears and by black-and-white impact frames. Backgrounds are simple and dark or flat, so the silhouette reads.
 
 ## 2. The inspiration: "Yellow"
 The style comes from a set of yellow stickman sprites and an animation made by another artist, which inspired the whole project. They are someone else's work, published under a free licence (link to be added: see [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md)). The frames below are kept as style reference only, with credit; the project's own characters are original.
@@ -11,7 +11,7 @@ The style comes from a set of yellow stickman sprites and an animation made by a
 | | |
 |---|---|
 | ![Yellow stance](style/img/yellow_stance.png) | Stance: three flat tones, round head, thick limbs, readable silhouette. |
-| ![Yellow close-up](style/img/yellow_closeup_face.png) | Close-up: the face is only shadow shapes. No eyes, nose or mouth drawn as lines. |
+| ![Yellow close-up](style/img/yellow_closeup_face.png) | Close-up: the face is only flat shapes. No nose, no outlines, no detail. |
 | ![Yellow smear](style/img/yellow_smear.png) | Smear: jagged, broken edges, not a soft blur. |
 | ![Impact cross lines](style/img/impact_cross_lines.png) | Impact frame: flat field, inverted silhouette, cross / speed lines. |
 | ![Impact radial](style/img/impact_radial.png) | Impact frame: black-and-white radial rays. |
@@ -33,7 +33,7 @@ Frames from the v45 browser prototype. The **look** is right (palette, proportio
 - Readable silhouette first: check every pose flat black.
 - Smears jagged; no long even "hair" lines, no repeating identical strokes, no whole-body blur.
 - Impact frames: flat fields (white, black, red), inverted silhouettes, lines; a sequence, not one flash.
-- Faces: shadow shapes only. A smirk is a change in the shadow shape of the mouth area.
+- Faces: eyes = black shapes, mouth = black shape, teeth white only when shown (e.g. a grin). No nose, outlines or other detail. A smirk is a change of the mouth shape.
 - Weapons keep their real size; don't change an item's length to fit the frame.
 - Mirror-match palette: negative colours (game rule).
 

@@ -3,7 +3,7 @@
 One parametric 3D stickman, built from numbers, based on **red** (the most developed character). Every character is the same model with different parameters, so they always share one look; each still gets its own animations because a fat character moves differently from a thin one.
 
 ## Look (must match the 2D style)
-- Round head, solid torso mass, simple limbs with rounded joints, feet and hands readable as shapes. No face geometry: eyes and mouth come from **shadow shapes** in close-ups ([STYLE.md](STYLE.md)).
+- Round head, solid torso mass, simple limbs with rounded joints, feet and hands readable as shapes. No face detail: in close-ups the eyes and mouth are plain **black shapes** (teeth white, only when shown) ([STYLE.md](STYLE.md)).
 - Thin neck. Do not thicken it, especially on red and purple.
 - Flat character colour, darker far-side limbs, weapon as a solid dark silhouette.
 
