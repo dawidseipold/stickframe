@@ -10,7 +10,7 @@ const REQUIRED_DIRS: PackedStringArray = [
 	"editor/ui", "editor/stage", "editor/posing", "editor/timeline", "editor/director",
 	"editor/bake", "editor/mcp", "editor/legacy_import",
 	"core/model", "core/anim", "core/physics", "core/deform", "core/fx", "core/render", "core/events",
-	"core/data",
+	"core/data", "core/time",
 	"runtime",
 ]
 ## Folders a game exports; they must not reach into editor code or editor APIs.
