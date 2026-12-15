@@ -11,6 +11,10 @@ Stickframe's physics is a **helper for the animator**, not a replacement. Keys s
 
 ![Centre of mass and counterbalance](animation/img/centre_of_mass.png)
 
+## Engines (Dawid, 2026-12-15)
+- **Editor:** MuJoCo through a GDExtension in `addons/stickframe/editor/` (articulated bodies in joint coordinates, motors with force limits = muscle strength, deterministic). Everything in §2-5 and the editor ragdoll (§8) run on it; results are baked into keys/sprites.
+- **Runtime:** Godot's Jolt for the live ragdoll and hit reactions (§8-9). Same masses, limits and strengths as the editor model, tuned until both look the same.
+
 ## 2. Muscle strength (Dawid, 2026-12-15)
 The body is not a puppet: every joint is driven by muscles with a limited strength. Each humanoid joint (and axis where it matters) has a **maximum torque** in N·m. The starting table below is a rough guess for an adult man, to be tuned by eye and checked against measured data; it lives in a resource, scaled per character.
 
