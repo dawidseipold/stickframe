@@ -1,0 +1,18 @@
+; Editor-only MuJoCo physics for authoring (docs/PHYSICS.md "Engines", issue #56).
+; Only "editor" libraries exist: exported games never load MuJoCo, and the runtime
+; export preset excludes addons/stickframe/editor/ entirely.
+[configuration]
+
+entry_symbol = "stickframe_mujoco_init"
+compatibility_minimum = "4.8"
+reloadable = false
+
+[libraries]
+
+linux.editor.x86_64 = "res://addons/stickframe/editor/mujoco/bin/libstickframe_mujoco.linux.editor.x86_64.so"
+windows.editor.x86_64 = "res://addons/stickframe/editor/mujoco/bin/libstickframe_mujoco.windows.editor.x86_64.dll"
+
+[dependencies]
+
+linux.editor.x86_64 = { "res://addons/stickframe/editor/mujoco/bin/libmujoco.so.4.1.0": "" }
+windows.editor.x86_64 = { "res://addons/stickframe/editor/mujoco/bin/mujoco.dll": "" }

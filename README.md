@@ -19,6 +19,7 @@ Open this folder in Godot 4.8 (`project.godot` at the root is a development proj
 | [Character model](docs/CHARACTER_MODEL.md) | The parametric stickman (height, limbs, thickness, weight) and its rig. |
 | [Animation system](docs/ANIMATION_SYSTEM.md) | Keys, timing on 1s/2s/3s, spacing curves, inbetweens, exaggeration, layers. |
 | [Physics and balance](docs/PHYSICS.md) | Centre of mass, counterbalance, item weight, secondary motion, ragdoll, blend %. |
+| [Physics references](docs/PHYSICS_REFERENCES.md) | Real measured data for tuning: muscle strength, sword mass and balance, swing timing, open mocap with licences. |
 | [Gameplay events](docs/EVENTS.md) | The event framework: damage, launch, hitboxes, custom variables and functions. |
 | [Camera director](docs/CAMERA_DIRECTOR.md) | Free-view set, cameras on the timeline, follow / look-at, FOV, fisheye, filters, shutter. |
 | [Effects](docs/FX.md) | Smears from motion, impact frames from hit force, fire, particles, shaders. |
