@@ -4,6 +4,9 @@ Owner: Dawid. Newest first. A newer line wins over an older one and over everyth
 
 ## 2026-12-15: focus on general animation tooling and weapons
 - **Blocks follow the same direction rule as attacks:** 3 ground animations for 5 directions, 5 air animations for 8 directions, the left side is the same animation seen from the other side.
+- **Weapon shape: a drawn flat outline with a thickness.** No 3D mesh import; the result is 2D anyway.
+- **Weapon weight is set in the creator, including the mass distribution** (e.g. a sword heavier at the tip so it hits harder); the physics uses it.
+- **Every weapon gets its own animations.** No sharing animations between weapons of one kind: weight and length differ, and each character has its own personality.
 - **Red's ground overhead has its own input (down + attack),** not one of the 5 standing directions.
 - **Red is a later character.** Work now goes into general animation tooling, not red's move set.
 - **Weapon types and a weapon creator** (requested): draw the weapon's shape, set its properties (one-handed, two-handed, ...); each hand has its own weapon slot, so a character can carry two weapons, like attaching an item to a hand in v44. Design details in [CHARACTER_MODEL.md](CHARACTER_MODEL.md#weapon-creator-proposal) are a proposal until Dawid confirms them.

@@ -17,10 +17,6 @@ Undecided points. When Dawid decides one, move it to [DECISIONS.md](DECISIONS.md
 - **Per-character move notes** in [animation/patterns/](animation/patterns/README.md) for blue, purple and green are reasoning from body and weapon, not decisions. Decided when their animation sets are made (Dawid, 2026-12-15).
 - **Double jump:** which characters have one and how each pushes off the air (blue with the spear, green with the legs, ...): explored later (Dawid, 2026-12-15).
 
-## Weapon creator (proposal, see [CHARACTER_MODEL.md](CHARACTER_MODEL.md#weapon-creator-proposal))
-- Shape: drawn as a flat 2D outline with a thickness (proposed), or imported 3D meshes too?
-- Can an animation made for one weapon be reused with another weapon of the same kind (retargeted to its grip and weight, with the swing time check), or does every weapon get its own animations?
-
 ## Game integration
 - Exact mapping of events to The Destroyers' `MoveData` / `HitboxData` and who owns frame data (Stickframe or the game's data files).
 - How the game pulls the plugin (git submodule vs copied addon) given the IP split (the plugin repo is not given to the university).
