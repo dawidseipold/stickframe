@@ -167,7 +167,13 @@ def xml(T=TUNING):
         f = strength(T, g)
         out.append(f'<position name="{n}" joint="{n}" kp="{kp:.2f}" kv="{kv:.3f}" forcerange="{-f:.1f} {f:.1f}" '
                    f'ctrlrange="-3.2 3.2" ctrllimited="true" forcelimited="true"/>')
-    return xml_body(T).replace('</mujoco>', '<actuator>' + ''.join(out) + '</actuator></mujoco>')
+    # sensors read by the sampling planner (getup_opt.py) straight from batched rollouts
+    sens = ('<framepos name="s_head" objtype="site" objname="head"/><framepos name="s_hips" objtype="site" objname="hips"/>'
+            '<framepos name="s_ank_l" objtype="site" objname="ankle_l"/><framepos name="s_ank_r" objtype="site" objname="ankle_r"/>'
+            '<subtreecom name="s_com" body="pelvis"/><subtreelinvel name="s_comvel" body="pelvis"/>'
+            '<framezaxis name="s_chest_up" objtype="body" objname="chest"/><framexaxis name="s_facing" objtype="body" objname="pelvis"/>'
+            '<framelinvel name="s_vank_l" objtype="site" objname="ankle_l"/><framelinvel name="s_vank_r" objtype="site" objname="ankle_r"/>')
+    return xml_body(T).replace('</mujoco>', '<actuator>' + ''.join(out) + '</actuator><sensor>' + sens + '</sensor></mujoco>')
 
 
 def build(T=TUNING):

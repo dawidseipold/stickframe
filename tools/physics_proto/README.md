@@ -17,7 +17,7 @@ Stickmen are superhuman (Dawid, 2026-12-15): the sword weighs and hits like 5 kg
 | Face hits | A punch on the head lands before the neck reflex: for `hit.surprise_time` the neck works at `hit.surprise_tone` of its strength, the head snaps, then the muscles bring it back. Scenes `face_jab`, `face_hook`, `face_uppercut`. | §8 |
 | Wobble | The wrist's damping is set from the sword's inertia so the blade swings with damping ratio `wobble.damping_ratio` (0.13 = each swing ~66 % of the previous). The first swing is capped by the weak wrist (a long follow-through). When the blade lags its key, the elbow helps carry it back (`arm_assist`). | §3 |
 | Ragdoll | On a big hit all motors drop to `ragdoll.tone_fraction` of their strength (slack muscles). The wrist is too weak to hold the blade up, so the sword lies flat. | §8 |
-| Get-up | Muscles only, no outside force. Keyed sit-up (prop on both elbows, fold forward with the arms reaching past the knees) tracked at full strength; the body rocks forward until the pelvis is upright (`getup.sit_upright_pitch`). The wrist stays slack on the floor so the blade doesn't dig in. The rise (hands to the floor beside the feet, hips pushed up along a path by leg and arm IK) is in the code but off (`getup.rise_enabled`): it still falls. | §8 |
+| Get-up | Muscles only, no outside force, planned by sampling (`getup_opt.py`, `getup_opt` in tuning.json): predictive sampling as in MuJoCo MPC. The plan is joint targets at knots every 0.1 s; every 0.05 s the planner rolls out 64 noisy copies of the next 0.6 s from the current state (mujoco.rollout, C threads) and keeps the cheapest. The first plan is the keyed sit-up (elbows, hands) then a wide standing pose. Cost: head high above the feet, capture point over the feet, trunk upright, and once up: feet down and still, wide stance (left foot ahead and to his left), facing, pose near the guard. Calm motion: joint speeds are penalised (spine and neck x`head_vel_weight`, so the head doesn't flail), the noise is smooth (random values every `noise_dt`, interpolated), and a new plan must beat the current one by `switch_cost` so the body doesn't jump between plans. Seeded, so the result is exact. The older keyed rise (`ragdoll.py`, `getup.rise_enabled`) stays off. | §8 |
 
 ## Results (2026-12-15, strength x3.3, hammer grip, drawn-size contacts)
 - Pushes of 80 ms on the chest, game gravity 1.8 x, judged after 3 s: 8 of 12 caught (every 500 N push, 800 N back and to the sword side, 1100 N back and to the sword side). 800 N forward, 800 N to the free side, 1100 N forward and to the free side end in a stumble and a fall (`python3 grid.py "{}"`).
@@ -25,7 +25,7 @@ Stickmen are superhuman (Dawid, 2026-12-15): the sword weighs and hits like 5 kg
 - Wrist: a 1200 N knock on the blade swings it ~55 deg, then one long follow-through and shorter swings, and the wrist lifts it back by itself.
 - Face: a 900 N jab snaps the head ~45 deg back, a 1200 N hook ~35 deg sideways (plus one step), both back in ~0.3 s.
 - Knockdown: 12 kN for 50 ms on the chest throws him ~4 m; the sword lands flat; the head stays on top of the floor.
-- Get-up without help: sitting up and rocking forward work with the muscles alone. Standing up from the folded sit does not yet (wide feet, `getup.feet_width`, did not fix it): the keyed rise falls back or rolls to the side, so the clip stops at the sit (`getup.rise_enabled` false). Next step: let the plugin's motion inference (MuJoCo trajectory optimisation) find the rise.
+- Get-up without help (`python3 getup_opt.py`, ~40 s): from lying on his back he sits up on the elbows, puts the hands down, comes up through a crouch and stands in a wide stance by ~3 s after he starts, then holds it. With the calm-motion terms the head's acceleration relative to the hips dropped from 25-41 to ~13 m/s²; seeds 1 and 2 stand, stronger smoothing (higher joint-speed weight or switch cost) makes him give up and stay down. Open: the direction he ends up facing is not controlled yet (stronger facing weights broke the get-up), and handing over from the wide stance to the standing balance controller still trips him, so the planner keeps balance until the clip ends.
 
 ## Run
 ```bash
@@ -42,6 +42,6 @@ python3 grid.py "{'balance.posture_kp':[200.0,400.0]}"       # robustness on 12 
 - `tuning.json`: every number. Keys are named for the plugin's tuning resource; move them 1:1.
 - `model.py`: the MJCF humanoid built from `tuning.json` (z up, faces +x, his left is +y; zero pose = standing, arms hanging).
 - `ctrl.py`: `Fighter` (model, sensing, motor commands, leg IK) and `Balance` (balance + step reflex).
-- `balance.py`: push and hit scenes. `ragdoll.py`: knockdown and get-up.
+- `balance.py`: push and hit scenes. `ragdoll.py`: knockdown (and the old keyed get-up). `getup_opt.py`: knockdown + get-up planned by sampling -> sim_knockdown.json.
 - `render.py`, `make_gifs.py`, `pose.js`: projection to the game camera and the v44 renderer with a debug overlay (centre of mass, capture point, support, steps, muscle effort, wrist angle).
 - `quick.py`, `tune.py`, `grid.py`: quick sheets and tuning helpers.

@@ -150,7 +150,7 @@ def gu_rise_ready(gu, t):
     return t > gu.t_sit and (rocked or t > gu.t_sit + G['sit_max_wait'])
 
 
-def run(T_end=5.6):
+def run(T_end=5.6, stop_at_rest=False):
     f = Fighter(); stance(f)
     b = Balance(f, lambda t: dict(GUARD), height_drop=0.0)
     rd = Ragdoll(f); m, d = f.m, f.d
@@ -176,7 +176,10 @@ def run(T_end=5.6):
                 if t > HIT[0] + 0.6 and np.linalg.norm(d.qvel[:6]) < 0.5:  # settled on the ground
                     t_rest = t_rest or t
                     if t - t_rest > f.T['getup']['rest']:
-                        phase = 'sit-up'; rd.tone(False); f._prev = None; gu = GetUp(f, t)
+                        phase = 'sit-up'; rd.tone(False); f._prev = None
+                        if stop_at_rest:
+                            return f, frames
+                        gu = GetUp(f, t)
             else:
                 if gu.rise is None and gu_rise_ready(gu, t) and not f.T['getup']['rise_enabled']:
                     break  # the stand-up from the floor is still open (see README): stop at the folded sit
