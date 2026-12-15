@@ -55,6 +55,8 @@ func _init() -> void:
 
 	var head_y := a.get_body_transform(_body(a, "head")).origin.y
 	print("final hash %s, head height %.3f m, CoM %s" % [hashes[FRAMES - 1], head_y, a.get_center_of_mass()])
+	# Raw doubles, so CI can measure how far Linux and Windows drift apart.
+	print("final qpos ", a.get_qpos().to_byte_array().hex_encode())
 	print("step cost: %.3f ms per 60 Hz frame (%d substeps)" % [usec / 1000.0 / FRAMES, SUBSTEPS])
 	finish()
 
