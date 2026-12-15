@@ -88,5 +88,8 @@ The v45 prototype's physics only bent the spine and smears (owner's observation)
 ## 9. Hit reactions (live)
 At runtime the game may ask the live fighter ([ARCHITECTURE.md](ARCHITECTURE.md), `SFLiveFighter`) for a procedural reaction: an additive impulse on the hit bone scaled by hit force, damped, on top of the current animation. Strength and duration are tunables per character. A full ragdoll is used only when the game says so (poise break, KO).
 
-## 10. Units
-1 unit = 1 m, mass in kg, force in N, time in ticks (60/s) at runtime. Hit force in N also drives automatic impact frames ([FX.md](FX.md)).
+## 10. Prototype
+[tools/physics_proto/](../tools/physics_proto/README.md) is a Python + MuJoCo prototype of sections 2-4, 8 and 9: muscles as torque-limited motors, balance with a step reflex, sword wobble in the wrist, knockdown ragdoll and get-up. Its `tuning.json` holds every number with the names the plugin should use, so they can move 1:1 into the plugin's tuning resource.
+
+## 11. Units
+1 unit = 1 m, mass in kg, force in N, time in ticks (60/s) at runtime. Gravity is about 1.8 × 9.81 m/s² (Dawid, 2026-12-15) and muscle strengths are scaled with it. Hit force in N also drives automatic impact frames ([FX.md](FX.md)).
