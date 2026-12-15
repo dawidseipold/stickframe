@@ -15,7 +15,11 @@ An event is a marker (one tick) or a range (from–to) on an **event track** of 
 
 Ranges show on the timeline as coloured bars (startup / active / recovery like a fighting-game frame data view).
 
+In code (`core/events/`): an `SFAnimation` holds `event_lanes` (`SFEventTrack`), each with `SFEvent`s. An event's `start` (and `end` for a range) is an `SFEventAnchor`: a key id plus an offset in ticks, or an absolute frame plus an offset. Keys carry a stable `id`, so events follow their key when it moves or when keys are inserted. `SFEventResolver` (`runtime/`) turns the lanes into tick-timed `SFGameEvent`s for the bake and the live fighter: frame → tick at the clip's authoring rate (rounding the position, so no drift), payload filled with the type's defaults, and every problem (missing key, range ending before it starts, range type without an end) listed in `errors` instead of being dropped silently.
+
 ## 2. Built-in event types
+Built in code as `SFBuiltinEvents` (positions in facing space, +X = forward; times in ticks; forces in N).
+
 | Type | Payload (examples) | Game meaning |
 |---|---|---|
 | `hitbox` (range) | shape, size, bone/offset, damage, poise damage, hit force N, hitstun, hitstop, knockback vector, launch flag, hit group id | Active hit area. Same hit group hits once. |
@@ -40,6 +44,7 @@ The owner wants to define new mechanics without changing the plugin.
 - **Variables**: an animation (and a character) can declare variables (e.g. `heat_gain: int = 1`, `can_ignite: bool`). Events can read them in payload fields as `$heat_gain`. The game can override them at runtime.
 - **Functions**: an event type can name a **handler** method. At runtime `SFEventBus` emits `event_fired(type, payload, fighter)`; the game connects handlers by type name. In the editor preview, a handler can be a small preview script so the effect is visible without the game.
 - No code is executed from animation files themselves (safety and determinism): files only name handlers, game code implements them.
+- In code: custom types are `SFEventType` resources in `stickframe/event_types/`, loaded with the built-ins by `SFEventTypes` (a custom type can't reuse a built-in name; handler names must be plain method names). `$name` payload values are filled by `SFVariables` when the event fires, from the baked variables (character, then animation) and the fighter's `SFSpritePlayer.variable_overrides`; unknown names stay as written and are warned about. `SFEventBus` calls the game's `handler_object.<handler>(type, payload, fighter)`, besides its signals and per-type callables. The bake refuses a payload that holds a script.
 
 ## 4. Firing rules
 - Events fire on game **ticks**, deterministic. If the game skips ticks, missed events in between still fire in order (none are lost).

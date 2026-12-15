@@ -2,8 +2,22 @@
 
 Owner: Dawid. Newest first. A newer line wins over an older one and over everything in [legacy/](legacy/). Add a line whenever Dawid decides something; never rewrite history, strike it through instead.
 
+## 2026-12-15: stickman generator (answers on PR #63)
+- **Red's generated look is right** (big round head, solid block torso, thick limbs).
+- **Eyes only in close-ups:** from a distance no character has eyes; up close red's eyes are **black**. Other characters' eye colours are not decided.
+- **Blue, purple and green presets:** Dawid tunes them himself in the generator.
+
 ## 2026-12-15: superhuman stickmen (answer on PR #61)
 - **Weapons keep their real mass; the fighters are stronger than humans.** Red's sword stays 5 kg and hits like 5 kg (big knockback, a hit can send a fighter across half the map), but the stickmen's muscles are stronger, so they wield it the way a person wields about 1.5 kg. Strength is a **per-character multiplier** over a real-human base table; it changes how each character handles a weapon. Goal: epic, dynamic gameplay ([PHYSICS_REFERENCES.md §5](PHYSICS_REFERENCES.md#5-suggested-tuningjson-values)).
+
+## 2026-12-15: physics feel (feedback on the physics previews)
+- **Weapons define how they may be held:** the grip (thumb side towards the blade, little finger towards the pommel for a sword), the wrist range around it and the allowed grip combinations. A sword is never held from underneath ([CHARACTER_MODEL.md](CHARACTER_MODEL.md#weapon-creator-proposal)).
+- **Getting up uses a wide stance:** people spread their feet to find balance, even with the sword in front as a counterweight.
+- **Game gravity is about 1.8× real**, so falls and jumps don't look like slow motion. Muscle strengths are scaled by the same factor, so the effort a pose needs stays what it would be in real life (to be checked against Dawid's recordings).
+- **Wobble after a hit lives in the wrist:** one long follow-through, then a few progressively shorter swings. Never a fast spring.
+- **In a fall the sword lies flat** on the ground; the weak wrist can't hold it up.
+- **Getting up is natural, using the hands and elbows,** not only the abs (no sit-up straight to standing).
+- **Characters are generic for now;** red comes later. ~~Dawid will provide dumbbell recordings later for tuning strength and wobble.~~ Tuning uses measured data instead ([PHYSICS_REFERENCES.md](PHYSICS_REFERENCES.md)).
 
 ## 2026-12-15: focus on general animation tooling and weapons
 - **Blocks follow the same direction rule as attacks:** 3 ground animations for 5 directions, 5 air animations for 8 directions, the left side is the same animation seen from the other side.

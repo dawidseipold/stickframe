@@ -27,6 +27,14 @@ One parametric 3D stickman, built from numbers, based on **red** (the most devel
 
 Changing a parameter rebuilds the skeleton and meshes live; existing animations retarget by bone name (lengths change, rotations stay), with the balance layer fixing feet and centre of mass.
 
+## Generator (code, #9)
+- `SFStickmanBuilder` (`addons/stickframe/core/model/`) builds a `Skeleton3D` plus one round mesh per segment (sphere head and hands, capsule limbs, a rounded block torso, flat eye slits) from an `SFCharacter`. The figure faces **+X** with its right side on **+Z** (ARCHITECTURE.md), Y up; bone rests have no rotation.
+- **Lengths are proportions:** the body is scaled so the standing height (ankle height + shin + thigh + torso + neck + head) equals `height`, so the height slider scales everything and the other sliders change proportions.
+- `SFStickman` is a node that shows a character and rebuilds when any body or colour parameter changes, so Inspector sliders change the model live (`tests/manual/stickman_preview.tscn`). The generated nodes are never saved into the scene.
+- Presets: `core/model/presets/{red,blue,purple,green}.tres`, measured from red's v45 sprites (head, torso and limb thickness) and red's MuJoCo model (limb lengths); the others follow the table below. Colours are the v45 ones (#ff394b, #46caff, #bc75ff, #50fba4).
+- **Eyes only up close** (Dawid, 2026-12-15): at game distance no character shows eyes; close-ups turn them on (`SFStickman.show_eyes`, later per camera/shot). Red's eyes are black; the others' eye colours are open.
+- Until the toon shader (#23), materials are flat unshaded colours and the left side uses the shadow tone.
+
 ## Skeleton
 - Godot `Skeleton3D` using names compatible with Godot's humanoid `SkeletonProfileHumanoid` (Hips, Spine, Chest, Neck, Head, LeftUpperArm ...), so tools and any later retargeting work.
 - Extra bones: `Weapon` (attached to a hand socket, switchable), `WeaponTip`, optional `Weapon2` (green's second blade).
@@ -47,6 +55,7 @@ Dawid asked for weapon types and a creator (2026-12-15). Decided: drawn outline 
 - **Points placed on the shape:** grip A (leading hand), grip B (second hand, optional), tip(s), edge segments (hitbox and trail source), carry point (shoulder, back, hip).
 - **Handling:** `one_handed`, `two_handed` (both hands required, A and B), `hand_and_a_half` (B optional, power moves add the second hand). Throwable / detachable flag.
 - **Physics, computed from the shape:** mass (area × thickness × density, overridable), centre of mass, moment of inertia. These feed the muscle strength load, the swing time check and the weapon momentum follow-through ([PHYSICS.md](PHYSICS.md)), so a heavier head is felt without hand tuning.
+- **Grip rules (Dawid, 2026-12-15):** each weapon says how a hand may hold it, so it is never held "from underneath". A grip is a hand orientation on the handle: which way the blade leaves the fist (thumb side or little-finger side), the neutral angle between forearm and blade, and the wrist range around it (tip towards the little finger / towards the thumb, sideways). Allowed grips per weapon, e.g. a sword: `hammer` (blade on the thumb side, pommel at the little finger) only; a dagger: `hammer` and `reverse` (ice-pick, blade on the little-finger side); a spear: `hammer` with either end forward. Allowed combinations for two hands (which hand leads, which grips may pair). The rig refuses a pose that breaks the rules (the wrist stops at its range), and a grip change is an explicit key, not something the wrist slides into. The physics prototype uses this for the sword (`sword.grip` in tools/physics_proto/tuning.json: hammer, neutral 100 deg, 35 deg towards the little finger, 20 deg towards the thumb).
 - **Hands as slots:** each hand has its own slot (`right_hand`, `left_hand`), as in v44 where an item was attached to a hand. A two-handed weapon takes slot A and pins the other hand to grip B. Dual wield is simply one weapon per slot (green's two blades). Hand-over and detach keep the weapon's world position (v44 *Przełóż* / *Odłącz*).
 - **Library:** weapons are their own resources (`SFWeapon`); a character lists its loadout per hand. Animations are made per weapon and are not shared between weapons (Dawid, 2026-12-15).
 - **Preview:** the creator shows the weapon in the character's hand with the effort map and a test swing, so the weight can be judged before animating.

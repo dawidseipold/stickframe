@@ -28,6 +28,9 @@ enum Facing { RIGHT, LEFT }
 ## Per tick hitbox/hurtbox shapes. Format fixed by the bake and event tracks (#25, #27).
 @export var boxes: Array[Dictionary] = []
 @export var events: Array[SFGameEvent] = []
+## Character and animation variables read by "$name" payload values (docs/EVENTS.md §3).
+## The game can override them per fighter ([member SFSpritePlayer.variable_overrides]).
+@export var variables: Dictionary[StringName, Variant] = {}
 ## First frame of the loop, or -1 when the animation plays once and holds its last frame.
 @export var loop_from_frame: int = -1
 ## Root motion per tick, metres, in facing space (+X = forward). Empty when the controller moves
