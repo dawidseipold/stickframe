@@ -3,6 +3,9 @@
 Owner: Dawid. Newest first. A newer line wins over an older one and over everything in [legacy/](legacy/). Add a line whenever Dawid decides something; never rewrite history, strike it through instead.
 
 ## 2026-12-15: direction for the real tool
+- **Editor UI is native** (Godot main screen with a custom Theme). A browser UI is only reconsidered if the native one turns out annoying to use.
+- **Ult strategy and backgrounds: discussed later.** Not blocking current work.
+- **Yellow reference:** "Stickman Yellow Pixel Art" by sugiro-kimiami, https://sugiro-kimiami.itch.io/stickman-yellow-pixel-art (free asset).
 - **Faces:** eyes are plain black shapes, the mouth is a black shape; teeth are white, only when shown. Nothing else on the face.
 - **The browser prototype (v45) is frozen.** No more work on it. It stays as a reference for ideas, style and data; its clips are placeholders.
 - **Stickframe becomes a Godot 4.8 plugin, written in GDScript**, used inside the game project. Reason: animations carry gameplay mechanics (a launching kick must fire the launch event, damage values, custom variables), so authoring inside the game avoids a second tool and an export step for logic.

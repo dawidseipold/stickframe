@@ -6,7 +6,7 @@
 Stick figures with a round head and limbs as thick lines, rendered as low-resolution pixel art. Flat colour, three tones per character (light, base, shadow), no gradients and no anti-aliasing. Faces have no detail: eyes and mouth are plain black shapes; teeth are white, only when shown. Motion is sold by jagged smears and by black-and-white impact frames. Backgrounds are simple and dark or flat, so the silhouette reads.
 
 ## 2. The inspiration: "Yellow"
-The style comes from a set of yellow stickman sprites and an animation made by another artist, which inspired the whole project. They are someone else's work, published under a free licence (link to be added: see [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md)). The frames below are kept as style reference only, with credit; the project's own characters are original.
+The style comes from a set of yellow stickman sprites and an animation made by another artist, which inspired the whole project. They are someone else's work: **"Stickman Yellow Pixel Art" by sugiro-kimiami**, https://sugiro-kimiami.itch.io/stickman-yellow-pixel-art, published as a free asset (check the page for the exact licence terms before shipping anything derived from it). The frames below are kept as style reference only, with credit; the project's own characters are original.
 
 | | |
 |---|---|

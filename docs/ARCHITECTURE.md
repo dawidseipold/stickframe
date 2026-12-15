@@ -60,7 +60,7 @@ SFAnimation (keys, curves, layers, events, cameras, fx) ─┼─► Evaluator(t
 
 ## UI technology
 - **Decision so far:** native Godot UI in a main-screen plugin with a fully custom `Theme` (own fonts, spacing, colours, icons), not the default editor look. Godot's Control nodes can look modern if designed on purpose.
-- **Alternative considered:** a browser UI controlling Godot. Possible in two ways: (a) embed a web view inside Godot through a GDExtension such as GDCEF (Chromium) or godot-wry; (b) the plugin runs a local WebSocket/HTTP server and a separate browser tab is the UI. Both add a second tech stack, state sync and platform risks. Kept as an [open question](OPEN_QUESTIONS.md); revisit if the native UI can't reach the bar.
+- **Alternative considered:** a browser UI controlling Godot. Possible in two ways: (a) embed a web view inside Godot through a GDExtension such as GDCEF (Chromium) or godot-wry; (b) the plugin runs a local WebSocket/HTTP server and a separate browser tab is the UI. Both add a second tech stack, state sync and platform risks. Decided 2026-12-15: native UI; revisit only if it becomes annoying to use ([DECISIONS.md](DECISIONS.md)).
 
 ## Performance targets (initial)
 - Editor preview at 60 fps for one character with FX at bake resolution.
