@@ -19,6 +19,7 @@ Concrete rules collected from Dawid's reviews of the prototype animations (v44/v
 ## 3. Red (sword)
 - Sword lives in the **right** hand, resting on the **right** shoulder. Heavy hand-and-a-half slab sword, swung fast; body motion gives it momentum.
 - The left hand joins only for power moves that need support (e.g. an overhead plunge).
+- Ledges: he hangs and climbs by the **left** hand; the sword stays in the right.
 - When he turns or rotates, the sword stays behind his head.
 - Stance: confident, legs not too wide. Walk: a cocky, relaxed walk (natural leg extension, low foot lift, soft contact; no marching, stomping or constant lean back). Run: low, long leg motion, strong front-leg drive, sword dragged behind the body, small head/back motion, aggressive, not sneaking.
 - Start: increasingly long steps. Turn while running: lose speed in a slide, pass through visible foreshortening, then run the other way. Turn while walking: quick.

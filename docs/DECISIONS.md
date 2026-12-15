@@ -2,6 +2,14 @@
 
 Owner: Dawid. Newest first. A newer line wins over an older one and over everything in [legacy/](legacy/). Add a line whenever Dawid decides something; never rewrite history, strike it through instead.
 
+## 2026-12-15: answers on the animation docs (PR #46)
+- **Flash safety follows the broadcast standard.** The game should be as friendly as possible to photosensitive players: no more than 3 flashes in any one second (especially saturated red and strong light/dark contrast), short flashing sections, no large high-contrast stripes, swirls or concentric patterns. Written into the principles ([animation/PRINCIPLES.md §9](animation/PRINCIPLES.md#flash-safety-photosensitivity)).
+- **Attack speed depends on the animation and the character.** As a rule a light attack is faster (shorter startup) than a heavy one. No fixed ratio.
+- **Red hangs from ledges by the left hand** (the free one); the sword stays in the right hand and, when he stands, rests on the right shoulder.
+- **Red gets a ground overhead** (a strike over the head).
+- **Other characters' weapon handling and who has a double jump** are decided later, when their animation sets are made.
+- **The pattern docs are the base for all animations.** Light/heavy versions and per-move details are adjusted together as animations are added; the v44 clips don't need to be mapped to light/heavy now.
+
 ## 2026-12-15: direction for the real tool
 - **Editor UI is native** (Godot main screen with a custom Theme). A browser UI is only reconsidered if the native one turns out annoying to use.
 - **Ult strategy and backgrounds: discussed later.** Not blocking current work.

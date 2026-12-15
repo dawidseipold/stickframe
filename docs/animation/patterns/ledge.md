@@ -19,7 +19,7 @@ v44 clips: `wallClimb` (101 frames, 2306 ms ≈ 138 ticks), `wallHang` (hang loo
 Hanging: CoM straight under the hand. Pulling up: arms bend first, chest over the ledge, then a knee takes the weight, CoM moves over it, the legs push.
 
 ## Weapon (red)
-The sword is never dropped: it hangs vertically along the wall during the hang and comes back to the shoulder in the rise. Which hand holds the ledge is not readable in v44; in the remake the grip must be explicit and continuous (the left hand is the free one; if he needs both hands, Dawid decides where the sword goes, see [../../OPEN_QUESTIONS.md](../../OPEN_QUESTIONS.md)).
+The sword is never dropped: it hangs vertically along the wall during the hang and comes back to the shoulder in the rise. **Red hangs and climbs by the left hand** (the free one) and keeps the sword in the right (Dawid, [../MOTION_RULES.md §3](../MOTION_RULES.md#3-red-sword)). Which hand holds the ledge is not readable in v44; in the remake the left-hand grip must be explicit and continuous.
 
 ## Characters
 - **Blue:** the spear makes one-handed climbing natural; long reach.

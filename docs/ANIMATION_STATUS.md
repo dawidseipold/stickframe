@@ -55,6 +55,7 @@ Notes:
 | Forward | 🟡 | 🔴 | 🔴 | 🔴 | v45 `attack1` Wypad, `variant3` Przebicie (one clip each, no L/H split) |
 | Up-forward | 🟡 | 🔴 | 🔴 | 🔴 | v45 `attack2` Podcięcie, `variant4` Skos |
 | Up | 🟡 | 🔴 | 🔴 | 🔴 | v45 `attack3` Wybicie, `variant5` Pion |
+| Overhead | 🔴 | 🔴 | 🔴 | 🔴 | wanted for red (Dawid 2026-12-15); input direction open |
 | Run attack | 🔴 | 🔴 | 🔴 | 🔴 |  |
 | **Air attacks (light + heavy each)** | | | | | |
 | Forward | 🟡 | 🔴 | 🔴 | 🔴 | v45 `air2` |

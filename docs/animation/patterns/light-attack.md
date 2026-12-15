@@ -18,7 +18,7 @@ v44 clip: `attack1` (*Wypad*, forward lunge; 13 frames, 886 ms ≈ 53 ticks). Fr
 | Follow-through | Tip passes the hit, body keeps going, eased | 6-10 | 7-8, ~9 |
 | Recovery | Back to stance; chainable before it ends | 12-20 | 9-12, ~19 |
 
-Red's anticipation is about 4.7× the strike (270 ms vs 57 ms). For a light attack in a fighting game the startup is usually shorter than that; **frame data is a game-design decision** and lives on the event track ([../../EVENTS.md](../../EVENTS.md)), see [../../OPEN_QUESTIONS.md](../../OPEN_QUESTIONS.md).
+Red's anticipation is about 4.7× the strike (270 ms vs 57 ms). How long a startup is depends on the move and the character; the one rule is that **a light attack starts faster than the heavy one** (Dawid, [../../DECISIONS.md](../../DECISIONS.md)). Exact frame data is set per move and lives on the event track ([../../EVENTS.md](../../EVENTS.md)).
 
 ## Key poses
 Wind-up (sword back, body forward: [../img/centre_of_mass.png](../img/centre_of_mass.png) middle), hit (full extension, back leg stretched), follow-through extreme.

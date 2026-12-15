@@ -2,11 +2,11 @@
 
 A vertical downward strike from above the head. "An overhead holds the top position readably" ([../MOTION_RULES.md §5](../MOTION_RULES.md#5-attacks)).
 
-**No ground overhead clip exists for red.** The ground "up" slot `variant5` (*Pion*) is an **upward** vertical, not an overhead. The closest reference is the air down attack `air4` (sword down, both hands for the plunge), row "Down" in:
+**Red gets a ground overhead** (Dawid, 2026-12-15), but no clip exists yet: the ground "up" slot `variant5` (*Pion*) is an **upward** vertical, not an overhead. The closest reference is the air down attack `air4` (sword down, both hands for the plunge), row "Down" in:
 
 ![Air attacks; see the Down row](../img/patterns/air_attacks.png)
 
-Whether red gets a ground overhead and in which slot is open ([../../OPEN_QUESTIONS.md](../../OPEN_QUESTIONS.md)).
+Which input direction it sits on is open ([../../OPEN_QUESTIONS.md](../../OPEN_QUESTIONS.md), ground attack directions).
 
 ## Phases
 | Phase | What happens | Start range (ticks) |

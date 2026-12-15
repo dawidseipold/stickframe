@@ -69,7 +69,7 @@ The wind-up, lunge, thrust and run read instantly because the sword and limbs st
 **Common mistakes**
 - Two things happening at once (a big free-hand gesture during the strike). One action, then the next.
 - Weapon over the torso on the key pose, so the silhouette loses the weapon.
-- Effects hiding the action: flashes, smoke or a smear over the impact. Check without FX first ([PRINCIPLES.md §11](PRINCIPLES.md#11-checklist-before-showing-an-animation)).
+- Effects hiding the action: flashes, smoke or a smear over the impact. Flashes also obey the [flash-safety rule](PRINCIPLES.md#flash-safety-photosensitivity). Check without FX first ([PRINCIPLES.md §11](PRINCIPLES.md#11-checklist-before-showing-an-animation)).
 - Extra camera moves "for drama" that nobody asked for.
 
 ## 4. Straight ahead and pose to pose

@@ -109,6 +109,16 @@ Big effects grow, break up and fade; every frame changes shape.
 - Source → violent growth → readable fire masses → break-up → slower smoke.
 - Hashimoto's rules: design effects as silhouettes that change clearly every frame, vary density and scale, break repetition, draw the climax frame first and build towards it, keep effects off the character's eyes.
 
+### Flash safety (photosensitivity)
+Dawid's decision (2026-12-15): the game follows the broadcast standard so it is safe for photosensitive players. It is the rule Japanese TV adopted after the 1997 Pokémon incident and the one in WCAG 2.3.1.
+- **No more than 3 flashes in any one second.** A flash is a strong change of brightness and back (white↔black, dark↔bright), counted over the whole screen. Saturated **red** flashes are the most dangerous; avoid them most.
+- **Keep flashing sections short** (a burst, not seconds of strobing).
+- **No large high-contrast regular patterns:** stripes, swirls, checkerboards or concentric rings over a large part of the screen, moving or still.
+- Ways to stay inside the limit: fewer flashes, hold each flash longer, make it smaller than the screen, lower its contrast, blend it (transparency, after-image) instead of a hard cut.
+- `check_animation` should flag it ([../AI_AND_MCP.md](../AI_AND_MCP.md)); until then check it by eye in the review ([WORKFLOW.md](WORKFLOW.md) stages 10 and 13).
+
+Sources: Dong Chang, [The Pokémon check](https://www.youtube.com/watch?v=vZTH-oNk9KY); [WCAG 2.3.1 Three Flashes or Below Threshold](https://www.w3.org/WAI/WCAG22/Understanding/three-flashes-or-below-threshold.html).
+
 ### Exaggeration (2D tricks on a 3D rig)
 2D animators stretch anatomy for 1-3 frames to sell force: a longer neck on an uppercut, a stretched arm on a punch, a squashed body on landing. In Stickframe this lives on the exaggeration layer ([../ANIMATION_SYSTEM.md](../ANIMATION_SYSTEM.md)), never in the base keys. If you notice it at normal speed, it's too much. Don't change an item's real length to fit the frame. (No picture yet: the prototype's 2D rig can't show it well; add one from the plugin once it exists.)
 
@@ -137,7 +147,7 @@ One line each; the full version with mistakes and pictures is [12_PRINCIPLES.md]
 4. Weapon tip path: any unintended reversal or jump?
 5. Holds: are they alive?
 6. Timing: is the wind-up long and the strike short?
-7. Then turn FX on, one layer at a time. Nothing hides the impact.
+7. Then turn FX on, one layer at a time. Nothing hides the impact. No more than 3 flashes per second, no large high-contrast stripes ([flash safety](#flash-safety-photosensitivity)).
 8. Render a contact sheet and look at it.
 
 The full review order, with the diagnostics mapped to the stage that fixes them, is [WORKFLOW.md §13](WORKFLOW.md) and the [review-animation skill](../../.claude/skills/review-animation/SKILL.md).

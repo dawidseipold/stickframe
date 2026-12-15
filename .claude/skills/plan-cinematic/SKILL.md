@@ -30,7 +30,7 @@ Rules:
 - Every shot follows from the previous one ([MOTION_RULES §7](../../../docs/animation/MOTION_RULES.md#7-cinematics)).
 - **Never add a shot, camera move or effect Dawid didn't ask for.** If you think one would help, put it in a separate "Proposals" list below the table and say why. He decides.
 - Keep the house style; no new looks ([docs/STYLE.md](../../../docs/STYLE.md)).
-- Effects develop over time and never hide the impact; check the flash-safety note in [WORKFLOW §10](../../../docs/animation/WORKFLOW.md) and its open question.
+- Effects develop over time and never hide the impact; follow the flash-safety rule ([PRINCIPLES](../../../docs/animation/PRINCIPLES.md#flash-safety-photosensitivity)): no more than 3 flashes per second, no large high-contrast stripes.
 
 ## 5. Layout (レイアウト), only after the storyboard is approved
 Per shot: camera position and framing, distances between characters, ground and contact points, where each key happens on screen.

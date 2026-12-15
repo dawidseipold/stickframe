@@ -184,7 +184,7 @@ Example for red's forward lunge:
   - [ ] Impact is a sequence, not one flash.
   - [ ] Effects never on the character's eyes; smoke may cover the fighter only while he stands up at the end of a big explosion, never during impact frames ([MOTION_RULES.md §1](MOTION_RULES.md#1-general)).
   - [ ] Explosions start from the contact point, grow violently, break up, slow smoke takes over; each smoke mass moves at its own speed and none pops in or out (Dong Chang, [How to animate explosions](https://www.youtube.com/watch?v=LUeELkfGR-I)).
-  - [ ] **Flash safety (proposed, see open questions):** full-screen flashes and strong red/contrast alternation no more than 3 times per second and short overall, following the Japanese broadcast "Pokémon check" and WCAG 2.3.1 (Dong Chang, [The Pokemon Check](https://www.youtube.com/watch?v=vZTH-oNk9KY); [WCAG 2.3.1](https://www.w3.org/WAI/WCAG22/Understanding/three-flashes-or-below-threshold.html)).
+  - [ ] **Flash safety (Dawid's decision, [PRINCIPLES.md](PRINCIPLES.md#flash-safety-photosensitivity)):** no more than 3 flashes per second (red and strong contrast above all), short flashing sections, no large high-contrast stripes or swirls, following the Japanese broadcast "Pokémon check" and WCAG 2.3.1 (Dong Chang, [The Pokemon Check](https://www.youtube.com/watch?v=vZTH-oNk9KY); [WCAG 2.3.1](https://www.w3.org/WAI/WCAG22/Understanding/three-flashes-or-below-threshold.html)).
 
 ## 11. Events
 **What.** Gameplay events bound to keys or named moments: damage, hitboxes, launch, custom variables and functions ([../EVENTS.md](../EVENTS.md)).
