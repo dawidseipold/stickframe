@@ -10,7 +10,7 @@ Read [animation/PRINCIPLES.md](animation/PRINCIPLES.md) for the *why*; this file
 2. Timing          where each key sits; holds; stepped playback rate per section
 3. Spacing         curve between two keys (presets + Bezier) → generated inbetweens
 4. Breakdowns      optional extra poses that shape an arc between keys
-5. Physics layer   balance / CoM correction, weight drag, secondary motion (blend %)
+5. Physics layer   strength and load, automatic stabilisation, CoM correction, weight drag, secondary motion (blend %)
 6. Exaggeration    2D cheats: stretch, squash, limb/neck/head scale per frame
 7. Overrides       hand-fixed inbetween poses win over generated ones
 8. Root motion     world displacement extracted or authored separately
@@ -27,7 +27,8 @@ Every layer can be muted to compare (A/B), and every layer is deterministic.
 ## Keys
 - A key stores the full pose: root transform, bone rotations, IK targets (hands, feet, weapon), gaze target, weapon grip state, support state (which feet are planted), per-bone exaggeration.
 - Key types: **key** (story pose), **breakdown** (shapes the arc), **inbetween override**.
-- Copy, paste, mirror (respecting the dominant hand; only a starting point for the other facing, which is a separate animation), pose library.
+- Copy, paste, mirror (respecting the dominant hand; for symmetric poses only, the other facing is the same animation seen from the other side), pose library.
+- A key can carry a **between-note**: what happens from this key to the next (see below).
 
 ## Spacing and inbetweens
 - Per transition: preset chart or custom Bezier. Presets: even, slow-in/slow-out, favour A, favour B with halving (1/2, 1/4, 1/8 ...), snap (almost all motion in the last drawing).
@@ -48,6 +49,14 @@ Every layer can be muted to compare (A/B), and every layer is deterministic.
 ## Clips, sequences and recipes
 - A clip is one move or state. Sequences (combos, transitions, ult scenes) are **recipes** that reference clips with repeats, blend lengths and markers; editing a clip updates every recipe that uses it.
 - Clips have markers: in, out, air cut, return, cancel windows, apex, contacts (see [EDITOR_UI.md](EDITOR_UI.md)).
+
+## Storyboard keys and motion between keys
+(Dawid, 2026-12-15.) A storyboard in Stickframe is a row of keys, each with a **between-note**: what happens from this key to the next ("jumps up and back", "steps in and swings", "falls and rolls"). The note is the hint for the user or the AI.
+- The **storyboard view** shows the keys as a strip with their notes and phase colours and can play them as a rough animatic (keys and simple inbetweens), like the preview boards made for red.
+- **Motion inference:** for each pair of keys the tool compares contacts (which feet and hands are planted), root position and height, facing and time, and proposes the physical motion that connects them. Example: crouched with one hand on the ground and the sword raised, then in the air → a jump: it adds the compression and extension (legs straighten while the feet are on the ground), solves the take-off velocity from gravity, the height and the time, and keeps momentum in flight ([animation/MOTION_RULES.md §4](animation/MOTION_RULES.md#4-the-jump-rule)). Other transitions: step / walk, turn, fall, landing, wall push-off, swing with the weapon's weight (§ physics).
+- The note picks between candidates when the keys alone are ambiguous (e.g. a jump vs a fall), either as free text read by the AI or as an action tag picked by the user.
+- The result is written as **proposed breakdowns and timing** on their own lane, never over the keys; the animator accepts, edits or deletes them. The physics layer ([PHYSICS.md](PHYSICS.md)) then adds weight and balance on top.
+- If the time between two keys is too short for the physics (a jump that would need an impossible take-off), the tool says so and proposes a time.
 
 ## Game-driven playback
 For moves whose length depends on the game (jumps of different heights, falls), the clip is split into **phases** (take-off, rise loop, apex, fall loop, land) and the game chooses the phase by state, as in the game's existing design. The bake keeps phase boundaries and their events.
