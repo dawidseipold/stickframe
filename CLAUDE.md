@@ -9,7 +9,7 @@ Instructions for Claude sessions working in this repository.
 
 ## Before animating anything (human or AI)
 1. Read [docs/animation/PRINCIPLES.md](docs/animation/PRINCIPLES.md) and look at every image in `docs/animation/img/`.
-2. Read [docs/animation/MOTION_RULES.md](docs/animation/MOTION_RULES.md).
+2. Read [docs/animation/MOTION_RULES.md](docs/animation/MOTION_RULES.md). For a topic you haven't animated before, read the matching section of [docs/animation/RESOURCES.md](docs/animation/RESOURCES.md).
 3. Write a short storyboard first (one line per shot or phase: what the viewer learns, where the weight is, what drives the motion). Show it to Dawid for anything bigger than a single move.
 4. Check the result without effects and camera first, then with them.
 

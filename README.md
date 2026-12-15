@@ -24,6 +24,7 @@ The first (and for now only) game using it is *The Destroyers*, a local 1v1 2.5D
 | [Data formats](docs/DATA_FORMATS.md) | Resources and files, versioning, what the game imports. |
 | [AI and MCP](docs/AI_AND_MCP.md) | How an AI drives the plugin through MCP and which rules it must follow. |
 | [Animation principles](docs/animation/PRINCIPLES.md) | Best practices with pictures. **Mandatory reading before animating.** |
+| [Learning resources](docs/animation/RESOURCES.md) | Real tutorials, books and GDC talks on animation, grouped by topic. |
 | [Motion rules](docs/animation/MOTION_RULES.md) | Concrete rules from the owner's reviews (jumps, weight, weapons, diagnostics). |
 | [Visual style](docs/STYLE.md) | The 2D look every bake must match, with reference images. |
 | [Animation status](docs/ANIMATION_STATUS.md) | Every animation of every character and its state. |

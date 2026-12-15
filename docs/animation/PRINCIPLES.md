@@ -1,5 +1,7 @@
 # Animation principles (read before animating)
 
+Tutorials, books and talks to learn from are in [RESOURCES.md](RESOURCES.md).
+
 This is the mandatory reading for anyone, human or AI, who makes or edits an animation in Stickframe. Look at every picture. The concrete rules from Dawid's reviews are in [MOTION_RULES.md](MOTION_RULES.md); the look is in [../STYLE.md](../STYLE.md).
 
 **Target:** realistic motion on stickmen, timed like Japanese action animation. Not goofy, not cardboard. Every frame flows into the next.
@@ -116,6 +118,8 @@ Smear frames fake motion blur in 2D: a stretched or multiplied shape for 1–2 f
 8. Render a contact sheet and look at it.
 
 ## Sources
+Full list of tutorials, books and talks: **[RESOURCES.md](RESOURCES.md)**. Sources used for this page:
+
 - The 12 principles in games: https://www.gamedeveloper.com/production/the-12-principles-of-animation-in-video-games
 - Separation and compensation in strikes (Cascadeur): https://cascadeur.com/blog/general/separation-and-compensation-principle-in-strikes-animation
 - Centre of mass and balance (Cascadeur): https://cascadeur.com/learn/physics/the_center_of_mass_and_balance
