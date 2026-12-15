@@ -28,6 +28,7 @@ addons/stickframe/
 └─ runtime/                      what the game uses
    ├─ sf_game_animation.gd       SFGameAnimation: baked move (frames per facing, ticks, pivots, events, loop)
    ├─ sf_game_event.gd           SFGameEvent: one event (tick or range) of a baked move
+   ├─ sf_event_resolver.gd       authored event lanes → tick-timed SFGameEvents (bake and live)
    ├─ sf_sprite_player.gd        plays a baked animation (sprites + events) on ticks
    ├─ sf_live_fighter.gd         live 3D stickman (ragdoll, hit reactions) rendered in style
    └─ sf_event_bus.gd            delivers timeline events to game code

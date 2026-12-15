@@ -13,6 +13,7 @@ func _initialize() -> void:
 	_check_round_trips()
 	_check_migration_from_old_version()
 	_check_future_version_is_refused()
+	_check_animation_v1_upgrade()
 	finish()
 
 
@@ -21,7 +22,7 @@ func _check_new_resources_start_at_current_version() -> void:
 	expect(anim.format_version == anim.get_current_version(), "new SFAnimation starts at its current version")
 	var path: String = OUT_DIR.path_join("default_anim.tres")
 	SFData.save_resource(anim, path)
-	expect(FileAccess.get_file_as_string(path).contains("format_version = 1"), "format_version is written even at its value")
+	expect(FileAccess.get_file_as_string(path).contains("format_version = %d" % anim.get_current_version()), "format_version is written even at its value")
 
 
 func _check_round_trips() -> void:
@@ -68,6 +69,17 @@ func _check_diff_detects_changes() -> void:
 func _check_future_version_is_refused() -> void:
 	print("(an error about format_version 99 is expected below)")
 	expect(SFData.load_resource("res://tests/data/fake_future.tres") == null, "file from a newer plugin is refused")
+
+
+func _check_animation_v1_upgrade() -> void:
+	print("(a warning about v1 event tracks is expected below)")
+	var anim: SFAnimation = SFData.load_resource("res://tests/data/anim_v1.tres") as SFAnimation
+	expect(anim != null and anim.format_version == 2, "SFAnimation v1 file upgrades to v2")
+	if anim == null:
+		return
+	var ids: Array = anim.keys.map(func(k: SFKey) -> int: return k.id)
+	expect(ids == [1, 2] and anim.next_key_id == 3, "v1 keys get ids 1, 2 (got %s)" % [ids])
+	expect(anim.notes.contains("[v1 event tracks]") and anim.legacy_properties.is_empty(), "v1 placeholder event tracks are kept in the notes, not lost")
 
 
 func _sample_resources() -> Array[SFVersionedResource]:
@@ -117,9 +129,18 @@ func _sample_resources() -> Array[SFVersionedResource]:
 	var anim := SFAnimation.new()
 	anim.id = &"red_overhead"
 	anim.authoring_rate = 24
-	anim.keys = [key]
+	anim.add_key(key)
 	anim.markers = [marker]
-	anim.event_tracks = [{"type": "hitbox", "key": 0, "offset": 2}]
+	var hit := SFEvent.new()
+	hit.type = &"hitbox"
+	hit.start = SFEventAnchor.on_key(1, 2)
+	hit.end = SFEventAnchor.on_frame(9)
+	hit.payload = {&"damage": 12.0}
+	hit.bone = &"WeaponTip"
+	var track := SFEventTrack.new()
+	track.name = &"hits"
+	track.events = [hit]
+	anim.event_lanes = [track]
 	anim.notes = "test"
 
 	var actor := SFActor.new()
@@ -150,7 +171,7 @@ func _sample_resources() -> Array[SFVersionedResource]:
 	effect.parameters = {&"size": 1.5}
 	effect.palette_ramp = ramp
 
-	return [body, sword, red, pose, key, marker, anim, actor, scene, param, event_type, effect]
+	return [body, sword, red, pose, key, marker, anim, actor, scene, param, event_type, effect, hit, track]
 
 
 ## Empty when [param a] and [param b] hold the same stored data, else the first difference.

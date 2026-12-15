@@ -15,7 +15,11 @@ An event is a marker (one tick) or a range (from–to) on an **event track** of 
 
 Ranges show on the timeline as coloured bars (startup / active / recovery like a fighting-game frame data view).
 
+In code (`core/events/`): an `SFAnimation` holds `event_lanes` (`SFEventTrack`), each with `SFEvent`s. An event's `start` (and `end` for a range) is an `SFEventAnchor`: a key id plus an offset in ticks, or an absolute frame plus an offset. Keys carry a stable `id`, so events follow their key when it moves or when keys are inserted. `SFEventResolver` (`runtime/`) turns the lanes into tick-timed `SFGameEvent`s for the bake and the live fighter: frame → tick at the clip's authoring rate (rounding the position, so no drift), payload filled with the type's defaults, and every problem (missing key, range ending before it starts, range type without an end) listed in `errors` instead of being dropped silently.
+
 ## 2. Built-in event types
+Built in code as `SFBuiltinEvents` (positions in facing space, +X = forward; times in ticks; forces in N).
+
 | Type | Payload (examples) | Game meaning |
 |---|---|---|
 | `hitbox` (range) | shape, size, bone/offset, damage, poise damage, hit force N, hitstun, hitstop, knockback vector, launch flag, hit group id | Active hit area. Same hit group hits once. |
