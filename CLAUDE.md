@@ -9,9 +9,17 @@ Instructions for Claude sessions working in this repository.
 
 ## Before animating anything (human or AI)
 1. Read [docs/animation/PRINCIPLES.md](docs/animation/PRINCIPLES.md) and look at every image in `docs/animation/img/`.
-2. Read [docs/animation/MOTION_RULES.md](docs/animation/MOTION_RULES.md). For a topic you haven't animated before, read the matching section of [docs/animation/RESOURCES.md](docs/animation/RESOURCES.md).
+2. Read [docs/animation/MOTION_RULES.md](docs/animation/MOTION_RULES.md) and the matching pattern in [docs/animation/patterns/](docs/animation/patterns/README.md). For a topic you haven't animated before, read the matching section of [docs/animation/RESOURCES.md](docs/animation/RESOURCES.md) and [docs/animation/12_PRINCIPLES.md](docs/animation/12_PRINCIPLES.md).
 3. Write a short storyboard first (one line per shot or phase: what the viewer learns, where the weight is, what drives the motion). Show it to Dawid for anything bigger than a single move.
 4. Check the result without effects and camera first, then with them.
+5. The full stage-by-stage process, with Dawid's approval gates, is [docs/animation/WORKFLOW.md](docs/animation/WORKFLOW.md).
+
+## Skills
+Claude Code skills in [.claude/skills/](.claude/skills/) turn the docs above into step-by-step procedures. They point to the docs instead of copying them, so the docs stay the source of truth.
+- [animate-move](.claude/skills/animate-move/SKILL.md): animate one move; writes the storyboard first and stops for Dawid's OK.
+- [review-animation](.claude/skills/review-animation/SKILL.md): silhouette-first review, problems listed with frame numbers.
+- [plan-cinematic](.claude/skills/plan-cinematic/SKILL.md): script, storyboard and shot list; never adds shots Dawid didn't ask for.
+- [make-doc-image](.claude/skills/make-doc-image/SKILL.md): doc illustrations from real frames of red with measured overlays.
 
 ## Workflow
 - Code, comments, commits and docs in English. Talk to Dawid in Polish if he writes in Polish.

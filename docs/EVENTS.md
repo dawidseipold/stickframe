@@ -45,7 +45,7 @@ The owner wants to define new mechanics without changing the plugin.
 - Events fire on game **ticks**, deterministic. If the game skips ticks, missed events in between still fire in order (none are lost).
 - Hitstop pauses the animation clock; events inside it wait.
 - When an animation is cancelled, its open ranges close (`range_end` fires) unless marked `persist`.
-- Mirroring (facing left) mirrors positions and directions in payloads automatically.
+- Facing left is a separate animation (Dawid, 2026-12-15); positions and directions in its payloads are expressed for that facing, and a mirror copy of the events is only a starting point.
 
 ## 5. Baked vs live
 - **Baked sprite animation**: events are copied into the game animation resource with their tick times; hitboxes keep their bone positions as per-tick shapes (sprites have no bones).

@@ -2,6 +2,8 @@
 
 Tutorials, books and talks to learn from are in [RESOURCES.md](RESOURCES.md).
 
+**Next reads:** each of the 12 principles in depth, with pictures: [12_PRINCIPLES.md](12_PRINCIPLES.md). The step-by-step process from script to bake: [WORKFLOW.md](WORKFLOW.md). Phase breakdowns per move (walk, run, jumps, attacks, block, reactions...): [patterns/](patterns/README.md).
+
 This is the mandatory reading for anyone, human or AI, who makes or edits an animation in Stickframe. Look at every picture. The concrete rules from Dawid's reviews are in [MOTION_RULES.md](MOTION_RULES.md); the look is in [../STYLE.md](../STYLE.md).
 
 **About the pictures.** Every figure here is a real frame of Dawid's red character, rendered by the prototype in the house style, with the frame times as he set them. They are the reference for how our stickman looks and moves. Diagrams on top (dots, lines, timing bars) were measured from those frames, not drawn by hand. (Clips are from the v44 prototype; the motion is the reference, the plugin will redo them in 3D.)
@@ -97,6 +99,7 @@ Smears fake motion blur in 2D: one jagged shape for the path of a fast sword or 
 
 - Stickframe generates smears from velocity and acceleration ([../FX.md](../FX.md)); you tune or override them.
 - Smears only on fast frames, never on holds, never covering the impact.
+- Impact frame shapes, palettes and timing, studied frame by frame from the new *One Piece*: [IMPACT_FRAMES.md](IMPACT_FRAMES.md).
 - Takashi Hashimoto (effects animator): whether you show the contact frame or skip it changes how painful a hit feels; sell force with a displaced or blurred frame and a reaction hold.
 
 ## 9. Effects develop over time
@@ -107,13 +110,25 @@ Big effects grow, break up and fade; every frame changes shape.
 - Source → violent growth → readable fire masses → break-up → slower smoke.
 - Hashimoto's rules: design effects as silhouettes that change clearly every frame, vary density and scale, break repetition, draw the climax frame first and build towards it, keep effects off the character's eyes.
 
+### Flash safety (photosensitivity)
+Dawid's decision (2026-12-15): we follow the broadcast standard **as far as we reasonably can**, to be friendly to photosensitive players. It is the rule Japanese TV adopted after the 1997 Pokémon incident and the one in WCAG 2.3.1. It is best effort, not a hard limit: the game shows an epilepsy warning at start, and we don't go absurd (no slowing impacts down or adding motion blur just to pass it). Impact frames ([IMPACT_FRAMES.md](IMPACT_FRAMES.md)) may exceed it when the hit needs it.
+- **No more than 3 flashes in any one second.** A flash is a strong change of brightness and back (white↔black, dark↔bright), counted over the whole screen. Saturated **red** flashes are the most dangerous; avoid them most.
+- **Keep flashing sections short** (a burst, not seconds of strobing).
+- **No large high-contrast regular patterns:** stripes, swirls, checkerboards or concentric rings over a large part of the screen, moving or still.
+- Ways to stay inside the limit: fewer flashes, hold each flash longer, make it smaller than the screen, lower its contrast, blend it (transparency, after-image) instead of a hard cut.
+- `check_animation` should report it as a warning, not an error ([../AI_AND_MCP.md](../AI_AND_MCP.md)); until then check it by eye in the review ([WORKFLOW.md](WORKFLOW.md) stages 10 and 13) and fix it where it costs nothing.
+
+Sources: Dong Chang, [The Pokémon check](https://www.youtube.com/watch?v=vZTH-oNk9KY); [WCAG 2.3.1 Three Flashes or Below Threshold](https://www.w3.org/WAI/WCAG22/Understanding/three-flashes-or-below-threshold.html).
+
 ### Exaggeration (2D tricks on a 3D rig)
 2D animators stretch anatomy for 1-3 frames to sell force: a longer neck on an uppercut, a stretched arm on a punch, a squashed body on landing. In Stickframe this lives on the exaggeration layer ([../ANIMATION_SYSTEM.md](../ANIMATION_SYSTEM.md)), never in the base keys. If you notice it at normal speed, it's too much. Don't change an item's real length to fit the frame. (No picture yet: the prototype's 2D rig can't show it well; add one from the plugin once it exists.)
 
 ## 10. The 12 principles, short
+One line each; the full version with mistakes and pictures is [12_PRINCIPLES.md](12_PRINCIPLES.md).
+
 | Principle | In Stickframe terms |
 |---|---|
-| Squash and stretch | Exaggeration layer on landings and impacts; stickman limbs stretch 1–2 frames. |
+| Squash and stretch | Exaggeration layer on landings and impacts; stickman limbs stretch 1–3 frames. |
 | Anticipation | Long, living wind-up holds. |
 | Staging | One clear action at a time; check the silhouette (render flat black). |
 | Straight ahead / pose to pose | Pose to pose with keys; physics adds the straight-ahead parts. |
@@ -133,8 +148,10 @@ Big effects grow, break up and fade; every frame changes shape.
 4. Weapon tip path: any unintended reversal or jump?
 5. Holds: are they alive?
 6. Timing: is the wind-up long and the strike short?
-7. Then turn FX on, one layer at a time. Nothing hides the impact.
+7. Then turn FX on, one layer at a time. Nothing hides the impact. Flashes within the [flash-safety](#flash-safety-photosensitivity) guideline where reasonable.
 8. Render a contact sheet and look at it.
+
+The full review order, with the diagnostics mapped to the stage that fixes them, is [WORKFLOW.md §13](WORKFLOW.md) and the [review-animation skill](../../.claude/skills/review-animation/SKILL.md).
 
 ## Sources
 Full list of tutorials, books and talks: **[RESOURCES.md](RESOURCES.md)**. Sources used for this page:

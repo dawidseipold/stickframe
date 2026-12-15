@@ -27,7 +27,7 @@ Every layer can be muted to compare (A/B), and every layer is deterministic.
 ## Keys
 - A key stores the full pose: root transform, bone rotations, IK targets (hands, feet, weapon), gaze target, weapon grip state, support state (which feet are planted), per-bone exaggeration.
 - Key types: **key** (story pose), **breakdown** (shapes the arc), **inbetween override**.
-- Copy, paste, mirror (respecting the dominant hand), pose library.
+- Copy, paste, mirror (respecting the dominant hand; only a starting point for the other facing, which is a separate animation), pose library.
 
 ## Spacing and inbetweens
 - Per transition: preset chart or custom Bezier. Presets: even, slow-in/slow-out, favour A, favour B with halving (1/2, 1/4, 1/8 ...), snap (almost all motion in the last drawing).

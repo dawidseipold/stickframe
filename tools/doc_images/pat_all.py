@@ -1,0 +1,103 @@
+import sys; sys.path.insert(0,'/tmp/sfc')
+from strip import *
+O='/tmp/sfc/out/patterns/'
+J=sys.argv[1:] 
+def want(k): return not J or k in J
+if want('run_start'): print(strip('runStart',
+ [(0,'stance','stance'),(2,'lean in','anticipation'),(4,'drop + drive','push'),(8,'step 1','step'),(14,'step 2','step'),(22,'step 3','accelerate'),(30,'step 4','accelerate'),(36,'run','run')],
+ [(0,1,'stance'),(2,3,'anticipation'),(4,6,'push'),(7,14,'step'),(15,30,'accelerate'),(31,38,'run')],
+ "Run start: Dawid's red (v44 clip `runStart`), in place, ground fixed",
+ ["Lean and drop first: the sword swings back off the shoulder as the body falls forward, then the front leg drives.",
+  "Steps get longer (widest foot spread per step: 17, 24, 34, 47, 56 px) while frame times shrink 34 -> 29 -> 25 -> 23 ms, until the run takes over."],
+ O+'run_start.png'))
+if want('run_turn'): print(strip('runTurn',
+ [(1,'run','run'),(5,'plant','brake'),(10,'slide','brake'),(15,'slide, lowest','brake'),(20,'rise','turn'),(24,'turn, sword hidden','turn'),(27,'face back','turn'),(31,'push','accelerate'),(36,'run','run'),(44,'run','run')],
+ [(0,3,'run'),(4,17,'brake'),(18,27,'turn'),(28,33,'accelerate'),(34,52,'run')],
+ "Run brake and turn: Dawid's red (v44 clip `runTurn`), in place",
+ ["Speed is lost in a low slide (hips drop from 74 to 83 px) before the turn; the turn passes through a foreshortened, sword-hidden pose.",
+  "Frame times stretch to 26-32 ms in the deepest slide, then shrink to 16 ms through the turn: tame in the brake, tsume in the turn."],
+ O+'run_turn.png'))
+if want('walk_turn'): print(strip('walkTurn',
+ [(0,'walk','walk'),(5,'last step','walk'),(8,'pivot','turn'),(11,'sword behind head','turn'),(13,'sword behind head','turn'),(16,'new facing','turn'),(20,'step','walk'),(26,'walk','walk')],
+ [(0,5,'walk'),(6,20,'turn'),(21,26,'walk')],
+ "Walk turn: Dawid's red (v44 clip `walkTurn`)",
+ ["Quick turn inside the walk: 44 ms walk frames, 18-22 ms frames through the pivot.",
+  "The sword rises vertically over the head while he rotates (frames 11-13). In frame 13 it is drawn IN FRONT of the head: the rule says behind."],
+ O+'walk_turn.png'))
+if want('dash'): print(strip('dash',
+ [(0,'run in','run'),(2,'compress','compress'),(4,'push','push'),(6,'take-off','takeoff'),(10,'flight','flight'),(15,'flight','flight'),(17,'touch down','brake'),(19,'brake','brake'),(21,'stop','settle')],
+ [(0,1,'run'),(2,3,'compress'),(4,5,'push'),(6,15,'flight'),(16,20,'brake'),(21,21,'settle')],
+ "Dash: Dawid's red (v44 clip `dash`)",
+ ["Starts in the run, compresses, pushes. Flight frames are short (17-22 ms) with even, wide spacing (9.6 px per frame) = fast and flat.",
+  "Braking: spacing shrinks 7 -> 6 -> 5 -> 4 px while frame times grow 23 -> 42 ms (slow in). No attack and no turn at the end."],
+ O+'dash.png',world=True,world_every=1,world_S=3))
+if want('fast_fall'): print(strip('fastDrop',
+ [(0,'hang','hang'),(6,'hang','hang'),(7,'ignite','ignite'),(9,'fall','fall'),(11,'fall','fall'),(12,'contact','contact'),(14,'absorb','absorb'),(16,'absorb hold','absorb'),(20,'recovery','recovery'),(28,'stance','stance')],
+ [(0,6,'hang'),(7,11,'fall'),(12,12,'contact'),(13,16,'absorb'),(17,28,'recovery')],
+ "Fast fall and heavy landing: Dawid's red (v44 clip `fastDrop`)",
+ ["Brief hang (7 frames x 29 ms), ignition, then a very fast fall on 18 ms frames with wide spacing.",
+  "Hard contact, deep absorption with a 165 ms hold in the lowest pose, then a slow recovery: the delay before standing sells the weight."],
+ O+'fast_fall.png',S=2))
+if want('uppercut'): print(strip('attack3',
+ [(0,'stance','stance'),(2,'wind-up','anticipation'),(3,'low gather','anticipation'),(4,'from below','hold'),(5,'swing','strike'),(6,'hit','impact'),(7,'follow-through','follow'),(9,'recovery','recovery'),(12,'on shoulder','stance')],
+ [(0,0,'stance'),(1,4,'anticipation'),(5,5,'strike'),(6,6,'impact'),(7,8,'follow'),(9,12,'recovery')],
+ "Uppercut / launcher: Dawid's red up attack (v44 clip `attack3`)",
+ ["The upward cut comes from below: the sword drops low behind the body (frames 2-4) before the swing.",
+  "Wind-up 276 ms, swing + hit 56 ms; the follow-through holds the sword high (84 ms) before it returns to the shoulder."],
+ O+'uppercut.png',kind='c'))
+if want('thrust'): print(strip('variant3',
+ [(0,'stance','stance'),(2,'pull back','pull'),(3,'pull back','pull'),(5,'loaded','hold'),(7,'release','extension'),(8,'thrust','thrust'),(9,'full extension','follow'),(11,'recovery','recovery'),(14,'on shoulder','stance')],
+ [(0,0,'stance'),(1,5,'pull'),(6,7,'extension'),(8,8,'thrust'),(9,10,'follow'),(11,14,'recovery')],
+ "Thrust: Dawid's red forward pierce (v44 clip `variant3`)",
+ ["Pull-back and torso transfer first (frames 1-5, 384 ms, with 100 ms and 96 ms holds), then a short release and the thrust.",
+  "The arm and back leg reach full extension on the hit and the pose is held (107 ms) so the reach reads."],
+ O+'thrust.png'))
+if want('heavy_attack'): print(strip('skill1',
+ [(0,'stance','stance'),(5,'gather','anticipation'),(6,'deep wind-up','hold'),(9,'loaded','hold'),(11,'swing','strike'),(12,'hit','impact'),(14,'follow','follow'),(18,'re-gather hold','hold'),(23,'2nd swing','strike'),(24,'2nd hit','impact'),(28,'follow','follow'),(34,'stance','stance')],
+ [(0,4,'stance'),(5,10,'anticipation'),(11,11,'strike'),(12,12,'impact'),(13,17,'follow'),(18,22,'hold'),(23,23,'strike'),(24,24,'impact'),(25,28,'follow'),(29,34,'recovery')],
+ "Heavy attack: Dawid's red two-hit skill (v44 clip `skill1`)",
+ ["Long, held wind-up (120, 78, 115 ms) before a 22 ms swing; a 260 + 225 ms re-gather hold before the second strike (20 ms).",
+  "Heavy = more time in anticipation and recovery, not a slower swing. The swing itself stays one or two frames."],
+ O+'heavy_attack.png',S=3,CW=74))
+if want('spin_attack'): print(strip('skill2',
+ [(0,'stance','stance'),(4,'drop','anticipation'),(8,'crouch hold','hold'),(10,'leap','takeoff'),(14,'spin','spin'),(18,'spin','spin'),(22,'spin','spin'),(26,'spin','spin'),(30,'last spin','spin'),(32,'impact','impact'),(36,'absorb','absorb'),(46,'stand','recovery')],
+ [(0,3,'stance'),(4,9,'anticipation'),(10,31,'spin'),(32,32,'impact'),(33,44,'absorb'),(45,73,'recovery')],
+ "Spin attack: Dawid's red somersault slam (v44 clip `skill2`, body only)",
+ ["100 ms crouch hold, then the spin speeds up: frame times shrink 46 -> 19 ms towards the slam (the last spins are the fastest).",
+  "The body tucks to spin and opens again before contact; contact = impact frame, then a long absorb and a slow stand-up."],
+ O+'spin_attack.png',S=2,world=True,world_every=2))
+if want('block'): print(strip('groundBlock',
+ [(0,'stance','stance'),(3,'raise','block'),(6,'set','block'),(8,'contact','impact'),(10,'brace','brace'),(16,'hold','brace'),(24,'exit','exit'),(29,'stance','stance')],
+ [(0,0,'stance'),(1,7,'block'),(8,11,'impact'),(12,23,'brace'),(24,29,'exit')],
+ "Ground block (forward): Dawid's red (v44 clip `groundBlock`)",
+ ["Quick to take position (frames 1-4 at 14-19 ms), then a readable brace: weight on the bent front leg, sword held upright in front of the body.",
+  "Contact sparks over 4 frames, a held brace (68 ms on frame 16), then a calm exit back to the shoulder."],
+ O+'block.png'))
+if want('knockdown'): print(strip('groundBreak',
+ [(0,'stance','stance'),(5,'hit','hit'),(9,'stagger','stagger'),(15,'stagger','stagger'),(22,'falling','fall'),(28,'down','down'),(36,'down hold','down'),(44,'down hold','down'),(57,'knee','getup'),(66,'rise','getup'),(75,'stand','recovery'),(78,'stance','stance')],
+ [(0,4,'stance'),(5,6,'hit'),(7,20,'stagger'),(21,28,'fall'),(29,56,'down'),(57,74,'getup'),(75,78,'recovery')],
+ "Knockdown and get-up (poise break): Dawid's red (v44 clip `groundBreak`)",
+ ["Staggering steps backwards on fast frames (16-21 ms), a real fall, then a long time on the ground (83 ms frames).",
+  "Get-up goes through a kneeling pose before standing: the fighter really goes down, the delay sells it."],
+ O+'knockdown.png',S=2))
+if want('wall_slide'): print(strip('wallSlide40',
+ [(0,'jump in','rise'),(6,'reach','reach'),(12,'catch wall','contact'),(30,'slide','wall'),(60,'slide','wall'),(90,'slide','wall'),(120,'slide','wall'),(126,'land','absorb'),(132,'rise','recovery'),(140,'stance','stance')],
+ [(0,11,'rise'),(12,13,'contact'),(14,125,'wall'),(126,129,'absorb'),(130,143,'recovery')],
+ "Wall slide: Dawid's red (v44 clip `wallSlide40`, the wall itself is not drawn)",
+ ["One leg braces against the wall, the other knee is up; the sword is held out to the side for balance.",
+  "The slide is long and even (47 ms frames); the landing uses short frames and a crouch before standing."],
+ O+'wall_slide.png',S=2))
+if want('ledge'): print(strip('wallClimb',
+ [(0,'run in','run'),(4,'take-off','takeoff'),(8,'reach','reach'),(12,'grab','contact'),(20,'hang','hang'),(28,'hang (270 ms)','hang'),(40,'pull','climb'),(52,'pull','climb'),(64,'knee over','climb'),(76,'crawl','climb'),(88,'rise','recovery'),(100,'stance','stance')],
+ [(0,3,'run'),(4,11,'rise'),(12,13,'contact'),(14,37,'hang'),(38,84,'climb'),(85,100,'recovery')],
+ "Ledge grab, hang and climb: Dawid's red (v44 clip `wallClimb`)",
+ ["The sword is never dropped: it hangs vertically along the wall during the hang; one long hold (270 ms) before the climb.",
+  "The climb is a pull, a knee over the edge and a low crawl before standing: the fighter keeps the item while climbing."],
+ O+'ledge.png',S=2))
+if want('taunt'): print(strip('aura',
+ [(0,'stance','stance'),(2,'free hand up','gesture'),(4,'"come on"','gesture'),(6,'beat','gesture'),(9,'beat','gesture'),(12,'"come on"','gesture'),(16,'beat','gesture'),(20,'settle','settle'),(24,'stance','stance')],
+ [(0,0,'stance'),(1,19,'gesture'),(20,23,'settle'),(24,24,'stance')],
+ "Taunt \"come on\": Dawid's red (v44 clip `aura`)",
+ ["The sword stays in the dominant hand, behind the body; only the free hand beckons, with a long 130 ms hold on the first beckon.",
+  "Personality move: small, confident, cocky. No big body motion."],
+ O+'taunt.png',S=4))

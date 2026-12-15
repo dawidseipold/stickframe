@@ -35,6 +35,8 @@ Owning layer matters more than particle count (lesson from v45):
 - Manual: any smear frame can be edited, disabled or replaced with a hand-made pose on the exaggeration layer.
 
 ## 3. Impact frames
+Design vocabulary and references (the new One Piece as the main reference): [animation/IMPACT_FRAMES.md](animation/IMPACT_FRAMES.md).
+
 An impact is a **sequence** of several short frames that complement each other, as in anime, not one flash. Example sequence: white field with black silhouette and speed lines, black field with white silhouette, red field with the blast shape in white, inverted blast, then the first colour frame of the effect.
 
 ![Impact frame: cross lines](style/img/impact_cross_lines.png) ![Impact frame: radial](style/img/impact_radial.png)
