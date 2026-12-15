@@ -12,7 +12,7 @@ Stickframe's physics is a **helper for the animator**, not a replacement. Keys s
 ![Centre of mass and counterbalance](animation/img/centre_of_mass.png)
 
 ## Engines (Dawid, 2026-12-15)
-- **Editor:** MuJoCo through a GDExtension in `addons/stickframe/editor/` (articulated bodies in joint coordinates, motors with force limits = muscle strength, deterministic). Everything in §2-5 and the editor ragdoll (§8) run on it; results are baked into keys/sprites.
+- **Editor:** MuJoCo through a GDExtension in `addons/stickframe/editor/` (articulated bodies in joint coordinates, motors with force limits = muscle strength, deterministic). Everything in §2-5 and the editor ragdoll (§8) run on it; results are baked into keys/sprites. Build, shipping and spike results: [native/stickframe_mujoco/README.md](../native/stickframe_mujoco/README.md).
 - **Runtime:** Godot's Jolt for the live ragdoll and hit reactions (§8-9). Same masses, limits and strengths as the editor model, tuned until both look the same.
 
 ## 2. Muscle strength (Dawid, 2026-12-15)
