@@ -27,6 +27,13 @@ One parametric 3D stickman, built from numbers, based on **red** (the most devel
 
 Changing a parameter rebuilds the skeleton and meshes live; existing animations retarget by bone name (lengths change, rotations stay), with the balance layer fixing feet and centre of mass.
 
+## Generator (code, #9)
+- `SFStickmanBuilder` (`addons/stickframe/core/model/`) builds a `Skeleton3D` plus one round mesh per segment (sphere head and hands, capsule limbs, a rounded block torso, flat eye slits) from an `SFCharacter`. The figure faces **+X** with its right side on **+Z** (ARCHITECTURE.md), Y up; bone rests have no rotation.
+- **Lengths are proportions:** the body is scaled so the standing height (ankle height + shin + thigh + torso + neck + head) equals `height`, so the height slider scales everything and the other sliders change proportions.
+- `SFStickman` is a node that shows a character and rebuilds when any body or colour parameter changes, so Inspector sliders change the model live (`tests/manual/stickman_preview.tscn`). The generated nodes are never saved into the scene.
+- Presets: `core/model/presets/{red,blue,purple,green}.tres`, measured from red's v45 sprites (head, torso and limb thickness) and red's MuJoCo model (limb lengths); the others follow the table below. Colours are the v45 ones (#ff394b, #46caff, #bc75ff, #50fba4).
+- Until the toon shader (#23), materials are flat unshaded colours and the left side uses the shadow tone.
+
 ## Skeleton
 - Godot `Skeleton3D` using names compatible with Godot's humanoid `SkeletonProfileHumanoid` (Hips, Spine, Chest, Neck, Head, LeftUpperArm ...), so tools and any later retargeting work.
 - Extra bones: `Weapon` (attached to a hand socket, switchable), `WeaponTip`, optional `Weapon2` (green's second blade).

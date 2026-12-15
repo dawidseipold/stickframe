@@ -15,8 +15,11 @@ GODOT=/path/to/Godot_v4.8-stable_linux.x86_64 tests/run.sh
 | `test_runtime.gd` | `SFSpritePlayer`: frames held for their ticks, skipped ticks fire every event in order, hitstop holds frames and events, cancel ends open ranges (except `persist`), loops replay events, `seek` fires nothing, Sprite2D/Sprite3D regions and pivots, facing left/right shows that side's frames with the same events. `SFEventBus` handlers by type. |
 | `test_events.gd` | 24 fps frames → 60 Hz ticks without drift, the 12 built-in types, events follow their key when it moves or keys are inserted, frame anchors stay, sorting, payload defaults, muted lanes, reported errors, resolved events playing in `SFSpritePlayer`. |
 | `test_custom_events.gd` | Custom types load from a folder (`data/event_types/`) next to the built-ins and can't replace them; `$name` variables (character < animation < game override) are filled in when events fire; the game's handler method is called by name; a script in a payload is refused. |
+| `test_model.gd` | Stickman generator: every bone is a SkeletonProfileHumanoid name, the presets stand exactly at their height on the ground facing +X, blue tall / green short / purple fat, and changing a body or colour value rebuilds the model live. |
 | `test_mujoco.gd` | MuJoCo spike (#56), runs only when the extension is built ([native/stickframe_mujoco](../native/stickframe_mujoco/README.md)): red's model compiles with 85.8 kg, z-up maps to y-up, two worlds and a reset-and-replay give bit-identical states for 300 frames, muscle forces stay within their limits. Prints the step cost and the final state hash to compare OSes. |
 | Export `Runtime only (test)` | The preset in `export_presets.cfg` packs only `core/`, `runtime/` and `tests/export/` (no export templates needed for a `.pck`). |
 | `tests/export/runtime_smoke.tscn` | Runs from that pack in an empty folder: the runtime loads and no editor file leaked in. |
 
 Every line prints `ok` or `FAIL`; the script stops with a non-zero exit code on the first failing step.
+
+Manual: `manual/stickman_preview.tscn` (open it, select *Red*, change the preset's values in the Inspector) and `manual/render_presets.gd` (renders the presets into PNGs; see its header).

@@ -1,0 +1,75 @@
+@tool
+class_name SFStickman
+extends Node3D
+## Shows the parametric stickman of [member character] and rebuilds it whenever the character or
+## its body parameters change, so Inspector sliders change the model live (in the editor and in
+## a running game). The generated nodes are not saved with the scene.
+
+@export var character: SFCharacter:
+	set(value):
+		_disconnect()
+		character = value
+		_connect()
+		rebuild()
+
+var _model: Node3D
+var _rebuild_queued: bool = false
+var _watched_body: SFBodyParams
+
+
+## The generated Skeleton3D, or null before the first build.
+func get_skeleton() -> Skeleton3D:
+	return _model.get_node_or_null(^"Skeleton") as Skeleton3D if _model != null else null
+
+
+## Rebuilds at the end of the frame (several changes in one frame build once).
+func rebuild() -> void:
+	if _rebuild_queued:
+		return
+	_rebuild_queued = true
+	_rebuild_now.call_deferred()
+
+
+## Rebuilds immediately.
+func rebuild_now() -> void:
+	_rebuild_now()
+
+
+func _rebuild_now() -> void:
+	_rebuild_queued = false
+	if _model != null:
+		remove_child(_model)
+		_model.free()
+		_model = null
+	_watch_body()
+	if character == null:
+		return
+	_model = SFStickmanBuilder.build(character)
+	if _model != null:
+		add_child(_model)  # No owner: generated, never saved into the scene.
+
+
+func _connect() -> void:
+	if character != null and not character.changed.is_connected(rebuild):
+		character.changed.connect(rebuild)
+	_watch_body()
+
+
+func _disconnect() -> void:
+	if character != null and character.changed.is_connected(rebuild):
+		character.changed.disconnect(rebuild)
+	if _watched_body != null and _watched_body.changed.is_connected(rebuild):
+		_watched_body.changed.disconnect(rebuild)
+	_watched_body = null
+
+
+## Follows the body resource the character points at (it can be swapped).
+func _watch_body() -> void:
+	var body: SFBodyParams = character.body if character != null else null
+	if body == _watched_body:
+		return
+	if _watched_body != null and _watched_body.changed.is_connected(rebuild):
+		_watched_body.changed.disconnect(rebuild)
+	_watched_body = body
+	if body != null and not body.changed.is_connected(rebuild):
+		body.changed.connect(rebuild)
