@@ -8,7 +8,8 @@ extends Node
 ## [method seek] moves without firing anything (scrubbing).
 ##
 ## [member sprite] is any node with Sprite2D/Sprite3D-like properties (texture, region_enabled,
-## region_rect, offset). Facing is baked into the animation; nothing is flipped here.
+## region_rect, offset). [member facing] picks which side's baked frames are shown; the same
+## animation, ticks and events serve both sides. Nothing is flipped here.
 
 ## The animation reached its end (not emitted for looping animations).
 signal finished(animation: SFGameAnimation)
@@ -19,6 +20,14 @@ signal frame_changed(frame: int)
 @export var sprite: Node
 ## Passed to handlers as the fighter. Defaults to this node's parent.
 @export var fighter: Node
+## Which side the fighter is seen from. Changing it swaps to that side's frames right away,
+## without touching time or events.
+@export var facing: SFGameAnimation.Facing = SFGameAnimation.Facing.RIGHT:
+	set(value):
+		if value == facing:
+			return
+		facing = value
+		_refresh_frame()
 
 ## Bus that receives the events. Several players (both fighters) can share one.
 var event_bus: SFEventBus = SFEventBus.new()
@@ -135,9 +144,19 @@ func _show_frame(frame: int) -> void:
 	if frame == _frame or _animation == null or frame < 0 or frame >= _animation.get_frame_count():
 		return
 	_frame = frame
+	_apply_to_sprite()
+	frame_changed.emit(frame)
+
+
+func _refresh_frame() -> void:
+	if _animation != null and _frame >= 0:
+		_apply_to_sprite()
+
+
+func _apply_to_sprite() -> void:
 	if sprite != null:
-		var rect: Rect2i = _animation.frame_rects[frame] if frame < _animation.frame_rects.size() else Rect2i()
-		var pivot: Vector2 = _animation.pivots[frame] if frame < _animation.pivots.size() else Vector2(rect.size) / 2.0
+		var rect: Rect2i = _animation.get_frame_rect(_frame, facing)
+		var pivot: Vector2 = _animation.get_pivot(_frame, facing)
 		sprite.set(&"texture", _animation.sheet)
 		sprite.set(&"centered", true)
 		sprite.set(&"region_enabled", true)
@@ -146,7 +165,6 @@ func _show_frame(frame: int) -> void:
 		if sprite is Node3D:
 			offset.y = -offset.y  # Sprite3D offsets point up, image pixels point down.
 		sprite.set(&"offset", offset)
-	frame_changed.emit(frame)
 
 
 func _get_fighter() -> Object:

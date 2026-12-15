@@ -26,7 +26,7 @@ addons/stickframe/
 │  ├─ data/                      versioned resources (SFCharacter, SFAnimation, SFPose ...) and SFData load/save
 │  └─ time/                      SFClock (60 ticks/s, fixed step, hitstop, pause) and SFRandom (seeded streams)
 └─ runtime/                      what the game uses
-   ├─ sf_game_animation.gd       SFGameAnimation: baked move (frames, ticks, pivots, events, loop)
+   ├─ sf_game_animation.gd       SFGameAnimation: baked move (frames per facing, ticks, pivots, events, loop)
    ├─ sf_game_event.gd           SFGameEvent: one event (tick or range) of a baked move
    ├─ sf_sprite_player.gd        plays a baked animation (sprites + events) on ticks
    ├─ sf_live_fighter.gd         live 3D stickman (ragdoll, hit reactions) rendered in style
@@ -59,7 +59,7 @@ SFAnimation (keys, curves, layers, events, cameras, fx) ─┼─► Evaluator(t
 
 ## How the game consumes it
 - The game repo includes Stickframe as an addon (git submodule or copied release under `addons/stickframe/`). The IP stays in this repository.
-- **Baked moves:** a `SFGameAnimation` resource per move: sprite frames, per-frame duration in ticks, pivot/root motion per frame, hitbox/hurtbox shapes per tick, and the event list. `SFSpritePlayer` plays it on the fighter's tick clock (gameplay never depends on render FPS). The game calls `advance(ticks)` only on gameplay ticks, so its hitstop and pause hold the animation; when several ticks pass at once every event in between fires in order. `seek()` scrubs without firing. Nothing is mirrored at runtime: each facing is its own baked animation.
+- **Baked moves:** a `SFGameAnimation` resource per move: sprite frames, per-frame duration in ticks, pivot/root motion per frame, hitbox/hurtbox shapes per tick, and the event list. `SFSpritePlayer` plays it on the fighter's tick clock (gameplay never depends on render FPS). The game calls `advance(ticks)` only on gameplay ticks, so its hitstop and pause hold the animation; when several ticks pass at once every event in between fires in order. `seek()` scrubs without firing. Facing: one authored animation serves both sides (the character turned 180°, seen from the other side, Dawid 2026-12-15). The bake renders it from both sides, so an `SFGameAnimation` carries right and left frames with shared ticks and events; `SFSpritePlayer.facing` picks the side. Nothing is flipped as a 2D sprite.
 - **Mapping to the game's contracts.** The Destroyers already has `CharacterData`, `MoveData`, `HitboxData` and an `Events` autoload (see the game's `docs/ARCHITECTURE.md`). The bake writes into those (or a `MoveData` references a `SFGameAnimation`), so combat code keeps working. Exact mapping is decided in the integration milestone and documented in both repos.
 - **Live parts:** `SFLiveFighter` hosts the 3D stickman for ragdoll and physical reactions and renders it through the same style pipeline into the fighter's sprite slot, so live and baked frames look identical.
 
