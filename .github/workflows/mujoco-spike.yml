@@ -4,7 +4,7 @@ name: mujoco-spike
 
 on:
   pull_request:
-    paths: ["native/**", "addons/stickframe/editor/mujoco/**", "tools/mujoco/**", "tests/test_mujoco.gd", "tests/test_muscles.gd", "addons/stickframe/core/physics/**", ".github/workflows/mujoco-spike.yml"]
+    paths: ["native/**", "addons/stickframe/editor/mujoco/**", "tools/mujoco/**", "tests/test_mujoco.gd", "tests/test_muscles.gd", "tests/test_stabiliser.gd", "addons/stickframe/core/physics/**", ".github/workflows/mujoco-spike.yml"]
   workflow_dispatch:
 
 jobs:
@@ -52,6 +52,7 @@ jobs:
           "$G" --headless --path . --script res://tests/test_mujoco.gd | tee mujoco.log
           grep -q "ALL CHECKS PASSED" mujoco.log
           "$G" --headless --path . --script res://tests/test_muscles.gd
+          "$G" --headless --path . --script res://tests/test_stabiliser.gd
           grep -o "final hash [0-9a-f]*" mujoco.log > hash-${{ matrix.platform }}.txt
           grep -o "final qpos [0-9a-f]*" mujoco.log >> hash-${{ matrix.platform }}.txt
       - uses: actions/upload-artifact@v4

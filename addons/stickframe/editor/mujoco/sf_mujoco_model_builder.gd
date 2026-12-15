@@ -166,7 +166,7 @@ func _body_xml() -> String:
 	var pz := mass.get_length(&"thigh") + mass.get_length(&"shin") + mass.get_length(&"ankle_height") + 0.02
 	var x := '''<mujoco model="stickman">
   <compiler angle="degree" inertiafromgeom="true"/>
-  <option timestep="{dt}" gravity="0 0 {g}" integrator="implicitfast"/>
+  <option timestep="{dt}" gravity="0 0 {g}" integrator="implicitfast" noslip_iterations="{noslip}"/>
   <default><geom rgba="0.95 0.22 0.3 1" friction="0.9 0.02 0.01" condim="3" contype="1" conaffinity="2"/></default>
   <worldbody>
     <geom name="floor" type="plane" size="30 30 0.1" rgba="0.2 0.2 0.22 1" contype="2" conaffinity="1"/>
@@ -204,7 +204,7 @@ func _body_xml() -> String:
 	var legs := _leg("l") + _leg("r")
 	return x.format({
 		"dt": _f(1.0 / float(tuning.ticks_per_second * tuning.substeps), 8), "g": _f(-tuning.get_gravity()),
-		"pz": _f(pz), "m_pel": _f(trunk * TRUNK_SPLIT[0]), "r_tr": _f(C[&"trunk_radius"]),
+		"noslip": tuning.noslip_iterations, "pz": _f(pz), "m_pel": _f(trunk * TRUNK_SPLIT[0]), "r_tr": _f(C[&"trunk_radius"]),
 		"j_sp": j_sp, "ab": _f(ab), "m_ab": _f(trunk * TRUNK_SPLIT[1]),
 		"cz": _f(chest * 0.6), "m_ch": _f(trunk * TRUNK_SPLIT[2]), "chest": _f(chest),
 		"hz": _f(chest + 0.02), "j_nk": j_nk, "m_hd": _f(mass.get_segment_mass(&"head")),
