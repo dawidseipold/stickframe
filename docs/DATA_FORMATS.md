@@ -7,7 +7,7 @@ How versioning works (code in `addons/stickframe/core/data/`):
 - Load with `SFData.load_resource(path)`. It upgrades the resource and every versioned resource inside it, one `_migrate_step(from)` per version (`from` → `from + 1`).
 - A field the class no longer declares is kept in `legacy_properties`: a migration reads it with `take_legacy()`, anything left over is reported as a warning and written back on save, so nothing is lost.
 - A file newer than the plugin is refused with an error instead of being half-read.
-- Structures not designed yet (curves, layers, event tracks, cameras, shots) are typed dictionaries for now; their issues replace them with resources and add a migration.
+- Structures not designed yet (curves, layers, cameras, shots) are typed dictionaries for now; their issues replace them with resources and add a migration.
 
 ## 1. Project layout (inside a game repo)
 ```
@@ -30,7 +30,7 @@ Baked output is regenerated from authoring data; it is committed so the game bui
 | Resource | Key fields |
 |---|---|
 | `SFCharacter` | id, display name, model params (`SFBodyParams`: height, limb lengths, thickness, weight), palette (colour, shadow colour, eye colour), weapons (`SFWeapon`: mesh, mass, CoM, grip points, tip points), physics tunables, bake profile, variables |
-| `SFAnimation` | id, authoring rate, keys (`SFKey`: frame, kind key/breakdown/override, `SFPose`, hold, spacing to next), curves (root, item angles, physics blend, exaggeration), layers, event tracks, phase markers (IN/OUT, air cut, return, loop), notes |
+| `SFAnimation` | id, authoring rate, keys (`SFKey`: stable id, frame, kind key/breakdown/override, `SFPose`, hold, spacing to next), curves (root, item angles, physics blend, exaggeration), layers, event tracks (`event_lanes`: `SFEventTrack` → `SFEvent` with key-bound `SFEventAnchor`s), phase markers (IN/OUT, air cut, return, loop), notes |
 | `SFPose` | bone rotations (quaternions), root transform, item attachments (hand A/B, detached), pins (foot/hand contacts) |
 | `SFScene` | actors (`SFActor`: character + animation + transform), cameras (`SFCamera` data), shot track, time track, FX, audio cues |
 | `SFEventType` | name, colour, icon, params (`SFEventParam`, typed), range flag, handler name |

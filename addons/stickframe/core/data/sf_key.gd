@@ -5,6 +5,9 @@ extends SFVersionedResource
 
 enum Kind { KEY, BREAKDOWN, INBETWEEN_OVERRIDE }
 
+## Identity inside its animation, given by [method SFAnimation.add_key]. Events bind to it, so
+## they follow the key when it moves or keys are inserted before it. 0 = not assigned yet.
+@export var id: int = 0
 ## Frame on the animation's authoring grid.
 @export var frame: int = 0
 @export var kind: Kind = Kind.KEY
