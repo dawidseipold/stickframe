@@ -10,6 +10,10 @@ Undecided points. When Dawid decides one, move it to [DECISIONS.md](DECISIONS.md
 - Sprite cell size and pixel scale in game (reference sheets use 128×64 cells): final value per character body size?
 - Effects baked into sprite frames or as a separate layer by default (current proposal: separate).
 
+## Sword weight vs wrist (from [PHYSICS_REFERENCES.md](PHYSICS_REFERENCES.md), 2026-12-15)
+- ~~Keep 5 kg, superhuman wrist, or a real 1.5-2 kg sword?~~ Decided 2026-12-15: 5 kg, superhuman fighters with a per-character strength multiplier ([DECISIONS.md](DECISIONS.md)).
+- Asymmetric wrist limits (lift 15, drop 27 N·m) and a separate "hold" (eccentric) limit: proposal.
+
 ## Motion sources
 - Reference import: only video frames as ghosts, or also mocap files (BVH/FBX) and AI pose estimation from video?
 
