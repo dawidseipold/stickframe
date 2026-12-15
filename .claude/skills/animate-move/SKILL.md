@@ -31,7 +31,7 @@ WORKFLOW stages 4-6. With the plugin's MCP server ([docs/AI_AND_MCP.md](../../..
 2. Keys at the extremes with `set_pose` + `add_key` (contact, compression, extension, apex, impact...). Only the keys the move needs: too many keys flicker.
 3. Timing with `move_key` and `set_hold` in drawings / ticks, never raw milliseconds. Mix 1s/2s/3s on purpose: holds and wind-ups slower, strike on 1s.
 4. Breakdowns where a transition is big or must not be a straight line (arcs, overlap).
-5. Make the other facing as its own animation (left and right are not mirrors; red's sword stays in the right hand), see [MOTION_RULES §5](../../../docs/animation/MOTION_RULES.md#5-attacks).
+5. Check the other facing: it is the same animation with the character turned 180° and seen from the other side (not a mirror). Look at draw order where the weapon passes the head or a limb (red's sword stays in the right hand), see [MOTION_RULES §5](../../../docs/animation/MOTION_RULES.md#5-attacks). There are no back attacks.
 6. `render_contact_sheet` **without effects and camera**, open it, check it against the pattern and MOTION_RULES (jumps: legs straighten while the feet are on the ground).
 7. Show Dawid the contact sheet / playback. **Stop for Gate B.**
 

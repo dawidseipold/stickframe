@@ -92,7 +92,7 @@ Example for red's forward lunge:
   - [ ] Ground fixed; the camera is not moving while you judge motion.
   - [ ] Distances match gameplay (reach of the move vs the hitbox the game expects).
   - [ ] Every planted foot and every two-handed grip is a pin, not "close enough".
-  - [ ] Root motion separated from body sway ([../PHYSICS.md](../PHYSICS.md#4-root-motion-and-contacts)).
+  - [ ] Root motion separated from body sway ([../PHYSICS.md](../PHYSICS.md#7-root-motion-and-contacts)).
   - [ ] Cinematics: Dawid approved the shot list (part of Gate A).
 
 ## 4. Key poses / extremes (原画)
@@ -100,7 +100,7 @@ Example for red's forward lunge:
 
 - **Entry:** layout.
 - **Exit:** one key per storyboard beat plus every extreme, each balanced and readable in silhouette.
-- **Editor / MCP:** Animate mode, Pose tab (IK drag, hips-first posing, spine bend, mirror (only a starting point for the other facing: left and right are separate animations, [../RENDERING.md §5](../RENDERING.md#5-sprite-baking)), pose library), weapon grip A/B, layers (draw order: sword behind the head when turning). MCP: `add_key`, `set_pose`, `get_pose`.
+- **Editor / MCP:** Animate mode, Pose tab (IK drag, hips-first posing, spine bend, mirror (for symmetric poses; the other facing is the same animation seen from the other side, [../RENDERING.md §5](../RENDERING.md#5-sprite-baking)), pose library), weapon grip A/B, layers (draw order: sword behind the head when turning). MCP: `add_key`, `set_pose`, `get_pose`.
 - **Checklist**
   - [ ] Hips posed first, then chest, limbs, head, weapon ([PRINCIPLES.md §4](PRINCIPLES.md#4-weight-centre-of-mass-counterbalance)).
   - [ ] Silhouette test flat black on every key ([12_PRINCIPLES.md §3](12_PRINCIPLES.md#3-staging)).
@@ -248,7 +248,7 @@ Two passes, in this order. Use the **review-animation** skill ([../../.claude/sk
   - [ ] The baked sheet matches the style: three flat tones, nearest neighbour, eyes only, jagged smears ([../STYLE.md](../STYLE.md)).
   - [ ] Key-to-key timing survives at the game's 60 ticks (stepped holds preserved).
   - [ ] Events and phase boundaries survive the bake.
-  - [ ] Both facings baked and checked separately (left and right are separate animations).
+  - [ ] Both facings baked from the same animation; the left bake checked for draw order (weapon passing the head or a limb).
   - [ ] Status table updated; Dawid marks 🟢 only after he approves.
 
 ---

@@ -19,6 +19,8 @@ Concrete rules collected from Dawid's reviews of the prototype animations (v44/v
 ## 3. Red (sword)
 - Sword lives in the **right** hand, resting on the **right** shoulder. Heavy hand-and-a-half slab sword, swung fast; body motion gives it momentum.
 - The left hand joins only for power moves that need support (e.g. an overhead plunge).
+- The sword is **tip-heavy** (~5 kg, centre of mass towards the tip). From the shoulder a swing lifts it **up and forward** and lets the tip fall into the strike; never bring it to the front and then back. The further the tip is from the body, the more the body must react: step, lean, widen the base, add the second hand. A strike must not look like the sword weighs nothing (Dawid, 2026-12-15).
+- **The sword can't stop dead.** After the hit it keeps travelling, then the arm brakes it in a few swings back and forth, each smaller than the last (roughly two thirds of the previous), in the direction of the swing. No dead stop and no slow, "acted" drag after a stop (Dawid, 2026-12-15).
 - Ledges: he hangs and climbs by the **left** hand; the sword stays in the right.
 - When he turns or rotates, the sword stays behind his head.
 - Stance: confident, legs not too wide. Walk: a cocky, relaxed walk (natural leg extension, low foot lift, soft contact; no marching, stomping or constant lean back). Run: low, long leg motion, strong front-leg drive, sword dragged behind the body, small head/back motion, aggressive, not sneaking.
@@ -38,10 +40,10 @@ Concrete rules collected from Dawid's reviews of the prototype animations (v44/v
 9. **Test.** Compare: foot before extension, last support frame, first three after take-off, apex, two before contact, first absorption frames. Only then judge with camera and FX.
 
 ## 5. Attacks
-- Directions: **5 standing** (right, up-right, up, up-left, left) and **8 in the air**. Each has light and heavy. Left and right versions are **separate animations**, not mirrors: the 3D model keeps its anatomical dominant hand, so red facing left carries the sword behind his head and body. Check every left/right pair on its own (Dawid, 2026-12-15).
+- Directions: **5 standing** (right, up-right, up, up-left, left) and **8 in the air**, served by **3 ground animations** (side, up-side, up) and **5 air animations** (side, up-side, down-side, up, down). There are **no attacks to the back**: the fighter faces the side he attacks. Each has light and heavy. Facing left is the **same animation** with the 3D character turned 180° and seen from the other side, not a mirrored sprite; red's sword then sits on the far side, so check draw order where it passes the head or a limb (Dawid, 2026-12-15).
 - Lunges and thrusts show an earlier pull-back, torso transfer and extension. An upward diagonal comes from below. An overhead holds the top position readably.
 - Chaining must be possible before a full return to stance.
-- Blocks: 5 directions on the ground, 8 in the air. Quick to take position, then a readable brace and exit. In the air keep motion continuous. Left/right are separate animations (see above).
+- Blocks: 5 directions on the ground, 8 in the air (3 / 5 animations, same rule as attacks; Dawid, 2026-12-15). Quick to take position, then a readable brace and exit. In the air keep motion continuous.
 - Poise break has its own timing: on the ground the fighter really goes down (knees, support, delayed get-up); in the air loses control, keeps horizontal velocity, falls limp. In the plugin this is the ragdoll ([../PHYSICS.md](../PHYSICS.md)).
 - Taunts build personality. Red's most promising: "come on" with the free hand while the sword stays in the dominant hand.
 

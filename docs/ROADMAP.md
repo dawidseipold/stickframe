@@ -11,7 +11,7 @@ Stages, not dates. Each stage is a GitHub milestone; its work is in issues with 
 **Stage 1: Stickman and posing**
 - Parametric stickman generator (height, limb lengths, thickness, weight) with the humanoid skeleton, weapon attachments, presets for red / blue / purple / green.
 - 3D stage viewport with free view; select and rotate bones, IK for limbs, pins (feet/hands).
-- Pose tools: copy / paste / mirror (a starting point for the other facing; left and right are separate animations), onion skin, CoM display.
+- Pose tools: copy / paste / mirror (for symmetric poses; the other facing is the same animation seen from the other side), onion skin, CoM display.
 
 **Stage 2: Timing and inbetweens**
 - Timeline with keys on authoring frames, holds on 1s/2s/3s, phase markers.
@@ -20,13 +20,16 @@ Stages, not dates. Each stage is a GitHub milestone; its work is in issues with 
 - Exaggeration layer (per-frame stretch, scale, offset).
 
 **Stage 3: Physics**
-- Mass model, balance check and balance assist, item weights.
+- Mass model, balance check and balance assist, item weights (tip-heavy weapons).
+- Muscle strength model (torque limit per joint), load and effort per frame.
+- Automatic stabilisation (lean, step, widen the base, second hand) as a physics layer.
+- Storyboard keys with between-notes and motion inference between keys (jump, step, turn, fall).
 - Physics layer with blend % curve and per-part weights; lag/overlap chains.
 - Ragdoll (body set, blend in/out, impulses, bake to keys).
 
 **Stage 4: Render and bake**
 - Toon 3-band shader, palettes, per-camera pixelation, pixel outline.
-- Sprite bake (sheet + `SFGameAnimation` + pivots + item points), both facings baked separately.
+- Sprite bake (sheet + `SFGameAnimation` + pivots + item points), both facings baked from the same animation (model turned 180°).
 - Live fighter render (`SFLiveFighter`) matching the bake.
 
 **Stage 5: Events and game integration**
