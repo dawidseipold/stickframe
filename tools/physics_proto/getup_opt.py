@@ -50,7 +50,7 @@ def controls(f, knots, O, nstep, dt):
     return u
 
 
-def step_costs(sens, q, O, g, ref):
+def step_costs(sens, q, O, g, ref, qd=None, wq=None):
     """cost of every sampled rollout, from the planner sensors (samples x steps x 30) and joint angles q"""
     head, ank_l, ank_r = sens[..., 0:3], sens[..., 6:9], sens[..., 9:12]
     com, vel, up = sens[..., 12:15], sens[..., 15:18], sens[..., 18:21]
@@ -75,6 +75,8 @@ def step_costs(sens, q, O, g, ref):
                        + O['w_facing'] * (1 - facing[..., 0])
                        + O['w_stance'] * ((lat - O['stance_side']) ** 2 + (fwd - O['stance_front']) ** 2)
                        + O['w_pose'] * np.sum((q - ref) ** 2, axis=-1)))
+    if qd is not None:  # calm motion: joint speeds, weighted (spine and neck most, so the head doesn't flail)
+        c = c + O['w_joint_vel'] * np.sum(wq * qd ** 2, axis=-1)
     return c
 
 
@@ -88,7 +90,8 @@ def plan_and_play(O=None, verbose=True):
     nk = int(round((O['T'] + O['horizon']) / O['knot_dt'])) + 2
     knots = first_guess(f, O, nk)
     ref = knots[-1].copy()  # the wide standing pose the plan ends in
-    qadr = np.array([f.qa[n] for n in f.J])
+    qadr = np.array([f.qa[n] for n in f.J]); dadr = np.array([f.da[n] for n in f.J])
+    wq = np.array([O['head_vel_weight'] if n[:2] in ('nk', 'sp') else 1.0 for n in f.J])
     lo = np.array([m.jnt_range[m.joint(n).id][0] for n in f.J]); hi = np.array([m.jnt_range[m.joint(n).id][1] for n in f.J])
     H = int(round(O['horizon'] / dt)); Rn = int(round(O['replan_dt'] / dt)); every = int(round(O['cost_dt'] / dt))
     kh = int(math.ceil(O['horizon'] / O['knot_dt'])) + 1
@@ -106,7 +109,12 @@ def plan_and_play(O=None, verbose=True):
             best_c = None
             for _ in range(O['iterations_per_replan']):
                 K = np.repeat(knots[None], N, axis=0)
-                K[1:, win] += rng.standard_normal((N - 1,) + knots[win].shape) * O['sigma'] * DEG
+                nw = knots[win].shape[0]
+                cj = np.linspace(0, nw - 1, max(2, int(round(nw * O['knot_dt'] / O['noise_dt'])) + 1))
+                coarse = rng.standard_normal((N - 1, len(cj), len(f.J))) * O['sigma'] * DEG
+                noise = np.stack([np.stack([np.interp(np.arange(nw), cj, coarse[s, :, i]) for i in range(len(f.J))], 1)
+                                  for s in range(N - 1)])
+                K[1:, win] += noise
                 K = np.clip(K, lo, hi)
                 tt = t_now + np.arange(H) * dt
                 kt = np.arange(nk) * O['knot_dt']
@@ -116,8 +124,10 @@ def plan_and_play(O=None, verbose=True):
                     for s in range(N):
                         U[s, :, a] = np.interp(tt, kt, K[s, :, i])
                 S, sens = R.rollout([m] * N, datas, np.tile(cur, (N, 1)), U)
-                q = S[:, every - 1::every][..., 1 + qadr]
-                c = step_costs(sens[:, every - 1::every], q, O, g, ref) @ w
+                Ss = S[:, every - 1::every]
+                q = Ss[..., 1 + qadr]; qd = Ss[..., 1 + m.nq + dadr]
+                c = step_costs(sens[:, every - 1::every], q, O, g, ref, qd, wq) @ w
+                c[1:] += O['switch_cost']  # a new plan must be clearly better than the current one
                 b = int(np.argmin(c)); knots = K[b]; best_c = c[b]
             # play the best plan until the next replan
             tt = t_now + np.arange(Rn) * dt; kt = np.arange(nk) * O['knot_dt']
