@@ -1,0 +1,93 @@
+<mujoco model="red">
+  <compiler angle="degree" inertiafromgeom="true"/>
+  <option timestep="0.002" gravity="0 0 -9.81" integrator="implicitfast"/>
+  <default><geom rgba="0.95 0.22 0.3 1" friction="0.9 0.02 0.01" condim="3"/></default>
+  <worldbody>
+    <geom name="floor" type="plane" size="20 20 0.1" rgba="0.2 0.2 0.22 1"/>
+    <body name="pelvis" pos="0 0 0.965">
+      <freejoint name="root"/>
+      <geom type="capsule" fromto="0 -0.09 0 0 0.09 0" size="0.08" mass="12"/>
+      <site name="hips" pos="0 0 0"/>
+      <body name="abdomen" pos="0 0 0.12">
+        <joint name="sp_x" type="hinge" axis="1 0 0" range="-35 35" damping="1" armature="0.02"/><joint name="sp_y" type="hinge" axis="0 1 0" range="-30 60" damping="1" armature="0.02"/><joint name="sp_z" type="hinge" axis="0 0 1" range="-45 45" damping="1" armature="0.02"/>
+        <geom type="capsule" fromto="0 0 0 0 0 0.2" size="0.09" mass="14"/>
+        <body name="chest" pos="0 0 0.2">
+          <geom type="capsule" fromto="0 -0.12 0.15 0 0.12 0.15" size="0.09" mass="14"/>
+          <site name="neck" pos="0 0 0.24"/>
+          <body name="head" pos="0 0 0.26">
+            <joint name="nk_y" type="hinge" axis="0 1 0" range="-40 40" damping="1" armature="0.02"/><joint name="nk_x" type="hinge" axis="1 0 0" range="-30 30" damping="1" armature="0.02"/>
+            <geom type="sphere" pos="0 0 0.12" size="0.11" mass="6.4"/>
+            <site name="head" pos="0 0 0.12"/>
+          </body>
+          
+      <body name="uarm_l" pos="0 0.19 0.42">
+        <joint name="sh_x_l" type="hinge" axis="1 0 0" range="-170 170" damping="1" armature="0.02"/><joint name="sh_y_l" type="hinge" axis="0 1 0" range="-170 90" damping="1" armature="0.02"/><joint name="sh_z_l" type="hinge" axis="0 0 1" range="-90 90" damping="1" armature="0.02"/>
+        <geom type="capsule" fromto="0 0 0 0 0.3 0" size="0.04" mass="2.4"/>
+        <site name="elbow_l" pos="0 0.3 0"/>
+        <body name="farm_l" pos="0 0.3 0">
+          <joint name="el_l" type="hinge" axis="0 0 1" range="-150 0" damping="1" armature="0.02"/>
+          <geom type="capsule" fromto="0 0 0 0 0.26 0" size="0.035" mass="1.5"/>
+          <body name="hand_l" pos="0 0.26 0">
+            <joint name="wr_x_l" type="hinge" axis="0 1 0" range="-75 75" damping="1" armature="0.02"/><joint name="wr_z_l" type="hinge" axis="1 0 0" range="-40 40" damping="1" armature="0.02"/>
+            <geom type="sphere" pos="0 0.04 0" size="0.04" mass="0.5"/>
+            <site name="hand_l" pos="0 0.05 0"/>
+            <body name="gripframe_l" pos="0 0.05 0" euler="0 90 0">
+            </body>
+          </body>
+        </body>
+      </body>
+      <body name="uarm_r" pos="0 -0.19 0.42">
+        <joint name="sh_x_r" type="hinge" axis="1 0 0" range="-170 170" damping="1" armature="0.02"/><joint name="sh_y_r" type="hinge" axis="0 1 0" range="-170 90" damping="1" armature="0.02"/><joint name="sh_z_r" type="hinge" axis="0 0 1" range="-90 90" damping="1" armature="0.02"/>
+        <geom type="capsule" fromto="0 0 0 0 -0.3 0" size="0.04" mass="2.4"/>
+        <site name="elbow_r" pos="0 -0.3 0"/>
+        <body name="farm_r" pos="0 -0.3 0">
+          <joint name="el_r" type="hinge" axis="0 0 1" range="0 150" damping="1" armature="0.02"/>
+          <geom type="capsule" fromto="0 0 0 0 -0.26 0" size="0.035" mass="1.5"/>
+          <body name="hand_r" pos="0 -0.26 0">
+            <joint name="wr_x_r" type="hinge" axis="0 1 0" range="-75 75" damping="1" armature="0.02"/><joint name="wr_z_r" type="hinge" axis="1 0 0" range="-40 40" damping="1" armature="0.02"/>
+            <geom type="sphere" pos="0 -0.04 0" size="0.04" mass="0.5"/>
+            <site name="hand_r" pos="0 -0.05 0"/>
+            <body name="gripframe_r" pos="0 -0.05 0" euler="0 90 0">
+            <body name="sword" pos="0.07 0 0">
+              <geom name="grip" type="capsule" fromto="0 0 -0.03 0 0 0.17" size="0.018" mass="0.6" rgba="0 0 0 1"/>
+              <geom name="blade" type="box" pos="0 0 0.62" size="0.006 0.045 0.47" mass="4.4" rgba="0 0 0 1"/>
+              <site name="tip" pos="0 0 1.09"/><site name="hilt" pos="0 0 0"/>
+            </body>
+            </body>
+          </body>
+        </body>
+      </body>
+        </body>
+      </body>
+      
+    <body name="thigh_l" pos="0 0.09 -0.02">
+      <joint name="hip_x_l" type="hinge" axis="1 0 0" range="-40 60" damping="1" armature="0.02"/><joint name="hip_y_l" type="hinge" axis="0 1 0" range="-120 30" damping="1" armature="0.02"/><joint name="hip_z_l" type="hinge" axis="0 0 1" range="-40 40" damping="1" armature="0.02"/>
+      <geom type="capsule" fromto="0 0 0 0 0 -0.44" size="0.06" mass="8"/>
+      <body name="shin_l" pos="0 0 -0.44">
+        <joint name="knee_l" type="hinge" axis="0 1 0" range="0 150" damping="1" armature="0.02"/>
+        <geom type="capsule" fromto="0 0 0 0 0 -0.43" size="0.045" mass="3.7"/>
+        <site name="knee_l" pos="0 0 0"/>
+        <body name="foot_l" pos="0 0 -0.43">
+          <joint name="an_y_l" type="hinge" axis="0 1 0" range="-45 45" damping="1" armature="0.02"/><joint name="an_x_l" type="hinge" axis="1 0 0" range="-30 30" damping="1" armature="0.02"/>
+          <geom name="foot_l" type="box" pos="0.05 0 -0.045" size="0.12 0.05 0.025" mass="1.1" friction="1.0 0.02 0.01"/>
+          <site name="ankle_l" pos="0 0 0"/>
+        </body>
+      </body>
+    </body>
+    <body name="thigh_r" pos="0 -0.09 -0.02">
+      <joint name="hip_x_r" type="hinge" axis="1 0 0" range="-60 40" damping="1" armature="0.02"/><joint name="hip_y_r" type="hinge" axis="0 1 0" range="-120 30" damping="1" armature="0.02"/><joint name="hip_z_r" type="hinge" axis="0 0 1" range="-40 40" damping="1" armature="0.02"/>
+      <geom type="capsule" fromto="0 0 0 0 0 -0.44" size="0.06" mass="8"/>
+      <body name="shin_r" pos="0 0 -0.44">
+        <joint name="knee_r" type="hinge" axis="0 1 0" range="0 150" damping="1" armature="0.02"/>
+        <geom type="capsule" fromto="0 0 0 0 0 -0.43" size="0.045" mass="3.7"/>
+        <site name="knee_r" pos="0 0 0"/>
+        <body name="foot_r" pos="0 0 -0.43">
+          <joint name="an_y_r" type="hinge" axis="0 1 0" range="-45 45" damping="1" armature="0.02"/><joint name="an_x_r" type="hinge" axis="1 0 0" range="-30 30" damping="1" armature="0.02"/>
+          <geom name="foot_r" type="box" pos="0.05 0 -0.045" size="0.12 0.05 0.025" mass="1.1" friction="1.0 0.02 0.01"/>
+          <site name="ankle_r" pos="0 0 0"/>
+        </body>
+      </body>
+    </body>
+    </body>
+  </worldbody>
+<actuator><position name="sp_x" joint="sp_x" kp="1500" kv="75.0" forcerange="-200 200" ctrlrange="-3.2 3.2" ctrllimited="true" forcelimited="true"/><position name="sp_y" joint="sp_y" kp="1500" kv="75.0" forcerange="-200 200" ctrlrange="-3.2 3.2" ctrllimited="true" forcelimited="true"/><position name="sp_z" joint="sp_z" kp="1500" kv="75.0" forcerange="-200 200" ctrlrange="-3.2 3.2" ctrllimited="true" forcelimited="true"/><position name="nk_y" joint="nk_y" kp="60" kv="3.0" forcerange="-30 30" ctrlrange="-3.2 3.2" ctrllimited="true" forcelimited="true"/><position name="nk_x" joint="nk_x" kp="60" kv="3.0" forcerange="-30 30" ctrlrange="-3.2 3.2" ctrllimited="true" forcelimited="true"/><position name="sh_x_l" joint="sh_x_l" kp="400" kv="20.0" forcerange="-70 70" ctrlrange="-3.2 3.2" ctrllimited="true" forcelimited="true"/><position name="sh_y_l" joint="sh_y_l" kp="400" kv="20.0" forcerange="-70 70" ctrlrange="-3.2 3.2" ctrllimited="true" forcelimited="true"/><position name="sh_z_l" joint="sh_z_l" kp="400" kv="20.0" forcerange="-70 70" ctrlrange="-3.2 3.2" ctrllimited="true" forcelimited="true"/><position name="el_l" joint="el_l" kp="150" kv="7.5" forcerange="-60 60" ctrlrange="-3.2 3.2" ctrllimited="true" forcelimited="true"/><position name="wr_x_l" joint="wr_x_l" kp="60" kv="3.0" forcerange="-15 15" ctrlrange="-3.2 3.2" ctrllimited="true" forcelimited="true"/><position name="wr_z_l" joint="wr_z_l" kp="60" kv="3.0" forcerange="-15 15" ctrlrange="-3.2 3.2" ctrllimited="true" forcelimited="true"/><position name="sh_x_r" joint="sh_x_r" kp="400" kv="20.0" forcerange="-70 70" ctrlrange="-3.2 3.2" ctrllimited="true" forcelimited="true"/><position name="sh_y_r" joint="sh_y_r" kp="400" kv="20.0" forcerange="-70 70" ctrlrange="-3.2 3.2" ctrllimited="true" forcelimited="true"/><position name="sh_z_r" joint="sh_z_r" kp="400" kv="20.0" forcerange="-70 70" ctrlrange="-3.2 3.2" ctrllimited="true" forcelimited="true"/><position name="el_r" joint="el_r" kp="150" kv="7.5" forcerange="-60 60" ctrlrange="-3.2 3.2" ctrllimited="true" forcelimited="true"/><position name="wr_x_r" joint="wr_x_r" kp="60" kv="3.0" forcerange="-15 15" ctrlrange="-3.2 3.2" ctrllimited="true" forcelimited="true"/><position name="wr_z_r" joint="wr_z_r" kp="60" kv="3.0" forcerange="-15 15" ctrlrange="-3.2 3.2" ctrllimited="true" forcelimited="true"/><position name="hip_x_l" joint="hip_x_l" kp="1500" kv="75.0" forcerange="-200 200" ctrlrange="-3.2 3.2" ctrllimited="true" forcelimited="true"/><position name="hip_y_l" joint="hip_y_l" kp="1500" kv="75.0" forcerange="-200 200" ctrlrange="-3.2 3.2" ctrllimited="true" forcelimited="true"/><position name="hip_z_l" joint="hip_z_l" kp="1500" kv="75.0" forcerange="-200 200" ctrlrange="-3.2 3.2" ctrllimited="true" forcelimited="true"/><position name="knee_l" joint="knee_l" kp="1500" kv="75.0" forcerange="-220 220" ctrlrange="-3.2 3.2" ctrllimited="true" forcelimited="true"/><position name="an_y_l" joint="an_y_l" kp="3000" kv="150.0" forcerange="-130 130" ctrlrange="-3.2 3.2" ctrllimited="true" forcelimited="true"/><position name="an_x_l" joint="an_x_l" kp="3000" kv="150.0" forcerange="-130 130" ctrlrange="-3.2 3.2" ctrllimited="true" forcelimited="true"/><position name="hip_x_r" joint="hip_x_r" kp="1500" kv="75.0" forcerange="-200 200" ctrlrange="-3.2 3.2" ctrllimited="true" forcelimited="true"/><position name="hip_y_r" joint="hip_y_r" kp="1500" kv="75.0" forcerange="-200 200" ctrlrange="-3.2 3.2" ctrllimited="true" forcelimited="true"/><position name="hip_z_r" joint="hip_z_r" kp="1500" kv="75.0" forcerange="-200 200" ctrlrange="-3.2 3.2" ctrllimited="true" forcelimited="true"/><position name="knee_r" joint="knee_r" kp="1500" kv="75.0" forcerange="-220 220" ctrlrange="-3.2 3.2" ctrllimited="true" forcelimited="true"/><position name="an_y_r" joint="an_y_r" kp="3000" kv="150.0" forcerange="-130 130" ctrlrange="-3.2 3.2" ctrllimited="true" forcelimited="true"/><position name="an_x_r" joint="an_x_r" kp="3000" kv="150.0" forcerange="-130 130" ctrlrange="-3.2 3.2" ctrllimited="true" forcelimited="true"/></actuator></mujoco>

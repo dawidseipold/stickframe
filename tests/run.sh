@@ -13,6 +13,14 @@ for suite in test_plugin test_data test_time test_runtime; do
   "$GODOT" --headless --path . --script "res://tests/$suite.gd"
 done
 
+# MuJoCo spike (#56): needs the built extension (native/stickframe_mujoco/README.md).
+if ls addons/stickframe/editor/mujoco/bin/libstickframe_mujoco.* >/dev/null 2>&1; then
+  echo "== test_mujoco"
+  "$GODOT" --headless --path . --script "res://tests/test_mujoco.gd"
+else
+  echo "== test_mujoco skipped: extension not built"
+fi
+
 echo "== export with only core/ and runtime/"
 mkdir -p build
 "$GODOT" --headless --path . --export-pack "Runtime only (test)" build/runtime_only.pck >/dev/null 2>&1
