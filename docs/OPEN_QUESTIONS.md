@@ -10,6 +10,10 @@ Undecided points. When Dawid decides one, move it to [DECISIONS.md](DECISIONS.md
 - Sprite cell size and pixel scale in game (reference sheets use 128×64 cells): final value per character body size?
 - Effects baked into sprite frames or as a separate layer by default (current proposal: separate).
 
+## Sword weight vs wrist (from [PHYSICS_REFERENCES.md](PHYSICS_REFERENCES.md), 2026-12-15)
+- The 5 kg tip-heavy sword needs ~33 N·m to hold level from the wrist; a real wrist gives ~15 N·m lifting the tip. Options: keep 5 kg and let elbow/shoulder/two hands do the lifting (realistic, heavy), make the wrist superhuman (~35 N·m), or a real 1.5-2 kg sword. Dawid decides.
+- Asymmetric wrist limits (lift 15, drop 27 N·m) and a separate "hold" (eccentric) limit: proposal.
+
 ## Motion sources
 - Reference import: only video frames as ghosts, or also mocap files (BVH/FBX) and AI pose estimation from video?
 

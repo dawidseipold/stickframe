@@ -85,6 +85,7 @@ Not summarised yet: [Mawarikomi](https://www.youtube.com/watch?v=8xBewfuDjR0) (t
 |---|---|
 | [Cascadeur: centre of mass and balance](https://cascadeur.com/learn/physics/the_center_of_mass_and_balance) | The idea behind our CoM / balance tools. |
 | [Cascadeur: AutoPhysics basics](https://cascadeur.com/learn/physics/autophysics_the_basics), [fulcrum points](https://cascadeur.com/learn/physics/autophysics_fulcrum_points), [secondary motion](https://cascadeur.com/learn/physics/secondary_motion) | How a physics layer corrects keyed animation without replacing it. |
+| [Physics references](../PHYSICS_REFERENCES.md) | Measured data: wrist/elbow/shoulder strength, real sword mass and balance, cut timing, open sword mocap with tracked blade tips, with licences. |
 | [Cascadeur: keys and interpolation](https://cascadeur.com/learn/how_to_begin/keys_and_interpolation_frames), [all tutorials](https://cascadeur.com/learn/tutorials) | Keyframe workflow in a 3D tool built for action animation. |
 
 ## Timing, spacing, cycles

@@ -16,7 +16,7 @@ Stickframe's physics is a **helper for the animator**, not a replacement. Keys s
 - **Runtime:** Godot's Jolt for the live ragdoll and hit reactions (§8-9). Same masses, limits and strengths as the editor model, tuned until both look the same.
 
 ## 2. Muscle strength (Dawid, 2026-12-15)
-The body is not a puppet: every joint is driven by muscles with a limited strength. Each humanoid joint (and axis where it matters) has a **maximum torque** in N·m. The starting table below is a rough guess for an adult man, to be tuned by eye and checked against measured data; it lives in a resource, scaled per character.
+The body is not a puppet: every joint is driven by muscles with a limited strength. Each humanoid joint (and axis where it matters) has a **maximum torque** in N·m. The starting table below is a rough guess for an adult man, to be tuned by eye and checked against measured data ([PHYSICS_REFERENCES.md §2](PHYSICS_REFERENCES.md#2-muscle-strength-adult-men): elbow and shoulder match; the wrist is ~15 N·m lifting the tip but ~27 N·m dropping it); it lives in a resource, scaled per character.
 
 | Joint | Relative strength | Starting max torque (N·m) |
 |---|---|---|
@@ -37,7 +37,7 @@ Two hands on one weapon share its load (each arm carries part of it, the wrist l
 - **Effort** = load / max torque, per joint per frame. Over 100 % means the pose or the speed is not possible for that body; the stabiliser (§4) reacts and `check_animation` reports it. The editor shows an **effort map**: joints coloured by effort.
 - The dynamic part also limits **speed**: a heavy tip cannot be swung arbitrarily fast. The **swing time check** warns when a strike is faster than the strength allows, with an explicit "anime cheat" override.
 - **Weapon momentum:** a swung weapon keeps its angular momentum and pulls the body; the follow-through is simulated on top of the keys, not only keyed. Stopping it is a damped settle (overshoot, then each swing back about 66 % of the previous one, i.e. a damping ratio around 0.13; tunable), limited by the strength of the wrist and shoulder; a surface it hits stops it with a bounce.
-- **Validation:** Dawid will record reference clips (e.g. a dumbbell held and swung) to compare against the simulation; they load as ghost layers ([AI_AND_MCP.md](AI_AND_MCP.md) `import_reference`).
+- **Validation:** against measured data instead of our own recordings (Dawid, 2026-12-15: recording himself is a chore and dumbbells don't behave like blades): muscle strength, sword mass and balance, swing timing and an open sword-fighting mocap set with tracked blade tips are collected in [PHYSICS_REFERENCES.md](PHYSICS_REFERENCES.md). Reference clips can still be loaded as ghost layers ([AI_AND_MCP.md](AI_AND_MCP.md) `import_reference`).
 
 ## 4. Automatic stabilisation (Dawid, 2026-12-15)
 The character tries to stay balanced and straighten itself, the way a person would, on top of the keys.
