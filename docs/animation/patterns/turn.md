@@ -28,7 +28,7 @@ Slow into the middle of the brake, then fast through the turn (tsume), then acce
 CoM stays over the pivot foot during the rotation; it leaves it only when the first step in the new direction starts.
 
 ## Weapon (red)
-**The sword stays behind the head** when he turns. Draw order of the sword depends on the phase: a hilt visible at the wrong moment turns the rotation into a visual jump ([../MOTION_RULES.md §2](../MOTION_RULES.md#2-skeleton-back-and-items)). Left and right are separate animations, not mirrors: the sword stays in the anatomical right hand ([../MOTION_RULES.md §5](../MOTION_RULES.md#5-attacks)).
+**The sword stays behind the head** when he turns. Draw order of the sword depends on the phase: a hilt visible at the wrong moment turns the rotation into a visual jump ([../MOTION_RULES.md §2](../MOTION_RULES.md#2-skeleton-back-and-items)). Facing left is the same animation seen from the other side, not a mirror: the sword stays in the anatomical right hand ([../MOTION_RULES.md §5](../MOTION_RULES.md#5-attacks)).
 
 ## Characters
 - **Blue:** the spear's length makes the rotation wide: keep its tip clear of the head and readable.

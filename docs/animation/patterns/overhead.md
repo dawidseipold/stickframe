@@ -6,7 +6,7 @@ A vertical downward strike from above the head. "An overhead holds the top posit
 
 ![Air attacks; see the Down row](../img/patterns/air_attacks.png)
 
-Which input direction it sits on is open ([../../OPEN_QUESTIONS.md](../../OPEN_QUESTIONS.md), "Overhead input").
+It has its own input, **down + attack**, not one of the 5 standing directions (Dawid, 2026-12-15).
 
 ## Phases
 | Phase | What happens | Start range (ticks) |

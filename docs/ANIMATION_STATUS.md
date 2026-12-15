@@ -12,7 +12,7 @@ Every animation slot of every character and where it stands. Update this file in
 Notes:
 - Only red has animations so far: the v45 browser-prototype clips. They are **placeholders** that will be replaced in the plugin, so all of them are 🟡. They are references, not a backlog to recreate ([legacy/V45.md](legacy/V45.md)).
 - Blue, purple and green: nothing exists yet. Which of their slots are ⚪ is decided when Dawid fills the roster sheet for them; until then every slot shows 🔴.
-- The slot list follows the game's design (directions: 5 standing, 8 in the air, light and heavy each; blocks 5 ground / 8 air; left and right are separate animations, not mirrors). Each row covers its light and heavy variant and both facings (e.g. "Up-forward" = up-right and up-left). If the game adds a slot, add a row.
+- The slot list follows the game's design: 5 standing directions served by 3 animations, 8 air directions served by 5 animations, light and heavy each; no back attacks. Facing left is the same animation seen from the other side (Dawid, 2026-12-15). Each row covers its light and heavy variant and both facings (e.g. "Up-forward" = up-right and up-left). If the game adds a slot, add a row.
 - Phase breakdowns and per-character notes for each slot: [animation/patterns/](animation/patterns/README.md). Known issue in the placeholder `walkTurn` (v44 frame 13): the sword is drawn in front of the head, which red's turn rule forbids.
 - Jumps and other state-driven moves are short reusable clips (start / rise loop / apex / fall loop / land), switched by the game's state machine.
 
@@ -55,20 +55,17 @@ Notes:
 | Forward | 🟡 | 🔴 | 🔴 | 🔴 | v45 `attack1` Wypad, `variant3` Przebicie (one clip each, no L/H split) |
 | Up-forward | 🟡 | 🔴 | 🔴 | 🔴 | v45 `attack2` Podcięcie, `variant4` Skos |
 | Up | 🟡 | 🔴 | 🔴 | 🔴 | v45 `attack3` Wybicie, `variant5` Pion |
-| Overhead | 🔴 | 🔴 | 🔴 | 🔴 | wanted for red (Dawid 2026-12-15); input direction open |
+| Overhead | 🔴 | 🔴 | 🔴 | 🔴 | wanted for red (Dawid 2026-12-15); own input: down + attack |
 | Run attack | 🔴 | 🔴 | 🔴 | 🔴 |  |
 | **Air attacks (light + heavy each)** | | | | | |
 | Forward | 🟡 | 🔴 | 🔴 | 🔴 | v45 `air2` |
-| Back | 🔴 | 🔴 | 🔴 | 🔴 |  |
 | Up | 🟡 | 🔴 | 🔴 | 🔴 | v45 `air1` |
 | Down | 🟡 | 🔴 | 🔴 | 🔴 | v45 `air4` |
 | Down-forward | 🟡 | 🔴 | 🔴 | 🔴 | v45 `air3` |
-| Up-forward | 🔴 | 🔴 | 🔴 | 🔴 | 8 air directions for everyone (Dawid 2026-12-15); v45 `air0` exists as reference |
-| Up-back | 🔴 | 🔴 | 🔴 | 🔴 | 8 air directions for everyone (Dawid 2026-12-15) |
-| Down-back | 🔴 | 🔴 | 🔴 | 🔴 | 8 air directions for everyone (Dawid 2026-12-15) |
+| Up-forward | 🔴 | 🔴 | 🔴 | 🔴 | v45 `air0` as reference; storyboard in review |
 | **Block** | | | | | |
-| Ground block (5 directions) | 🟡 | 🔴 | 🔴 | 🔴 | v45 `groundBlock*` |
-| Air block (8 directions) | 🟡 | 🔴 | 🔴 | 🔴 | v45 `airBlock*` |
+| Ground block (5 directions, 3 animations) | 🟡 | 🔴 | 🔴 | 🔴 | v45 `groundBlock*` |
+| Air block (8 directions, 5 animations) | 🟡 | 🔴 | 🔴 | 🔴 | v45 `airBlock*` |
 | **Reactions** | | | | | |
 | Hit light / heavy (ground) | 🔴 | 🔴 | 🔴 | 🔴 |  |
 | Hit in air / hitstun | 🔴 | 🔴 | 🔴 | 🔴 |  |
