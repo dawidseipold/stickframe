@@ -47,7 +47,7 @@ Then `tests/run.sh` also runs `tests/test_mujoco.gd`.
 | Kept out of the runtime? | Yes. Nothing in `core/` or `runtime/` references it (`test_plugin`), and the runtime-only export pack contains no MuJoCo file. |
 | Red's model | 20 bodies, 29 hinge muscles with torque limits from PHYSICS.md §2, body 80.8 kg + 5 kg tip-heavy sword = 85.8 kg. |
 | Step cost | 0.15-0.3 ms per 60 Hz frame with 10 substeps (1/600 s) on CI and cloud machines: at most 2 % of a 16.7 ms frame. |
-| Deterministic? | Same build: bit-identical over 300 frames (two worlds, and reset + replay). Different builds of the same MuJoCo version on Linux (our GDExtension vs. the `mujoco` Python wheel) also give the same hash, `cdfe6b7616a38ebb`. **Linux vs. Windows (MSVC build): not bit-identical** (Windows hash `96a09bc15acfce4f`), but the same motion: head height and centre of mass agree to 6 decimals after 300 frames. The official MuJoCo builds differ per OS (compiler, libm), so the last bits drift. The `mujoco-spike` workflow measures that drift and fails above 1e-6. |
+| Deterministic? | Same build: bit-identical over 300 frames (two worlds, and reset + replay). Different builds of the same MuJoCo version on Linux (our GDExtension vs. the `mujoco` Python wheel) also give the same hash, `cdfe6b7616a38ebb`. **Linux vs. Windows (MSVC build): not bit-identical** (Windows hash `96a09bc15acfce4f`), but the largest joint-position difference after 300 frames is 5e-15 (rounding level). The official MuJoCo builds differ per OS (compiler, libm), so the last bits drift. The `mujoco-spike` workflow measures that drift and fails above 1e-6. |
 | Size shipped | Linux: `libmujoco.so.4.1.0` 7.8 MB + ours 0.3 MB. Windows: `mujoco.dll` 7.3 MB + ours 1.3 MB. |
 
 ### Rules that keep it deterministic
