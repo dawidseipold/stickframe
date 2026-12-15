@@ -37,6 +37,14 @@ The shapes are **asymmetric and uneven**: different spike lengths, broken lines,
 - The flash rate inside a sequence is high (#191198: about 8 changes in 0.33 s). This is why the [flash-safety](PRINCIPLES.md#flash-safety-photosensitivity) guideline is best effort and not a hard limit.
 
 ## 4. For Stickframe
+Proposal approved as a direction by Dawid (2026-12-15): the blocks rendered on red's real hit frame (v44 `attack1`, frame 6, contact point = sword tip from the clip data), in his flat FX palette, plus seven more types the generator can combine.
+
+![Impact frame building blocks on red](img/impact/impact_blocks.png)
+
+The same move played in its v44 timing, twice: frame 6 is replaced by an impact sequence on ones (2-3 ticks per drawing), with a different seed and different blocks each time.
+
+![attack1 with two different impact sequences](img/impact/impact_attack1.gif)
+
 Rules that follow from the study, within [../FX.md §3](../FX.md#3-impact-frames) and the house style:
 - **Anchor on the contact point and the force direction.** Rays, cracks, the shock cone and the debris come from the contact point and lean in the direction of the hit (the `hitbox` event already carries both, [../EVENTS.md](../EVENTS.md)).
 - **Keep the silhouette.** The fighters stay readable as flat shapes (block 8); effects never cover the eyes or hide the action, smoke never covers the fighter during impact frames ([MOTION_RULES.md §1](MOTION_RULES.md#1-general)).
@@ -46,7 +54,7 @@ Rules that follow from the study, within [../FX.md §3](../FX.md#3-impact-frames
 - **Hitstop around it**: freeze before, sequence, then the aftermath with screen shake decaying ([../FX.md](../FX.md)).
 - **Check without them first** ([WORKFLOW.md](WORKFLOW.md) stage 13): the hit must read in the plain animation; impact frames add force, they don't fix a weak pose.
 
-Ideas that are **not decided** (for Dawid): a library of shape presets named after the blocks above (black frame, ink frame, shock cone, star spikes, cracks, disc), and palette cycling as a preset with 2-4 colours from the character palette.
+Still open: whether the plugin ships these blocks as named presets (black frame, white field, black field, ink frame, palette swap, shock cone, disc, negative, split field, shock rings, lightning cracks, hatching, one-hue shot, after-images) and how many colours palette cycling may use.
 
 ## 5. References
 **Clips studied** (Sakugabooru, *One Piece*):

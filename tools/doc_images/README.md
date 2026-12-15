@@ -18,6 +18,7 @@ Reproduce the pictures in `docs/animation/img/` from Dawid's red clips in the v4
 | `princ.py [squash anticipation staging pose follow slow secondary exag solid appeal]` | The images of `12_PRINCIPLES.md`. `exag` needs `exag.js` run first for `attack3 7`, `attack1 7` and `jump 56`. | `/tmp/sfc/out/principles/` → `docs/animation/img/principles/` |
 | `pat_all.py [run_start run_turn walk_turn dash fast_fall uppercut thrust heavy_attack spin_attack block knockdown wall_slide ledge taunt]` | Single-clip pattern strips | `/tmp/sfc/out/patterns/` → `docs/animation/img/patterns/` |
 | `pat_rows.py [air landing]` | Multi-clip pattern comparisons | `/tmp/sfc/out/patterns/` |
+| `impact_img.py` | Impact frame blocks on red's `attack1` hit frame and the GIF with two seeded sequences (needs `attack1` dumped) | `/tmp/sfc/out/impact/` → `docs/animation/img/impact/` |
 
 With no arguments, `princ.py`, `pat_all.py` and `pat_rows.py` make all their pictures.
 
