@@ -6,6 +6,7 @@
 
 #include <cstdint>
 #include <cstring>
+#include <vector>
 
 namespace godot {
 
@@ -32,6 +33,10 @@ SFMujocoWorld::~SFMujocoWorld() {
 }
 
 void SFMujocoWorld::_free() {
+	if (scratch) {
+		mj_deleteData(scratch);
+		scratch = nullptr;
+	}
 	if (data) {
 		mj_deleteData(data);
 		data = nullptr;
@@ -64,6 +69,7 @@ Error SFMujocoWorld::load_xml(const String &p_xml) {
 	}
 	mj_deleteSpec(spec);
 	data = mj_makeData(model);
+	scratch = mj_makeData(model);
 	_apply_timestep();
 	mj_forward(model, data);
 	return OK;
@@ -226,6 +232,123 @@ PackedInt32Array SFMujocoWorld::get_actuator_qpos_addresses() const {
 	return out;
 }
 
+PackedFloat64Array SFMujocoWorld::get_actuator_force_limits() const {
+	PackedFloat64Array out;
+	ERR_FAIL_NULL_V(model, out);
+	out.resize(model->nu);
+	for (int i = 0; i < model->nu; ++i) {
+		out.set(i, model->actuator_forcerange[2 * i + 1]);
+	}
+	return out;
+}
+
+PackedInt32Array SFMujocoWorld::get_actuator_dof_addresses() const {
+	PackedInt32Array out;
+	ERR_FAIL_NULL_V(model, out);
+	for (int i = 0; i < model->nu; ++i) {
+		const int joint = model->actuator_trnid[2 * i];
+		out.push_back(joint >= 0 ? int(model->jnt_dofadr[joint]) : -1);
+	}
+	return out;
+}
+
+int SFMujocoWorld::find_body(const String &p_name) const {
+	ERR_FAIL_NULL_V(model, -1);
+	return mj_name2id(model, mjOBJ_BODY, p_name.utf8().get_data());
+}
+
+double SFMujocoWorld::get_body_mass(int p_body) const {
+	ERR_FAIL_INDEX_V(p_body, get_body_count(), 0.0);
+	return model->body_mass[p_body];
+}
+
+Vector3 SFMujocoWorld::get_body_center_of_mass(int p_body) const {
+	ERR_FAIL_INDEX_V(p_body, get_body_count(), Vector3());
+	return to_godot(data->xipos + 3 * p_body);
+}
+
+PackedFloat64Array SFMujocoWorld::differentiate_qpos(const PackedFloat64Array &p_qpos_a, const PackedFloat64Array &p_qpos_b, double p_dt) const {
+	PackedFloat64Array out;
+	ERR_FAIL_NULL_V(model, out);
+	ERR_FAIL_COND_V(p_qpos_a.size() != model->nq || p_qpos_b.size() != model->nq || p_dt <= 0.0, out);
+	out.resize(model->nv);
+	mj_differentiatePos(model, out.ptrw(), p_dt, p_qpos_a.ptr(), p_qpos_b.ptr());
+	return out;
+}
+
+void SFMujocoWorld::set_state(const PackedFloat64Array &p_qpos, const PackedFloat64Array &p_qvel) {
+	ERR_FAIL_NULL(model);
+	ERR_FAIL_COND(p_qpos.size() != model->nq || p_qvel.size() != model->nv);
+	std::memcpy(data->qpos, p_qpos.ptr(), sizeof(mjtNum) * model->nq);
+	std::memcpy(data->qvel, p_qvel.ptr(), sizeof(mjtNum) * model->nv);
+	mj_forward(model, data);
+}
+
+PackedFloat64Array SFMujocoWorld::compute_loads(const PackedFloat64Array &p_qpos, const PackedFloat64Array &p_qvel,
+		const PackedFloat64Array &p_qacc, const PackedInt32Array &p_stance_bodies) {
+	PackedFloat64Array out;
+	ERR_FAIL_NULL_V(model, out);
+	const int nv = model->nv;
+	ERR_FAIL_COND_V(p_qpos.size() != model->nq || p_qvel.size() != nv || p_qacc.size() != nv, out);
+	std::memcpy(scratch->qpos, p_qpos.ptr(), sizeof(mjtNum) * model->nq);
+	std::memcpy(scratch->qvel, p_qvel.ptr(), sizeof(mjtNum) * nv);
+	std::memcpy(scratch->qacc, p_qacc.ptr(), sizeof(mjtNum) * nv);
+
+	const int saved_flags = model->opt.disableflags;
+	model->opt.disableflags |= mjDSBL_CONSTRAINT | mjDSBL_SPRING | mjDSBL_DAMPER;
+	mj_inverse(model, scratch);
+	model->opt.disableflags = saved_flags;
+
+	std::vector<mjtNum> tau(scratch->qfrc_inverse, scratch->qfrc_inverse + nv);
+	const bool free_root = model->njnt > 0 && model->jnt_type[0] == mjJNT_FREE;
+	const int k = int(p_stance_bodies.size());
+	if (free_root && k > 0) {
+		// A (6 x 6k): generalized force on the 6 root dofs from a unit wrench (force, torque) at each
+		// stance body's origin. Minimum-norm wrenches w = A^T (A A^T)^-1 tau_root.
+		std::vector<mjtNum> jacp(3 * nv), jacr(3 * nv);
+		std::vector<mjtNum> full(size_t(6 * k) * nv); // rows: wrench components, cols: dofs
+		for (int b = 0; b < k; ++b) {
+			const int body = p_stance_bodies[b];
+			ERR_FAIL_INDEX_V(body, model->nbody, out);
+			mj_jacBody(model, scratch, jacp.data(), jacr.data(), body);
+			for (int c = 0; c < 3; ++c) {
+				for (int v = 0; v < nv; ++v) {
+					full[size_t(6 * b + c) * nv + v] = jacp[size_t(c) * nv + v];
+					full[size_t(6 * b + 3 + c) * nv + v] = jacr[size_t(c) * nv + v];
+				}
+			}
+		}
+		mjtNum aat[36] = { 0 };
+		for (int i = 0; i < 6; ++i) {
+			for (int j = 0; j < 6; ++j) {
+				mjtNum sum = 0;
+				for (int r = 0; r < 6 * k; ++r) {
+					sum += full[size_t(r) * nv + i] * full[size_t(r) * nv + j];
+				}
+				aat[6 * i + j] = sum;
+			}
+		}
+		mjtNum y[6];
+		if (mju_cholFactor(aat, 6, 1e-12) == 6) {
+			mju_cholSolve(y, aat, tau.data(), 6);
+			for (int r = 0; r < 6 * k; ++r) {
+				mjtNum w = 0;
+				for (int i = 0; i < 6; ++i) {
+					w += full[size_t(r) * nv + i] * y[i];
+				}
+				for (int v = 0; v < nv; ++v) {
+					tau[v] -= full[size_t(r) * nv + v] * w;
+				}
+			}
+		} else {
+			ERR_PRINT("compute_loads: stance bodies cannot carry the root (singular).");
+		}
+	}
+	out.resize(nv);
+	std::memcpy(out.ptrw(), tau.data(), sizeof(mjtNum) * nv);
+	return out;
+}
+
 PackedFloat64Array SFMujocoWorld::get_qpos() const {
 	PackedFloat64Array out;
 	ERR_FAIL_NULL_V(model, out);
@@ -286,6 +409,14 @@ void SFMujocoWorld::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_controls"), &SFMujocoWorld::get_controls);
 	ClassDB::bind_method(D_METHOD("get_actuator_efforts"), &SFMujocoWorld::get_actuator_efforts);
 	ClassDB::bind_method(D_METHOD("get_actuator_qpos_addresses"), &SFMujocoWorld::get_actuator_qpos_addresses);
+	ClassDB::bind_method(D_METHOD("get_actuator_force_limits"), &SFMujocoWorld::get_actuator_force_limits);
+	ClassDB::bind_method(D_METHOD("get_actuator_dof_addresses"), &SFMujocoWorld::get_actuator_dof_addresses);
+	ClassDB::bind_method(D_METHOD("find_body", "name"), &SFMujocoWorld::find_body);
+	ClassDB::bind_method(D_METHOD("get_body_mass", "body"), &SFMujocoWorld::get_body_mass);
+	ClassDB::bind_method(D_METHOD("get_body_center_of_mass", "body"), &SFMujocoWorld::get_body_center_of_mass);
+	ClassDB::bind_method(D_METHOD("differentiate_qpos", "qpos_a", "qpos_b", "dt"), &SFMujocoWorld::differentiate_qpos);
+	ClassDB::bind_method(D_METHOD("set_state", "qpos", "qvel"), &SFMujocoWorld::set_state);
+	ClassDB::bind_method(D_METHOD("compute_loads", "qpos", "qvel", "qacc", "stance_bodies"), &SFMujocoWorld::compute_loads);
 	ClassDB::bind_method(D_METHOD("get_qpos"), &SFMujocoWorld::get_qpos);
 	ClassDB::bind_method(D_METHOD("get_qvel"), &SFMujocoWorld::get_qvel);
 	ClassDB::bind_method(D_METHOD("get_state_hash"), &SFMujocoWorld::get_state_hash);

@@ -24,6 +24,19 @@ in the inspector: red settles into a guard with the 5 kg sword and lifts the swo
 60 Hz in the editor viewport (black sticks, grey sword, red line = centre of mass to the ground).
 **Restart** resets him.
 
+## Muscle strength (#53)
+
+- `core/physics/SFPhysicsTuning`: every number of the authoring physics (defaults = `tools/physics_proto/tuning.json`, PR #60): gravity 1.8 g, strength multiplier 3.3, mass shares, lengths, contact shapes, strength and stiffness per muscle group, default sword. Runtime-safe, so Jolt (#22) uses the same values.
+- `core/physics/SFMassModel` (#19 core): segment masses and lengths from the character's `SFBodyParams`, standard table where unset.
+- `editor/mujoco/SFMujocoModelBuilder`: the MJCF humanoid from those (port of the prototype's `model.py`, same joint names).
+- `editor/mujoco/SFMuscleEvaluator`: load per joint = `SFMujocoWorld.compute_loads` (MuJoCo inverse dynamics: gravity + inertia × acceleration; stance feet carry the root by a minimum-norm wrench each), effort = |load| / strength, highest effort per group, and `check_motion`: every frame over the limit, marked *too fast* when the pose held still would be fine (swing time check), skipped with `anime_cheat`.
+- `editor/mujoco/preview/sf_effort_preview.tscn`: effort map placeholder (green → yellow → red, % per joint) until the stage viewport (#11) exists. Set `pose` (degrees per joint), `stance`, `human_reference`.
+
+Measured with the default tuning (`tests/test_muscles.gd`), arm straight forward, blade tipped forward as far as the hammer grip allows:
+- Real human at 1 g: shoulder 53 N·m (76 %), wrist 15 N·m (100 %): the blade dips, as PHYSICS.md §3 predicts.
+- Stickman (×3.3, 1.8 g): shoulder 23 %, wrist 30 %.
+- Raising the sword arm 90° with an eased curve: fine in 60 ticks; in 30 ticks the rigid wrist goes over its limit from the blade's momentum (the keyed wrist doesn't give). Weapon follow-through that lets the wrist give is the simulation part of #54.
+
 ## Build
 
 Needs Python 3, `pip install scons`, and a C++ compiler (MSVC or mingw on Windows, GCC/Clang on Linux).

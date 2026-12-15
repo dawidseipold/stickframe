@@ -17,8 +17,10 @@ done
 if ls addons/stickframe/editor/mujoco/bin/libstickframe_mujoco.* >/dev/null 2>&1; then
   echo "== test_mujoco"
   "$GODOT" --headless --path . --script "res://tests/test_mujoco.gd"
+  echo "== test_muscles"
+  "$GODOT" --headless --path . --script "res://tests/test_muscles.gd"
 else
-  echo "== test_mujoco skipped: extension not built"
+  echo "== test_mujoco and test_muscles skipped: extension not built"
 fi
 
 echo "== export with only core/ and runtime/"
