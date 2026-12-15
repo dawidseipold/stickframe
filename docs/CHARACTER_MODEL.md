@@ -39,6 +39,17 @@ Changing a parameter rebuilds the skeleton and meshes live; existing animations 
 | blue | spear | medium, long |
 | purple | hammer | very heavy |
 | green | **two** knuckle-guard curved blades (one per hand) | light, fast |
+## Weapon creator (proposal)
+Dawid asked for weapon types and a creator (2026-12-15). Until he confirms the details below, they are a proposal; open points are in [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md).
+
+- **Shape:** drawn in the editor as a flat outline (polygon with pixel snap) plus a thickness, extruded into the 3D weapon mesh. This keeps the solid dark silhouette of [STYLE.md](STYLE.md). Parts (blade, guard, handle, head) can use different densities.
+- **Points placed on the shape:** grip A (leading hand), grip B (second hand, optional), tip(s), edge segments (hitbox and trail source), carry point (shoulder, back, hip).
+- **Handling:** `one_handed`, `two_handed` (both hands required, A and B), `hand_and_a_half` (B optional, power moves add the second hand). Throwable / detachable flag.
+- **Physics, computed from the shape:** mass (area × thickness × density, overridable), centre of mass, moment of inertia. These feed the muscle strength load, the swing time check and the weapon momentum follow-through ([PHYSICS.md](PHYSICS.md)), so a heavier head is felt without hand tuning.
+- **Hands as slots:** each hand has its own slot (`right_hand`, `left_hand`), as in v44 where an item was attached to a hand. A two-handed weapon takes slot A and pins the other hand to grip B. Dual wield is simply one weapon per slot (green's two blades). Hand-over and detach keep the weapon's world position (v44 *Przełóż* / *Odłącz*).
+- **Library:** weapons are their own resources (`SFWeapon`), shared between characters; a character lists its loadout per hand.
+- **Preview:** the creator shows the weapon in the character's hand with the effort map and a test swing, so the weight can be judged before animating.
+
 Character facts (names, stats, personalities, move lists) live in the game repo; this repo only needs what the model and animation tools use.
 
 ## Per-character presets (starting points, tune in the tool)

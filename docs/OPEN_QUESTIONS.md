@@ -14,12 +14,12 @@ Undecided points. When Dawid decides one, move it to [DECISIONS.md](DECISIONS.md
 - Reference import: only video frames as ghosts, or also mocap files (BVH/FBX) and AI pose estimation from video?
 
 ## Animation docs (from the animation workflow and patterns, 2026-12-15)
-- **Overhead input:** red's ground overhead (wanted) sits on which of the 5 standing directions, or on a separate input?
 - **Per-character move notes** in [animation/patterns/](animation/patterns/README.md) for blue, purple and green are reasoning from body and weapon, not decisions. Decided when their animation sets are made (Dawid, 2026-12-15).
 - **Double jump:** which characters have one and how each pushes off the air (blue with the spear, green with the legs, ...): explored later (Dawid, 2026-12-15).
 
-## Directions
-- **Blocks:** same rule as attacks assumed (3 ground / 5 air animations, the left side is the same animation seen from the other side); confirm.
+## Weapon creator (proposal, see [CHARACTER_MODEL.md](CHARACTER_MODEL.md#weapon-creator-proposal))
+- Shape: drawn as a flat 2D outline with a thickness (proposed), or imported 3D meshes too?
+- Can an animation made for one weapon be reused with another weapon of the same kind (retargeted to its grip and weight, with the swing time check), or does every weapon get its own animations?
 
 ## Game integration
 - Exact mapping of events to The Destroyers' `MoveData` / `HitboxData` and who owns frame data (Stickframe or the game's data files).

@@ -43,7 +43,7 @@ Concrete rules collected from Dawid's reviews of the prototype animations (v44/v
 - Directions: **5 standing** (right, up-right, up, up-left, left) and **8 in the air**, served by **3 ground animations** (side, up-side, up) and **5 air animations** (side, up-side, down-side, up, down). There are **no attacks to the back**: the fighter faces the side he attacks. Each has light and heavy. Facing left is the **same animation** with the 3D character turned 180° and seen from the other side, not a mirrored sprite; red's sword then sits on the far side, so check draw order where it passes the head or a limb (Dawid, 2026-12-15).
 - Lunges and thrusts show an earlier pull-back, torso transfer and extension. An upward diagonal comes from below. An overhead holds the top position readably.
 - Chaining must be possible before a full return to stance.
-- Blocks: 5 directions on the ground, 8 in the air (assumed 3 / 5 animations like attacks, see [../OPEN_QUESTIONS.md](../OPEN_QUESTIONS.md)). Quick to take position, then a readable brace and exit. In the air keep motion continuous.
+- Blocks: 5 directions on the ground, 8 in the air (3 / 5 animations, same rule as attacks; Dawid, 2026-12-15). Quick to take position, then a readable brace and exit. In the air keep motion continuous.
 - Poise break has its own timing: on the ground the fighter really goes down (knees, support, delayed get-up); in the air loses control, keeps horizontal velocity, falls limp. In the plugin this is the ragdoll ([../PHYSICS.md](../PHYSICS.md)).
 - Taunts build personality. Red's most promising: "come on" with the free hand while the sword stays in the dominant hand.
 
