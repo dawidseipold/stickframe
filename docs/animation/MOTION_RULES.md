@@ -20,6 +20,7 @@ Concrete rules collected from Dawid's reviews of the prototype animations (v44/v
 - Sword lives in the **right** hand, resting on the **right** shoulder. Heavy hand-and-a-half slab sword, swung fast; body motion gives it momentum.
 - The left hand joins only for power moves that need support (e.g. an overhead plunge).
 - The sword is **tip-heavy** (~5 kg, centre of mass towards the tip). From the shoulder a swing lifts it **up and forward** and lets the tip fall into the strike; never bring it to the front and then back. The further the tip is from the body, the more the body must react: step, lean, widen the base, add the second hand. A strike must not look like the sword weighs nothing (Dawid, 2026-12-15).
+- **The sword can't stop dead.** After the hit it keeps travelling, then the arm brakes it in a few swings back and forth, each smaller than the last (roughly two thirds of the previous), in the direction of the swing. No dead stop and no slow, "acted" drag after a stop (Dawid, 2026-12-15).
 - Ledges: he hangs and climbs by the **left** hand; the sword stays in the right.
 - When he turns or rotates, the sword stays behind his head.
 - Stance: confident, legs not too wide. Walk: a cocky, relaxed walk (natural leg extension, low foot lift, soft contact; no marching, stomping or constant lean back). Run: low, long leg motion, strong front-leg drive, sword dragged behind the body, small head/back motion, aggressive, not sneaking.
