@@ -6,7 +6,8 @@ Owner: Dawid. Newest first. A newer line wins over an older one and over everyth
 - **Editor UI is native** (Godot main screen with a custom Theme). A browser UI is only reconsidered if the native one turns out annoying to use.
 - **Ult strategy and backgrounds: discussed later.** Not blocking current work.
 - **Yellow reference:** "Stickman Yellow Pixel Art" by sugiro-kimiami, https://sugiro-kimiami.itch.io/stickman-yellow-pixel-art (free asset).
-- **Faces:** eyes are plain black shapes, the mouth is a black shape; teeth are white, only when shown. Nothing else on the face.
+- ~~**Faces:** eyes are plain black shapes, the mouth is a black shape; teeth are white, only when shown.~~ Superseded the same night:
+- **Faces: eyes only, no mouth.** Eyes are flat shapes in one colour per character (white for some, another colour for others). Style references for the eyes (not for the stickman): glowing narrow slanted slits / crescents.
 - **The browser prototype (v45) is frozen.** No more work on it. It stays as a reference for ideas, style and data; its clips are placeholders.
 - **Stickframe becomes a Godot 4.8 plugin, written in GDScript**, used inside the game project. Reason: animations carry gameplay mechanics (a launching kick must fire the launch event, damage values, custom variables), so authoring inside the game avoids a second tool and an export step for logic.
 - **3D in, 2D out.** Animations are authored on a 3D stickman in the plugin, then **baked into 2D pixel-art sprites** in the house style, together with a game animation whose timeline holds the scripted events.

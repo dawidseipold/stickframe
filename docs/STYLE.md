@@ -3,7 +3,7 @@
 **The style is fixed. Do not change it.** New features and modules are welcome; a different look is not. Every bake, preview and cinematic must match this page.
 
 ## 1. The look in one paragraph
-Stick figures with a round head and limbs as thick lines, rendered as low-resolution pixel art. Flat colour, three tones per character (light, base, shadow), no gradients and no anti-aliasing. Faces have no detail: eyes and mouth are plain black shapes; teeth are white, only when shown. Motion is sold by jagged smears and by black-and-white impact frames. Backgrounds are simple and dark or flat, so the silhouette reads.
+Stick figures with a round head and limbs as thick lines, rendered as low-resolution pixel art. Flat colour, three tones per character (light, base, shadow), no gradients and no anti-aliasing. Faces show only the eyes: flat shapes in one colour per character, no mouth. Motion is sold by jagged smears and by black-and-white impact frames. Backgrounds are simple and dark or flat, so the silhouette reads.
 
 ## 2. The inspiration: "Yellow"
 The style comes from a set of yellow stickman sprites and an animation made by another artist, which inspired the whole project. They are someone else's work: **"Stickman Yellow Pixel Art" by sugiro-kimiami**, https://sugiro-kimiami.itch.io/stickman-yellow-pixel-art, published as a free asset (check the page for the exact licence terms before shipping anything derived from it). The frames below are kept as style reference only, with credit; the project's own characters are original.
@@ -33,7 +33,7 @@ Frames from the v45 browser prototype. The **look** is right (palette, proportio
 - Readable silhouette first: check every pose flat black.
 - Smears jagged; no long even "hair" lines, no repeating identical strokes, no whole-body blur.
 - Impact frames: flat fields (white, black, red), inverted silhouettes, lines; a sequence, not one flash.
-- Faces: eyes = black shapes, mouth = black shape, teeth white only when shown (e.g. a grin). No nose, outlines or other detail. A smirk is a change of the mouth shape.
+- Faces: **eyes only, no mouth**. Eyes are flat shapes in one colour per character (white, or a character colour such as cyan or red), unaffected by shading so they read on a dark head. Shape: narrow, slanted slits or crescents; expression comes from the eye shape alone (narrowing, tilt, curve: a cocky look is narrowed, upward-curved eyes). No nose, mouth, outlines or other detail.
 - Weapons keep their real size; don't change an item's length to fit the frame.
 - Mirror-match palette: negative colours (game rule).
 

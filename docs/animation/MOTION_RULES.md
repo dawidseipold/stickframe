@@ -14,7 +14,7 @@ Concrete rules collected from Dawid's reviews of the prototype animations (v44/v
 - On a full swing the arm extends. A shorter on-screen reach is perspective; don't scale limbs or the weapon to fit the frame.
 - The right side is anatomical, independent of camera direction. Moving left, the sword may disappear behind the head. In a turn, draw order depends on the phase; a hilt visible at the wrong moment turns a rotation into a visual jump.
 - Grip changes are explicit: leading hand, support hand, free item, re-attachment all need continuous positions. The fighter keeps the item while climbing.
-- At small scale, gaze reads from the head shadow; in close-up eyes and mouth are plain black shapes (teeth white when shown). No realistic face outline, nose or detail that changes the character.
+- At small scale, gaze reads from the head shadow; in close-up only the eyes show (one flat colour per character, no mouth); expression comes from the eye shape. No realistic face outline, nose or detail that changes the character.
 
 ## 3. Red (sword)
 - Sword lives in the **right** hand, resting on the **right** shoulder. Heavy hand-and-a-half slab sword, swung fast; body motion gives it momentum.
