@@ -1,0 +1,17 @@
+[gd_resource type="Resource" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://tests/data/sf_test_versioned.gd" id="1"]
+
+[sub_resource type="Resource" id="child"]
+script = ExtResource("1")
+format_version = 1
+speed = 2.0
+label = "child"
+
+[resource]
+script = ExtResource("1")
+format_version = 1
+speed = 1.5
+label = "parent"
+mystery = 42
+children = [SubResource("child")]

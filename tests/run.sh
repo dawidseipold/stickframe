@@ -8,8 +8,10 @@ GODOT="${GODOT:-godot}"
 echo "== import"
 "$GODOT" --headless --path . --import >/dev/null 2>&1 || true
 
-echo "== unit checks"
-"$GODOT" --headless --path . --script res://tests/run_tests.gd
+for suite in test_plugin test_data; do
+  echo "== $suite"
+  "$GODOT" --headless --path . --script "res://tests/$suite.gd"
+done
 
 echo "== export with only core/ and runtime/"
 mkdir -p build

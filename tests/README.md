@@ -9,7 +9,8 @@ GODOT=/path/to/Godot_v4.8-stable_linux.x86_64 tests/run.sh
 
 | Step | What it proves |
 |---|---|
-| `run_tests.gd` | `plugin.cfg` is valid, the folder layout matches [ARCHITECTURE.md](../docs/ARCHITECTURE.md), nothing in `core/` or `runtime/` references `editor/` or an editor API, the main screen scene loads. |
+| `test_plugin.gd` | `plugin.cfg` is valid, the folder layout matches [ARCHITECTURE.md](../docs/ARCHITECTURE.md), nothing in `core/` or `runtime/` references `editor/` or an editor API, the main screen scene loads. |
+| `test_data.gd` | Every data resource saves as `.tres` and loads back without loss; an old file (`data/fake_v1.tres`) is upgraded through two migrations, nested resources included, unknown fields are kept; a file from a newer plugin is refused. The `ERROR`/`WARNING` lines about `fake_*` files are expected. |
 | Export `Runtime only (test)` | The preset in `export_presets.cfg` packs only `core/`, `runtime/` and `tests/export/` (no export templates needed for a `.pck`). |
 | `tests/export/runtime_smoke.tscn` | Runs from that pack in an empty folder: the runtime loads and no editor file leaked in. |
 
