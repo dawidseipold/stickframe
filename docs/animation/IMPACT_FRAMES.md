@@ -37,7 +37,7 @@ The shapes are **asymmetric and uneven**: different spike lengths, broken lines,
 - The flash rate inside a sequence is high (#191198: about 8 changes in 0.33 s). This is why the [flash-safety](PRINCIPLES.md#flash-safety-photosensitivity) guideline is best effort and not a hard limit.
 
 ## 4. For Stickframe
-Proposal approved as a direction by Dawid (2026-12-15): the blocks rendered on red's real hit frame (v44 `attack1`, frame 6, contact point = sword tip from the clip data), in his flat FX palette, plus seven more types the generator can combine.
+Approved as a direction by Dawid (2026-12-15, [../DECISIONS.md](../DECISIONS.md)): the blocks rendered on red's real hit frame (v44 `attack1`, frame 6, contact point = sword tip from the clip data), in his flat FX palette, plus seven more types the generator can combine.
 
 ![Impact frame building blocks on red](img/impact/impact_blocks.png)
 

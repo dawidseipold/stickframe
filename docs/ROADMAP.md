@@ -11,7 +11,7 @@ Stages, not dates. Each stage is a GitHub milestone; its work is in issues with 
 **Stage 1: Stickman and posing**
 - Parametric stickman generator (height, limb lengths, thickness, weight) with the humanoid skeleton, weapon attachments, presets for red / blue / purple / green.
 - 3D stage viewport with free view; select and rotate bones, IK for limbs, pins (feet/hands).
-- Pose tools: copy / paste / mirror (with dominant-hand fix), onion skin, CoM display.
+- Pose tools: copy / paste / mirror (a starting point for the other facing; left and right are separate animations), onion skin, CoM display.
 
 **Stage 2: Timing and inbetweens**
 - Timeline with keys on authoring frames, holds on 1s/2s/3s, phase markers.
@@ -26,7 +26,7 @@ Stages, not dates. Each stage is a GitHub milestone; its work is in issues with 
 
 **Stage 4: Render and bake**
 - Toon 3-band shader, palettes, per-camera pixelation, pixel outline.
-- Sprite bake (sheet + `SFGameAnimation` + pivots + item points), mirroring rules.
+- Sprite bake (sheet + `SFGameAnimation` + pivots + item points), both facings baked separately.
 - Live fighter render (`SFLiveFighter`) matching the bake.
 
 **Stage 5: Events and game integration**

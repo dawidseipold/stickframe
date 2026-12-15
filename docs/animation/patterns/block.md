@@ -21,7 +21,7 @@ In the game the hold is a loop and the impact/brace play when a hit arrives ([..
 Raise: tsume (very wide spacing, no ease out). Impact: the body is pushed back with shrinking spacing (a short slide). CoM lowers and moves toward the attacker to resist.
 
 ## Weapon (red)
-Sword upright in front, right hand; the left hand may support the flat on heavy blocks (power move). Air block: motion continuous, the body keeps its trajectory. Mirroring needs dominant-hand correction.
+Sword upright in front, right hand; the left hand may support the flat on heavy blocks (power move). Air block: motion continuous, the body keeps its trajectory. Left and right are separate animations ([../MOTION_RULES.md §5](../MOTION_RULES.md#5-attacks)): the sword stays in the right hand on both sides.
 
 ## Characters
 - **Blue:** spear shaft held across the body with both hands.

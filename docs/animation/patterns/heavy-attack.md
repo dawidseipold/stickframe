@@ -1,6 +1,6 @@
 # Heavy attack
 
-A committed, slow-starting, big strike. It always starts slower than the light attack of the same direction ([../../DECISIONS.md](../../DECISIONS.md)). Long tame, one explosive tsume, a long readable follow-through and recovery that leave the attacker open.
+A committed, slow-starting, big strike. As a rule it starts slower than the light attack of the same direction ([../../DECISIONS.md](../../DECISIONS.md)). Long tame, one explosive tsume, a long readable follow-through and recovery that leave the attacker open.
 
 ![Red's heavy two-strike attack](../img/patterns/heavy_attack.png)
 

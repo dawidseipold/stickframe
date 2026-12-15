@@ -9,6 +9,7 @@ Before using a pattern, read [../PRINCIPLES.md](../PRINCIPLES.md) (with every im
 - **"Red v44"** columns are measured from Dawid's red clips in the prototype ([../../legacy/Stickframe-44.html](../../legacy/Stickframe-44.html)). The clips are placeholders that will be redone ([../../ANIMATION_STATUS.md](../../ANIMATION_STATUS.md)), so they show the shape of a move (which phase is long, which is short), not final values.
 - **"Start range"** is where to begin when you key a new version. It comes from red's clips and the cited sources. It is not frame data: the game's design owns startup / active / recovery, and the event track carries it ([../../EVENTS.md](../../EVENTS.md)).
 - Phases in *italics* are optional.
+- **Directions** are named relative to the facing (forward = the side the fighter faces). Every direction exists for both facings, and left and right are separate animations ([../MOTION_RULES.md §5](../MOTION_RULES.md#5-attacks)).
 
 ## Characters in one line
 | Character | Body | Weapon | What changes in every pattern |

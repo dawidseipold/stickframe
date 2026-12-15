@@ -128,7 +128,7 @@ One line each; the full version with mistakes and pictures is [12_PRINCIPLES.md]
 
 | Principle | In Stickframe terms |
 |---|---|
-| Squash and stretch | Exaggeration layer on landings and impacts; stickman limbs stretch 1–2 frames. |
+| Squash and stretch | Exaggeration layer on landings and impacts; stickman limbs stretch 1–3 frames. |
 | Anticipation | Long, living wind-up holds. |
 | Staging | One clear action at a time; check the silhouette (render flat black). |
 | Straight ahead / pose to pose | Pose to pose with keys; physics adds the straight-ahead parts. |

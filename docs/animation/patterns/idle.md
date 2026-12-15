@@ -9,8 +9,8 @@ v44 clip: `idle` (23 frames, 1750 ms ≈ 105 ticks, one breath). Top row of the 
 ## Phases
 | Phase | What happens | Start range (ticks) | Red v44 |
 |---|---|---|---|
-| Inhale | Chest and shoulders rise, hips stay | 40-60 | frames 0-11, ~52 ticks |
-| Exhale | Chest settles, slight drop of the hips | 40-60 | frames 11-22, ~52 ticks |
+| Inhale | Chest and shoulders rise, hips stay | 45-75 | frames 0-11, ~52 ticks |
+| Exhale | Chest settles, slight drop of the hips | 45-75 | frames 11-22, ~52 ticks |
 | *Variation* | A weight shift, a grip adjustment or a glance, every few cycles | 20-40 | none |
 
 A full breath of 1.5-2.5 s reads calm; under 1 s reads tired or nervous (use that for fatigue, [../../ANIMATION_STATUS.md](../../ANIMATION_STATUS.md) `misc404`).

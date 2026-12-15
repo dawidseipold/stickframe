@@ -100,7 +100,7 @@ Example for red's forward lunge:
 
 - **Entry:** layout.
 - **Exit:** one key per storyboard beat plus every extreme, each balanced and readable in silhouette.
-- **Editor / MCP:** Animate mode, Pose tab (IK drag, hips-first posing, spine bend, mirror with dominant-hand correction, pose library), weapon grip A/B, layers (draw order: sword behind the head when turning). MCP: `add_key`, `set_pose`, `get_pose`.
+- **Editor / MCP:** Animate mode, Pose tab (IK drag, hips-first posing, spine bend, mirror (only a starting point for the other facing: left and right are separate animations, [../RENDERING.md §5](../RENDERING.md#5-sprite-baking)), pose library), weapon grip A/B, layers (draw order: sword behind the head when turning). MCP: `add_key`, `set_pose`, `get_pose`.
 - **Checklist**
   - [ ] Hips posed first, then chest, limbs, head, weapon ([PRINCIPLES.md §4](PRINCIPLES.md#4-weight-centre-of-mass-counterbalance)).
   - [ ] Silhouette test flat black on every key ([12_PRINCIPLES.md §3](12_PRINCIPLES.md#3-staging)).
@@ -215,7 +215,8 @@ Two passes, in this order. Use the **review-animation** skill ([../../.claude/sk
 1. Run `check_animation` (foot sliding, CoM outside support on static frames, weapon arc reversals, sudden side swaps, ±180° wraps, events not bound to keys).
 2. `render_contact_sheet` without FX and camera; look at every frame.
 3. Walk through the [PRINCIPLES.md §11 checklist](PRINCIPLES.md#11-checklist-before-showing-an-animation) and the pattern's common mistakes.
-4. Jumps: compare the frames in [MOTION_RULES.md §4.9](MOTION_RULES.md#4-the-jump-rule) (foot before extension, last support frame, first three after take-off, apex, two before contact, first absorption frames).
+4. Left/right pair: check the other facing as its own animation (weapon in the anatomical hand, correct draw order) ([MOTION_RULES.md §5](MOTION_RULES.md#5-attacks)).
+5. Jumps: compare the frames in [MOTION_RULES.md §4.9](MOTION_RULES.md#4-the-jump-rule) (foot before extension, last support frame, first three after take-off, apex, two before contact, first absorption frames).
 
 **Pass 2: with effects, then camera.** Turn FX on one layer at a time, then the camera.
 - Nothing hides the impact; peak brightness does not hide the whole action; flashes within the flash-safety guideline where reasonable.
@@ -247,6 +248,7 @@ Two passes, in this order. Use the **review-animation** skill ([../../.claude/sk
   - [ ] The baked sheet matches the style: three flat tones, nearest neighbour, eyes only, jagged smears ([../STYLE.md](../STYLE.md)).
   - [ ] Key-to-key timing survives at the game's 60 ticks (stepped holds preserved).
   - [ ] Events and phase boundaries survive the bake.
+  - [ ] Both facings baked and checked separately (left and right are separate animations).
   - [ ] Status table updated; Dawid marks 🟢 only after he approves.
 
 ---

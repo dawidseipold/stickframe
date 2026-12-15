@@ -15,7 +15,7 @@ v44 clip: `walk` (24 frames, all 44 ms ≈ 2.6 ticks; one step = 12 frames ≈ 3
 | Up | Heel lifts, body highest, pushes into the next contact | ~3/4 |
 | Contact | Other foot | 28-36 ticks after the first contact |
 
-A normal step is about 0.5 s (12 drawings at 24/s ≈ 30 ticks). Japanese TV practice puts the four poses **on threes** (contact, down, passing, up = 4 strong drawings per step) instead of six weaker drawings on twos ([Dong Chang](https://www.youtube.com/watch?v=1ofF88NOwgk)). Red's walk is on 1s at ~23 drawings/s; the remake should try the 4-poses-on-3s version.
+A normal step is about 0.5 s (12 frames at 24 fps ≈ 30 ticks). Japanese TV practice puts the four poses **on threes** (contact, down, passing, up = 4 strong drawings per step) instead of six weaker drawings on twos ([Dong Chang](https://www.youtube.com/watch?v=1ofF88NOwgk)). Red's walk is on 1s at ~23 drawings/s; the remake should try the 4-poses-on-3s version.
 
 ## Spacing
 The hips travel almost evenly forward (no stop at contact) but bob up and down: lowest at down, highest at up. Feet: a planted foot stays still in world space until it lifts; a swinging foot eases out of the lift and into the contact.

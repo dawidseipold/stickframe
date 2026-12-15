@@ -4,7 +4,7 @@ Attacks during a jump. Air has 8 directions, each light and heavy ([../MOTION_RU
 
 ![Red's air attacks by direction](../img/patterns/air_attacks.png)
 
-v44 clips: `air1` (up), `air2` (forward), `air3` (down-forward), `air4` (down), `air0` (up-forward, reference only: the slot is empty for red). Each clip contains its own jump and landing; **the take-offs in these clips were not reviewed** against the jump rule, use [standing-jump.md](standing-jump.md) for those. Back, up-back and down-back have no clip.
+v44 clips: `air1` (up), `air2` (forward), `air3` (down-forward), `air4` (down), `air0` (up-forward, reference only: the slot was empty for red in v45; every character now gets all 8 air directions). Each clip contains its own jump and landing; **the take-offs in these clips were not reviewed** against the jump rule, use [standing-jump.md](standing-jump.md) for those. Back, up-back and down-back have no clip.
 
 ## Measured phases (red v44, ticks ≈ ms × 0.06)
 | Direction | Anticipation | Strike + hit | Follow-through | Landing absorb | Notes |

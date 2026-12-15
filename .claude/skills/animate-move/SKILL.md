@@ -31,8 +31,9 @@ WORKFLOW stages 4-6. With the plugin's MCP server ([docs/AI_AND_MCP.md](../../..
 2. Keys at the extremes with `set_pose` + `add_key` (contact, compression, extension, apex, impact...). Only the keys the move needs: too many keys flicker.
 3. Timing with `move_key` and `set_hold` in drawings / ticks, never raw milliseconds. Mix 1s/2s/3s on purpose: holds and wind-ups slower, strike on 1s.
 4. Breakdowns where a transition is big or must not be a straight line (arcs, overlap).
-5. `render_contact_sheet` **without effects and camera**, open it, check it against the pattern and MOTION_RULES (jumps: legs straighten while the feet are on the ground).
-6. Show Dawid the contact sheet / playback. **Stop for Gate B.**
+5. Make the other facing as its own animation (left and right are not mirrors; red's sword stays in the right hand), see [MOTION_RULES §5](../../../docs/animation/MOTION_RULES.md#5-attacks).
+6. `render_contact_sheet` **without effects and camera**, open it, check it against the pattern and MOTION_RULES (jumps: legs straighten while the feet are on the ground).
+7. Show Dawid the contact sheet / playback. **Stop for Gate B.**
 
 ## 4. Inbetweens, physics, exaggeration, effects, events
 WORKFLOW stages 7-11, in that order: `set_spacing` + `generate_inbetweens`, `apply_balance`, exaggeration lane and smears (only on fast frames), FX and impact sequence, `add_event` bound to keys. Camera only if Dawid asked for it.

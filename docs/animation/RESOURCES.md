@@ -28,7 +28,7 @@ Japanese TV and game animation is the model for our timing. Read these with a tr
 | [Framerate modulation (Wave Motion Cannon)](https://wavemotioncannon.com/2016/12/31/an-introduction-to-framerate-modulation/) and [Animation and subjectivity (Animetudes)](https://animetudes.com/2020/05/17/animation-and-subjectivity-towards-a-theory-of-framerate-modulation/) | How anime switches between 1s, 2s and 3s inside one cut, and why. |
 | [Anime production pipeline (Kyoto Prefecture, Japanese)](https://www.pref.kyoto.jp/sangyo-sien/mediastudy002.html) and [roles: 第二原画, 動画, 撮影 (gamebiz, Japanese)](https://gamebiz.jp/news/427905) | The fixed stages and checks of a studio, which [WORKFLOW.md](WORKFLOW.md) follows. |
 | [如何掌握动画制作的12项原则 (CLIP STUDIO, Chinese)](https://www.clipstudio.net/sc/animation/12-principles/) | The 12 principles with the Chinese terms (挤压与拉伸, 预备动作, 跟随动作与重叠动作, 慢入与慢出 ...), used in [12_PRINCIPLES.md](12_PRINCIPLES.md). |
-| [WCAG 2.3.1 Three Flashes or Below Threshold](https://www.w3.org/WAI/WCAG22/Understanding/three-flashes-or-below-threshold.html) | The international version of the flash limit (with the Japanese "Pokémon check" above). |
+| [WCAG 2.3.1 Three Flashes or Below Threshold](https://www.w3.org/WAI/WCAG22/Understanding/three-flashes-or-below-threshold.html) | The international version of the flash guideline (best effort for us) (with the Japanese "Pokémon check" above). |
 | Tsinghua University Press animation textbooks on 运动规律 (laws of motion), e.g. [sample chapter PDF (Chinese)](https://www.tup.tsinghua.edu.cn/upload/books/yz/099768-01.pdf) | Chinese curriculum: laws of motion for walks, runs, jumps, with key and inbetween charts. |
 
 ## Dong Chang (Japanese TV anime practice)

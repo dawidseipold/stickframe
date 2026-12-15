@@ -16,7 +16,7 @@ Undecided points. When Dawid decides one, move it to [DECISIONS.md](DECISIONS.md
 ## Animation docs (from the animation workflow and patterns, 2026-12-15)
 - **Overhead input:** red's ground overhead (wanted) sits on which of the 5 standing directions, or on a separate input?
 - **Per-character move notes** in [animation/patterns/](animation/patterns/README.md) for blue, purple and green are reasoning from body and weapon, not decisions. Decided when their animation sets are made (Dawid, 2026-12-15).
-- **Double jump:** which characters have one and how each pushes off the air (blue with the lance, green with the legs, ...): explored later (Dawid, 2026-12-15).
+- **Double jump:** which characters have one and how each pushes off the air (blue with the spear, green with the legs, ...): explored later (Dawid, 2026-12-15).
 
 ## Game integration
 - Exact mapping of events to The Destroyers' `MoveData` / `HitboxData` and who owns frame data (Stickframe or the game's data files).

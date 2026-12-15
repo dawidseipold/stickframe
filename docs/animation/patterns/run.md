@@ -15,14 +15,14 @@ v44 clip: `run` (16 frames, all 23 ms ≈ 1.4 ticks; one stride = 8 frames ≈ 1
 | *Airborne* | Both feet off, limbs furthest apart, strongest silhouette | optional |
 | Contact | Other foot | see below |
 
-Step length in drawings (Dong Chang, *25 Ways to Animate a Run*; Miyazaki via Animation Obsessive):
-| Feel | Drawings per step | Ticks per step (60/s) |
+Step length in frames at 24 fps (Dong Chang, *25 Ways to Animate a Run*; Miyazaki via Animation Obsessive):
+| Feel | Frames per step (24 fps) | Ticks per step (60/s) |
 |---|---|---|
 | Western standard, on 2s | 8 | ~20 |
-| Japanese TV, on 3s, no airborne pose | 9 (3 drawings × 3) | ~22 |
+| Japanese TV, on 3s, no airborne pose | 9 (3 drawings on 3s) | ~22 |
 | Sprint (same drawings on 2s) | 6 | ~15 |
 | Power run, on 1s, extra bridging drawings | 6 | ~15 |
-| Red v44 | 8 on 1s | ~11 |
+| Red v44 | 8 (on 1s, ~43 fps) | ~11 |
 
 Without the airborne drawing the run feels heavy and powerful; with long air time it loses gravity.
 
