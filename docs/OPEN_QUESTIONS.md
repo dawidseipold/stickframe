@@ -18,12 +18,7 @@ Undecided points. When Dawid decides one, move it to [DECISIONS.md](DECISIONS.md
 - **Per-character move notes** in [animation/patterns/](animation/patterns/README.md) for blue, purple and green are reasoning from body and weapon, not decisions. Decided when their animation sets are made (Dawid, 2026-12-15).
 - **Double jump:** which characters have one and how each pushes off the air (blue with the spear, green with the legs, ...): explored later (Dawid, 2026-12-15).
 
-## Physics proposals (Claude, 2026-12-15, waiting for Dawid)
-- **Effort map:** colour each joint by the share of its strength it uses on the current frame, so an overloaded shoulder is visible at once ([PHYSICS.md §3](PHYSICS.md#3-load-and-effort)).
-- **Swing time check:** from strength and the weapon's inertia, compute the shortest physically possible time for a swing and warn when a strike is faster (with an explicit "anime cheat" override).
-- **Weapon momentum drives follow-through:** a swung weapon keeps its angular momentum and pulls the body; the follow-through is simulated, not only keyed.
-- **Strength per character:** a strength factor on the character model (purple stronger than green).
-- **Dawid's own reference recordings** (e.g. the dumbbell test) as ghost layers next to the rig.
+## Directions
 - **Blocks:** same rule as attacks assumed (3 ground / 5 air animations, the left side is the same animation seen from the other side); confirm.
 
 ## Game integration

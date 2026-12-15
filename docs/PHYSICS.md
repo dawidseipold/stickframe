@@ -30,8 +30,10 @@ Two hands on one weapon share its load (each arm carries part of it, the wrist l
 ## 3. Load and effort
 - **Load** on a joint = the torque needed to hold or move everything beyond it: gravity (mass × horizontal distance of each segment and item from the joint) plus the dynamic part (moment of inertia × angular acceleration, so a fast swing of a heavy, far tip needs a lot of torque).
 - Example (Dawid's dumbbell test): arm straight forward with red's sword. The sword's centre of mass is about 1.1 m from the shoulder, so the shoulder needs roughly 5 kg × 9.81 × 1.1 ≈ 54 N·m for the sword plus about 10 N·m for the arm itself: close to its limit, and the wrist alone would need ~25 N·m (over its limit), so the blade dips or the second hand joins. Stepping forward and leaning lowers the load on the trunk and legs but **not** on the shoulder: it stays heavy.
-- **Effort** = load / max torque, per joint per frame. Over 100 % means the pose or the speed is not possible for that body; the stabiliser (§4) reacts and `check_animation` reports it. Proposed visual: an effort map that colours joints by effort ([OPEN_QUESTIONS.md](OPEN_QUESTIONS.md#physics-proposals-claude-2026-12-15-waiting-for-dawid)).
-- The dynamic part also limits **speed**: a heavy tip cannot be swung arbitrarily fast. Proposed: a swing time check that warns when a strike is faster than the strength allows, with an explicit "anime cheat" override.
+- **Effort** = load / max torque, per joint per frame. Over 100 % means the pose or the speed is not possible for that body; the stabiliser (§4) reacts and `check_animation` reports it. The editor shows an **effort map**: joints coloured by effort.
+- The dynamic part also limits **speed**: a heavy tip cannot be swung arbitrarily fast. The **swing time check** warns when a strike is faster than the strength allows, with an explicit "anime cheat" override.
+- **Weapon momentum:** a swung weapon keeps its angular momentum and pulls the body; the follow-through is simulated on top of the keys, not only keyed.
+- **Validation:** Dawid will record reference clips (e.g. a dumbbell held and swung) to compare against the simulation; they load as ghost layers ([AI_AND_MCP.md](AI_AND_MCP.md) `import_reference`).
 
 ## 4. Automatic stabilisation (Dawid, 2026-12-15)
 The character tries to stay balanced and straighten itself, the way a person would, on top of the keys.
