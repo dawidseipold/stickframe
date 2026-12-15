@@ -33,7 +33,7 @@ def _sword(T):
     h = bl / 4
     # blade along +x of the sword frame, hand at 0, pommel behind
     return f'''
-          <body name="sword" pos="0 0 -0.05" euler="0 {s['grip_angle']} 0">
+          <body name="sword" pos="0 0 -0.05" euler="0 {90 - s['grip']['neutral_angle']} 0">
             <geom name="grip" type="capsule" fromto="{-gl/2} 0 0 {gl/2} 0 0" size="0.016" mass="{grip_m:.3f}" rgba="0.1 0.1 0.1 1"/>
             <geom name="blade_in" type="box" pos="{gl/2 + h} 0 0" size="{h} 0.006 0.04" mass="{inner:.3f}" rgba="0.1 0.1 0.1 1"/>
             <geom name="blade_out" type="box" pos="{gl/2 + 3*h} 0 0" size="{h} 0.006 0.045" mass="{outer:.3f}" rgba="0.1 0.1 0.1 1"/>
@@ -47,19 +47,26 @@ def _arm(T, side):
     M = T['body']['mass']
     s = 1 if side == 'l' else -1
     ab = '1 0 0' if s > 0 else '-1 0 0'
+    C = T['body']['collision']
     sword = _sword(T) if side == 'r' else ''
+    g = T['sword']['grip']
+    # wr_y: 0 = neutral grip, + tips the blade up (radial), - down (ulnar); wr_z swings it sideways
+    wr_lo, wr_hi, wr_side = -g['ulnar_limit'], g['radial_limit'], g['side_limit']
     ua, fa = L['upper_arm'], L['forearm']
     return f'''
         <body name="uarm_{side}" pos="0 {s*L['shoulder_width']/2} {L['chest']*0.75}">
           {_j(f'sh_y_{side}', '0 -1 0', -60, 180)}{_j(f'sh_x_{side}', ab, -30, 170)}{_j(f'sh_z_{side}', '0 0 1', -80, 80)}
-          <geom type="capsule" fromto="0 0 0 0 0 {-ua}" size="0.04" mass="{M*mf['upper_arm']:.3f}"/>
+          <geom contype="0" conaffinity="0" type="capsule" fromto="0 0 0 0 0 {-ua}" size="0.04" mass="{M*mf['upper_arm']:.3f}"/>
+<geom name="col_uarm_{side}" type="capsule" fromto="0 0 0 0 0 {-ua}" size="{C['upper_arm_radius']}" mass="0.001" rgba="0 0 0 0"/>
           <site name="elbow_{side}" pos="0 0 {-ua}"/>
           <body name="farm_{side}" pos="0 0 {-ua}">
             {_j(f'el_{side}', '0 -1 0', 0, 150)}
-            <geom type="capsule" fromto="0 0 0 0 0 {-fa}" size="0.035" mass="{M*mf['forearm_hand']*0.7:.3f}"/>
+            <geom contype="0" conaffinity="0" type="capsule" fromto="0 0 0 0 0 {-fa}" size="0.035" mass="{M*mf['forearm_hand']*0.7:.3f}"/>
+<geom name="col_farm_{side}" type="capsule" fromto="0 0 0 0 0 {-fa}" size="{C['forearm_radius']}" mass="0.001" rgba="0 0 0 0"/>
             <body name="hand_{side}" pos="0 0 {-fa}">
-              {_j(f'wr_y_{side}', '0 -1 0', -80, 80)}{_j(f'wr_z_{side}', '0 0 1', -40, 40)}
-              <geom type="sphere" pos="0 0 -0.04" size="0.04" mass="{M*mf['forearm_hand']*0.3:.3f}"/>
+              {_j(f'wr_y_{side}', '0 -1 0', wr_lo, wr_hi)}{_j(f'wr_z_{side}', '0 0 1', -wr_side, wr_side)}
+              <geom contype="0" conaffinity="0" type="sphere" pos="0 0 -0.04" size="0.04" mass="{M*mf['forearm_hand']*0.3:.3f}"/>
+<geom name="col_hand_{side}" type="sphere" pos="0 0 -0.05" size="{C['hand_radius']}" mass="0.001" rgba="0 0 0 0"/>
               <site name="hand_{side}" pos="0 0 -0.05"/>{sword}
             </body>
           </body>
@@ -73,16 +80,19 @@ def _leg(T, side):
     s = 1 if side == 'l' else -1
     ab = '1 0 0' if s > 0 else '-1 0 0'
     th, sh, ah = L['thigh'], L['shin'], L['ankle_height']
+    C = T['body']['collision']
     shin_m = M * mf['shin_foot'] * 0.75
     foot_m = M * mf['shin_foot'] * 0.25
     return f'''
       <body name="thigh_{side}" pos="0 {s*L['hip_width']/2} -0.02">
         {_j(f'hip_y_{side}', '0 -1 0', -30, 120)}{_j(f'hip_x_{side}', ab, -30, 60)}{_j(f'hip_z_{side}', '0 0 1', -40, 40)}
-        <geom type="capsule" fromto="0 0 0 0 0 {-th}" size="0.06" mass="{M*mf['thigh']:.3f}"/>
+        <geom contype="0" conaffinity="0" type="capsule" fromto="0 0 0 0 0 {-th}" size="0.06" mass="{M*mf['thigh']:.3f}"/>
+<geom name="col_thigh_{side}" type="capsule" fromto="0 0 0 0 0 {-th}" size="{C['thigh_radius']}" mass="0.001" rgba="0 0 0 0"/>
         <site name="knee_{side}" pos="0 0 {-th}"/>
         <body name="shin_{side}" pos="0 0 {-th}">
           {_j(f'knee_{side}', '0 1 0', 0, 150)}
-          <geom type="capsule" fromto="0 0 0 0 0 {-sh}" size="0.045" mass="{shin_m:.3f}"/>
+          <geom contype="0" conaffinity="0" type="capsule" fromto="0 0 0 0 0 {-sh}" size="0.045" mass="{shin_m:.3f}"/>
+<geom name="col_shin_{side}" type="capsule" fromto="0 0 0 0 0 {-(sh - C['shin_radius'])}" size="{C['shin_radius']}" mass="0.001" rgba="0 0 0 0"/>
           <body name="foot_{side}" pos="0 0 {-sh}">
             {_j(f'an_y_{side}', '0 -1 0', -45, 35)}{_j(f'an_x_{side}', ab, -25, 25)}
             <geom name="foot_{side}" type="box" pos="0.05 0 {-(ah-0.025)}" size="0.12 0.05 0.025" mass="{foot_m:.3f}" friction="1.0 0.02 0.01"/>
@@ -99,6 +109,7 @@ def xml_body(T=TUNING):
     M = T['body']['mass']
     g = 9.81 * T['world']['gravity_scale']
     trunk = M * mf['trunk']
+    C = T['body']['collision']
     pz = L['thigh'] + L['shin'] + L['ankle_height'] + 0.02
     return f'''<mujoco model="stickman">
   <compiler angle="degree" inertiafromgeom="true"/>
@@ -108,18 +119,22 @@ def xml_body(T=TUNING):
     <geom name="floor" type="plane" size="30 30 0.1" rgba="0.2 0.2 0.22 1" contype="2" conaffinity="1"/>
     <body name="pelvis" pos="0 0 {pz}">
       <freejoint name="root"/>
-      <geom type="capsule" fromto="0 -0.09 0 0 0.09 0" size="0.08" mass="{trunk*0.3:.3f}"/>
+      <geom contype="0" conaffinity="0" type="capsule" fromto="0 -0.09 0 0 0.09 0" size="0.08" mass="{trunk*0.3:.3f}"/>
+<geom name="col_pelvis" type="capsule" fromto="0 -0.06 0 0 0.06 0" size="{C['trunk_radius']}" mass="0.001" rgba="0 0 0 0"/>
       <geom name="seat" type="box" pos="-0.03 0 -0.04" size="0.09 0.12 0.05" mass="0.01" rgba="0.95 0.22 0.3 0.3"/>
       <site name="hips" pos="0 0 0"/>
       <body name="abdomen" pos="0 0 0.12">
         {_j('sp_y', '0 1 0', -30, 70)}{_j('sp_x', '1 0 0', -35, 35)}{_j('sp_z', '0 0 1', -45, 45)}
-        <geom type="capsule" fromto="0 0 0 0 0 {L['abdomen']}" size="0.09" mass="{trunk*0.35:.3f}"/>
+        <geom contype="0" conaffinity="0" type="capsule" fromto="0 0 0 0 0 {L['abdomen']}" size="0.09" mass="{trunk*0.35:.3f}"/>
+<geom name="col_abdomen" type="capsule" fromto="0 0 0 0 0 {L['abdomen']}" size="{C['trunk_radius']}" mass="0.001" rgba="0 0 0 0"/>
         <body name="chest" pos="0 0 {L['abdomen']}">
-          <geom type="capsule" fromto="0 -0.12 {L['chest']*0.6} 0 0.12 {L['chest']*0.6}" size="0.09" mass="{trunk*0.35:.3f}"/>
+          <geom contype="0" conaffinity="0" type="capsule" fromto="0 -0.12 {L['chest']*0.6} 0 0.12 {L['chest']*0.6}" size="0.09" mass="{trunk*0.35:.3f}"/>
+<geom name="col_chest" type="capsule" fromto="0 0 0 0 0 {L['chest']}" size="{C['trunk_radius']}" mass="0.001" rgba="0 0 0 0"/>
           <site name="neck" pos="0 0 {L['chest']}"/>
           <body name="head" pos="0 0 {L['chest']+0.02}">
             {_j('nk_y', '0 1 0', -40, 50)}{_j('nk_x', '1 0 0', -30, 30)}
-            <geom type="sphere" pos="0 0 0.12" size="0.11" mass="{M*mf['head']:.3f}"/>
+            <geom contype="0" conaffinity="0" type="sphere" pos="0 0 0.12" size="0.11" mass="{M*mf['head']:.3f}"/>
+<geom name="col_head" type="sphere" pos="0 0 {C['head_center']}" size="{C['head_radius']}" mass="0.001" rgba="0 0 0 0"/>
             <site name="head" pos="0 0 0.12"/>
           </body>
           {_arm(T, 'l')}{_arm(T, 'r')}

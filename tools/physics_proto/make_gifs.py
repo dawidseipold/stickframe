@@ -3,7 +3,8 @@ import json, sys, os
 from render import Cam, raster, compose, save_gif, GRN, RED, FG, YEL
 OUT = WORK + '/gif'
 VIEW = {'push_front': 'side', 'push_back': 'side', 'push_front_hard': 'side', 'push_sword_side': 'front', 'push_free_side': 'front',
-        'push_side_hard': 'front', 'blade_hit': 'side', 'body_hit': 'side', 'knockdown': 'side'}
+        'push_side_hard': 'front', 'blade_hit': 'side', 'body_hit': 'side', 'knockdown': 'side',
+        'face_jab': 'side', 'face_hook': 'front', 'face_uppercut': 'side'}
 PHASE = {'stand': 'standing', 'ragdoll': 'ragdoll: muscles go slack (8 % tone), the weak wrist lets the sword lie flat',
          'sit-up': 'getting up, muscles only: elbows, sit up, rock forward onto the feet',
          'rise': 'getting up: hands and feet push the hips up',  'stand2': 'standing balance again'}
@@ -17,6 +18,9 @@ def make(name):
     ims = raster(fr, cam, f'{name}_{v}')
     wr = [f['wrist'] for f in fr]
     plots = [(wr, 'wrist angle (deg): sword wobble', min(wr) - 5, max(wr) + 5, wr[0])] if name in ('blade_hit', 'body_hit', 'knockdown') else []
+    if name.startswith('face_'):
+        nk = [f['neck'][1 if name == 'face_hook' else 0] for f in fr]
+        plots = [(nk, 'neck angle (deg): head reaction', min(nk) - 5, max(nk) + 5, nk[0])]
     res = []
     for i, (im, f) in enumerate(zip(ims, fr)):
         lines = []

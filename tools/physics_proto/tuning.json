@@ -31,6 +31,17 @@
    "neck": 0.26,
    "shoulder_width": 0.38,
    "hip_width": 0.18
+  },
+  "collision": {
+   "head_radius": 0.2,
+   "head_center": 0.42,
+   "trunk_radius": 0.15,
+   "upper_arm_radius": 0.07,
+   "forearm_radius": 0.06,
+   "hand_radius": 0.06,
+   "thigh_radius": 0.09,
+   "shin_radius": 0.07,
+   "_comment": "contact shapes match the drawn stickman (v44 renderer at 28 px/m: big round head, thick limbs), so nothing drawn sinks into the floor. They carry no mass; the masses and inertias stay on the thin segment geoms, which don't collide"
   }
  },
  "strength": {
@@ -60,8 +71,14 @@
   "blade_length": 1.0,
   "tip_heavy_share": 0.65,
   "_comment": "tip_heavy_share = part of the blade mass in its outer half",
-  "grip_angle": 50.0,
-  "_grip_angle": "degrees the blade points down from the forearm normal (hammer grip, hanging arm -> blade forward-down)"
+  "grip": {
+   "style": "hammer",
+   "neutral_angle": 100.0,
+   "ulnar_limit": 35.0,
+   "radial_limit": 20.0,
+   "side_limit": 40.0,
+   "_comment": "hammer grip: the blade leaves the fist on the thumb side, the pommel on the little-finger side. neutral_angle = degrees between the forearm (towards the hand) and the blade at a neutral wrist; ulnar/radial_limit = how far the wrist can tip the blade down (towards the little finger) / up (towards the thumb), anatomical ranges. The blade can never pass to the little-finger side, which would be a reversed grip"
+  }
  },
  "wobble": {
   "damping_ratio": 0.13,
@@ -79,7 +96,7 @@
   "ankle_gain_lat": -45.0,
   "force_gain": 1.0,
   "posture_kp": 200.0,
-  "posture_kd": 220.0
+  "posture_kd": 350.0
  },
  "step": {
   "duration": 0.18,
@@ -115,7 +132,9 @@
   "hand_side": 0.25,
   "hand_floor": 0.04,
   "rise_enabled": false,
-  "_rise_comment": "rise_enabled false: with muscles only the sit-up and the forward rock work, but the keyed rise from the floor still falls; the clip stops at the folded sit"
+  "_rise_comment": "rise_enabled false: with muscles only the sit-up and the forward rock work, but the keyed rise from the floor still falls; the clip stops at the folded sit",
+  "feet_width": 0.45,
+  "_feet_width": "distance between the ankles when the feet are put down for the get-up: people widen their stance to find balance (Dawid 2026-12-15)"
  },
  "hit": {
   "force": [
@@ -124,6 +143,9 @@
    6000.0
   ],
   "duration": 0.05,
-  "_comment": "knockdown hit on the chest for the ragdoll clip: 12 kN x 50 ms throws him ~4 m (epic knockback, Dawid 2026-12-15)"
+  "_comment": "knockdown hit on the chest for the ragdoll clip: 12 kN x 50 ms throws him ~4 m (epic knockback, Dawid 2026-12-15)",
+  "surprise_time": 0.1,
+  "surprise_tone": 0.15,
+  "_surprise": "a punch to the head lands before the neck reflex (~100 ms): for surprise_time the neck works at surprise_tone of its strength and stiffness, so the head snaps, then the muscles catch it"
  }
 }

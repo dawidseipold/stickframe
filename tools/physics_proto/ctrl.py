@@ -390,7 +390,8 @@ def record(f: Fighter, info, extra=None):
     fr = dict(t=round(d.time, 4), S={n: d.site(n).xpos.tolist() for n in SITES}, com=f.com().tolist(),
               eff={k: round(v, 3) for k, v in f.effort().items()},
               feet={s: [c.tolist() for c in f.foot_corners(s)] for s in 'lr'},
-              wrist=d.qpos[f.qa['wr_y_r']] / DEG)
+              wrist=d.qpos[f.qa['wr_y_r']] / DEG,
+              neck=[d.qpos[f.qa['nk_y']] / DEG, d.qpos[f.qa['nk_x']] / DEG])
     fr.update(info or {})
     if extra:
         fr.update(extra)

@@ -13,7 +13,7 @@ from balance import stance, GUARD
 RELAX = dict(sp_y=10, nk_y=10, sh_y_l=20, el_l=30, sh_x_l=15, sh_y_r=20, el_r=30, sh_x_r=15,
              hip_y_l=20, knee_l=25, hip_y_r=15, knee_r=20, an_y_l=-10, an_y_r=-10)
 # both arms push: the left hand flat, the right fist with the sword (blade back along the floor)
-SWORD_LOW = dict(wr_y_r=-80)
+SWORD_LOW = dict(wr_y_r=-35)  # wrist tipped fully towards the little finger, blade back along the floor
 SIT_KEYS = [  # (seconds from the previous key, joint degrees)
     # curl up and prop on both elbows, feet drawn in
     (0.45, dict(sp_y=35, nk_y=30, sh_y_l=-50, sh_x_l=20, el_l=95, sh_y_r=-50, sh_x_r=20, el_r=95,
@@ -85,7 +85,7 @@ class GetUp:
                 w = smooth((t - self.keys[1][0]) / (self.keys[2][0] - self.keys[1][0]))
                 p = d.qpos[0:3].copy()
                 for s, side in (('l', 1), ('r', -1)):
-                    tgt = np.array([p[0] + self.G['feet_reach'], p[1] + side * 0.12, f.T['body']['length']['ankle_height']])
+                    tgt = np.array([p[0] + self.G['feet_reach'], p[1] + side * self.G['feet_width'] / 2, f.T['body']['length']['ankle_height']])
                     ik = f.leg_ik(s, p, d.qpos[3:7].copy(), tgt)
                     for n, v in ik.items():
                         q[n] = q[n] * (1 - w) + v * w

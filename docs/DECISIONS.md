@@ -3,6 +3,8 @@
 Owner: Dawid. Newest first. A newer line wins over an older one and over everything in [legacy/](legacy/). Add a line whenever Dawid decides something; never rewrite history, strike it through instead.
 
 ## 2026-12-15: physics feel (feedback on the physics previews)
+- **Weapons define how they may be held:** the grip (thumb side towards the blade, little finger towards the pommel for a sword), the wrist range around it and the allowed grip combinations. A sword is never held from underneath ([CHARACTER_MODEL.md](CHARACTER_MODEL.md#weapon-creator-proposal)).
+- **Getting up uses a wide stance:** people spread their feet to find balance, even with the sword in front as a counterweight.
 - **Stickmen are superhuman.** The sword stays 5 kg and hits like 5 kg, but the fighters' muscles are stronger than a human's: 5 kg feels to them like ~1.5 kg feels to us. Each character has a **strength multiplier** over the real-human base table (default ~3.3 = 5 / 1.5). Gameplay is epic and dynamic: a big hit can throw a fighter across half the stage.
 - **Game gravity is about 1.8× real**, so falls and jumps don't look like slow motion. Muscle strengths are scaled by the same factor, so the effort a pose needs stays what it would be in real life (to be checked against Dawid's recordings).
 - **Wobble after a hit lives in the wrist:** one long follow-through, then a few progressively shorter swings. Never a fast spring.
