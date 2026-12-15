@@ -38,10 +38,10 @@ Concrete rules collected from Dawid's reviews of the prototype animations (v44/v
 9. **Test.** Compare: foot before extension, last support frame, first three after take-off, apex, two before contact, first absorption frames. Only then judge with camera and FX.
 
 ## 5. Attacks
-- Ground directions per game design: forward, up-forward, up (back = turn around). Air: 8 directions. Each has light and heavy.
+- Directions: **5 standing** (right, up-right, up, up-left, left) and **8 in the air**. Each has light and heavy. Left and right versions are **separate animations**, not mirrors: the 3D model keeps its anatomical dominant hand, so red facing left carries the sword behind his head and body. Check every left/right pair on its own (Dawid, 2026-12-15).
 - Lunges and thrusts show an earlier pull-back, torso transfer and extension. An upward diagonal comes from below. An overhead holds the top position readably.
 - Chaining must be possible before a full return to stance.
-- Blocks: 5 directions on the ground, 8 in the air. Quick to take position, then a readable brace and exit. In the air keep motion continuous. Mirroring needs dominant-hand correction.
+- Blocks: 5 directions on the ground, 8 in the air. Quick to take position, then a readable brace and exit. In the air keep motion continuous. Left/right are separate animations (see above).
 - Poise break has its own timing: on the ground the fighter really goes down (knees, support, delayed get-up); in the air loses control, keeps horizontal velocity, falls limp. In the plugin this is the ragdoll ([../PHYSICS.md](../PHYSICS.md)).
 - Taunts build personality. Red's most promising: "come on" with the free hand while the sword stays in the dominant hand.
 

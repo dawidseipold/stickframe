@@ -12,7 +12,7 @@ Every animation slot of every character and where it stands. Update this file in
 Notes:
 - Only red has animations so far: the v45 browser-prototype clips. They are **placeholders** that will be replaced in the plugin, so all of them are 🟡. They are references, not a backlog to recreate ([legacy/V45.md](legacy/V45.md)).
 - Blue, purple and green: nothing exists yet. Which of their slots are ⚪ is decided when Dawid fills the roster sheet for them; until then every slot shows 🔴.
-- The slot list follows the game's design (directional attacks: ground forward / up-forward / up, air 8 directions, light and heavy each; blocks 5 ground / 8 air). Each row covers its light and heavy variant. If the game adds a slot, add a row.
+- The slot list follows the game's design (directions: 5 standing, 8 in the air, light and heavy each; blocks 5 ground / 8 air; left and right are separate animations, not mirrors). Each row covers its light and heavy variant. If the game adds a slot, add a row.
 - Phase breakdowns and per-character notes for each slot: [animation/patterns/](animation/patterns/README.md). Known issue in the placeholder `walkTurn` (v44 frame 13): the sword is drawn in front of the head, which red's turn rule forbids.
 - Jumps and other state-driven moves are short reusable clips (start / rise loop / apex / fall loop / land), switched by the game's state machine.
 

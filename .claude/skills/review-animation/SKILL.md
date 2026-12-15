@@ -22,8 +22,9 @@ Open every image you render and look at it.
 3. **Weight**: hips lead; CoM inside the support on held frames; contacts don't slide (mark a fixed ground point); landings absorb over several frames.
 4. **Rules for the move**: jump rule (legs straighten with feet on the ground, never leave with bent legs), red's sword (right hand, right shoulder, behind the head in turns, left hand only for power moves), attack rules ([MOTION_RULES §3-5](../../../docs/animation/MOTION_RULES.md#3-red-sword)).
 5. **Arcs and weapon continuity**: tip path without kinks or reversals; no side flips.
-6. **Effects and camera**: turn them on one by one. Smears only on fast frames, never on holds or covering the impact; impact is a multi-frame sequence; the action stays visible at peak brightness; **flash safety**: count flashes in every second (no more than 3, red worst) and look for large high-contrast stripes or swirls ([PRINCIPLES](../../../docs/animation/PRINCIPLES.md#flash-safety-photosensitivity)).
-7. **Style**: nothing outside [docs/STYLE.md](../../../docs/STYLE.md).
+6. **Left/right pair**: the other facing is its own animation; the weapon stays in the anatomical hand (red: right hand, behind the head and body when facing left) and its draw order is right in every frame ([MOTION_RULES §5](../../../docs/animation/MOTION_RULES.md#5-attacks)).
+7. **Effects and camera**: turn them on one by one. Smears only on fast frames, never on holds or covering the impact; impact is a multi-frame sequence; the action stays visible at peak brightness; **flash safety** (best effort): count flashes per second (aim for 3 or fewer, red worst) and large high-contrast stripes or swirls; report as a warning ([PRINCIPLES](../../../docs/animation/PRINCIPLES.md#flash-safety-photosensitivity)).
+8. **Style**: nothing outside [docs/STYLE.md](../../../docs/STYLE.md).
 
 Use the diagnostics table ([MOTION_RULES §6](../../../docs/animation/MOTION_RULES.md#6-diagnostics-what-dawid-sees--what-to-check-first)) to translate Dawid's words ("floats", "waves a fan", "suddenly flips"...) into the check to run first. [WORKFLOW §13](../../../docs/animation/WORKFLOW.md) maps each problem to the stage that fixes it.
 

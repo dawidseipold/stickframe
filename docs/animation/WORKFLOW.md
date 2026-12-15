@@ -181,10 +181,10 @@ Example for red's forward lunge:
 - **Exit:** FX lanes set; impact sequence on the hit; nothing hides the action.
 - **Editor / MCP:** FX tab and lanes (impact frames, shake, flash, fire, particles), reset history at cuts ([../FX.md](../FX.md)). MCP: none dedicated yet; use `get_animation` and `render_contact_sheet` to review.
 - **Checklist**
-  - [ ] Impact is a sequence, not one flash.
+  - [ ] Impact is a sequence, not one flash; shapes and timing follow [IMPACT_FRAMES.md](IMPACT_FRAMES.md).
   - [ ] Effects never on the character's eyes; smoke may cover the fighter only while he stands up at the end of a big explosion, never during impact frames ([MOTION_RULES.md §1](MOTION_RULES.md#1-general)).
   - [ ] Explosions start from the contact point, grow violently, break up, slow smoke takes over; each smoke mass moves at its own speed and none pops in or out (Dong Chang, [How to animate explosions](https://www.youtube.com/watch?v=LUeELkfGR-I)).
-  - [ ] **Flash safety (Dawid's decision, [PRINCIPLES.md](PRINCIPLES.md#flash-safety-photosensitivity)):** no more than 3 flashes per second (red and strong contrast above all), short flashing sections, no large high-contrast stripes or swirls, following the Japanese broadcast "Pokémon check" and WCAG 2.3.1 (Dong Chang, [The Pokemon Check](https://www.youtube.com/watch?v=vZTH-oNk9KY); [WCAG 2.3.1](https://www.w3.org/WAI/WCAG22/Understanding/three-flashes-or-below-threshold.html)).
+  - [ ] **Flash safety, best effort ([PRINCIPLES.md](PRINCIPLES.md#flash-safety-photosensitivity)):** aim for no more than 3 flashes per second (red and strong contrast above all), short flashing sections, no large high-contrast stripes or swirls; impact frames may exceed it. Following the Japanese broadcast "Pokémon check" and WCAG 2.3.1 (Dong Chang, [The Pokemon Check](https://www.youtube.com/watch?v=vZTH-oNk9KY); [WCAG 2.3.1](https://www.w3.org/WAI/WCAG22/Understanding/three-flashes-or-below-threshold.html)).
 
 ## 11. Events
 **What.** Gameplay events bound to keys or named moments: damage, hitboxes, launch, custom variables and functions ([../EVENTS.md](../EVENTS.md)).
@@ -218,7 +218,7 @@ Two passes, in this order. Use the **review-animation** skill ([../../.claude/sk
 4. Jumps: compare the frames in [MOTION_RULES.md §4.9](MOTION_RULES.md#4-the-jump-rule) (foot before extension, last support frame, first three after take-off, apex, two before contact, first absorption frames).
 
 **Pass 2: with effects, then camera.** Turn FX on one layer at a time, then the camera.
-- Nothing hides the impact; peak brightness does not hide the whole action; flashes within the flash-safety limit.
+- Nothing hides the impact; peak brightness does not hide the whole action; flashes within the flash-safety guideline where reasonable.
 
 **Diagnostics: what Dawid says → what to check first** (from [MOTION_RULES.md §6](MOTION_RULES.md#6-diagnostics-what-dawid-sees--what-to-check-first)):
 

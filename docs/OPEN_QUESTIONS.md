@@ -8,17 +8,15 @@ Undecided points. When Dawid decides one, move it to [DECISIONS.md](DECISIONS.md
 
 ## Rendering
 - Sprite cell size and pixel scale in game (reference sheets use 128×64 cells): final value per character body size?
-- Directions: mirror with dominant-hand correction for every animation, or bake both sides for some moves?
 - Effects baked into sprite frames or as a separate layer by default (current proposal: separate).
 
 ## Motion sources
 - Reference import: only video frames as ghosts, or also mocap files (BVH/FBX) and AI pose estimation from video?
 
 ## Animation docs (from the animation workflow and patterns, 2026-12-15)
-- **Ground attack directions:** Dawid said (2026-12-15) every character has 8 directions in the air and 5 standing. [animation/MOTION_RULES.md §5](animation/MOTION_RULES.md#5-attacks) lists 3 ground attack directions (forward, up-forward, up; back = turn) and 5 ground block directions. Are ground attacks 5 directions too, and if so which (with the new overhead)?
-- **Impact sequence vs flash safety:** the impact sequence in [FX.md](FX.md) alternates full-screen white, black and red fields within a fraction of a second, and speed lines are stripes. Under the flash rule, should impact fields stay smaller than the screen, lower their contrast, count against the 3-per-second limit, or switch to a reduced version through an accessibility option?
+- **Overhead input:** red's ground overhead (wanted) sits on which of the 5 standing directions, or on a separate input?
 - **Per-character move notes** in [animation/patterns/](animation/patterns/README.md) for blue, purple and green are reasoning from body and weapon, not decisions. Decided when their animation sets are made (Dawid, 2026-12-15).
-- **Double jump:** which characters have one (later), and what makes the second push believable: a visible gather-and-kick of the legs, a flip, an effect burst under the feet, or a mix.
+- **Double jump:** which characters have one and how each pushes off the air (blue with the lance, green with the legs, ...): explored later (Dawid, 2026-12-15).
 
 ## Game integration
 - Exact mapping of events to The Destroyers' `MoveData` / `HitboxData` and who owns frame data (Stickframe or the game's data files).

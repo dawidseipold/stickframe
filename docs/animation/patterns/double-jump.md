@@ -1,6 +1,6 @@
 # Double jump
 
-A second jump in the air. **No clip exists yet** (🔴 for every character in [../../ANIMATION_STATUS.md](../../ANIMATION_STATUS.md)), which characters have one is decided later, and how the second push is made believable (a gather-and-kick of the legs, a flip, an effect burst) is Dawid's call; see [../../OPEN_QUESTIONS.md](../../OPEN_QUESTIONS.md). This page gives the rules any version must follow.
+A second jump in the air. **No clip exists yet** (🔴 for every character in [../../ANIMATION_STATUS.md](../../ANIMATION_STATUS.md)), the character simply pushes off the air (Dawid: "it's a game"); how depends on the character, e.g. blue pushes off with the lance, green kicks off with the legs. Who has one is explored later; see [../../OPEN_QUESTIONS.md](../../OPEN_QUESTIONS.md). This page gives the rules any version must follow.
 
 Nearest reference: the rise of v44 `jump` ([../img/jump_phases.png](../img/jump_phases.png)) and the air loop of `air0` (frames 24-31 in [../img/patterns/air_attacks.png](../img/patterns/air_attacks.png)).
 

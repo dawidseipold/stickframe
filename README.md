@@ -27,6 +27,7 @@ The first (and for now only) game using it is *The Destroyers*, a local 1v1 2.5D
 | [Motion rules](docs/animation/MOTION_RULES.md) | Concrete rules from the owner's reviews (jumps, weight, weapons, diagnostics). |
 | [The 12 principles](docs/animation/12_PRINCIPLES.md) | Each classic principle applied to a stickman fighter, with mistakes and pictures. |
 | [Animation workflow](docs/animation/WORKFLOW.md) | The Japanese-studio process from script to bake, with stage checklists and approval gates. |
+| [Impact frames](docs/animation/IMPACT_FRAMES.md) | Impact frame shapes, palettes and timing, studied from the new One Piece, with references. |
 | [Motion patterns](docs/animation/patterns/README.md) | One page per common move (walk, run, jump, attacks, block...): phases, timing, weight, per-character notes. |
 | [Learning resources](docs/animation/RESOURCES.md) | Real tutorials, books, talks and Japanese/Chinese sources on animation, grouped by topic. |
 | [Visual style](docs/STYLE.md) | The 2D look every bake must match, with reference images. |
