@@ -55,6 +55,9 @@ Dawid looks at this UI for hours. If it is ugly or annoying, nobody wants to ani
 | Notes | Notes pinned to character, clip, frame; original vs edit; a text report of all notes. |
 | Save/export | Project resources, single frame PNG, sprite sheet + timing, FX layers, game animation. |
 
+## Storyboard view
+A strip of the clip's keys with their between-notes, phase colours and planned ticks; play it as a rough animatic; run motion inference per gap and accept or reject the proposals ([ANIMATION_SYSTEM.md](ANIMATION_SYSTEM.md#storyboard-keys-and-motion-between-keys)). Physics overlays in the viewport: centre of mass, support polygon, joint effort.
+
 ## Transitions tester (from v45)
 Pick clip A and B, number of repeats, transition length, preview, reverse order, jump to the join, then save the result as a recipe (not as a copy of every pair). Use cases: run ×3 → walk; stance → run start → run; run → brake → turn → run start; run → run jump → air attack; hang → look up → look back.
 
