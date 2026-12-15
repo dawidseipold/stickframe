@@ -16,7 +16,7 @@ Stickframe's physics is a **helper for the animator**, not a replacement. Keys s
 - **Runtime:** Godot's Jolt for the live ragdoll and hit reactions (§8-9). Same masses, limits and strengths as the editor model, tuned until both look the same.
 
 ## 2. Muscle strength (Dawid, 2026-12-15)
-The body is not a puppet: every joint is driven by muscles with a limited strength. Each humanoid joint (and axis where it matters) has a **maximum torque** in N·m. The starting table below is a rough guess for an adult man, to be tuned by eye and checked against measured data; it lives in a resource, scaled per character.
+The body is not a puppet: every joint is driven by muscles with a limited strength. Each humanoid joint (and axis where it matters) has a **maximum torque** in N·m. The starting table below is a rough guess for an adult man, to be tuned by eye and checked against measured data; it lives in a resource, scaled per character. The table is the **real-human base**; each character multiplies it by its **strength multiplier** (default ~3.3: stickmen are superhuman, a 5 kg sword feels to them like 1.5 kg; Dawid, 2026-12-15). Masses and hit forces stay real.
 
 | Joint | Relative strength | Starting max torque (N·m) |
 |---|---|---|

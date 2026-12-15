@@ -6,6 +6,10 @@
   "timestep": 0.0016667,
   "ticks_per_second": 60
  },
+ "character": {
+  "strength_multiplier": 3.3,
+  "_comment": "per-character strength factor vs a human (Dawid 2026-12-15: stickmen are superhuman; their 5 kg sword feels like ~1.5 kg to a human, 5/1.5 = 3.3). Scales every muscle's torque limit (not its stiffness, which sets how tightly it follows the keys)."
+ },
  "body": {
   "mass": 80.0,
   "mass_fraction": {
@@ -73,12 +77,12 @@
   "capture_lookahead": 1.0,
   "pelvis_reach": 0.1,
   "ankle_gain_lat": -45.0,
-  "force_gain": 2.0,
+  "force_gain": 1.0,
   "posture_kp": 200.0,
-  "posture_kd": 150.0
+  "posture_kd": 220.0
  },
  "step": {
-  "duration": 0.22,
+  "duration": 0.18,
   "lift": 0.1,
   "overshoot": 0.06,
   "min_width": 0.16,
@@ -94,12 +98,32 @@
   "tone_stiffness_fraction": 0.04
  },
  "getup": {
-  "assist_max_force": 700.0,
-  "_comment": "assist = capped helper force on the pelvis while getting up (like a residual force); its size is shown in the GIF so we can drive it to 0 while tuning",
-  "assist_max_torque": 400.0,
-  "assist_kp": 1500.0,
-  "assist_kd": 200.0,
-  "assist_rot_kp": 900.0,
-  "assist_rot_kd": 90.0
+  "rest": 0.3,
+  "sit_hold": 0.2,
+  "rise_time": 1.4,
+  "lean_over": 0.05,
+  "squat_height": 0.5,
+  "lean_pitch": 35.0,
+  "lean_spine": 30.0,
+  "_comment": "no outside help: after the keyed sit-up the body rocks forward until the pelvis is upright (sit_upright_pitch), the hands reach the floor beside the feet, then hands and feet push the hips along a path (lean over the feet to squat_height, then stand)",
+  "hands_off": 0.55,
+  "feet_reach": 0.0,
+  "sit_upright_pitch": -8.0,
+  "sit_max_wait": 1.5,
+  "plant_time": 0.3,
+  "hand_forward": 0.1,
+  "hand_side": 0.25,
+  "hand_floor": 0.04,
+  "rise_enabled": false,
+  "_rise_comment": "rise_enabled false: with muscles only the sit-up and the forward rock work, but the keyed rise from the floor still falls; the clip stops at the folded sit"
+ },
+ "hit": {
+  "force": [
+   -12000.0,
+   0.0,
+   6000.0
+  ],
+  "duration": 0.05,
+  "_comment": "knockdown hit on the chest for the ragdoll clip: 12 kN x 50 ms throws him ~4 m (epic knockback, Dawid 2026-12-15)"
  }
 }

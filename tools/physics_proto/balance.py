@@ -36,7 +36,7 @@ SCENES = {
     'push_front_hard': dict(T=2.6, upper=lambda t: dict(GUARD), push=(0.25, 0.08, (1100, 0, 0)), title='shoved forward hard (1100 N for 80 ms)'),
     'push_side_hard': dict(T=2.6, upper=lambda t: dict(GUARD), push=(0.25, 0.08, (0, -1100, 0)), title='shoved hard towards the sword side (1100 N for 80 ms)'),
     # wobble: the blade is knocked (a parry), the wrist gives way, one long follow-through, then shorter swings
-    'blade_hit': dict(T=2.6, upper=lambda t: dict(GUARD), push=(0.25, 0.03, (-400, 0, -133)), body='sword', title='blade knocked back by a parry'),
+    'blade_hit': dict(T=2.6, upper=lambda t: dict(GUARD), push=(0.25, 0.03, (-1200, 0, -400)), body='sword', title='blade knocked back by a parry (1200 N for 30 ms)'),
     'body_hit': dict(T=2.6, upper=lambda t: dict(GUARD), push=(0.25, 0.06, (-700, 0, 0)), title='hit in the chest: the sword wobbles in the wrist'),
 }
 

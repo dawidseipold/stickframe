@@ -109,6 +109,7 @@ def xml_body(T=TUNING):
     <body name="pelvis" pos="0 0 {pz}">
       <freejoint name="root"/>
       <geom type="capsule" fromto="0 -0.09 0 0 0.09 0" size="0.08" mass="{trunk*0.3:.3f}"/>
+      <geom name="seat" type="box" pos="-0.03 0 -0.04" size="0.09 0.12 0.05" mass="0.01" rgba="0.95 0.22 0.3 0.3"/>
       <site name="hips" pos="0 0 0"/>
       <body name="abdomen" pos="0 0 0.12">
         {_j('sp_y', '0 1 0', -30, 70)}{_j('sp_x', '1 0 0', -35, 35)}{_j('sp_z', '0 0 1', -45, 45)}
@@ -136,7 +137,7 @@ def joint_names(T=TUNING):
 
 
 def strength(T, group):
-    s = T['strength'][group]
+    s = T['strength'][group] * T['character']['strength_multiplier']
     if T['world']['scale_strength_with_gravity']:
         s *= T['world']['gravity_scale']
     return s

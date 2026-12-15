@@ -5,7 +5,8 @@ OUT = WORK + '/gif'
 VIEW = {'push_front': 'side', 'push_back': 'side', 'push_front_hard': 'side', 'push_sword_side': 'front', 'push_free_side': 'front',
         'push_side_hard': 'front', 'blade_hit': 'side', 'body_hit': 'side', 'knockdown': 'side'}
 PHASE = {'stand': 'standing', 'ragdoll': 'ragdoll: muscles go slack (8 % tone), the weak wrist lets the sword lie flat',
-         'getup': 'getting up: elbow, hand, squat, stand (keyed poses, real muscle limits)', 'stand2': 'standing balance again'}
+         'sit-up': 'getting up, muscles only: elbows, sit up, rock forward onto the feet',
+         'rise': 'getting up: hands and feet push the hips up',  'stand2': 'standing balance again'}
 def make(name):
     os.makedirs(OUT, exist_ok=True)
     D = json.load(open(f'{WORK}/sim_{name}.json')); fr = D['frames']; v = VIEW[name]

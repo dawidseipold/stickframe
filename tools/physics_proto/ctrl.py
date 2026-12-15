@@ -191,6 +191,28 @@ class Fighter:
         return {n: d2.qpos[a] / DEG for n, a in zip(self.leg_dofs[s], qads)}
 
 
+def arm_ik(f, s, pelvis_pos, pelvis_quat, target, iters=10):
+    """shoulder + elbow angles that put the hand site on a world point, for a given pelvis pose"""
+    m, d2 = f.m, f.scratch
+    d2.qpos[:] = f.d.qpos; d2.qpos[0:3] = pelvis_pos; d2.qpos[3:7] = pelvis_quat
+    names = [f'sh_y_{s}', f'sh_x_{s}', f'sh_z_{s}', f'el_{s}']
+    site = m.site(f'hand_{s}').id
+    jp = np.zeros((3, m.nv))
+    e_ = f.qa[f'el_{s}']; d2.qpos[e_] = max(d2.qpos[e_], 10 * DEG)
+    for _ in range(iters):
+        mujoco.mj_kinematics(m, d2); mujoco.mj_comPos(m, d2)
+        e = target - d2.site_xpos[site]
+        if np.linalg.norm(e) < 1e-3:
+            break
+        mujoco.mj_jacSite(m, d2, jp, None, site)
+        Jm = jp[:, [f.da[n] for n in names]]
+        dq = Jm.T @ np.linalg.solve(Jm @ Jm.T + 1e-3 * np.eye(3), e)
+        for k, n in enumerate(names):
+            lo, hi = m.jnt_range[m.joint(n).id]
+            d2.qpos[f.qa[n]] = min(hi, max(lo, d2.qpos[f.qa[n]] + dq[k]))
+    return {n: d2.qpos[f.qa[n]] / DEG for n in names}
+
+
 class Balance:
     """Standing balance + step reflex. upper(t) returns keyed degrees for spine, neck and arms."""
 
