@@ -71,18 +71,30 @@ func _check_pushes() -> void:
 
 
 func _report_thrust() -> void:
-	for ticks in [18, 7]:
-		var keys: Array[Dictionary] = []
-		for i in TICKS:
-			var u := clampf(float(i - 12) / float(ticks), 0.0, 1.0)
-			u = u * u * (3.0 - 2.0 * u)
-			var pose := {}
-			for k in GUARD.keys() + THRUST.keys():
-				pose[k] = lerpf(GUARD.get(k, 0.0), THRUST.get(k, 0.0), u)
-			keys.append(pose)
-		var r := SFStabiliser.new(SFPhysicsTuning.new()).run(keys)
-		var peak := 0.0
-		for e in r.efforts:
-			peak = maxf(peak, e.get(&"shoulder", 0.0))
-		print("     thrust in %d ticks: %d steps, %s, peak shoulder effort %d %%"
-				% [ticks, r.steps.size(), "fell" if r.fell() else "standing", roundi(peak * 100.0)])
+	for human in [false, true]:
+		_thrust(18, human)
+		_thrust(7, human)
+
+
+## Thrust from guard to the straight sword arm. Stickman (x3.3, the design) or a real human (x1).
+func _thrust(ticks: int, human: bool) -> void:
+	var keys: Array[Dictionary] = []
+	for i in TICKS:
+		var u := clampf(float(i - 12) / float(ticks), 0.0, 1.0)
+		u = u * u * (3.0 - 2.0 * u)
+		var pose := {}
+		for k in GUARD.keys() + THRUST.keys():
+			pose[k] = lerpf(GUARD.get(k, 0.0), THRUST.get(k, 0.0), u)
+		keys.append(pose)
+	var t := SFPhysicsTuning.new()
+	if human:
+		t.strength_multiplier = 1.0
+	var r := SFStabiliser.new(t).run(keys)
+	var peak := 0.0
+	for e in r.efforts:
+		peak = maxf(peak, e.get(&"shoulder", 0.0))
+	var who := "human x1" if human else "stickman x3.3"
+	print("     %s, thrust in %d ticks: %d steps, %s, peak shoulder effort %d %%"
+			% [who, ticks, r.steps.size(), "fell" if r.fell() else "standing", roundi(peak * 100.0)])
+	if human and ticks == 18:
+		expect(not r.fell() and peak > 0.9, "a human holds the straight sword arm at the edge of the shoulder's strength")
