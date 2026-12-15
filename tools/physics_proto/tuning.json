@@ -1,0 +1,151 @@
+{
+ "_doc": "All tunables of the physics prototype. Units: m, kg, N, N*m, s, degrees. Same names are meant to move 1:1 into the plugin's SFPhysicsTuning resource.",
+ "world": {
+  "gravity_scale": 1.8,
+  "scale_strength_with_gravity": true,
+  "timestep": 0.0016667,
+  "ticks_per_second": 60
+ },
+ "character": {
+  "strength_multiplier": 3.3,
+  "_comment": "per-character strength factor vs a human (Dawid 2026-12-15: stickmen are superhuman; their 5 kg sword feels like ~1.5 kg to a human, 5/1.5 = 3.3). Scales every muscle's torque limit (not its stiffness, which sets how tightly it follows the keys)."
+ },
+ "body": {
+  "mass": 80.0,
+  "mass_fraction": {
+   "head": 0.08,
+   "trunk": 0.5,
+   "upper_arm": 0.03,
+   "forearm_hand": 0.02,
+   "thigh": 0.1,
+   "shin_foot": 0.06
+  },
+  "length": {
+   "thigh": 0.44,
+   "shin": 0.43,
+   "ankle_height": 0.07,
+   "upper_arm": 0.3,
+   "forearm": 0.26,
+   "abdomen": 0.2,
+   "chest": 0.24,
+   "neck": 0.26,
+   "shoulder_width": 0.38,
+   "hip_width": 0.18
+  },
+  "collision": {
+   "head_radius": 0.2,
+   "head_center": 0.42,
+   "trunk_radius": 0.15,
+   "upper_arm_radius": 0.07,
+   "forearm_radius": 0.06,
+   "hand_radius": 0.06,
+   "thigh_radius": 0.09,
+   "shin_radius": 0.07,
+   "_comment": "contact shapes match the drawn stickman (v44 renderer at 28 px/m: big round head, thick limbs), so nothing drawn sinks into the floor. They carry no mass; the masses and inertias stay on the thin segment geoms, which don't collide"
+  }
+ },
+ "strength": {
+  "neck": 30,
+  "trunk": 200,
+  "shoulder": 70,
+  "elbow": 60,
+  "wrist": 15,
+  "hip": 200,
+  "knee": 220,
+  "ankle": 130
+ },
+ "stiffness": {
+  "neck": 60,
+  "trunk": 900,
+  "shoulder": 300,
+  "elbow": 150,
+  "wrist": 120,
+  "hip": 1200,
+  "knee": 1200,
+  "ankle": 1500
+ },
+ "damping_ratio_kv": 0.06,
+ "sword": {
+  "mass": 5.0,
+  "grip_length": 0.2,
+  "blade_length": 1.0,
+  "tip_heavy_share": 0.65,
+  "_comment": "tip_heavy_share = part of the blade mass in its outer half",
+  "grip": {
+   "style": "hammer",
+   "neutral_angle": 100.0,
+   "ulnar_limit": 35.0,
+   "radial_limit": 20.0,
+   "side_limit": 40.0,
+   "_comment": "hammer grip: the blade leaves the fist on the thumb side, the pommel on the little-finger side. neutral_angle = degrees between the forearm (towards the hand) and the blade at a neutral wrist; ulnar/radial_limit = how far the wrist can tip the blade down (towards the little finger) / up (towards the thumb), anatomical ranges. The blade can never pass to the little-finger side, which would be a reversed grip"
+  }
+ },
+ "wobble": {
+  "damping_ratio": 0.13,
+  "_comment": "wrist damping is set so the sword swings with this damping ratio around the wrist (0.13 = each swing ~66 % of the previous). The first swing is limited by the wrist strength, so it is a long follow-through.",
+  "arm_assist": 0.6,
+  "arm_assist_max": 70.0
+ },
+ "balance": {
+  "reaction_delay": 0.12,
+  "ankle_gain": 45.0,
+  "trunk_gain": 0.0,
+  "comfort_margin": 0.0,
+  "capture_lookahead": 1.0,
+  "pelvis_reach": 0.1,
+  "ankle_gain_lat": -45.0,
+  "force_gain": 1.0,
+  "posture_kp": 200.0,
+  "posture_kd": 350.0
+ },
+ "step": {
+  "duration": 0.18,
+  "lift": 0.1,
+  "overshoot": 0.06,
+  "min_width": 0.16,
+  "max_length": 0.55,
+  "cooldown": 0.08,
+  "retarget_until": 0.6,
+  "stance_feedback": 0.0,
+  "max_width": 9.0,
+  "_max_width": "max sideways distance between the feet after a step (9 = no limit; 0.3-0.4 made recovery worse in tests)"
+ },
+ "ragdoll": {
+  "tone_fraction": 0.08,
+  "tone_stiffness_fraction": 0.04
+ },
+ "getup": {
+  "rest": 0.3,
+  "sit_hold": 0.2,
+  "rise_time": 1.4,
+  "lean_over": 0.05,
+  "squat_height": 0.5,
+  "lean_pitch": 35.0,
+  "lean_spine": 30.0,
+  "_comment": "no outside help: after the keyed sit-up the body rocks forward until the pelvis is upright (sit_upright_pitch), the hands reach the floor beside the feet, then hands and feet push the hips along a path (lean over the feet to squat_height, then stand)",
+  "hands_off": 0.55,
+  "feet_reach": 0.0,
+  "sit_upright_pitch": -8.0,
+  "sit_max_wait": 1.5,
+  "plant_time": 0.3,
+  "hand_forward": 0.1,
+  "hand_side": 0.25,
+  "hand_floor": 0.04,
+  "rise_enabled": false,
+  "_rise_comment": "rise_enabled false: with muscles only the sit-up and the forward rock work, but the keyed rise from the floor still falls; the clip stops at the folded sit",
+  "feet_width": 0.45,
+  "_feet_width": "distance between the ankles when the feet are put down for the get-up: people widen their stance to find balance (Dawid 2026-12-15)"
+ },
+ "hit": {
+  "force": [
+   -12000.0,
+   0.0,
+   6000.0
+  ],
+  "duration": 0.05,
+  "_comment": "knockdown hit on the chest for the ragdoll clip: 12 kN x 50 ms throws him ~4 m (epic knockback, Dawid 2026-12-15)",
+  "surprise_time": 0.1,
+  "surprise_tone": 0.15,
+  "_surprise": "a punch to the head lands before the neck reflex (~100 ms): for surprise_time the neck works at surprise_tone of its strength and stiffness, so the head snaps, then the muscles catch it"
+ }
+}

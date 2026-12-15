@@ -1,0 +1,10 @@
+const {chromium}=require('playwright');const fs=require('fs');
+(async()=>{const spec=JSON.parse(fs.readFileSync(process.argv[2]));const out=process.argv[3];fs.mkdirSync(out,{recursive:true});
+const b=await chromium.launch();const p=await b.newPage();p.on('pageerror',e=>console.log('ERR',e.message));
+await p.goto('file:///tmp/sf/sf.html');await p.waitForTimeout(3500);
+const res=await p.evaluate((spec)=>{const who=chars[1];const o={};
+ for(const s of spec){const k=who.clips.find(k=>k.source===s.base[0])||catalog(who).find(k=>k.source===s.base[0]);
+  const g=JSON.parse(JSON.stringify(k.frames[s.base[1]]));g.p=s.p;g.a=s.a;for(const z of ["impact","flash","fx","smear","hidden"])delete g[z];Object.assign(g,s.extra||{});
+  const pb=pixels(g,who.hex,0);pb.frameWidth=g.W||128;o[s.name]=raster(pb).toDataURL()}return o},spec);
+for(const k in res)fs.writeFileSync(`${out}/${k}.png`,Buffer.from(res[k].split(',')[1],'base64'));console.log(Object.keys(res).length);
+await b.close()})();
