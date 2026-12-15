@@ -24,13 +24,18 @@ The first (and for now only) game using it is *The Destroyers*, a local 1v1 2.5D
 | [Data formats](docs/DATA_FORMATS.md) | Resources and files, versioning, what the game imports. |
 | [AI and MCP](docs/AI_AND_MCP.md) | How an AI drives the plugin through MCP and which rules it must follow. |
 | [Animation principles](docs/animation/PRINCIPLES.md) | Best practices with pictures. **Mandatory reading before animating.** |
-| [Learning resources](docs/animation/RESOURCES.md) | Real tutorials, books and GDC talks on animation, grouped by topic. |
 | [Motion rules](docs/animation/MOTION_RULES.md) | Concrete rules from the owner's reviews (jumps, weight, weapons, diagnostics). |
+| [The 12 principles](docs/animation/12_PRINCIPLES.md) | Each classic principle applied to a stickman fighter, with mistakes and pictures. |
+| [Animation workflow](docs/animation/WORKFLOW.md) | The Japanese-studio process from script to bake, with stage checklists and approval gates. |
+| [Motion patterns](docs/animation/patterns/README.md) | One page per common move (walk, run, jump, attacks, block...): phases, timing, weight, per-character notes. |
+| [Learning resources](docs/animation/RESOURCES.md) | Real tutorials, books, talks and Japanese/Chinese sources on animation, grouped by topic. |
 | [Visual style](docs/STYLE.md) | The 2D look every bake must match, with reference images. |
 | [Animation status](docs/ANIMATION_STATUS.md) | Every animation of every character and its state. |
 | [Roadmap](docs/ROADMAP.md) | Stages and milestones; issues live on GitHub. |
 | [Open questions](docs/OPEN_QUESTIONS.md) | What is still undecided. |
 | [Legacy v45](docs/legacy/V45.md) | What the browser prototype did, and what to keep from it. |
+
+Claude Code skills for animating, reviewing, planning cinematics and making doc images are in [`.claude/skills/`](.claude/skills/) (see [CLAUDE.md](CLAUDE.md#skills)).
 
 ## Repository rules
 - Code, comments, commits and docs in English. The owner (Dawid) talks in Polish.
