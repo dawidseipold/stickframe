@@ -23,7 +23,8 @@ addons/stickframe/
 │  ├─ fx/                        smear, impact-frame, fire, particle generators (seeded)
 │  ├─ render/                    stylised render: palette, cel bands, outlines, pixelation
 │  ├─ events/                    event definitions, variables, dispatch helpers
-│  └─ data/                      versioned resources (SFCharacter, SFAnimation, SFPose ...) and SFData load/save
+│  ├─ data/                      versioned resources (SFCharacter, SFAnimation, SFPose ...) and SFData load/save
+│  └─ time/                      SFClock (60 ticks/s, fixed step, hitstop, pause) and SFRandom (seeded streams)
 └─ runtime/                      what the game uses
    ├─ sf_sprite_player.gd        plays a baked animation (sprites + events) on ticks
    ├─ sf_live_fighter.gd         live 3D stickman (ragdoll, hit reactions) rendered in style
@@ -62,6 +63,8 @@ SFAnimation (keys, curves, layers, events, cameras, fx) ─┼─► Evaluator(t
 
 ## Determinism
 - Fixed evaluation step for physics and FX during bakes; seeded random generators stored in the animation; no dependence on editor frame rate.
+- **`SFClock`** (`core/time/`) counts ticks at 60/s in fixed frames. `advance_frame()` is one fixed frame (the game calls it per physics frame, or lets its own `GameClock` decide); `advance_seconds(delta)` turns editor render time into fixed frames. `hitstop(ticks)` freezes exactly that many frames (overlaps keep the longer, like the game's `GameClock`), `pause()` / `resume()` stop ticks and the hitstop timer. It never reads the system time.
+- **`SFRandom`** gives named streams (`stream(&"fire")`) seeded from one base seed with a stable hash, so streams don't disturb each other and adding one changes nothing else. `snapshot()` / `restore()` rewind them for scrubbing.
 - Scrubbing the timeline never fires gameplay logic; it only re-evaluates poses. FX that depend on history (smears, fire) rebuild the needed history window or use cached state.
 
 ## UI technology
