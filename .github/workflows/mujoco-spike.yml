@@ -43,7 +43,8 @@ jobs:
             windows) zip=Godot_v4.8-stable_win64.exe.zip ;;
           esac
           curl -sSL -o godot.zip "https://github.com/godotengine/godot-builds/releases/download/4.8-stable/$zip"
-          mkdir -p "$RUNNER_TEMP/godot" && unzip -q godot.zip -d "$RUNNER_TEMP/godot"
+          python -c "import sys, zipfile; zipfile.ZipFile('godot.zip').extractall(sys.argv[1])" "$RUNNER_TEMP/godot"
+          chmod +x "$RUNNER_TEMP/godot/"* || true
       - name: Run MuJoCo checks
         run: |
           G="$RUNNER_TEMP/godot/${{ matrix.godot }}"
