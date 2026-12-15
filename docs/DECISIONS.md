@@ -2,6 +2,9 @@
 
 Owner: Dawid. Newest first. A newer line wins over an older one and over everything in [legacy/](legacy/). Add a line whenever Dawid decides something; never rewrite history, strike it through instead.
 
+## 2026-12-15: superhuman stickmen (answer on PR #61)
+- **Weapons keep their real mass; the fighters are stronger than humans.** Red's sword stays 5 kg and hits like 5 kg (big knockback, a hit can send a fighter across half the map), but the stickmen's muscles are stronger, so they wield it the way a person wields about 1.5 kg. Strength is a **per-character multiplier** over a real-human base table; it changes how each character handles a weapon. Goal: epic, dynamic gameplay ([PHYSICS_REFERENCES.md §5](PHYSICS_REFERENCES.md#5-suggested-tuningjson-values)).
+
 ## 2026-12-15: focus on general animation tooling and weapons
 - **Blocks follow the same direction rule as attacks:** 3 ground animations for 5 directions, 5 air animations for 8 directions, the left side is the same animation seen from the other side.
 - **Weapon shape: a drawn flat outline with a thickness.** No 3D mesh import; the result is 2D anyway.
