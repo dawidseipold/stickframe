@@ -25,6 +25,17 @@ High level only. Each area will get a detailed spec after the design session.
 ## Smears and effects
 - Smear frames and trails from bone / weapon-tip velocity above a threshold.
 - Simple per-move effects markers (hit spark, dust, sound cue) on the timeline.
+- Large effects (explosions, fire, lightning, shockwaves, flying debris) are **simulated**, not hand-drawn presets: particles with fixed seed and fixed time step, shaded into a few flat colour bands so they read as pixel art. The same seed always gives the same result, so a bake is reproducible. Effects must move and evolve on every frame; a preset that just scales up reads as static (a known weak point of the browser prototype).
+- Every character gets its own effect family (red: fire and explosions; others e.g. lightning), built on the same simulation core.
+
+## Impact frames
+- An impact is a **sequence** of several short frames that complement each other, as in anime, not a single flash frame. Example sequence: white field with black silhouette and speed lines, black field with white silhouette, red field with the blast shape in white, inverted blast, then the first colour frame of the effect.
+- Each impact frame holds for a short, editable time (around 2 frames at 24 fps); the whole sequence is a preset per hit strength that can be edited.
+- The impact sequence is combined with hitstop (freeze before the sequence) and screen shake that decays after it.
+
+## Timing feel
+- Charge long, strike fast: wind-ups and hangs get many frames (a held pose that keeps living: small drift, growing glow), the strike itself only a few, so the impact feels powerful.
+- Animation is not locked to 24 fps: fast moves may use more frames for smoothness, holds stay held.
 
 ## Move data
 - Startup / active / recovery shown as coloured ranges on the timeline.
