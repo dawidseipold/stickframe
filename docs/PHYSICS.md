@@ -9,14 +9,13 @@ Stickframe's physics is a **helper for the animator**, not a replacement. Keys s
 - Every **item** (weapon, prop) has its own mass and its own centre of mass along its length. Red's slab sword is heavy; green's two blades are light. Item mass is data on the weapon resource.
 - The **combined centre of mass (CoM)** of body + items is computed every evaluated frame and drawn in the viewport (toggle): a dot, plus its projection on the ground.
 
-![Centre of mass over the support](animation/img/centre_of_mass.png)
+![Centre of mass and counterbalance](animation/img/centre_of_mass.png)
 
 ## 2. Balance
 - **Support polygon**: the area between the feet (or hand + feet, foot + wall) that touch a surface this frame. Contacts come from foot/hand **pins** in the animation or from automatic ground detection.
 - A pose is **balanced** when the CoM projection lies inside the support polygon, or when the character is visibly moving into the fall (a run, a lunge). The editor marks unbalanced static frames in orange on the timeline. It never fixes them silently.
 - **Counterbalance**: when an item or limb swings far from the body, the rest of the body must shift to keep the CoM over the support. Classic example from the owner: swinging the sword far back makes the fighter **lift the front leg / lean forward** to stay balanced.
 
-![Counterbalance with a heavy weapon](animation/img/counterbalance_heavy_weapon.png)
 
 ### Balance assist (tool, not automatic)
 - *Suggest*: shows a ghost pose that would be balanced (hips moved, free leg lifted, torso leaned) with the smallest change to the keyed pose.

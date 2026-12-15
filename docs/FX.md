@@ -20,7 +20,7 @@ Owning layer matters more than particle count (lesson from v45):
 - Every frame the evaluator knows each bone's and item point's **velocity and acceleration** (from the motion history up to now).
 - A smear is generated when speed or acceleration passes a threshold. Its type follows the motion:
 
-![Smear types](animation/img/smear_types.png)
+![Smears and impact frames](animation/img/smears.png)
 
 | Type | When |
 |---|---|
@@ -46,6 +46,9 @@ An impact is a **sequence** of several short frames that complement each other, 
 - Smoke or fire must never cover the fighter during impact frames.
 
 ## 4. Simulated effects (fire, explosions, debris)
+
+![Explosion development](animation/img/explosion_development.png)
+
 - Large effects (explosions, fire, lightning, shockwaves, debris) are **simulated**: particles / grid with fixed seed and fixed time step, then shaded into a few flat colour bands so they read as pixel art.
 - Same seed → same result, so a bake is reproducible.
 - Effects must move and evolve on every frame. A preset that just scales up reads as static (known weak point of v45).

@@ -12,6 +12,22 @@ When you learn something from one of these that changes how Stickframe should wo
 | [12 principles for game animation](https://www.gamedeveloper.com/game-platforms/12-principles-for-game-animation) and [The 12 principles of animation in video games](https://www.gamedeveloper.com/production/the-12-principles-of-animation-in-video-games) | How the classic principles change when the player controls the timing (responsiveness vs anticipation). |
 | Jonathan Cooper, *Game Anim* (book and site, [gameanim.com](https://www.gameanim.com/)) | Game animation practice: readability, responsiveness, combat moves, cycles, transitions. |
 
+## Japanese and Chinese sources (anime practice)
+Japanese TV and game animation is the model for our timing. Read these with a translator if needed; the summaries say what to take from each.
+
+| Resource | What to take from it |
+|---|---|
+| [ツメ (tsume) and タメ (tame), anime production wiki](https://w.atwiki.jp/aniken/pages/38.html) and [中割り (inbetweens)](https://w.atwiki.jp/aniken/pages/45.html) | Tame/tsume = contrast between slow and fast parts, stronger in Japanese animation than in Western. Spacing narrow where slow, wide where fast; fast parts may skip inbetweens (中無し) or use motion lines / ghosts (オバケ); the tsume gauge on the key drawing tells the inbetweener the spacing. |
+| [Hayao Miyazaki on running (Animation Obsessive)](https://animationobsessive.substack.com/p/hayao-miyazaki-on-running) | Stride length in frames decides the feel: 6-frame stride on twos without air = heavy and powerful; 8-frame with air = light, loses gravity. The compressed "spring" pose sells weight. Patterns without observation become dull. |
+| Takashi Hashimoto (橋本敬史), effects animation talk at CEDEC 2011 ([GIGAZINE report, Japanese](https://www.gigazine.net/news/20111019_anime_effect_cedec2011/)) | Effects as silhouettes that change every frame; vary density and scale; break loops; mix timing curves; draw the climax first; show or skip the contact frame to change how a hit feels; keep effects off the eyes. |
+| 吉邉尚希 (Naoki Yoshibe), *ショートアニメーション メイキング講座* (Gijutsu-Hyoron-sha), excerpt: [running in anime, CLIP STUDIO](https://www.clipstudio.net/oekaki/archives/151955) | Anime dash: 4 drawings per step on 2s/3s, no airborne drawing, minimal vertical motion; the landing dip doubles as the charge pose. |
+| [Inbetweening basics (CLIP STUDIO TIPS, Japanese/English)](https://tips.clip-studio.com/en-us/articles/954) | How inbetweens are placed between keys, with charts. |
+| [Pixel-art jump animation (ixill / Morita, Japanese)](https://note.com/ixill_morita/n/n2c68074660d9) | Jump phases for sprites: base, crouch (squash), launch (stretch), air, fall, landing squash; the base→crouch transition is the one that needs an extra frame. |
+| [P.A.WORKS for animators: key planning (Japanese)](https://www.pa-works.jp/for-animator/tobibako/782/) | Weight changes where keys go; put more keys in the settle; question every key; tsume notes only where needed. |
+| [Real explosion effects drawing (CLIP STUDIO, Japanese)](https://www.clipstudio.net/oekaki/archives/168095) | Explosion shapes and stages for action scenes. |
+| [Framerate modulation (Wave Motion Cannon)](https://wavemotioncannon.com/2016/12/31/an-introduction-to-framerate-modulation/) and [Animation and subjectivity (Animetudes)](https://animetudes.com/2020/05/17/animation-and-subjectivity-towards-a-theory-of-framerate-modulation/) | How anime switches between 1s, 2s and 3s inside one cut, and why. |
+| Tsinghua University Press animation textbooks on 运动规律 (laws of motion), e.g. [sample chapter PDF (Chinese)](https://www.tup.tsinghua.edu.cn/upload/books/yz/099768-01.pdf) | Chinese curriculum: laws of motion for walks, runs, jumps, with key and inbetween charts. |
+
 ## Fighting-game and combat animation
 | Resource | Why |
 |---|---|
