@@ -61,6 +61,10 @@ func _check_live_rebuild() -> void:
 	var head: int = man.get_skeleton().find_bone("Head")
 	var head_y: float = man.get_skeleton().get_bone_global_rest(head).origin.y
 	expect(man.get_skeleton() != first and head_y > 1.8, "changing a body slider rebuilds the model (head at %.2f m)" % head_y)
+	var eye := man.get_skeleton().get_node("RightEye/Mesh") as MeshInstance3D
+	expect(not eye.visible, "eyes are hidden at game distance by default")
+	man.show_eyes = true
+	expect(eye.visible and (eye.material_override as StandardMaterial3D).albedo_color == Color.BLACK, "close-up shows red's black eyes")
 	c.colour = Color.BLUE
 	await process_frame
 	var torso := man.get_skeleton().get_node("Hips/Torso") as MeshInstance3D

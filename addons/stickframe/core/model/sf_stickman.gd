@@ -12,6 +12,14 @@ extends Node3D
 		_connect()
 		rebuild()
 
+## Show the eyes. Off at game distance (no character shows eyes from afar); close-up shots and
+## cameras turn it on (Dawid, 2026-12-15).
+@export var show_eyes: bool = false:
+	set(value):
+		show_eyes = value
+		if _model != null:
+			SFStickmanBuilder.set_eyes_visible(_model, value)
+
 var _model: Node3D
 var _rebuild_queued: bool = false
 var _watched_body: SFBodyParams
@@ -44,7 +52,7 @@ func _rebuild_now() -> void:
 	_watch_body()
 	if character == null:
 		return
-	_model = SFStickmanBuilder.build(character)
+	_model = SFStickmanBuilder.build(character, show_eyes)
 	if _model != null:
 		add_child(_model)  # No owner: generated, never saved into the scene.
 

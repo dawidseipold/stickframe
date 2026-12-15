@@ -85,8 +85,10 @@ static func rest_positions(body: SFBodyParams) -> Dictionary[StringName, Vector3
 
 
 ## A new stickman node for [param character]: Skeleton3D "Skeleton" with one BoneAttachment3D
-## per bone that has a mesh. Returns null when the character has no body.
-static func build(character: SFCharacter) -> Node3D:
+## per bone that has a mesh. Eyes are built but only visible with [param show_eyes]: at game
+## distance nobody shows eyes, only close-ups do (Dawid, 2026-12-15). Returns null when the
+## character has no body.
+static func build(character: SFCharacter, show_eyes: bool = false) -> Node3D:
 	if character == null or character.body == null:
 		push_warning("SFStickmanBuilder: no character body to build.")
 		return null
@@ -133,6 +135,7 @@ static func build(character: SFCharacter) -> Node3D:
 		var tilt: float = deg_to_rad(body.eye_tilt) * (-1.0 if side == "Right" else 1.0)
 		var node: MeshInstance3D = _add(skeleton, StringName(side + "Eye"), eye, Vector3.ZERO, eyes)
 		node.rotation = Vector3(tilt, 0, 0)
+		node.visible = show_eyes
 
 	# Limbs.
 	for side in ["Left", "Right"]:
@@ -148,6 +151,14 @@ static func build(character: SFCharacter) -> Node3D:
 		var foot_node: MeshInstance3D = _add(skeleton, StringName(side + "Foot"), foot, Vector3(body.foot * k * 0.25, -body.ankle_height * k + foot_t * 0.5, 0), mat)
 		foot_node.rotation = Vector3(0, 0, PI / 2.0)
 	return root
+
+
+## Shows or hides the eyes of a model made by [method build].
+static func set_eyes_visible(model: Node3D, visible: bool) -> void:
+	for side in ["Left", "Right"]:
+		var mesh: Node3D = model.get_node_or_null(NodePath("Skeleton/%sEye/Mesh" % side)) as Node3D
+		if mesh != null:
+			mesh.visible = visible
 
 
 ## Every bone name the builder creates.

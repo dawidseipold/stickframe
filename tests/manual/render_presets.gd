@@ -17,6 +17,7 @@ func _initialize() -> void:
 	var men: Array = []
 	for id in ["red", "blue", "purple", "green"]:
 		var s := SFStickman.new()
+		s.show_eyes = OS.get_environment("SHOW_EYES") == "1"
 		root.add_child(s)
 		s.character = load("res://addons/stickframe/core/model/presets/%s.tres" % id)
 		s.rebuild_now()

@@ -32,6 +32,7 @@ Changing a parameter rebuilds the skeleton and meshes live; existing animations 
 - **Lengths are proportions:** the body is scaled so the standing height (ankle height + shin + thigh + torso + neck + head) equals `height`, so the height slider scales everything and the other sliders change proportions.
 - `SFStickman` is a node that shows a character and rebuilds when any body or colour parameter changes, so Inspector sliders change the model live (`tests/manual/stickman_preview.tscn`). The generated nodes are never saved into the scene.
 - Presets: `core/model/presets/{red,blue,purple,green}.tres`, measured from red's v45 sprites (head, torso and limb thickness) and red's MuJoCo model (limb lengths); the others follow the table below. Colours are the v45 ones (#ff394b, #46caff, #bc75ff, #50fba4).
+- **Eyes only up close** (Dawid, 2026-12-15): at game distance no character shows eyes; close-ups turn them on (`SFStickman.show_eyes`, later per camera/shot). Red's eyes are black; the others' eye colours are open.
 - Until the toon shader (#23), materials are flat unshaded colours and the left side uses the shadow tone.
 
 ## Skeleton
