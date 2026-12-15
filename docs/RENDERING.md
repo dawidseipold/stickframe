@@ -30,7 +30,7 @@ Stickframe turns a 3D stickman into the fixed 2D pixel-art look described in [ST
 
 ## 5. Sprite baking
 - **Bake profile** per character: cell size, pixel scale, camera (angle, projection), palette, outline, which layers (body, item, FX) go to which sheet.
-- **Directions** (Dawid, 2026-12-15): left and right are **separate animations**, never a mirrored sprite. Facing left is the 3D model turned around, so the dominant hand stays anatomical: red's sword stays in the right hand and ends up behind his head and body. Each side is baked and checked on its own; the animator can adjust the left-facing keys where the weapon or the silhouette needs it. Mirror tools in the editor are only a starting point for the other side.
+- **Directions** (Dawid, 2026-12-15): facing left is the **same animation** with the 3D model turned 180° and rendered from the other side, never a mirrored sprite. The dominant hand stays anatomical: red's sword stays in the right hand and ends up behind his head and body. Both sides are baked; the left bake is checked for draw order (weapon passing the head or a limb).
 - **Frame selection**: the bake follows the animation's timing ([ANIMATION_SYSTEM.md](ANIMATION_SYSTEM.md)): one sprite per unique drawing; holds are durations, not duplicated images. Output also includes the per-frame duration list in ticks.
 - **Anchors**: per frame the root/feet pivot is stored so the game places the sprite on the ground; item points (weapon tip) and hitboxes are stored per frame as data.
 - Output: sprite sheet PNG + `SFGameAnimation` resource ([DATA_FORMATS.md](DATA_FORMATS.md)) with frames, durations, anchors and events.

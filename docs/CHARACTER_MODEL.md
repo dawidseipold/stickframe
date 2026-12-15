@@ -22,7 +22,8 @@ One parametric 3D stickman, built from numbers, based on **red** (the most devel
 | `mass` | kg | Total; distributed to segments by a standard table (head ~8 %, torso ~50 %, arms ~5 % each, legs ~16 % each), adjustable. |
 | `colour`, `shadow_colour` | colour | Shadow defaults to the colour × 0.73. |
 | `dominant_hand` | left/right | Red: right. |
-| `weapon` | resource | Mesh, mass, grip points A/B, tip marker, centre of mass. |
+| `strength` | table | Maximum torque per joint ([PHYSICS.md §2](PHYSICS.md#2-muscle-strength-dawid-2026-12-15)); one overall factor per character is proposed. |
+| `weapon` | resource | Mesh, mass, grip points A/B, tip marker, centre of mass, moment of inertia. Red's sword: ~5 kg, centre of mass towards the tip. |
 
 Changing a parameter rebuilds the skeleton and meshes live; existing animations retarget by bone name (lengths change, rotations stay), with the balance layer fixing feet and centre of mass.
 
