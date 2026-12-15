@@ -6,12 +6,49 @@ Stickframe's physics is a **helper for the animator**, not a replacement. Keys s
 
 ## 1. Mass model
 - Every body segment has a mass derived from the character's **weight** and **thickness** parameters ([CHARACTER_MODEL.md](CHARACTER_MODEL.md)), using standard human segment ratios (head ~8 %, trunk ~50 %, upper arm ~3 %, forearm+hand ~2 %, thigh ~10 %, shin+foot ~6 %; tunable table, not hard-coded).
-- Every **item** (weapon, prop) has its own mass and its own centre of mass along its length. Red's slab sword is heavy; green's two blades are light. Item mass is data on the weapon resource.
+- Every **item** (weapon, prop) has its own mass, its own centre of mass along its length and its moment of inertia. Red's slab sword is about **5 kg with the centre of mass towards the tip** (Dawid, 2026-12-15); green's two blades are light. Item mass is data on the weapon resource.
 - The **combined centre of mass (CoM)** of body + items is computed every evaluated frame and drawn in the viewport (toggle): a dot, plus its projection on the ground.
 
 ![Centre of mass and counterbalance](animation/img/centre_of_mass.png)
 
-## 2. Balance
+## Engines (Dawid, 2026-12-15)
+- **Editor:** MuJoCo through a GDExtension in `addons/stickframe/editor/` (articulated bodies in joint coordinates, motors with force limits = muscle strength, deterministic). Everything in §2-5 and the editor ragdoll (§8) run on it; results are baked into keys/sprites.
+- **Runtime:** Godot's Jolt for the live ragdoll and hit reactions (§8-9). Same masses, limits and strengths as the editor model, tuned until both look the same.
+
+## 2. Muscle strength (Dawid, 2026-12-15)
+The body is not a puppet: every joint is driven by muscles with a limited strength. Each humanoid joint (and axis where it matters) has a **maximum torque** in N·m. The starting table below is a rough guess for an adult man, to be tuned by eye and checked against measured data; it lives in a resource, scaled per character.
+
+| Joint | Relative strength | Starting max torque (N·m) |
+|---|---|---|
+| Wrist (holding a weapon at an angle) | very weak | 15 |
+| Elbow | weak | 60 |
+| Shoulder | weak | 70 |
+| Neck | weak | 30 |
+| Spine / trunk | strong | 200 |
+| Hip | strong | 200 |
+| Knee | strong | 220 |
+| Ankle | medium | 130 |
+
+Two hands on one weapon share its load (each arm carries part of it, the wrist load drops a lot).
+
+## 3. Load and effort
+- **Load** on a joint = the torque needed to hold or move everything beyond it: gravity (mass × horizontal distance of each segment and item from the joint) plus the dynamic part (moment of inertia × angular acceleration, so a fast swing of a heavy, far tip needs a lot of torque).
+- Example (Dawid's dumbbell test): arm straight forward with red's sword. The sword's centre of mass is about 1.1 m from the shoulder, so the shoulder needs roughly 5 kg × 9.81 × 1.1 ≈ 54 N·m for the sword plus about 10 N·m for the arm itself: close to its limit, and the wrist alone would need ~25 N·m (over its limit), so the blade dips or the second hand joins. Stepping forward and leaning lowers the load on the trunk and legs but **not** on the shoulder: it stays heavy.
+- **Effort** = load / max torque, per joint per frame. Over 100 % means the pose or the speed is not possible for that body; the stabiliser (§4) reacts and `check_animation` reports it. The editor shows an **effort map**: joints coloured by effort.
+- The dynamic part also limits **speed**: a heavy tip cannot be swung arbitrarily fast. The **swing time check** warns when a strike is faster than the strength allows, with an explicit "anime cheat" override.
+- **Weapon momentum:** a swung weapon keeps its angular momentum and pulls the body; the follow-through is simulated on top of the keys, not only keyed. Stopping it is a damped settle (overshoot, then each swing back about 66 % of the previous one, i.e. a damping ratio around 0.13; tunable), limited by the strength of the wrist and shoulder; a surface it hits stops it with a bounce.
+- **Validation:** Dawid will record reference clips (e.g. a dumbbell held and swung) to compare against the simulation; they load as ghost layers ([AI_AND_MCP.md](AI_AND_MCP.md) `import_reference`).
+
+## 4. Automatic stabilisation (Dawid, 2026-12-15)
+The character tries to stay balanced and straighten itself, the way a person would, on top of the keys.
+- Runs per evaluated frame in the physics layer (§6), so its strength is the blend % and keys at 0 % stay exact.
+- Goals, in order: keep the centre of mass over the support (or moving into an intended fall, a lunge, a run); keep every joint's effort under 100 %; stay as close as possible to the keyed pose.
+- Tools it may use, in an editable priority order: shift the hips and lean the torso against the weight; bend the knees to lower the centre of mass; widen the base; **step** (move a foot to a new contact, e.g. one foot forward when the sword goes forward on a straight arm); bring the free hand to the grip; pull the weapon closer to the body (shorter lever). Steps and grip changes are written as proposals the animator accepts or edits, never silently.
+- Pinned contacts never slide; a step is a new contact with its own lift and placement, following the walk rules.
+- Approach: a small per-frame optimisation over joint angles (stay near the key, penalise effort over the limit and a centre of mass outside the support), smoothed over time; steps planned when the centre of mass and its velocity would leave the support (capture point). Deterministic: same input, same result. Reference: Cascadeur's AutoPhysics does a similar correction ([fulcrum points](https://cascadeur.com/help/tools/physics_tools/fulcrum_points)).
+- The older balance assist (§5) is the manual, one-frame version of the same solver.
+
+## 5. Balance check and assist
 - **Support polygon**: the area between the feet (or hand + feet, foot + wall) that touch a surface this frame. Contacts come from foot/hand **pins** in the animation or from automatic ground detection.
 - A pose is **balanced** when the CoM projection lies inside the support polygon, or when the character is visibly moving into the fall (a run, a lunge). The editor marks unbalanced static frames in orange on the timeline. It never fixes them silently.
 - **Counterbalance**: when an item or limb swings far from the body, the rest of the body must shift to keep the CoM over the support. Classic example from the owner: swinging the sword far back makes the fighter **lift the front leg / lean forward** to stay balanced.
@@ -22,7 +59,7 @@ Stickframe's physics is a **helper for the animator**, not a replacement. Keys s
 - *Apply*: writes the correction to the physics layer (not to the keys), so it can be dialled with the blend %.
 - Priority order of corrections, editable: hips, free leg, torso lean, free arm. Feet that are pinned never slide.
 
-## 3. Physics layer and blend %
+## 6. Physics layer and blend %
 The evaluation stack ([ANIMATION_SYSTEM.md](ANIMATION_SYSTEM.md)) runs physics **after** inbetweens and **before** exaggeration.
 
 | Control | Meaning |
@@ -35,12 +72,12 @@ The evaluation stack ([ANIMATION_SYSTEM.md](ANIMATION_SYSTEM.md)) runs physics *
 
 The v45 prototype's physics only bent the spine and smears (owner's observation). The port must visibly affect the **support, pelvis position, shoulder lag, flight and braking**; compare the same phase with 0 % and 100 % to judge it.
 
-## 4. Root motion and contacts
+## 7. Root motion and contacts
 - Root motion is authored (curve) or extracted from pinned feet. A planted foot defines the world; the hips move relative to it ("the ankle stays where it pushed off until it leaves the ground").
 - Intentional slides (braking, landing skid) are marked as **slide ranges** so the sliding-foot check ignores them.
 - The editor has a "foot lock" diagnostic: draws each foot's world path; any drift during a contact is red.
 
-## 5. Ragdoll (required)
+## 8. Ragdoll (required)
 - The same skeleton has a physical body set: capsules per segment, joint limits per humanoid joint, masses from §1. Built automatically from the character parameters.
 - **Uses**: knockdown / poise break, KO, strong hits into ground or wall, wall bounce (rules in the game's GAME_DESIGN). Also partial ragdoll: hit reactions where only the upper body goes physical and blends back.
 - **Blend in / out**: animation → ragdoll with initial velocities from the last animated frames (no pop); ragdoll → get-up by matching the closest authored get-up start pose (face up / face down) and blending over a set number of ticks.
@@ -48,8 +85,8 @@ The v45 prototype's physics only bent the spine and smears (owner's observation)
 - **Determinism**: fixed step (60 Hz or a multiple), fixed seed, same solver settings → same result. Baked sprites must be reproducible.
 - Item on ragdoll: held (welded to hand with a breakable joint) or dropped, per character setting.
 
-## 6. Hit reactions (live)
+## 9. Hit reactions (live)
 At runtime the game may ask the live fighter ([ARCHITECTURE.md](ARCHITECTURE.md), `SFLiveFighter`) for a procedural reaction: an additive impulse on the hit bone scaled by hit force, damped, on top of the current animation. Strength and duration are tunables per character. A full ragdoll is used only when the game says so (poise break, KO).
 
-## 7. Units
+## 10. Units
 1 unit = 1 m, mass in kg, force in N, time in ticks (60/s) at runtime. Hit force in N also drives automatic impact frames ([FX.md](FX.md)).

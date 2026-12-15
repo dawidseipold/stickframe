@@ -25,8 +25,11 @@ Lives in `addons/stickframe/editor/mcp/`. The editor runs a local server (localh
 | `add_key`, `move_key`, `set_hold`, `set_spacing` | Timing and spacing (in frames of the authoring rate). |
 | `generate_inbetweens` | Run the spacing/breakdown generator on a range with a chosen preset. |
 | `apply_balance` | Run balance assist and write it to the physics layer. |
+| `set_note` | Write the between-note of a key (storyboard). |
+| `infer_between` | Propose the motion between two keys from contacts, positions, time and the note ([ANIMATION_SYSTEM.md](ANIMATION_SYSTEM.md#storyboard-keys-and-motion-between-keys)). |
+| `apply_stabilise` | Run automatic stabilisation on a range and write it to the physics layer ([PHYSICS.md §4](PHYSICS.md#4-automatic-stabilisation-dawid-2026-12-15)). |
 | `add_event` | Add a gameplay event ([EVENTS.md](EVENTS.md)). |
-| `check_animation` | Run diagnostics: foot sliding, CoM outside support on static frames, weapon arc reversals, sudden side swaps, ±180° angle wraps, events not bound to keys. |
+| `check_animation` | Run diagnostics: foot sliding, CoM outside support on static frames, joint effort over 100 %, weapon arc reversals, sudden side swaps, ±180° angle wraps, events not bound to keys. |
 | `render_contact_sheet` | Render frames (optionally without FX/camera) to PNG for the AI to look at. |
 | `bake` | Bake sprites for an animation. |
 | `import_reference` | Load a reference (video frames, image sequence, mocap file) as a ghost layer. |
