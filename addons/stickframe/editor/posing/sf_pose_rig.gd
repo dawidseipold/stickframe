@@ -1,0 +1,452 @@
+@tool
+class_name SFPoseRig
+extends RefCounted
+## Posing operations on a stickman [Skeleton3D] (#12), without any UI: the viewport tools call these.
+##
+## Pivot-style dragging: every joint is a handle that turns the bone it ENDS (the knee turns the
+## thigh, the ankle the shin, the wrist the forearm). The bone turns about the view axis through
+## its own joint, so its length and its depth along the view axis never change. The hips handle
+## moves the whole figure. Pinned hands and feet keep their place and orientation while the rest
+## moves; their elbow or knee keeps its bend side, so a limb never flips.
+##
+## All positions are in the skeleton's space (the UI converts from world space). Bone names follow
+## SkeletonProfileHumanoid; the rests must carry no rotation (as [SFStickmanBuilder] makes them),
+## which keeps [method mirror] exact.
+
+## Handle on the hips: moves the whole figure.
+const HIPS: StringName = &"Hips"
+## Handle on the neck: bends the spine chain (shares in [member SFPosingSettings.spine_shares]).
+const NECK: StringName = &"Neck"
+const SPINE: Array[StringName] = [&"Spine", &"Chest", &"UpperChest"]
+const ROOT: StringName = &"Root"
+
+## Handle (the joint at the end of a bone) → the bone it turns.
+const TURNS: Dictionary[StringName, StringName] = {
+	&"Head": &"Neck",
+	&"LeftUpperArm": &"LeftShoulder", &"LeftLowerArm": &"LeftUpperArm", &"LeftHand": &"LeftLowerArm",
+	&"RightUpperArm": &"RightShoulder", &"RightLowerArm": &"RightUpperArm", &"RightHand": &"RightLowerArm",
+	&"LeftLowerLeg": &"LeftUpperLeg", &"LeftFoot": &"LeftLowerLeg", &"LeftToes": &"LeftFoot",
+	&"RightLowerLeg": &"RightUpperLeg", &"RightFoot": &"RightLowerLeg", &"RightToes": &"RightFoot",
+}
+
+## Pinnable end bone → [upper bone, lower bone] of its limb.
+const LIMBS: Dictionary[StringName, Array] = {
+	&"LeftHand": [&"LeftUpperArm", &"LeftLowerArm"],
+	&"RightHand": [&"RightUpperArm", &"RightLowerArm"],
+	&"LeftFoot": [&"LeftUpperLeg", &"LeftLowerLeg"],
+	&"RightFoot": [&"RightUpperLeg", &"RightLowerLeg"],
+}
+
+const EPSILON: float = 1e-6
+
+var skeleton: Skeleton3D
+var settings: SFPosingSettings
+## Height of the sole below the ankle joint, used by [method put_on_ground].
+var sole_height: float = 0.0
+
+## Tip handles on bones without a child joint (stump end, top of the head):
+## handle → [bone, offset in the bone's frame]. They turn that bone.
+var _tips: Dictionary[StringName, Array] = {}
+## Pinned end bone → its kept transform (skeleton space).
+var _pins: Dictionary[StringName, Transform3D] = {}
+
+
+func _init(p_skeleton: Skeleton3D, p_settings: SFPosingSettings = null) -> void:
+	skeleton = p_skeleton
+	settings = p_settings if p_settings != null else SFPosingSettings.new()
+
+
+## A rig for a stickman made by [SFStickmanBuilder] from [param body]: tips on the hands and the
+## head, sole height from the ankle height.
+static func for_stickman(p_skeleton: Skeleton3D, body: SFBodyParams, p_settings: SFPosingSettings = null) -> SFPoseRig:
+	var rig := SFPoseRig.new(p_skeleton, p_settings)
+	var k: float = SFStickmanBuilder.scale_of(body)
+	rig.add_tip(&"LeftHandTip", &"LeftHand", Vector3(0, -body.hand * k, 0))
+	rig.add_tip(&"RightHandTip", &"RightHand", Vector3(0, -body.hand * k, 0))
+	rig.add_tip(&"HeadTop", &"Head", Vector3(0, body.head_radius * k * 2.0, 0))
+	rig.sole_height = body.ankle_height * k
+	return rig
+
+
+func add_tip(handle: StringName, bone: StringName, offset: Vector3) -> void:
+	_tips[handle] = [bone, offset]
+
+
+# --- Handles -------------------------------------------------------------------------------------
+
+## Every handle the skeleton has.
+func get_handles() -> Array[StringName]:
+	var out: Array[StringName] = []
+	if _has(HIPS):
+		out.append(HIPS)
+	if _has(NECK):
+		out.append(NECK)
+	for h: StringName in TURNS:
+		if _has(h) and _has(TURNS[h]):
+			out.append(h)
+	for h: StringName in _tips:
+		if _has(_tips[h][0]):
+			out.append(h)
+	return out
+
+
+func get_handle_position(handle: StringName) -> Vector3:
+	if _tips.has(handle):
+		return _global(_idx(_tips[handle][0])) * (_tips[handle][1] as Vector3)
+	return _global(_idx(handle)).origin
+
+
+## Transform of [param bone] in the skeleton's space, up to date after every change.
+func get_bone_transform(bone: StringName) -> Transform3D:
+	var idx: int = _idx(bone)
+	return _global(idx) if idx >= 0 else Transform3D.IDENTITY
+
+
+## The bone a handle turns (for the 3D rings), or &"" for the hips handle.
+func get_turned_bone(handle: StringName) -> StringName:
+	if _tips.has(handle):
+		return _tips[handle][0]
+	if handle == NECK:
+		return SPINE[SPINE.size() - 1]
+	return TURNS.get(handle, &"")
+
+
+## Drags [param handle] towards [param target] in the plane whose normal is [param view_normal]
+## (the camera's view axis). See the class description for what each handle does.
+func drag_handle(handle: StringName, target: Vector3, view_normal: Vector3) -> void:
+	var n: Vector3 = view_normal.normalized()
+	if handle == HIPS:
+		var from: Vector3 = get_handle_position(HIPS)
+		move_figure(_flatten(target - from, n))
+		return
+	if _pins.has(handle):
+		# Moving a pinned hand or foot moves its pin.
+		var pin: Transform3D = _pins[handle]
+		pin.origin += _flatten(target - pin.origin, n)
+		_pins[handle] = pin
+		_solve_limb(handle)
+		return
+	var pinned_end: StringName = _pinned_limb_with_mid(handle)
+	if not pinned_end.is_empty():
+		# Dragging the elbow or knee of a pinned limb swings its bend towards the cursor.
+		var upper: Vector3 = _global(_idx(LIMBS[pinned_end][0])).origin
+		var pole: Vector3 = get_handle_position(handle) + _flatten(target - get_handle_position(handle), n) - upper
+		_solve_limb(pinned_end, pole)
+		return
+	if handle == NECK:
+		_bend_spine(target, n)
+	else:
+		var bone: StringName = get_turned_bone(handle)
+		if bone.is_empty():
+			return
+		var pivot: Vector3 = _global(_idx(bone)).origin
+		var angle: float = _plane_angle(get_handle_position(handle) - pivot, target - pivot, n)
+		_rotate_global(_idx(bone), Basis(n, angle))
+		_refresh_pin(bone)
+	solve_pins()
+
+
+## Turns [param bone] by [param angle] (radians) about one of its own axes ([param local_axis] in
+## the bone's frame). This is what a 3D ring does: the axis never depends on the camera.
+func rotate_bone(bone: StringName, local_axis: Vector3, angle: float) -> void:
+	var idx: int = _idx(bone)
+	if idx < 0:
+		return
+	var q: Quaternion = skeleton.get_bone_pose_rotation(idx)
+	skeleton.set_bone_pose_rotation(idx, (q * Quaternion(local_axis.normalized(), angle)).normalized())
+	_refresh_pin(bone)
+	solve_pins()
+
+
+## Moves the whole figure (the Root bone) by [param delta]; pins keep their place.
+func move_figure(delta: Vector3) -> void:
+	var idx: int = _idx(ROOT)
+	skeleton.set_bone_pose_position(idx, skeleton.get_bone_pose_position(idx) + delta)
+	solve_pins()
+
+
+## Snaps an angle in radians to [member SFPosingSettings.angle_snap].
+func snap_angle(angle: float) -> float:
+	return deg_to_rad(snappedf(rad_to_deg(angle), settings.angle_snap))
+
+
+# --- Pins ----------------------------------------------------------------------------------------
+
+func can_pin(bone: StringName) -> bool:
+	return LIMBS.has(bone) and _has(bone)
+
+
+func is_pinned(bone: StringName) -> bool:
+	return _pins.has(bone)
+
+
+## Pins [param bone] (a hand or a foot) where it is now.
+func pin(bone: StringName) -> void:
+	if can_pin(bone):
+		_pins[bone] = _global(_idx(bone))
+
+
+func unpin(bone: StringName) -> void:
+	_pins.erase(bone)
+
+
+func get_pins() -> Array[StringName]:
+	var out: Array[StringName] = []
+	out.assign(_pins.keys())
+	return out
+
+
+## Puts every pinned hand and foot back on its pin.
+func solve_pins() -> void:
+	for end: StringName in _pins:
+		_solve_limb(end)
+
+
+# --- Whole pose ----------------------------------------------------------------------------------
+
+## The current pose as a resource (rotations on top of the rests, the Root transform, the pins).
+func capture() -> SFPose:
+	var pose := SFPose.new()
+	var root: int = _idx(ROOT)
+	if root >= 0:
+		pose.root = Transform3D(Basis(skeleton.get_bone_pose_rotation(root)), skeleton.get_bone_pose_position(root))
+	for i in skeleton.get_bone_count():
+		if i == root:
+			continue
+		var delta: Quaternion = skeleton.get_bone_rest(i).basis.get_rotation_quaternion().inverse() * skeleton.get_bone_pose_rotation(i)
+		if not delta.is_equal_approx(Quaternion.IDENTITY):
+			pose.bone_rotations[StringName(skeleton.get_bone_name(i))] = delta.normalized()
+	for end: StringName in _pins:
+		pose.pins[end] = _pins[end].origin
+	return pose
+
+
+## Shows [param pose]. Pins come back at the positions stored in the pose.
+func apply(pose: SFPose) -> void:
+	skeleton.reset_bone_poses()
+	var root: int = _idx(ROOT)
+	if root >= 0:
+		skeleton.set_bone_pose_rotation(root, pose.root.basis.get_rotation_quaternion())
+		skeleton.set_bone_pose_position(root, pose.root.origin)
+	for bone: StringName in pose.bone_rotations:
+		var i: int = _idx(bone)
+		if i >= 0 and i != root:
+			skeleton.set_bone_pose_rotation(i, skeleton.get_bone_rest(i).basis.get_rotation_quaternion() * pose.bone_rotations[bone])
+	_pins.clear()
+	for end: StringName in pose.pins:
+		if can_pin(end):
+			var t: Transform3D = _global(_idx(end))
+			t.origin = pose.pins[end]
+			_pins[end] = t
+	solve_pins()
+
+
+## Back to the rest pose, no pins.
+func reset_all() -> void:
+	skeleton.reset_bone_poses()
+	_pins.clear()
+
+
+## Puts [param bone] back to its rest rotation.
+func reset_bone(bone: StringName) -> void:
+	var i: int = _idx(bone)
+	if i < 0:
+		return
+	skeleton.set_bone_pose_rotation(i, skeleton.get_bone_rest(i).basis.get_rotation_quaternion())
+	_refresh_pin(bone)
+	solve_pins()
+
+
+## Mirrors the pose left ↔ right across the body's middle plane (normal +Z).
+func mirror() -> void:
+	var pose: SFPose = capture()
+	var out := SFPose.new()
+	out.root = Transform3D(Basis(_mirror_q(pose.root.basis.get_rotation_quaternion())), _mirror_v(pose.root.origin))
+	for bone: StringName in pose.bone_rotations:
+		out.bone_rotations[_swap_side(bone)] = _mirror_q(pose.bone_rotations[bone])
+	for end: StringName in pose.pins:
+		out.pins[_swap_side(end)] = _mirror_v(pose.pins[end])
+	apply(out)
+
+
+## Moves the figure up or down so the lowest sole touches the ground (y = 0). Pins move with it.
+func put_on_ground() -> void:
+	var lowest: float = INF
+	for side in ["Left", "Right"]:
+		var foot: int = _idx(StringName(side + "Foot"))
+		if foot >= 0:
+			lowest = minf(lowest, _global(foot).origin.y - sole_height)
+		var toes: int = _idx(StringName(side + "Toes"))
+		if toes >= 0:
+			lowest = minf(lowest, _global(toes).origin.y)
+	if lowest == INF:
+		return
+	var delta := Vector3(0, -lowest, 0)
+	for end: StringName in _pins:
+		var t: Transform3D = _pins[end]
+		t.origin += delta
+		_pins[end] = t
+	move_figure(delta)
+
+
+# --- Internals -----------------------------------------------------------------------------------
+
+func _bend_spine(target: Vector3, n: Vector3) -> void:
+	var chain: Array[int] = []
+	var shares: Array[float] = []
+	var total: float = 0.0
+	for i in SPINE.size():
+		var idx: int = _idx(SPINE[i])
+		if idx < 0:
+			continue
+		var share: float = settings.spine_shares[i] if i < settings.spine_shares.size() else 1.0
+		chain.append(idx)
+		shares.append(share)
+		total += share
+	if chain.is_empty() or total <= 0.0:
+		return
+	var neck: int = _idx(NECK)
+	for _iteration in settings.spine_iterations:
+		var pivot: Vector3 = _global(chain[0]).origin
+		var angle: float = _plane_angle(_global(neck).origin - pivot, target - pivot, n)
+		if absf(angle) < EPSILON:
+			break
+		for j in chain.size():
+			_rotate_global(chain[j], Basis(n, angle * shares[j] / total))
+
+
+## Two-bone solve of the limb ending in [param end] onto its pin. The bend side comes from
+## [param pole] when given, else from where the elbow or knee is now.
+func _solve_limb(end: StringName, pole: Vector3 = Vector3.ZERO) -> void:
+	if not _pins.has(end):
+		return
+	var u: int = _idx(LIMBS[end][0])
+	var l: int = _idx(LIMBS[end][1])
+	var e: int = _idx(end)
+	if u < 0 or l < 0 or e < 0:
+		return
+	var target: Vector3 = _pins[end].origin
+	var s: Vector3 = _global(u).origin
+	var m: Vector3 = _global(l).origin
+	var p: Vector3 = _global(e).origin
+	var a: float = s.distance_to(m)
+	var b: float = m.distance_to(p)
+	var to: Vector3 = target - s
+	if to.length() < EPSILON or a < EPSILON or b < EPSILON:
+		return
+	var dir: Vector3 = to.normalized()
+	var d: float = clampf(to.length(), absf(a - b) + EPSILON, (a + b) * settings.max_reach)
+	var bend: Vector3
+	if pole.length() > EPSILON:
+		bend = pole - dir * pole.dot(dir)
+	else:
+		# Keep the plane the limb bends in now: its normal survives any change of the target
+		# direction, so a nearly straight limb does not flip when the target swings past it.
+		bend = dir.cross((m - s).cross(p - s))
+	if bend.length() < EPSILON:
+		bend = _bend_hint(end)
+		bend -= dir * bend.dot(dir)
+	if bend.length() < EPSILON:
+		bend = dir.cross(Vector3.UP if absf(dir.y) < 0.9 else Vector3.RIGHT)
+	bend = bend.normalized()
+	var cos_a: float = clampf((a * a + d * d - b * b) / (2.0 * a * d), -1.0, 1.0)
+	var new_m: Vector3 = s + dir * (a * cos_a) + bend * (a * sqrt(1.0 - cos_a * cos_a))
+	var new_p: Vector3 = s + dir * d
+	_rotate_global(u, _arc(m - s, new_m - s))
+	m = _global(l).origin
+	p = _global(e).origin
+	_rotate_global(l, _arc(p - m, new_p - m))
+	_set_global_basis(e, _pins[end].basis)
+
+
+## Bend side for a straight limb: knees forward, elbows back, turned with the hips.
+func _bend_hint(end: StringName) -> Vector3:
+	var hint: Vector3 = settings.knee_hint if String(end).ends_with("Foot") else settings.elbow_hint
+	var hips: int = _idx(HIPS)
+	return _global(hips).basis * hint if hips >= 0 else hint
+
+
+## The pinned end whose limb has [param handle] as its elbow or knee, or &"".
+func _pinned_limb_with_mid(handle: StringName) -> StringName:
+	for end: StringName in _pins:
+		if LIMBS[end][1] == handle:
+			return end
+	return &""
+
+
+## Keeps a pin's orientation in step when its own bone was turned directly.
+func _refresh_pin(bone: StringName) -> void:
+	if _pins.has(bone):
+		var t: Transform3D = _pins[bone]
+		t.basis = _global(_idx(bone)).basis
+		_pins[bone] = t
+
+
+func _has(bone: StringName) -> bool:
+	return _idx(bone) >= 0
+
+
+func _idx(bone: StringName) -> int:
+	return skeleton.find_bone(String(bone))
+
+
+## Global pose of a bone, computed from the local poses so it is right at once, also when the
+## skeleton is outside the scene tree (Skeleton3D updates its own cache only on the next frame).
+func _global(idx: int) -> Transform3D:
+	var t := Transform3D.IDENTITY
+	while idx >= 0:
+		t = Transform3D(Basis(skeleton.get_bone_pose_rotation(idx)).scaled(skeleton.get_bone_pose_scale(idx)), skeleton.get_bone_pose_position(idx)) * t
+		idx = skeleton.get_bone_parent(idx)
+	return t
+
+
+func _set_global_basis(idx: int, basis: Basis) -> void:
+	var parent: int = skeleton.get_bone_parent(idx)
+	var parent_basis: Basis = _global(parent).basis.orthonormalized() if parent >= 0 else Basis.IDENTITY
+	skeleton.set_bone_pose_rotation(idx, (parent_basis.inverse() * basis.orthonormalized()).get_rotation_quaternion())
+
+
+func _rotate_global(idx: int, rotation: Basis) -> void:
+	_set_global_basis(idx, rotation * _global(idx).basis.orthonormalized())
+
+
+## Signed angle from [param from] to [param to], both seen along [param n].
+func _plane_angle(from: Vector3, to: Vector3, n: Vector3) -> float:
+	var f: Vector3 = _flatten(from, n)
+	var t: Vector3 = _flatten(to, n)
+	if f.length() < settings.min_projected_length or t.length() < settings.min_projected_length:
+		return 0.0
+	return f.signed_angle_to(t, n)
+
+
+static func _flatten(v: Vector3, n: Vector3) -> Vector3:
+	return v - n * v.dot(n)
+
+
+## Shortest rotation that turns [param from] into [param to].
+static func _arc(from: Vector3, to: Vector3) -> Basis:
+	if from.length() < EPSILON or to.length() < EPSILON:
+		return Basis.IDENTITY
+	var f: Vector3 = from.normalized()
+	var t: Vector3 = to.normalized()
+	var axis: Vector3 = f.cross(t)
+	if axis.length() < EPSILON:
+		return Basis.IDENTITY
+	return Basis(axis.normalized(), f.angle_to(t))
+
+
+static func _mirror_q(q: Quaternion) -> Quaternion:
+	return Quaternion(-q.x, -q.y, q.z, q.w)
+
+
+static func _mirror_v(v: Vector3) -> Vector3:
+	return Vector3(v.x, v.y, -v.z)
+
+
+static func _swap_side(bone: StringName) -> StringName:
+	var s := String(bone)
+	if s.begins_with("Left"):
+		return StringName("Right" + s.substr(4))
+	if s.begins_with("Right"):
+		return StringName("Left" + s.substr(5))
+	return bone
