@@ -129,6 +129,12 @@ class Fighter:
         mujoco.mj_subtreeVel(self.m, self.d)
         return self.d.subtree_linvel[self.pelvis].copy()
 
+    def body_ids(self):
+        """Bodies that carry a bone of the MakeHuman skeleton (see mh_render.BONES), by name."""
+        if not hasattr(self, '_body_ids'):
+            self._body_ids = {self.m.body(i).name: i for i in range(1, self.m.nbody)}
+        return self._body_ids
+
     def foot_corners(self, s, d=None):
         d = d or self.d
         g = self.foot_geom[s]
@@ -254,6 +260,7 @@ class Balance:
         w, x, y, z = f.d.qpos[3:7]
         self.heading = math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z))
         self.hold_heading = False  # True: the stance hips also turn the pelvis back to `heading` (not only damp the yaw)
+        self.com_ahead = None  # rest only: pull the CoM this far ahead of the ankles instead of mid-foot (balance_point)
         self.leg_reach = 0.96  # share of the full leg length the stance legs may stretch to (rest pose: almost straight)
 
     def loc(self, v):
@@ -286,6 +293,22 @@ class Balance:
     def _ankle_now(self, s):
         p = self.f.d.site(f'ankle_{s}').xpos.copy()
         return p
+
+    def balance_point(self, P):
+        """Where the centre of mass is pulled at rest: a little in front of the stance ankles (people stand with
+        the CoM ~5 cm ahead of the ankle, not over the middle of the foot, which loads the calves for nothing).
+        Only at rest (rest.py sets com_ahead from rest.characters.<id>.stance.com_ahead): in the push grid it
+        caught fewer pushes. Otherwise the middle of the support polygon."""
+        ahead = self.com_ahead
+        if ahead is None or not P:
+            return np.mean(np.array(P), axis=0) if P else self.f.com()[:2]
+        pts = []
+        for s in 'lr':
+            if self.state[s] == 'stance':
+                R = self.f.d.geom_xmat[self.f.foot_geom[s]].reshape(3, 3)
+                fwd = R[:2, 0] / (np.linalg.norm(R[:2, 0]) + 1e-9)
+                pts.append(self._ankle_now(s)[:2] + fwd * ahead)
+        return np.mean(np.array(pts), axis=0)
 
     def support(self):
         P = []
@@ -355,12 +378,12 @@ class Balance:
         q['el_r'] += max(-f.T['wobble']['arm_assist_max'], min(f.T['wobble']['arm_assist_max'], f.T['wobble']['arm_assist'] * e))
         c = f.com(); xi = self.capture_point()
         P = self.support(); H = hull(P) if len(P) >= 3 else []
-        cen = np.mean(np.array(P), axis=0) if P else c[:2]
+        cen = self.balance_point(P) if P else c[:2]
         mg = margin(H, xi) if H else -1
         active = t >= self.B['reaction_delay']
         if active and self.swing is None and t - self.last_touch > self.S['cooldown'] and mg < self.B['comfort_margin']:
             self.plan_step(t, xi, P)
-            P = self.support(); cen = np.mean(np.array(P), axis=0)
+            P = self.support(); cen = self.balance_point(P)
         err = (xi - cen) if active else np.zeros(2)
         if self.swing is not None:
             err = err * self.S['stance_feedback']  # while stepping the stance leg does not fight the fall
@@ -440,6 +463,8 @@ def record(f: Fighter, info, extra=None):
               feet={s: [c.tolist() for c in f.foot_corners(s)] for s in 'lr'},
               wrist=d.qpos[f.qa['wr_y_r']] / DEG,
               neck=[d.qpos[f.qa['nk_y']] / DEG, d.qpos[f.qa['nk_x']] / DEG])
+    if f.T.get('_mh'):  # MakeHuman body: rigid body poses for the pixel-look preview (mh_render.py)
+        fr['B'] = {n: [round(float(v), 5) for v in (*d.xpos[i], *d.xquat[i])] for n, i in f.body_ids().items()}
     fr.update(info or {})
     if extra:
         fr.update(extra)

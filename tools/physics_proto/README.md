@@ -2,7 +2,7 @@
 
 A throwaway Python prototype of the authoring physics in [docs/PHYSICS.md](../../docs/PHYSICS.md), used to find the behaviour and the numbers before the plugin's MuJoCo GDExtension exists. One engine (MuJoCo) for everything: balance, stepping, sword wobble, ragdoll and get-up. Not part of the plugin and not needed to run it.
 
-The character is generic (80 kg, segment masses from PHYSICS.md §1) with a 5 kg tip-heavy sword in the right hand. Red comes later.
+The body is the character's MakeHuman body (`character.body` in tuning.json, default `red`; #87): joint positions, segment thickness and the weapon are measured from `core/model/bodies` by `export_bodies.gd` (-> `bodies/<id>.json`), and `mhmodel.py` builds the MJCF with the same joint and body names as before, so every controller runs unchanged. Segment masses come from the fitted shapes' volumes, scaled to the character's mass (red: 80 kg + 5 kg sword). Set `character.body` to `""` for the old generic body (80 kg, segment masses from PHYSICS.md §1, lengths from `body.length`).
 
 Stickmen are superhuman (Dawid, 2026-12-15): the sword weighs and hits like 5 kg, but `character.strength_multiplier` (default 3.3 = 5 / 1.5) multiplies every muscle's torque limit over the real-human base table, so 5 kg feels to them like 1.5 kg feels to us. It scales strength only, not stiffness (stiffer motors made the balance worse). Each character can set its own multiplier.
 
@@ -30,6 +30,11 @@ Stickmen are superhuman (Dawid, 2026-12-15): the sword weighs and hits like 5 kg
 - Fixed (2026-12-18): `Fighter.leg_ik` read the foot's orientation error in the foot's own frame but used it with the world-frame Jacobian, so the leg IK was only right while he faced +x. That was why the handover from the get-up tripped him (he stood up facing about -125 deg). With the fix and `Balance` working in his heading frame, the balance holds at any yaw, and the 12-push grid went from 8 to 10 caught (800 N to the free side and 1100 N forward now catch too; 800 N forward and 1100 N to the free side still fall). `Balance.hold_heading` also stops the slow yaw drift of plain standing (0 -> 44 deg in 2.5 s).
 - Open: turning on the spot by stepping (tried after the handover) still trips him: the stance foot slides during the weight shift. The facing therefore comes from the get-up itself.
 
+## MakeHuman body (2026-12-18, #87)
+- Red on his MakeHuman body: rest pose re-solved (blade lies on the shoulder between chest and upper arm), every muscle group under its sustainable effort at rest (ankle 8.4 % of 9.0 % with `stance.com_ahead`).
+- Pushes: 5 of 12 caught with the old settings (old body 8 of 12 on the same day). Single-setting grids (step timing, lift, width, ankle gains, pelvis reach, posture) land between 3 and 7: the step reflex needs retuning or a planner for this body (the stance foot slides out on very wide lateral steps).
+- Previews: `mh_render.py` plays a simulation on the skinned body in Godot (`mh_render.gd`) and renders it with the game's pixel look (`SFPixelView`), side or front view.
+
 ## Run
 ```bash
 pip install mujoco numpy pillow
@@ -39,12 +44,16 @@ python3 quick.py push_front knockdown push_side_hard:front   # fast line drawing
 python3 make_gifs.py               # GIFs in the house style -> $SF_PHYS_WORK/gif/
 python3 rest.py red                # rest pose: holds it, effort per group vs sustainable, shove and settle
 python3 grid.py "{'balance.posture_kp':[200.0,400.0]}"       # robustness on 12 pushes per setting
+python3 mh_render.py rest_red rest_red:front push_front    # pixel-look GIFs on the MakeHuman body -> gif/<name>_mh.gif
+godot --headless --path ../.. --script res://tools/physics_proto/export_bodies.gd   # re-measure bodies/ after a body changes
 ```
 `SF_PHYS_WORK` defaults to `/tmp/phys`. `make_gifs.py` draws every frame with the v44 renderer (no hand-drawn stickmen): set up `/tmp/sf/sf.html` and `/tmp/sfc` as in [tools/doc_images/README.md](../doc_images/README.md) and run with Playwright available (`NODE_PATH=$(npm root -g)` if it is installed globally).
 
 ## Files
 - `tuning.json`: every number. Keys are named for the plugin's tuning resource; move them 1:1.
-- `model.py`: the MJCF humanoid built from `tuning.json` (z up, faces +x, his left is +y; zero pose = standing, arms hanging).
+- `model.py`: the MJCF humanoid built from `tuning.json` (z up, faces +x, his left is +y; zero pose = standing, arms hanging). With `character.body` set it uses `mhmodel.py`.
+- `mhmodel.py`, `export_bodies.gd`, `bodies/`: the MakeHuman body as a MuJoCo model (zero pose = the body's bind pose).
+- `mh_render.py`, `mh_render.gd`: pixel-look previews on the MakeHuman body.
 - `ctrl.py`: `Fighter` (model, sensing, motor commands, leg IK) and `Balance` (balance + step reflex).
 - `balance.py`: push and hit scenes. `ragdoll.py`: knockdown (and the old keyed get-up). `getup_opt.py`: knockdown + get-up planned by sampling -> sim_knockdown.json.
 - `render.py`, `make_gifs.py`, `pose.js`: projection to the game camera and the v44 renderer with a debug overlay (centre of mass, capture point, support, steps, muscle effort, wrist angle).

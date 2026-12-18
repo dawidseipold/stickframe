@@ -9,6 +9,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 WORK = os.environ.get('SF_PHYS_WORK', '/tmp/phys')  # scratch output: sim json, frames, gifs
 os.makedirs(WORK, exist_ok=True)
 TUNING = json.load(open(os.path.join(HERE, 'tuning.json')))
+if TUNING['character'].get('body'):  # the character's MakeHuman body (mhmodel.py, bodies/<id>.json)
+    import mhmodel
+    TUNING = mhmodel.apply_body(TUNING, TUNING['character']['body'])
 
 PREFIX_GROUP = {'nk': 'neck', 'sp': 'trunk', 'sh': 'shoulder', 'el': 'elbow', 'wr': 'wrist',
                 'hip': 'hip', 'knee': 'knee', 'an': 'ankle'}
@@ -112,6 +115,9 @@ def _sword_rest_pairs(T):
 
 
 def xml_body(T=TUNING):
+    if T.get('_mh'):
+        import mhmodel
+        return mhmodel.xml_body(T, _j).replace('__PAIRS__', _sword_rest_pairs(T))
     L = T['body']['length']
     mf = T['body']['mass_fraction']
     M = T['body']['mass']

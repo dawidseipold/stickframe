@@ -8,7 +8,9 @@
  },
  "character": {
   "strength_multiplier": 3.3,
-  "_comment": "per-character strength factor vs a human (Dawid 2026-12-15: stickmen are superhuman; their 5 kg sword feels like ~1.5 kg to a human, 5/1.5 = 3.3). Scales every muscle's torque limit (not its stiffness, which sets how tightly it follows the keys)."
+  "_comment": "per-character strength factor vs a human (Dawid 2026-12-15: stickmen are superhuman; their 5 kg sword feels like ~1.5 kg to a human, 5/1.5 = 3.3). Scales every muscle's torque limit (not its stiffness, which sets how tightly it follows the keys).",
+  "body": "red",
+  "_body": "whose MakeHuman body the model is built on (bodies/<id>.json, measured from core/model/bodies by export_bodies.gd; Dawid 2026-12-18: physics previews must use the real bodies). Empty = the old generic stickman of model.py"
  },
  "body": {
   "mass": 80.0,
@@ -192,7 +194,12 @@
   "yaw_turn_from": 0.8,
   "yaw_turn_to": 2.4,
   "_reference": "DeepMimic-style tracking of one example get-up (pelvis pose + joint angles at 60 fps, from the planner run of PR #65, cut where he is up). Costs: joint angles (w_track), pelvis height (w_track_height), tilt (w_track_tilt) and yaw (w_track_yaw, once upright). The example's yaw is turned smoothly between yaw_turn_from and yaw_turn_to s so it ends facing face_yaw. Without the example the planner stood in 0 of 4 seeds after a tiny change of the start; with it 3 of 4",
-  "bake_seeds": [1, 2, 3, 4],
+  "bake_seeds": [
+   1,
+   2,
+   3,
+   4
+  ],
   "_bake_seeds": "the bake plans once per seed and keeps the best (stands, then facing closest to face_yaw); each seed is deterministic",
   "w_pose": 10.0,
   "handover": 0.6,
@@ -268,18 +275,20 @@
      "sh_x_l": 10.0,
      "el_l": 18.0,
      "wr_y_l": 4.0,
-     "sh_y_r": 4.1,
-     "sh_x_r": -9.9,
-     "sh_z_r": 6.8,
-     "el_r": 109.9,
-     "wr_y_r": 14.0,
-     "wr_z_r": 4.5
+     "sh_y_r": 1.6,
+     "sh_x_r": 2.2,
+     "sh_z_r": 15.0,
+     "el_r": 115.1,
+     "wr_y_r": 15.8,
+     "wr_z_r": 7.3
     },
     "stance": {
      "front": 0.1,
      "width": 0.24,
      "knee": 15.0,
-     "leg_reach": 0.995
+     "leg_reach": 0.995,
+     "com_ahead": 0.05,
+     "_com_ahead": "metres the centre of mass is held ahead of the ankles at rest (quiet standing ~5 cm); without it the controller centres it over mid-foot and the calves work at ~10 %, over the sustainable ~9 %"
     },
     "resting_on": [
      "wr_y_r",
