@@ -1,0 +1,410 @@
+@tool
+class_name SFTimeline
+extends Control
+## The timeline under the stage (#14, docs/EDITOR_UI.md "Timeline").
+##
+## Lanes from the top: a ruler (authoring frames, with the game tick of each labelled frame), keys
+## (diamond = key, dot = breakdown; small strokes mark every new drawing, so 1s / 2s / 3s read at a
+## glance), markers, one lane per event track, then charts of values over game ticks (forces from
+## [SFMotionAnalysis]) and a lane of warnings. Milliseconds appear only in tooltips.
+##
+## Mouse: click or drag anywhere = move the playhead; drag a key = move it (events bound to it
+## follow, see [method SFAnimation.move_key]); wheel = scroll; Ctrl+wheel = zoom.
+
+signal frame_changed(frame: int)
+signal key_selected(id: int)
+## A key was dragged to a new frame (already moved in the animation).
+signal key_moved(id: int, frame: int)
+
+const NO_KEY: int = 0
+
+## Pixels per authoring frame at zoom 1.
+@export var frame_width: float = 14.0
+@export var min_frame_width: float = 3.0
+@export var max_frame_width: float = 60.0
+@export var label_width: float = 92.0
+@export var ruler_height: float = 30.0
+@export var lane_height: float = 18.0
+@export var chart_height: float = 32.0
+@export var key_radius: float = 6.0
+@export var background_colour: Color = Color(0.13, 0.14, 0.16)
+@export var lane_colour: Color = Color(0.17, 0.18, 0.21)
+@export var key_colour: Color = Color(0.95, 0.8, 0.35)
+@export var breakdown_colour: Color = Color(0.45, 0.75, 1.0)
+@export var selected_colour: Color = Color(1, 1, 1)
+@export var playhead_colour: Color = Color(1.0, 0.35, 0.3)
+@export var marker_colour: Color = Color(0.6, 0.9, 0.55)
+@export var event_colour: Color = Color(0.8, 0.55, 1.0)
+@export var warning_colour: Color = Color(1.0, 0.4, 0.3)
+@export var caution_colour: Color = Color(1.0, 0.8, 0.3)
+
+var animation: SFAnimation:
+	set(value):
+		animation = value
+		selected_key = NO_KEY
+		queue_redraw()
+var frame: int = 0:
+	set(value):
+		frame = maxi(value, 0)
+		queue_redraw()
+var selected_key: int = NO_KEY:
+	set(value):
+		selected_key = value
+		queue_redraw()
+## Charts over game ticks: [{name, values: PackedFloat32Array (one per tick), colour, limit, unit,
+## format}]. A value over [code]limit[/code] draws in the warning colour.
+var charts: Array[Dictionary] = []:
+	set(value):
+		charts = value
+		_fit_height()
+		queue_redraw()
+## Problems over game ticks: [{tick, end_tick, text, level ("warning" or "caution")}].
+var warnings: Array[Dictionary] = []:
+	set(value):
+		warnings = value
+		queue_redraw()
+
+## First frame shown at the left edge.
+var scroll: float = 0.0
+var _zoom: float = 1.0
+var _scrubbing: bool = false
+var _dragging_key: int = NO_KEY
+var _drag_frame: int = 0
+
+
+func _ready() -> void:
+	clip_contents = true
+	focus_mode = Control.FOCUS_CLICK
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	_fit_height()
+
+
+func _fit_height() -> void:
+	custom_minimum_size.y = _lanes_bottom() + (lane_height if not charts.is_empty() or not warnings.is_empty() else 0.0) + 4.0
+
+
+# --- Layout ---------------------------------------------------------------------------------------
+
+func get_frame_width() -> float:
+	return frame_width * _zoom
+
+
+func frame_to_x(f: float) -> float:
+	return label_width + (f - scroll) * get_frame_width()
+
+
+func x_to_frame(x: float) -> int:
+	return maxi(roundi((x - label_width) / get_frame_width() + scroll), 0)
+
+
+func _rate() -> int:
+	return animation.authoring_rate if animation != null else SFAnimation.DEFAULT_AUTHORING_RATE
+
+
+func tick_to_x(tick: float) -> float:
+	return frame_to_x(SFClipTiming.tick_to_frame(tick, _rate()))
+
+
+func _keys_top() -> float:
+	return ruler_height
+
+
+func _markers_top() -> float:
+	return ruler_height + lane_height
+
+
+func _events_top() -> float:
+	return ruler_height + lane_height * 2.0
+
+
+func _event_lane_count() -> int:
+	return animation.event_lanes.size() if animation != null else 0
+
+
+func _charts_top() -> float:
+	return _events_top() + lane_height * _event_lane_count()
+
+
+func _warnings_top() -> float:
+	return _charts_top() + chart_height * charts.size()
+
+
+func _lanes_bottom() -> float:
+	return _warnings_top()
+
+
+## The key whose diamond is under [param pos], or [constant NO_KEY].
+func key_at_position(pos: Vector2) -> int:
+	if animation == null or pos.y < _keys_top() or pos.y > _keys_top() + lane_height:
+		return NO_KEY
+	var best: int = NO_KEY
+	var best_d: float = key_radius + 3.0
+	for key in animation.keys:
+		if key == null:
+			continue
+		var d: float = absf(frame_to_x(key.frame) - pos.x)
+		if d <= best_d:
+			best_d = d
+			best = key.id
+	return best
+
+
+# --- Input ----------------------------------------------------------------------------------------
+
+func _gui_input(event: InputEvent) -> void:
+	var mb := event as InputEventMouseButton
+	if mb != null:
+		if mb.button_index == MOUSE_BUTTON_WHEEL_UP or mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			if mb.pressed:
+				var dir: float = -1.0 if mb.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0
+				if mb.ctrl_pressed:
+					var at: float = (mb.position.x - label_width) / get_frame_width() + scroll
+					_zoom = clampf(_zoom * pow(1.15, -dir), min_frame_width / frame_width, max_frame_width / frame_width)
+					scroll = maxf(at - (mb.position.x - label_width) / get_frame_width(), 0.0)
+				else:
+					scroll = maxf(scroll + dir * 40.0 / get_frame_width(), 0.0)
+				queue_redraw()
+				accept_event()
+			return
+		if mb.button_index != MOUSE_BUTTON_LEFT:
+			return
+		if mb.pressed:
+			var id: int = key_at_position(mb.position)
+			if id != NO_KEY:
+				selected_key = id
+				_dragging_key = id
+				_drag_frame = animation.find_key(id).frame
+				key_selected.emit(id)
+				_set_frame(_drag_frame)
+			else:
+				_scrubbing = true
+				_set_frame(x_to_frame(mb.position.x))
+		else:
+			if _dragging_key != NO_KEY:
+				var key: SFKey = animation.find_key(_dragging_key)
+				if key != null and key.frame != _drag_frame and animation.move_key(_dragging_key, _drag_frame):
+					key_moved.emit(_dragging_key, _drag_frame)
+				_set_frame(key.frame if key != null else frame)
+			_dragging_key = NO_KEY
+			_scrubbing = false
+			queue_redraw()
+		accept_event()
+		return
+	var mm := event as InputEventMouseMotion
+	if mm != null:
+		if _dragging_key != NO_KEY:
+			_drag_frame = x_to_frame(mm.position.x)
+			queue_redraw()
+			accept_event()
+		elif _scrubbing:
+			_set_frame(x_to_frame(mm.position.x))
+			accept_event()
+
+
+func _set_frame(f: int) -> void:
+	if f == frame:
+		return
+	frame = f
+	frame_changed.emit(frame)
+
+
+# --- Tooltips -------------------------------------------------------------------------------------
+
+func _get_tooltip(at_position: Vector2) -> String:
+	var f: int = x_to_frame(at_position.x)
+	var tick: int = SFClipTiming.frame_to_tick(f, _rate())
+	var head: String = "Frame %d, tick %d (%d ms)" % [f, tick, roundi(SFClock.ticks_to_seconds(tick) * 1000.0)]
+	if animation == null:
+		return head
+	var y: float = at_position.y
+	if y >= _keys_top() and y < _keys_top() + lane_height:
+		var id: int = key_at_position(at_position)
+		if id != NO_KEY:
+			var key: SFKey = animation.find_key(id)
+			return "%s\n%s on frame %d, held on %ds" % [head, "Breakdown" if key.kind == SFKey.Kind.BREAKDOWN else "Key", key.frame, key.hold]
+	for i in charts.size():
+		var top: float = _charts_top() + chart_height * i
+		if y >= top and y < top + chart_height:
+			var c: Dictionary = charts[i]
+			var values: PackedFloat32Array = c[&"values"]
+			var t: int = clampi(tick, 0, maxi(values.size() - 1, 0))
+			if values.is_empty():
+				return head
+			return "%s\n%s: %s" % [head, c[&"name"], String(c.get(&"format", "%.1f")) % values[t]]
+	var texts: PackedStringArray = []
+	for w in warnings:
+		if tick >= int(w[&"tick"]) and tick <= int(w.get(&"end_tick", w[&"tick"])):
+			texts.append(w[&"text"])
+	if not texts.is_empty():
+		return head + "\n" + "\n".join(texts)
+	return head
+
+
+# --- Drawing --------------------------------------------------------------------------------------
+
+func _draw() -> void:
+	var font: Font = get_theme_default_font()
+	draw_rect(Rect2(Vector2.ZERO, size), background_colour)
+	if animation == null:
+		draw_string(font, Vector2(8, ruler_height), "No clip", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 1, 1, 0.5))
+		return
+	var length: int = SFClipTiming.get_length_frames(animation)
+	# Clip area.
+	var end_x: float = frame_to_x(length)
+	draw_rect(Rect2(Vector2(label_width, 0), Vector2(maxf(end_x - label_width, 0.0), _lanes_bottom())), lane_colour)
+	_draw_ruler(font, length)
+	_draw_lane_label(font, _keys_top(), "Keys")
+	_draw_lane_label(font, _markers_top(), "Markers")
+	_draw_keys(font)
+	_draw_markers(font)
+	_draw_events(font)
+	_draw_charts(font)
+	_draw_warnings(font)
+	# Playhead.
+	var px: float = frame_to_x(frame)
+	if px >= label_width:
+		draw_line(Vector2(px, 0), Vector2(px, size.y), playhead_colour, 2.0)
+		draw_colored_polygon(PackedVector2Array([Vector2(px - 5, 0), Vector2(px + 5, 0), Vector2(px, 7)]), playhead_colour)
+	draw_line(Vector2(label_width, 0), Vector2(label_width, size.y), Color(1, 1, 1, 0.15))
+
+
+func _draw_lane_label(font: Font, top: float, text: String) -> void:
+	draw_line(Vector2(0, top), Vector2(size.x, top), Color(1, 1, 1, 0.07))
+	draw_string(font, Vector2(6, top + lane_height * 0.5 + 4), text, HORIZONTAL_ALIGNMENT_LEFT, label_width - 8, 11, Color(1, 1, 1, 0.55))
+
+
+func _draw_ruler(font: Font, length: int) -> void:
+	var step: int = 1
+	for s in [1, 2, 4, 6, 12, 24, 48, 96]:
+		step = s
+		if s * get_frame_width() >= 34.0:
+			break
+	var first: int = floori(scroll)
+	var last: int = ceili(scroll + (size.x - label_width) / get_frame_width())
+	for f in range(first, last + 1):
+		var x: float = frame_to_x(f)
+		if x < label_width:
+			continue
+		var major: bool = f % step == 0
+		draw_line(Vector2(x, ruler_height - (8.0 if major else 3.0)), Vector2(x, ruler_height), Color(1, 1, 1, 0.4 if major else 0.15))
+		if major:
+			draw_string(font, Vector2(x + 2, 12), str(f), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(1, 1, 1, 0.75))
+			draw_string(font, Vector2(x + 2, 23), "t%d" % SFClipTiming.frame_to_tick(f, _rate()), HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(1, 1, 1, 0.4))
+	draw_string(font, Vector2(6, 12), "frame @%d" % _rate(), HORIZONTAL_ALIGNMENT_LEFT, label_width - 8, 11, Color(1, 1, 1, 0.55))
+	draw_string(font, Vector2(6, 23), "tick @60  %d" % SFClipTiming.frame_to_tick(length, _rate()), HORIZONTAL_ALIGNMENT_LEFT, label_width - 8, 9, Color(1, 1, 1, 0.4))
+
+
+func _draw_keys(font: Font) -> void:
+	var cy: float = _keys_top() + lane_height * 0.5
+	var keys: Array[SFKey] = []
+	for key in animation.keys:
+		if key != null:
+			keys.append(key)
+	# Drawings between keys: a stroke wherever a new drawing comes (every hold frames).
+	for i in keys.size():
+		var key: SFKey = keys[i]
+		var stop: int = keys[i + 1].frame if i + 1 < keys.size() else key.frame + maxi(key.hold, 1)
+		var hold: int = maxi(key.hold, 1)
+		var f: int = key.frame + hold
+		while f < stop:
+			var x: float = frame_to_x(f)
+			draw_line(Vector2(x, cy - 4), Vector2(x, cy + 4), Color(1, 1, 1, 0.35), 1.0)
+			f += hold
+		var x0: float = frame_to_x(key.frame)
+		var x1: float = frame_to_x(stop)
+		draw_line(Vector2(x0, cy), Vector2(x1, cy), Color(1, 1, 1, 0.12), 2.0)
+		if hold > 1 and x1 - x0 > 28.0:
+			draw_string(font, Vector2(x0 + key_radius + 2, cy - 2), "%ds" % hold, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(1, 1, 1, 0.5))
+	var bound: Dictionary = animation.get_bound_key_ids()
+	for key in keys:
+		var f: int = _drag_frame if key.id == _dragging_key else key.frame
+		var x: float = frame_to_x(f)
+		if x < label_width - key_radius:
+			continue
+		var colour: Color = breakdown_colour if key.kind == SFKey.Kind.BREAKDOWN else key_colour
+		if key.id == selected_key:
+			colour = selected_colour
+		var r: float = key_radius if key.kind == SFKey.Kind.KEY else key_radius * 0.7
+		if key.kind == SFKey.Kind.KEY:
+			draw_colored_polygon(PackedVector2Array([Vector2(x, cy - r), Vector2(x + r, cy), Vector2(x, cy + r), Vector2(x - r, cy)]), colour)
+		else:
+			draw_circle(Vector2(x, cy), r, colour)
+		if bound.has(key.id):
+			# Events are tied to this key: a small dot under it.
+			draw_circle(Vector2(x, cy + r + 3), 1.8, event_colour)
+
+
+func _draw_markers(font: Font) -> void:
+	var top: float = _markers_top()
+	for marker in animation.markers:
+		if marker == null:
+			continue
+		var x: float = frame_to_x(marker.frame)
+		if marker.end_frame >= 0:
+			var x1: float = frame_to_x(marker.end_frame)
+			draw_rect(Rect2(Vector2(x, top + 5), Vector2(maxf(x1 - x, 2.0), lane_height - 10)), Color(marker_colour, 0.35))
+		draw_line(Vector2(x, top + 2), Vector2(x, top + lane_height - 2), marker_colour, 2.0)
+		draw_string(font, Vector2(x + 3, top + lane_height * 0.5 + 4), String(marker.kind), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, marker_colour)
+
+
+func _draw_events(font: Font) -> void:
+	var resolver := SFEventResolver.new()
+	for i in animation.event_lanes.size():
+		var track: SFEventTrack = animation.event_lanes[i]
+		var top: float = _events_top() + lane_height * i
+		_draw_lane_label(font, top, String(track.name) if track != null and not String(track.name).is_empty() else "Events %d" % (i + 1))
+		if track == null:
+			continue
+		for event in track.events:
+			if event == null:
+				continue
+			var t0: int = resolver.anchor_tick(animation, event.start)
+			if t0 < 0:
+				continue
+			var t1: int = resolver.anchor_tick(animation, event.end) if event.is_range() else t0
+			var x0: float = tick_to_x(t0)
+			var x1: float = maxf(tick_to_x(t1), x0 + 3.0)
+			var colour: Color = Color(event_colour, 0.4 if track.muted else 0.85)
+			draw_rect(Rect2(Vector2(x0, top + 4), Vector2(x1 - x0, lane_height - 8)), colour)
+			draw_string(font, Vector2(x0 + 2, top + lane_height * 0.5 + 4), String(event.type), HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(0, 0, 0, 0.8))
+
+
+func _draw_charts(font: Font) -> void:
+	for i in charts.size():
+		var c: Dictionary = charts[i]
+		var top: float = _charts_top() + chart_height * i
+		draw_line(Vector2(0, top), Vector2(size.x, top), Color(1, 1, 1, 0.07))
+		var values: PackedFloat32Array = c[&"values"]
+		var limit: float = float(c.get(&"limit", INF))
+		var peak: float = 0.0
+		for v in values:
+			peak = maxf(peak, v)
+		var scale_max: float = maxf(peak, limit if limit < INF else 0.0) * 1.1
+		if scale_max <= 0.0:
+			scale_max = 1.0
+		var to_y := func(v: float) -> float: return top + chart_height - 3.0 - (chart_height - 8.0) * clampf(v / scale_max, 0.0, 1.0)
+		var colour: Color = c.get(&"colour", Color(0.5, 0.8, 1.0))
+		if limit < INF:
+			var ly: float = to_y.call(limit)
+			draw_dashed_line(Vector2(label_width, ly), Vector2(size.x, ly), Color(warning_colour, 0.6), 1.0, 4.0)
+		var prev := Vector2.INF
+		for t in values.size():
+			var p := Vector2(tick_to_x(t), to_y.call(values[t]))
+			if prev != Vector2.INF and p.x >= label_width:
+				var over: bool = values[t] > limit or values[t - 1] > limit
+				draw_line(prev, p, warning_colour if over else colour, 1.5, true)
+			prev = p
+		draw_string(font, Vector2(6, top + 13), String(c[&"name"]), HORIZONTAL_ALIGNMENT_LEFT, label_width - 8, 10, Color(colour, 0.9))
+		draw_string(font, Vector2(6, top + 26), ("peak " + String(c.get(&"format", "%.1f"))) % peak, HORIZONTAL_ALIGNMENT_LEFT, label_width - 8, 9, Color(1, 1, 1, 0.45))
+
+
+func _draw_warnings(font: Font) -> void:
+	if warnings.is_empty() and charts.is_empty():
+		return
+	var top: float = _warnings_top()
+	_draw_lane_label(font, top, "Warnings")
+	for w in warnings:
+		var x0: float = tick_to_x(int(w[&"tick"]))
+		var x1: float = maxf(tick_to_x(int(w.get(&"end_tick", w[&"tick"])) + 1), x0 + 3.0)
+		var colour: Color = warning_colour if String(w.get(&"level", "warning")) == "warning" else caution_colour
+		draw_rect(Rect2(Vector2(x0, top + 4), Vector2(x1 - x0, lane_height - 8)), Color(colour, 0.8))

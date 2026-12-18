@@ -1,0 +1,95 @@
+@tool
+class_name SFClipTiming
+extends RefCounted
+## Where a clip is at a given frame (docs/ANIMATION_SYSTEM.md "Time model", docs/DATA_FORMATS.md §4).
+##
+## Keys sit on frames of the clip's authoring rate. A key's [member SFKey.hold] says how often a new
+## drawing comes from that key to the next one: on 1s every frame, on 2s every second frame, on 3s
+## every third. The last key stays on screen for its hold, which ends the clip. Game time is ticks
+## at 60/s; milliseconds are only shown, never typed.
+##
+## Spacing between keys is even for now; the spacing charts (#15) will bend it.
+
+
+## Game tick of authoring [param frame] at [param rate] drawings per second. Rounds the position,
+## not each duration, so rounding errors never add up over a clip.
+static func frame_to_tick(frame: float, rate: int) -> int:
+	return roundi(frame * SFClock.TICKS_PER_SECOND / maxf(rate, 1))
+
+
+## Authoring frame (with a fraction) at game [param tick].
+static func tick_to_frame(tick: float, rate: int) -> float:
+	return tick * maxf(rate, 1) / SFClock.TICKS_PER_SECOND
+
+
+## Frames from the start to the end of the last key's hold (0 without keys).
+static func get_length_frames(anim: SFAnimation) -> int:
+	var last: SFKey = _last_key(anim)
+	return last.frame + maxi(last.hold, 1) if last != null else 0
+
+
+static func get_length_ticks(anim: SFAnimation) -> int:
+	return frame_to_tick(get_length_frames(anim), anim.authoring_rate)
+
+
+## The key at or before [param frame] ("a"), the next one ("b", null after the last key) and how far
+## between them [param frame] is ("t", 0..1). "a" is null before the first key.
+static func get_segment(anim: SFAnimation, frame: float) -> Dictionary:
+	var a: SFKey = null
+	var b: SFKey = null
+	for key in anim.keys:
+		if key == null or key.pose == null:
+			continue
+		if key.frame <= frame:
+			a = key
+		else:
+			b = key
+			break
+	var t: float = 0.0
+	if a != null and b != null:
+		t = (frame - a.frame) / float(maxi(b.frame - a.frame, 1))
+	return {&"a": a, &"b": b, &"t": t}
+
+
+## The frame whose drawing is on screen at [param frame]: on 2s the odd frames show the drawing of
+## the even one before them. Keys always show themselves.
+static func get_drawn_frame(anim: SFAnimation, frame: int) -> int:
+	var seg: Dictionary = get_segment(anim, frame)
+	var a: SFKey = seg[&"a"]
+	if a == null:
+		return frame
+	var hold: int = maxi(a.hold, 1)
+	return a.frame + ((frame - a.frame) / hold) * hold
+
+
+## The pose at [param frame]. [param stepped] = what the viewer sees (held drawings);
+## false = the smooth motion between keys (used for physics readouts, where steps would be
+## infinite accelerations). [param skeleton] (optional) blends orientations in the body, see
+## [SFPoseBlend]. Null when the clip has no keys.
+static func sample(anim: SFAnimation, frame: float, stepped: bool = true, skeleton: Skeleton3D = null) -> SFPose:
+	var at: float = float(get_drawn_frame(anim, floori(frame))) if stepped else frame
+	var seg: Dictionary = get_segment(anim, at)
+	var a: SFKey = seg[&"a"]
+	var b: SFKey = seg[&"b"]
+	if a == null:
+		var first: SFKey = _first_key(anim)
+		return first.pose.duplicate(true) as SFPose if first != null else null
+	if b == null:
+		return a.pose.duplicate(true) as SFPose
+	# TODO(#15): spacing presets and custom curves bend t here.
+	return SFPoseBlend.blend(a.pose, b.pose, seg[&"t"], skeleton)
+
+
+static func _first_key(anim: SFAnimation) -> SFKey:
+	for key in anim.keys:
+		if key != null and key.pose != null:
+			return key
+	return null
+
+
+static func _last_key(anim: SFAnimation) -> SFKey:
+	for i in range(anim.keys.size() - 1, -1, -1):
+		var key: SFKey = anim.keys[i]
+		if key != null and key.pose != null:
+			return key
+	return null

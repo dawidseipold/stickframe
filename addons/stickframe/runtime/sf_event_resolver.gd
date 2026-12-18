@@ -11,7 +11,7 @@ var errors: PackedStringArray = []
 ## Game tick of authoring [param frame] at [param rate] drawings per second. Rounds the
 ## position, not each duration, so rounding errors never add up over a clip.
 static func frame_to_tick(frame: int, rate: int) -> int:
-	return roundi(float(frame) * SFClock.TICKS_PER_SECOND / maxf(rate, 1))
+	return SFClipTiming.frame_to_tick(frame, rate)
 
 
 ## Tick of [param anchor] in [param anim], or -1 (and an error) when its key is gone.
