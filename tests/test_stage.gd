@@ -114,7 +114,7 @@ func _check_fly() -> void:
 	_ws._on_stage_input(motion)
 	expect(free.get_position().distance_to(eye) < 1e-4 and _ws._camera.global_position.distance_to(eye) < 1e-4, "mouse look while flying turns the camera in place")
 	_key(KEY_W)
-	_ws._process(0.5)
+	_ws._process_fly(0.5)
 	expect(free.get_position().distance_to(eye) > 0.5, "W flies while the right button is held")
 	_key(KEY_W, false)
 	right.pressed = false
@@ -122,7 +122,7 @@ func _check_fly() -> void:
 	expect(not _ws._flying, "releasing the right button stops flying")
 	eye = free.get_position()
 	_key(KEY_W)
-	_ws._process(0.5)
+	_ws._process_fly(0.5)
 	_key(KEY_W, false)
 	expect(free.get_position().distance_to(eye) < 1e-4, "W does nothing when not flying")
 
