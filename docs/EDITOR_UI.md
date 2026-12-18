@@ -46,7 +46,7 @@ Dawid looks at this UI for hours. If it is ugly or annoying, nobody wants to ani
 | Timeline | Thumbnails, per-key hold, phases, combo parts, in/out, apex, return, cancel windows, A/B diff, zoom. Keys show animation timing (holds in 1s/2s/3s at the chosen rate) and the matching game ticks. |
 | Pose | Drag joints (IK) and the whole body by the hips, bone lengths per clip where allowed, spine bend, support selection (both feet, one, none), mirror, copy/paste pose, pose library. |
 | Layers | Front/back limb order, shadow side, gaze, weapon draw order, per frame or per clip. |
-| Weapon/item | Leading hand A, optional second hand B, snap, hand-over, detach, rotate, draw order, weight. Two-handed grip stays connected. |
+| Weapon/item | Leading hand A, optional second hand B, snap, hand-over, rotate, draw order, weight. Two-handed grip stays connected. |
 | A/B | Compare original and edited, or two clips, in the main player, overlay or side by side. |
 | Physics | Blend 0-200 %, instability, exaggeration, mass and inertia; remembered per character ([PHYSICS.md](PHYSICS.md)). |
 | Curves | Hips X/Y, computed speed, weapon angle (with wrap-around), spine, time remap. Jump to frame, smooth. |
