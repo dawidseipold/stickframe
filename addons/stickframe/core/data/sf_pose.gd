@@ -13,6 +13,12 @@ enum Attachment { HAND_A, HAND_B, DETACHED }
 @export var item_attachments: Dictionary[StringName, Attachment] = {}
 ## Item id → transform while detached (world space of the set).
 @export var detached_items: Dictionary[StringName, Transform3D] = {}
+## Weapon turn in the hand (#10): hand bone name → rotation of the grip frame.
+@export var grip_rotations: Dictionary[StringName, Quaternion] = {}
+## Weapon slide in the hand: hand → point of the grip zone held in the fist (metres along the handle).
+@export var grip_slides: Dictionary[StringName, float] = {}
+## Second hand on the weapon: hand holding it → point of the grip zone the other hand holds.
+@export var grip_supports: Dictionary[StringName, float] = {}
 ## Contact pins: marker name (e.g. &"LeftFoot") → world position kept fixed. Re-solved by IK.
 @export var pins: Dictionary[StringName, Vector3] = {}
 

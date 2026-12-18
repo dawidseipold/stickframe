@@ -49,6 +49,9 @@ var sole_height: float = 0.0
 var _tips: Dictionary[StringName, Array] = {}
 ## Pinned end bone → its kept transform (skeleton space).
 var _pins: Dictionary[StringName, Transform3D] = {}
+## Hand or foot that follows a moving target (the second hand on a weapon) → Callable returning
+## the target position in skeleton space. Solved after the pins.
+var _follows: Dictionary[StringName, Callable] = {}
 
 
 func _init(p_skeleton: Skeleton3D, p_settings: SFPosingSettings = null) -> void:
@@ -135,6 +138,8 @@ func drag_handle(handle: StringName, target: Vector3, view_normal: Vector3) -> v
 		var from: Vector3 = get_handle_position(HIPS)
 		move_figure(_flatten(target - from, n))
 		return
+	if _follows.has(handle):
+		return  # it goes where its target is (the weapon decides)
 	if _pins.has(handle):
 		# Moving a pinned hand or foot moves its pin.
 		var pin: Transform3D = _pins[handle]
@@ -199,6 +204,7 @@ func is_pinned(bone: StringName) -> bool:
 ## Pins [param bone] (a hand or a foot) where it is now.
 func pin(bone: StringName) -> void:
 	if can_pin(bone):
+		_follows.erase(bone)
 		_pins[bone] = _global(_idx(bone))
 
 
@@ -212,10 +218,30 @@ func get_pins() -> Array[StringName]:
 	return out
 
 
-## Puts every pinned hand and foot back on its pin.
+## Makes [param end] (a hand or foot) follow the position [param target] returns, after the pins
+## are solved. Its orientation is kept. A following limb is not pinned.
+func follow(end: StringName, target: Callable) -> void:
+	if can_pin(end):
+		_pins.erase(end)
+		_follows[end] = target
+		solve_pins()
+
+
+func unfollow(end: StringName) -> void:
+	_follows.erase(end)
+
+
+func is_following(end: StringName) -> bool:
+	return _follows.has(end)
+
+
+## Puts every pinned hand and foot back on its pin, then moves the following ones to their targets.
 func solve_pins() -> void:
 	for end: StringName in _pins:
 		_solve_limb(end)
+	for end: StringName in _follows:
+		var t := Transform3D(_global(_idx(end)).basis, _follows[end].call())
+		_solve_limb_to(end, t)
 
 
 # --- Whole pose ----------------------------------------------------------------------------------
@@ -334,14 +360,17 @@ func _bend_spine(target: Vector3, n: Vector3) -> void:
 ## Two-bone solve of the limb ending in [param end] onto its pin. The bend side comes from
 ## [param pole] when given, else from where the elbow or knee is now.
 func _solve_limb(end: StringName, pole: Vector3 = Vector3.ZERO) -> void:
-	if not _pins.has(end):
-		return
+	if _pins.has(end):
+		_solve_limb_to(end, _pins[end], pole)
+
+
+func _solve_limb_to(end: StringName, goal: Transform3D, pole: Vector3 = Vector3.ZERO) -> void:
 	var u: int = _idx(LIMBS[end][0])
 	var l: int = _idx(LIMBS[end][1])
 	var e: int = _idx(end)
 	if u < 0 or l < 0 or e < 0:
 		return
-	var target: Vector3 = _pins[end].origin
+	var target: Vector3 = goal.origin
 	var s: Vector3 = _global(u).origin
 	var m: Vector3 = _global(l).origin
 	var p: Vector3 = _global(e).origin
@@ -372,7 +401,7 @@ func _solve_limb(end: StringName, pole: Vector3 = Vector3.ZERO) -> void:
 	m = _global(l).origin
 	p = _global(e).origin
 	_rotate_global(l, _arc(p - m, new_p - m))
-	_set_global_basis(e, _pins[end].basis)
+	_set_global_basis(e, goal.basis)
 
 
 ## Bend side for a straight limb: knees forward, elbows back, turned with the hips.
