@@ -37,7 +37,13 @@ func _init(p_rig: SFPoseRig, p_grips: SFGripRig, model: Node3D, body: SFBodyPara
 	tuning = p_tuning if p_tuning != null else SFPhysicsTuning.new()
 	mass_model = SFMassModel.new(tuning, body)
 	weapon_mass = model.get_meta(&"weapon_mass", {}) if model != null else {}
+	# Weapons from the weapon creator know their real centre of mass (it may be shifted by the
+	# balance setting); the bodies' own weapons are uniform, so their mesh centroid is it.
+	var coms: Dictionary = model.get_meta(&"weapon_com", {}) if model != null else {}
 	for hand: StringName in weapon_mass:
+		if coms.has(hand):
+			_weapon_com[hand] = coms[hand]
+			continue
 		var mesh_node: MeshInstance3D = rig.skeleton.get_node_or_null(NodePath("%s/Grip/Weapon" % hand)) as MeshInstance3D
 		if mesh_node != null and mesh_node.mesh != null:
 			_weapon_com[hand] = _volume_centroid(mesh_node.mesh)

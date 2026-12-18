@@ -49,7 +49,7 @@ func _init(p_rig: SFPoseRig, model: Node3D) -> void:
 		var weapon: MeshInstance3D = grip.get_node_or_null(^"Weapon") as MeshInstance3D
 		var axis: Vector3 = info[hand][&"axis"]
 		var far: float = 0.0
-		if weapon != null and weapon.mesh != null:
+		if weapon != null and weapon.mesh != null and weapon.mesh.get_surface_count() > 0:
 			for v: Vector3 in weapon.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
 				far = maxf(far, v.dot(axis))
 		_tips[hand] = far

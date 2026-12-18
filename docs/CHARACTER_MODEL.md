@@ -66,8 +66,14 @@ Bare-hand magic (e.g. black flames on the hands) is a separate kind of attack, n
 
 **Balance:** the physics gives the base damage and knockback (mass and speed at the sweet spot), and every weapon has a manual multiplier for game balance.
 
-## Weapon creator (proposal)
-Dawid asked for weapon types and a creator (2026-12-15). Decided: drawn outline with thickness, weight with mass distribution, own animations per weapon ([DECISIONS.md](DECISIONS.md)). The rest is a proposal until Dawid confirms it.
+## Weapon creator
+Dawid asked for weapon types and a creator (2026-12-15). Decided: drawn outline with thickness, weight with mass distribution, own animations per weapon ([DECISIONS.md](DECISIONS.md)).
+
+**Built (#10, 2026-12-18):** the **Weapon** tab of the Stickframe main screen (`editor/weapons/`). The drawing shows the weapon from the character's right side: X along the handle towards the tip (claws: along the forearm to the stump), Y up, thickness towards the camera, so the outline is the game silhouette. Parts are outlines with their own thickness and density factor; overlapping parts count once at the thickest. Tools: Shape, Grip zone, Grip A, Grip B, Tip, Edge, Balance; pixel snap (default half a game pixel, 1.3 cm, so a 4.5 cm handle fits). Weight: a set total, or material density × volume; the balance point shifts the density linearly along the weapon. Readout: weight, length, centre of mass and sweet spot (centre of percussion for a swing about grip A) from grip A, swing inertia. Preview: the weapon in a character's right, left or both hands, with the effort to hold it level at rest; "Give to this character" writes it into the preset's hand slot. Mesh and mass come from `SFWeaponBuilder` and the hand layout from `SFWeaponMount` (both in `core/model/`, so the game can use them). The roster weapons live in `core/model/weapons/` (made by `tools/weapons/make_roster_weapons.gd`); presets keep their bodies' own weapons until one is given to them.
+
+Not built yet (proposals): a density brush, a test swing, grip rules that stop the wrist, hand-over between hands, round (lathed) shafts.
+
+The list below is the original spec.
 
 - **Shape (decided):** drawn in the editor as a flat outline (polygon with pixel snap) plus a thickness, extruded into the 3D weapon mesh. This keeps the solid dark silhouette of [STYLE.md](STYLE.md). Parts (blade, guard, handle, head) can use different densities.
 - **Weight and mass distribution** (Dawid, 2026-12-15): set the total weight, then where it sits: a balance point slider along the weapon (towards the tip or the hand) and/or a density brush painted on the shape (heavier tip, counterweight pommel). The creator shows the centre of mass and the sweet spot (centre of percussion). Tip-heavy hits harder but is slower to start and stop; weight near the hand is faster and easier to control. The physics uses the real distribution.
