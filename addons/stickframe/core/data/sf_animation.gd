@@ -46,6 +46,86 @@ func find_key(id: int) -> SFKey:
 	return null
 
 
+## The key on [param frame], or null.
+func key_at(frame: int) -> SFKey:
+	for key in keys:
+		if key != null and key.frame == frame:
+			return key
+	return null
+
+
+## Moves key [param id] to [param frame]. Events bound to the key follow it (their anchors name the
+## key, not a frame). Refused (false) when another key is already there or the frame is negative.
+func move_key(id: int, frame: int) -> bool:
+	var key: SFKey = find_key(id)
+	if key == null or frame < 0:
+		return false
+	var other: SFKey = key_at(frame)
+	if other != null and other != key:
+		return false
+	key.frame = frame
+	sort_keys()
+	return true
+
+
+## Removes key [param id]. Events still bound to it are reported by the event resolver, not
+## dropped, so nothing disappears silently. Returns false when there is no such key.
+func remove_key(id: int) -> bool:
+	var key: SFKey = find_key(id)
+	if key == null:
+		return false
+	keys.erase(key)
+	return true
+
+
+## Ids of the keys that events are bound to.
+func get_bound_key_ids() -> Dictionary:
+	var out: Dictionary = {}
+	for track in event_lanes:
+		if track == null:
+			continue
+		for event in track.events:
+			if event == null:
+				continue
+			for anchor: SFEventAnchor in [event.start, event.end]:
+				if anchor != null and anchor.is_on_key():
+					out[anchor.key_id] = true
+	return out
+
+
+## Shifts everything at or after [param at] by [param count] frames (negative removes frames; keys
+## that would land before [param at] are refused). Keys, frame-bound events and markers move; events
+## bound to keys move with their keys. Returns false and changes nothing when keys would collide.
+func shift_frames(at: int, count: int) -> bool:
+	if count == 0:
+		return true
+	if count < 0:
+		for key in keys:
+			if key != null and key.frame >= at and key.frame < at - count:
+				return false
+	for key in keys:
+		if key != null and key.frame >= at:
+			key.frame += count
+	for track in event_lanes:
+		if track == null:
+			continue
+		for event in track.events:
+			if event == null:
+				continue
+			for anchor: SFEventAnchor in [event.start, event.end]:
+				if anchor != null and not anchor.is_on_key() and anchor.frame >= at:
+					anchor.frame = maxi(anchor.frame + count, at)
+	for marker in markers:
+		if marker == null:
+			continue
+		if marker.frame >= at:
+			marker.frame = maxi(marker.frame + count, at)
+		if marker.end_frame >= at:
+			marker.end_frame = maxi(marker.end_frame + count, at)
+	sort_keys()
+	return true
+
+
 func sort_keys() -> void:
 	keys.sort_custom(func(a: SFKey, b: SFKey) -> bool: return a.frame < b.frame)
 
