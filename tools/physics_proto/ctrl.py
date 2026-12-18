@@ -242,7 +242,9 @@ class Balance:
         self.steps = []
         self.pelvis_xy = f.d.qpos[0:2].copy()
         self.dt = 5 * f.m.opt.timestep  # control period
-        self.heading = None  # radians; None = keep whatever yaw the pelvis has
+        w, x, y, z = f.d.qpos[3:7]
+        self.heading = math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z))  # radians, facing at construction
+        self.hold_heading = False  # True: the stance hips pull the pelvis back to self.heading; False: keep the current yaw
         self.leg_reach = 0.96  # share of the full leg length the stance legs may stretch to (rest pose: almost straight)
 
     def height(self, pxy):
@@ -347,7 +349,7 @@ class Balance:
         # keep current yaw, remove tilt
         w, x, y, z = d.qpos[3:7]
         yaw = math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z))
-        if self.heading is not None:  # hold a facing (rest pose, #75); else keep the current yaw
+        if self.hold_heading:  # hold a facing (rest pose, #75); else keep the current yaw
             yaw = self.heading
         pq = np.zeros(4); mujoco.mju_axisAngle2Quat(pq, np.array([0, 0, 1.0]), yaw)
         for s in 'lr':

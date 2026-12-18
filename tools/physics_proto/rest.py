@@ -88,8 +88,9 @@ def hold(char='red', secs=4.0, heading=0.0, push=None):
     enter_rest(f, char)
     up = rest_upper(f.T, char)
     b = Balance(f, lambda t: dict(up), height_drop=0.0)
+    b.hold_heading = True  # the pelvis yaw would drift otherwise
     if heading is not None:
-        b.heading = heading  # hold the facing; the pelvis yaw would drift otherwise
+        b.heading = heading
     b.leg_reach = rest_of(f.T, char)['stance'].get('leg_reach', 0.999)  # don't sink below the rest knee bend
     frames = []; info = {}
     pb = f.m.body(push[3]).id if push else -1
