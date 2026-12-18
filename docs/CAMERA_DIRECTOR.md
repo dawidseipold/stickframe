@@ -7,6 +7,7 @@ The **Direct** mode of the editor ([EDITOR_UI.md](EDITOR_UI.md)) works like stan
 ## 1. Free view
 - Fly camera (WASD + mouse, speed on wheel, Shift fast), orbit around a selected fighter, focus on selection (F), snap to front / side / top.
 - Free view is the work camera; it never renders into a bake unless "render from view" is pressed.
+- Implemented in the Pose workspace's 3D view (#11, `SFFreeView`): middle drag orbits, Shift + middle drag pans, wheel zooms; hold the right button to look around and fly with W A S D (Q down, E up, Shift fast, wheel changes the fly speed); F frames the selected joint or the whole figure; numpad 1 / 3 / 7 snap to front / side / top (Ctrl = the opposite side), numpad 5 back to 3D. Ground grid every 0.5 m with the facing (+X, red) and right-side (+Z, blue) axes.
 - "Pilot" a placed camera: look through it and move it with the same controls; changes are keyed if auto-key is on.
 
 ## 2. Cameras as objects
