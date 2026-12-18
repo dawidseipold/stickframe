@@ -50,6 +50,8 @@ const AXIS_COLOURS: Array[Color] = [Color(0.95, 0.3, 0.3), Color(0.4, 0.85, 0.35
 ## How far short of the weapon's far end its drag handle sits, in metres.
 @export var weapon_handle_inset: float = 0.05
 @export var settings: SFPosingSettings
+## Gravity, strengths and the mass table for the balance and force readouts.
+@export var physics_tuning: SFPhysicsTuning
 
 var _stage: Control
 var _viewport: SubViewport
@@ -83,6 +85,9 @@ var _redo: Array[SFPose] = []
 var _file_dialog: FileDialog
 var _carried_pose: SFPose
 var _grips: SFGripRig
+var _statics: SFPoseStatics
+var _show_forces: bool = true
+var _forces_label: Label
 var _weapon_box: VBoxContainer
 var _reference: SFPoseReference
 var _reference_dialog: FileDialog
@@ -92,6 +97,8 @@ var _reference_controls: Array[Control] = []
 func _ready() -> void:
 	if settings == null:
 		settings = SFPosingSettings.new()
+	if physics_tuning == null:
+		physics_tuning = SFPhysicsTuning.new()
 	_focus = Vector3(0, focus_height, 0)
 	_build_stage()
 	_build_panel()
@@ -207,6 +214,21 @@ func _build_panel() -> void:
 	_button(panel, "Save pose…", "Save as an SFPose resource (.tres).", _open_file_dialog.bind(true))
 	_button(panel, "Load pose…", "Load an SFPose resource.", _open_file_dialog.bind(false))
 
+	_section(panel, "Balance and forces")
+	var forces_box := CheckBox.new()
+	forces_box.text = "Show centre of mass and forces"
+	forces_box.button_pressed = _show_forces
+	forces_box.tooltip_text = "Centre of mass (weapon included) over the support area of the feet, the load on each foot, and joints coloured by effort (share of their strength)."
+	forces_box.toggled.connect(func(on: bool) -> void:
+		_show_forces = on
+		_redraw())
+	panel.add_child(forces_box)
+	_button(panel, "Balance", "Move the hips so the centre of mass is over the middle of the feet. Feet stay where they are.", _edit.bind(func() -> void: _statics.balance()))
+	_button(panel, "Feet flat on ground", "Put every foot near the ground flat on it and pin it there.", _edit.bind(func() -> void: _rig.put_feet_flat(settings.contact_tolerance * 3.0)))
+	_forces_label = Label.new()
+	_forces_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	panel.add_child(_forces_label)
+
 	_section(panel, "Weapon")
 	_weapon_box = VBoxContainer.new()
 	panel.add_child(_weapon_box)
@@ -312,6 +334,7 @@ func _on_stickman_about_to_rebuild() -> void:
 	_carried_pose = _capture() if _rig != null else null
 	_rig = null
 	_grips = null
+	_statics = null
 
 
 ## The model is rebuilt when the character or its body changes: keep the pose on the new skeleton.
@@ -323,6 +346,7 @@ func _on_stickman_rebuilt() -> void:
 	if _rig == null:
 		return
 	_grips = SFGripRig.new(_rig, model)
+	_statics = SFPoseStatics.new(_rig, _grips, model, _stickman.character.body, physics_tuning)
 	_apply_clay()
 	if pose != null:
 		_apply(pose)
@@ -644,6 +668,8 @@ func _ring_rotate(axis: int, angle: float) -> void:
 	var hand: StringName = _weapon_hand(_selected)
 	if not hand.is_empty():
 		_grips.rotate(hand, _axis_vector(axis), angle)
+	elif axis == 1 and _ring_bone() in [&"Spine", &"Chest", &"UpperChest"]:
+		_rig.twist_torso(angle)  # turning the chest spreads over the whole back
 	else:
 		_rig.rotate_bone(_ring_bone(), _axis_vector(axis), angle)
 
@@ -733,6 +759,7 @@ func _draw_overlay(overlay: Control) -> void:
 		var skeleton: Skeleton3D = _stickman.get_skeleton()
 		if skeleton.find_bone(String(h)) >= 0 and skeleton.find_bone(String(bone)) >= 0:
 			overlay.draw_line(_to_screen(_rig.get_handle_position(h)), _to_screen(_rig.get_bone_transform(bone).origin), Color(1, 1, 1, 0.25), 1.0, true)
+	var efforts: Dictionary = _draw_forces(overlay, font) if _show_forces and _statics != null else {}
 	for h: StringName in _handles():
 		var p: Vector2 = _to_screen(_handle_pos(h))
 		var colour := Color(1, 0.85, 0.3) if h == _selected else (Color(1, 1, 1) if h == _hover else Color(0.3, 0.8, 1.0))
@@ -741,9 +768,18 @@ func _draw_overlay(overlay: Control) -> void:
 			var diamond := PackedVector2Array([p + Vector2(0, -r), p + Vector2(r, 0), p + Vector2(0, r), p + Vector2(-r, 0)])
 			overlay.draw_colored_polygon(diamond, Color(1, 0.85, 0.3) if h == _selected else Color(0.95, 0.6, 1.0))
 		elif _rig.is_pinned(h):
+			var want: Vector3 = _rig.get_pin_position(h)
+			if want.distance_to(_rig.get_handle_position(h)) > settings.contact_tolerance * 0.5:
+				# Out of reach: show where the pin is and that the limb can't get there.
+				var w2: Vector2 = _to_screen(want)
+				overlay.draw_dashed_line(p, w2, Color(1, 0.4, 0.3), 1.5, 4.0)
+				overlay.draw_line(w2 - Vector2(5, 5), w2 + Vector2(5, 5), Color(1, 0.4, 0.3), 2.0)
+				overlay.draw_line(w2 - Vector2(5, -5), w2 + Vector2(5, -5), Color(1, 0.4, 0.3), 2.0)
 			var r: float = handle_radius + 1.0
 			overlay.draw_rect(Rect2(p - Vector2(r, r), Vector2(r, r) * 2.0), Color(1, 0.4, 0.3), true)
 		else:
+			if efforts.has(h) and h != _selected and h != _hover:
+				colour = _effort_colour(efforts[h])
 			overlay.draw_circle(p, handle_radius, colour)
 			overlay.draw_arc(p, handle_radius, 0, TAU, 16, Color(0, 0, 0, 0.6), 1.0, true)
 	if not _hover.is_empty() and _dragging.is_empty():
@@ -752,6 +788,70 @@ func _draw_overlay(overlay: Control) -> void:
 		for axis in 3:
 			var width: float = 3.0 if axis == _hover_ring or axis == _drag_ring else 1.6
 			overlay.draw_polyline(_ring_points(axis), AXIS_COLOURS[axis], width, true)
+
+
+# --- Balance and forces ---------------------------------------------------------------------------
+
+## Draws the support area, the centre of mass and its ground point; fills the readout. Returns
+## handle → effort for colouring the joints.
+func _draw_forces(overlay: Control, font: Font) -> Dictionary:
+	var poly: PackedVector2Array = _statics.get_support_polygon()
+	var margin: float = _statics.get_balance_margin()
+	var ok_colour := Color(0.35, 0.9, 0.45) if margin >= 0.0 else Color(1.0, 0.35, 0.3)
+	if poly.size() >= 2:
+		var pts := PackedVector2Array()
+		for p in poly:
+			pts.append(_to_screen(Vector3(p.x, 0.0, p.y)))
+		pts.append(pts[0])
+		overlay.draw_polyline(pts, Color(ok_colour, 0.8), 2.0, true)
+	var com: Vector3 = _statics.get_com()
+	var c2: Vector2 = _to_screen(com)
+	var g2: Vector2 = _to_screen(Vector3(com.x, 0.0, com.z))
+	overlay.draw_dashed_line(c2, g2, Color(ok_colour, 0.7), 1.5, 6.0)
+	overlay.draw_circle(c2, 7.0, Color(0, 0, 0, 0.7))
+	overlay.draw_arc(c2, 7.0, 0, TAU, 20, ok_colour, 2.0, true)
+	overlay.draw_line(c2 - Vector2(7, 0), c2 + Vector2(7, 0), ok_colour, 1.5)
+	overlay.draw_line(c2 - Vector2(0, 7), c2 + Vector2(0, 7), ok_colour, 1.5)
+	overlay.draw_circle(g2, 3.5, ok_colour)
+
+	var loads: Dictionary = _statics.get_joint_loads()
+	var foot_loads: Dictionary = _statics.get_foot_loads()
+	for foot: StringName in foot_loads:
+		overlay.draw_string(font, _to_screen(_rig.get_handle_position(foot)) + Vector2(-18, 22), "%d%%" % roundi(foot_loads[foot] * 100.0), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 1, 1, 0.85))
+	# Joint handle that sits on each loaded joint.
+	var efforts: Dictionary = {}
+	for joint: StringName in loads:
+		efforts[joint] = loads[joint][&"effort"]
+	# Readout.
+	var lines: PackedStringArray = []
+	lines.append("Mass %.0f kg (weapon %.0f kg), gravity %.1f×" % [_statics.get_total_mass(), _weapon_total(), physics_tuning.gravity_scale])
+	if poly.size() >= 3:
+		lines.append(("Balanced, %.0f cm inside" if margin >= 0.0 else "Falls: centre of mass %.0f cm outside the feet") % (absf(margin) * 100.0))
+	else:
+		lines.append("No support area (in the air or on one edge)")
+	var sorted: Array = loads.keys()
+	sorted.sort_custom(func(a: StringName, b: StringName) -> bool: return loads[a][&"effort"] > loads[b][&"effort"])
+	for i in mini(4, sorted.size()):
+		var j: StringName = sorted[i]
+		lines.append("%s: %.0f N·m, %d%% of strength" % [_nice(j), loads[j][&"torque"], roundi(loads[j][&"effort"] * 100.0)])
+	var jump: Dictionary = _statics.get_jump_estimate()
+	if jump[&"push"] > 0.01:
+		lines.append("Jump from this crouch: ~%.1f m (push %.0f cm)" % [jump[&"height"], jump[&"push"] * 100.0])
+	_forces_label.text = "\n".join(lines)
+	return efforts
+
+
+func _weapon_total() -> float:
+	var m: float = 0.0
+	for hand in _statics.weapon_mass:
+		m += float(_statics.weapon_mass[hand])
+	return m
+
+
+## Green under half the strength, through yellow, red at the limit and over.
+func _effort_colour(effort: float) -> Color:
+	var t: float = clampf(effort, 0.0, 1.0)
+	return Color(0.35, 0.9, 0.45).lerp(Color(1.0, 0.85, 0.25), clampf(t * 2.0, 0.0, 1.0)).lerp(Color(1.0, 0.3, 0.25), clampf(t * 2.0 - 1.0, 0.0, 1.0))
 
 
 # --- Weapon panel ---------------------------------------------------------------------------------

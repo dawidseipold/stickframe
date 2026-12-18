@@ -21,3 +21,20 @@ extends Resource
 ## A drag is ignored when the bone points almost straight into the view: below this projected
 ## length (metres) its angle in the view plane is undefined.
 @export_range(0.0, 0.05, 0.0001, "suffix:m") var min_projected_length: float = 0.002
+
+@export_group("Statics (#19, #20)")
+## Share of the shin+foot mass that sits in the foot.
+@export_range(0.0, 1.0, 0.01) var foot_mass_share: float = 0.15
+## A sole or toe lower than this counts as touching the ground (metres).
+@export_range(0.0, 0.2, 0.001, "suffix:m") var contact_tolerance: float = 0.03
+## Half the width of a foot's contact patch, and how far the heel reaches behind the ankle.
+@export_range(0.0, 0.2, 0.001, "suffix:m") var foot_half_width: float = 0.045
+@export_range(0.0, 0.2, 0.001, "suffix:m") var heel_back: float = 0.05
+## Shortest lever used by the jump estimate, so a joint right above the foot doesn't give infinite force.
+@export_range(0.005, 0.5, 0.001, "suffix:m") var min_lever: float = 0.05
+## Balance assist: steps and when it is close enough (metres).
+@export_range(1, 50) var balance_iterations: int = 12
+@export_range(0.0, 0.05, 0.0005, "suffix:m") var balance_tolerance: float = 0.002
+## How a torso twist (ring about a spine bone's own up axis) spreads over Hips, Spine, Chest,
+## UpperChest. Normalised; the hips take a little so the pelvis follows the chest.
+@export var twist_shares: PackedFloat32Array = [0.1, 0.25, 0.3, 0.35]

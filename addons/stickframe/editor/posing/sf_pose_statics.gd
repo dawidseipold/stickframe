@@ -1,0 +1,351 @@
+@tool
+class_name SFPoseStatics
+extends RefCounted
+## What gravity does to a held pose (#19, #20): centre of mass (weapon included), support area of
+## the feet on the ground, how the weight splits between the feet, the torque each joint must hold
+## and how much of its strength that is (effort), and an estimate of how high the character could
+## jump from this crouch. Static only: no velocities, so a pose is judged as if frozen.
+##
+## Masses: [SFMassModel] (the character's body mass split by the standard table of
+## [SFPhysicsTuning]); weapon masses from the body's "weapon_mass" metadata. Strength and gravity
+## (1.8 × real) come from [SFPhysicsTuning], so superhuman characters show low efforts.
+
+## A joint → the bones on its far side (away from the hips) and its strength group.
+const ARM_CHAIN: Array[StringName] = [&"UpperArm", &"LowerArm", &"Hand"]
+const LEG_CHAIN: Array[StringName] = [&"UpperLeg", &"LowerLeg", &"Foot"]
+const GROUP_OF: Dictionary[StringName, StringName] = {
+	&"Neck": &"neck", &"Spine": &"trunk", &"Chest": &"trunk", &"UpperChest": &"trunk",
+	&"UpperArm": &"shoulder", &"LowerArm": &"elbow", &"Hand": &"wrist",
+	&"UpperLeg": &"hip", &"LowerLeg": &"knee", &"Foot": &"ankle",
+}
+
+var rig: SFPoseRig
+var grips: SFGripRig
+var tuning: SFPhysicsTuning
+var mass_model: SFMassModel
+var settings: SFPosingSettings
+## Hand → weapon mass in kg.
+var weapon_mass: Dictionary = {}
+## Hand → weapon centre of mass in the grip frame (rest grip, slide 0).
+var _weapon_com: Dictionary = {}
+
+
+func _init(p_rig: SFPoseRig, p_grips: SFGripRig, model: Node3D, body: SFBodyParams, p_tuning: SFPhysicsTuning = null) -> void:
+	rig = p_rig
+	grips = p_grips
+	settings = rig.settings
+	tuning = p_tuning if p_tuning != null else SFPhysicsTuning.new()
+	mass_model = SFMassModel.new(tuning, body)
+	weapon_mass = model.get_meta(&"weapon_mass", {}) if model != null else {}
+	for hand: StringName in weapon_mass:
+		var mesh_node: MeshInstance3D = rig.skeleton.get_node_or_null(NodePath("%s/Grip/Weapon" % hand)) as MeshInstance3D
+		if mesh_node != null and mesh_node.mesh != null:
+			_weapon_com[hand] = _volume_centroid(mesh_node.mesh)
+
+
+# --- Masses --------------------------------------------------------------------------------------
+
+## Every point mass of the pose: [{name, mass, pos}] in skeleton space.
+func get_masses() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var p := func(b: StringName) -> Vector3: return rig.get_bone_transform(b).origin
+	var head_top: Vector3 = rig.get_handle_position(&"HeadTop") if rig.get_handles().has(&"HeadTop") else p.call(&"Head")
+	out.append({&"name": &"head", &"mass": mass_model.get_segment_mass(&"head"), &"pos": (p.call(&"Head") + head_top) * 0.5})
+	# Trunk: spread over the four torso segments by length.
+	var torso: Array[StringName] = [&"Hips", &"Spine", &"Chest", &"UpperChest", &"Neck"]
+	var lengths: Array[float] = []
+	var total_len: float = 0.0
+	for i in torso.size() - 1:
+		var l: float = p.call(torso[i]).distance_to(p.call(torso[i + 1]))
+		lengths.append(l)
+		total_len += l
+	for i in torso.size() - 1:
+		var share: float = lengths[i] / total_len if total_len > 0.0 else 0.25
+		out.append({&"name": torso[i], &"mass": mass_model.get_segment_mass(&"trunk") * share, &"pos": (p.call(torso[i]) + p.call(torso[i + 1])) * 0.5})
+	for side in ["Left", "Right"]:
+		var b := func(n: String) -> StringName: return StringName(side + n)
+		var tip: Vector3 = rig.get_handle_position(b.call("HandTip")) if rig.get_handles().has(b.call("HandTip")) else p.call(b.call("Hand"))
+		out.append({&"name": b.call("UpperArm"), &"mass": mass_model.get_segment_mass(&"upper_arm"), &"pos": (p.call(b.call("UpperArm")) + p.call(b.call("LowerArm"))) * 0.5})
+		out.append({&"name": b.call("LowerArm"), &"mass": mass_model.get_segment_mass(&"forearm_hand"), &"pos": (p.call(b.call("LowerArm")) + tip) * 0.5})
+		out.append({&"name": b.call("UpperLeg"), &"mass": mass_model.get_segment_mass(&"thigh"), &"pos": (p.call(b.call("UpperLeg")) + p.call(b.call("LowerLeg"))) * 0.5})
+		var shin_foot: float = mass_model.get_segment_mass(&"shin_foot")
+		out.append({&"name": b.call("LowerLeg"), &"mass": shin_foot * (1.0 - settings.foot_mass_share), &"pos": (p.call(b.call("LowerLeg")) + p.call(b.call("Foot"))) * 0.5})
+		out.append({&"name": b.call("Foot"), &"mass": shin_foot * settings.foot_mass_share, &"pos": (p.call(b.call("Foot")) + p.call(b.call("Toes"))) * 0.5})
+	for hand: StringName in weapon_mass:
+		out.append({&"name": StringName(String(hand) + "Weapon"), &"mass": float(weapon_mass[hand]), &"pos": get_weapon_com(hand)})
+	return out
+
+
+func get_weapon_com(hand: StringName) -> Vector3:
+	var local: Vector3 = _weapon_com.get(hand, Vector3.ZERO)
+	if grips != null and grips.has_grip(hand):
+		return grips.get_grip_transform(hand) * (local - grips.get_handle_axis(hand) * grips.get_slide(hand))
+	var grip: Node3D = rig.skeleton.get_node_or_null(NodePath("%s/Grip" % hand)) as Node3D
+	var offset: Transform3D = grip.transform if grip != null else Transform3D.IDENTITY
+	return rig.get_bone_transform(hand) * offset * local
+
+
+func get_total_mass() -> float:
+	var m: float = 0.0
+	for e in get_masses():
+		m += e[&"mass"]
+	return m
+
+
+func get_com() -> Vector3:
+	var m: float = 0.0
+	var sum := Vector3.ZERO
+	for e in get_masses():
+		m += e[&"mass"]
+		sum += e[&"pos"] * e[&"mass"]
+	return sum / m if m > 0.0 else Vector3.ZERO
+
+
+# --- Support -------------------------------------------------------------------------------------
+
+## Feet that touch the ground (sole within [member SFPosingSettings.contact_tolerance]).
+func get_grounded_feet() -> Array[StringName]:
+	var out: Array[StringName] = []
+	for foot: StringName in [&"LeftFoot", &"RightFoot"]:
+		if _contact_points(foot).size() > 0:
+			out.append(foot)
+	return out
+
+
+## Ground contact corners of one foot (on y = 0), or none when it is in the air.
+func _contact_points(foot: StringName) -> PackedVector2Array:
+	var ankle: Transform3D = rig.get_bone_transform(foot)
+	var toes: Vector3 = rig.get_bone_transform(StringName(String(foot).replace("Foot", "Toes"))).origin
+	var heel_y: float = ankle.origin.y - rig.sole_height
+	var tol: float = settings.contact_tolerance
+	var out := PackedVector2Array()
+	var forward := Vector2(toes.x - ankle.origin.x, toes.z - ankle.origin.z)
+	if forward.length() < 1e-4:
+		forward = Vector2(1, 0)
+	var side: Vector2 = forward.normalized().orthogonal() * settings.foot_half_width
+	var heel := Vector2(ankle.origin.x, ankle.origin.z) - forward.normalized() * settings.heel_back
+	if heel_y < tol:
+		out.append(heel + side)
+		out.append(heel - side)
+	if toes.y < tol:
+		var t := Vector2(toes.x, toes.z)
+		out.append(t + side)
+		out.append(t - side)
+	return out
+
+
+## Support area on the ground (x, z): the convex hull of every contact corner.
+func get_support_polygon() -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	for foot in get_grounded_feet():
+		pts.append_array(_contact_points(foot))
+	if pts.size() < 3:
+		return pts
+	return Geometry2D.convex_hull(pts)
+
+
+## Signed distance (m) of the centre of mass from the support edge: positive inside.
+func get_balance_margin() -> float:
+	var poly: PackedVector2Array = get_support_polygon()
+	if poly.size() < 3:
+		return -INF
+	var c3: Vector3 = get_com()
+	var c := Vector2(c3.x, c3.z)
+	var d: float = INF
+	for i in poly.size() - 1:
+		d = minf(d, Geometry2D.get_closest_point_to_segment(c, poly[i], poly[i + 1]).distance_to(c))
+	return d if Geometry2D.is_point_in_polygon(c, poly) else -d
+
+
+func is_balanced() -> bool:
+	return get_balance_margin() >= 0.0
+
+
+## Share of the weight on each grounded foot (lever rule along the line between the feet).
+func get_foot_loads() -> Dictionary[StringName, float]:
+	var feet: Array[StringName] = get_grounded_feet()
+	var out: Dictionary[StringName, float] = {}
+	if feet.size() == 1:
+		out[feet[0]] = 1.0
+	elif feet.size() == 2:
+		var a: Vector2 = _patch_centre(feet[0])
+		var b: Vector2 = _patch_centre(feet[1])
+		var c3: Vector3 = get_com()
+		var ab: Vector2 = b - a
+		var t: float = clampf((Vector2(c3.x, c3.z) - a).dot(ab) / maxf(ab.length_squared(), 1e-6), 0.0, 1.0)
+		out[feet[0]] = 1.0 - t
+		out[feet[1]] = t
+	return out
+
+
+func _patch_centre(foot: StringName) -> Vector2:
+	var pts: PackedVector2Array = _contact_points(foot)
+	var c := Vector2.ZERO
+	for p in pts:
+		c += p
+	return c / maxf(pts.size(), 1)
+
+
+# --- Joint loads ---------------------------------------------------------------------------------
+
+## Torque (N·m) and effort (share of the joint's strength) for every joint:
+## {bone: {torque, effort, group}}. Arms and head carry their own weight (and the weapon); the spine
+## carries everything above it; legs carry the ground force minus their own weight.
+func get_joint_loads() -> Dictionary:
+	var g: float = tuning.get_gravity()
+	var masses: Array[Dictionary] = get_masses()
+	var by_name: Dictionary = {}
+	for e in masses:
+		by_name[e[&"name"]] = e
+	var out: Dictionary = {}
+	var gravity := Vector3(0, -g, 0)
+	# Neck and spine: everything above.
+	var above: Dictionary = {
+		&"Neck": [&"head"],
+		&"UpperChest": [&"head", &"UpperChest"],
+		&"Chest": [&"head", &"UpperChest", &"Chest"],
+		&"Spine": [&"head", &"UpperChest", &"Chest", &"Spine"],
+	}
+	for joint: StringName in above:
+		var names: Array = above[joint].duplicate()
+		if joint != &"Neck":
+			for side in ["Left", "Right"]:
+				names.append_array([StringName(side + "UpperArm"), StringName(side + "LowerArm")])
+			for hand: StringName in weapon_mass:
+				names.append(StringName(String(hand) + "Weapon"))
+		out[joint] = _torque(joint, names, by_name, gravity, {})
+	# Arms: the weapon hangs on its hand (half on each hand when the second hand holds it).
+	for side in ["Left", "Right"]:
+		var hand := StringName(side + "Hand")
+		var weapon_share: Dictionary = {}
+		for wh: StringName in weapon_mass:
+			var supported: bool = grips != null and grips.has_grip(wh) and grips.is_supported(wh)
+			if wh == hand:
+				weapon_share[StringName(String(wh) + "Weapon")] = 0.5 if supported else 1.0
+			elif supported and SFGripRig.OTHER_HAND.get(wh, &"") == hand:
+				weapon_share[StringName(String(wh) + "Weapon")] = 0.5
+		var chain: Array = [StringName(side + "UpperArm"), StringName(side + "LowerArm")]
+		for i in ARM_CHAIN.size():
+			# Shoulder: upper arm + forearm; elbow: forearm; wrist: only what the hand holds.
+			out[StringName(side + ARM_CHAIN[i])] = _torque(StringName(side + ARM_CHAIN[i]), chain.slice(i), by_name, gravity, weapon_share)
+	# Legs: ground force at the foot patch, minus the leg's own weight below the joint.
+	var loads: Dictionary[StringName, float] = get_foot_loads()
+	var weight: float = get_total_mass() * g
+	for side in ["Left", "Right"]:
+		var foot := StringName(side + "Foot")
+		var grf: float = loads.get(foot, 0.0) * weight
+		var cop2: Vector2 = _patch_centre(foot) if loads.has(foot) else Vector2.ZERO
+		var cop := Vector3(cop2.x, 0.0, cop2.y)
+		var segs: Array[StringName] = [StringName(side + "UpperLeg"), StringName(side + "LowerLeg"), StringName(side + "Foot")]
+		for i in LEG_CHAIN.size():
+			var joint := StringName(side + LEG_CHAIN[i])
+			var names: Array = []
+			for j in range(i, segs.size()):
+				names.append(segs[j])
+			var entry: Dictionary = _torque(joint, names, by_name, gravity, {})
+			var j_pos: Vector3 = rig.get_bone_transform(joint).origin
+			var tau: Vector3 = entry[&"vector"] + (cop - j_pos).cross(Vector3(0, grf, 0)) if grf > 0.0 else entry[&"vector"]
+			out[joint] = _entry(joint, tau)
+	return out
+
+
+func _torque(joint: StringName, names: Array, by_name: Dictionary, gravity: Vector3, extra: Dictionary) -> Dictionary:
+	var j: Vector3 = rig.get_bone_transform(joint).origin
+	var tau := Vector3.ZERO
+	for n in names:
+		if by_name.has(n):
+			tau += (by_name[n][&"pos"] - j).cross(gravity * float(by_name[n][&"mass"]))
+	for n in extra:
+		if by_name.has(n):
+			tau += (by_name[n][&"pos"] - j).cross(gravity * float(by_name[n][&"mass"]) * float(extra[n]))
+	return _entry(joint, tau)
+
+
+func _entry(joint: StringName, tau: Vector3) -> Dictionary:
+	var key := StringName(String(joint).trim_prefix("Left").trim_prefix("Right"))
+	var group: StringName = GROUP_OF.get(key, &"trunk")
+	var strength: float = tuning.get_strength(group)
+	return {&"vector": tau, &"torque": tau.length(), &"group": group, &"effort": tau.length() / strength if strength > 0.0 else 0.0}
+
+
+# --- Balance assist ------------------------------------------------------------------------------
+
+## Moves the hips (the whole figure, feet kept where they are) so the centre of mass comes over the
+## middle of the support area (#20). Grounded feet are pinned for the move; feet that were not
+## pinned before stay unpinned afterwards. Returns false when no foot touches the ground.
+func balance() -> bool:
+	var feet: Array[StringName] = get_grounded_feet()
+	if feet.is_empty():
+		return false
+	var added: Array[StringName] = []
+	for foot in feet:
+		if not rig.is_pinned(foot):
+			rig.pin(foot)
+			added.append(foot)
+	for _i in settings.balance_iterations:
+		var poly: PackedVector2Array = get_support_polygon()
+		var target := Vector2.ZERO
+		for p in poly:
+			target += p
+		target /= maxf(poly.size(), 1)
+		var c: Vector3 = get_com()
+		var miss := Vector2(target.x - c.x, target.y - c.z)
+		if miss.length() < settings.balance_tolerance:
+			break
+		rig.move_figure(Vector3(miss.x, 0.0, miss.y))
+	for foot in added:
+		rig.unpin(foot)
+	return true
+
+
+# --- Jump estimate -------------------------------------------------------------------------------
+
+## How high the character could jump straight up from this crouch (m), if the legs pushed with all
+## their strength until straight: the push length is how much the hips can still rise, the push
+## force is limited by the weaker of knees and hips. A rough, optimistic estimate.
+func get_jump_estimate() -> Dictionary:
+	var feet: Array[StringName] = get_grounded_feet()
+	if feet.is_empty():
+		return {&"height": 0.0, &"push": 0.0, &"force": 0.0}
+	var m: float = get_total_mass()
+	var g: float = tuning.get_gravity()
+	var push: float = INF
+	var force: float = 0.0
+	for side in ["Left", "Right"]:
+		if not feet.has(StringName(side + "Foot")):
+			continue
+		var hip: Vector3 = rig.get_bone_transform(StringName(side + "UpperLeg")).origin
+		var knee: Vector3 = rig.get_bone_transform(StringName(side + "LowerLeg")).origin
+		var ankle: Vector3 = rig.get_bone_transform(StringName(side + "Foot")).origin
+		var leg: float = hip.distance_to(knee) + knee.distance_to(ankle)
+		push = minf(push, maxf(leg * settings.max_reach - hip.distance_to(ankle), 0.0))
+		# Vertical force a joint can make is its strength over the horizontal lever to the foot.
+		var knee_lever: float = maxf(absf(Vector2(knee.x - ankle.x, knee.z - ankle.z).length()), settings.min_lever)
+		var hip_lever: float = maxf(absf(Vector2(hip.x - ankle.x, hip.z - ankle.z).length()), settings.min_lever)
+		force += minf(tuning.get_strength(&"knee") / knee_lever, tuning.get_strength(&"hip") / hip_lever)
+	if push == INF:
+		push = 0.0
+	var height: float = maxf(push * (force - m * g) / (m * g), 0.0)
+	return {&"height": height, &"push": push, &"force": force}
+
+
+## Volume-weighted centroid of a closed mesh (falls back to the vertex average).
+static func _volume_centroid(mesh: Mesh) -> Vector3:
+	var arrays: Array = mesh.surface_get_arrays(0)
+	var v: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var idx: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var vol: float = 0.0
+	var c := Vector3.ZERO
+	for i in range(0, idx.size(), 3):
+		var a: Vector3 = v[idx[i]]
+		var b: Vector3 = v[idx[i + 1]]
+		var d: Vector3 = v[idx[i + 2]]
+		var tv: float = a.dot(b.cross(d)) / 6.0
+		vol += tv
+		c += (a + b + d) * (tv / 4.0)
+	if absf(vol) > 1e-9:
+		return c / vol
+	var avg := Vector3.ZERO
+	for p in v:
+		avg += p
+	return avg / maxf(v.size(), 1)
