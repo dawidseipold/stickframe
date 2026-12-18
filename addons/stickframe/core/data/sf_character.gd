@@ -33,6 +33,12 @@ extends SFVersionedResource
 		emit_changed()
 @export_group("")
 @export var weapons: Array[SFWeapon] = []
+## Pose the balance controller returns to and the character can hold indefinitely (#75,
+## docs/PHYSICS.md §4.1). Empty = none yet (blue, purple and green wait for their idle pick).
+@export var rest_pose: SFRestPose:
+	set(value):
+		rest_pose = value
+		emit_changed()
 ## Physics tunables remembered per character (docs/PHYSICS.md). Keys fixed by #19-#22.
 @export var physics: Dictionary[StringName, Variant] = {}
 ## Bake settings (angles, cell size, palette). Fixed by the sprite bake (#25).

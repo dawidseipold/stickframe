@@ -50,6 +50,19 @@ The character tries to stay balanced and straighten itself, the way a person wou
 - Approach: a small per-frame optimisation over joint angles (stay near the key, penalise effort over the limit and a centre of mass outside the support), smoothed over time; steps planned when the centre of mass and its velocity would leave the support (capture point). Deterministic: same input, same result. Reference: Cascadeur's AutoPhysics does a similar correction ([fulcrum points](https://cascadeur.com/help/tools/physics_tools/fulcrum_points)).
 - The older balance assist (§5) is the manual, one-frame version of the same solver.
 
+### 4.1 Rest pose, tone and endurance (#75)
+Asked by Dawid on 2026-12-15, after the first planned get-up ended with the head pulled back, the sword held out in front (wrist at 83 % effort) and the body wobbling.
+- **Rest pose** (`SFRestPose`, on `SFCharacter.rest_pose`; prototype: `tuning.json` "rest" + `rest.py`): the pose the controller returns to and can hold **indefinitely**. Knees slightly bent (8-25°, solved from `knee_bend`), never locked or deeply bent; elbows never straight; wrists and neck near neutral. The stance legs may stretch to `leg_reach` (0.995) of their length, so the pelvis stays at the soft-knee height instead of sinking, and the controller holds a heading (the pelvis drifted 45° in 3 s without it).
+- **Red:** his idle hold. The fist is in front of the chest, the slab blade leans back over the right shoulder and **lies on it** (contacts between the blade and the drawn chest and upper arm). The wrist is listed in `resting_on`: it gets no gravity feed-forward, so the shoulder carries the blade and the wrist rests (5 % effort instead of 83 %). The free arm hangs loose, slightly bent.
+- **Blue, purple, green:** their rest pose comes from the idle Dawid picks, once their weapons exist in the MuJoCo model (#10).
+- **Tone at rest** (`rest_tone`): multiplies stiffness and damping per group, not strength. Neck, trunk and legs 1 (hold firmly), shoulder and elbow 0.5, wrist 0.6 (loose: they swing and settle). The neck's base stiffness went from 60 to 120 N·m/rad: it halves the head wobble after a push; 250 cost two of the 12 balance pushes.
+- **Endurance** (`fatigue_rate`, `recovery_rate`, `SFMuscleFatigue`): the three-compartment fatigue model (Xia & Frey-Law 2008) with joint-specific rates measured by Frey-Law, Looft & Heitsman 2012 (J Biomech 45:1803, Table 1). A group holding effort *f* fails after ln(1 − (1 − *f*)·R / (F·*f*)) / −R seconds; under R / (F + R), about 9 % of its strength, it never fails. Examples: the elbow at 50 % lasts ~2 min (matches the measured data), the wrist at 83 % ~21 s, the neck holding the head (~1-2 %) forever. A rest pose must keep **every** group under its sustainable level; `rest.py` checks it.
+
+| Red, rest pose (prototype) | neck | trunk | shoulder | elbow | wrist | hip | knee | ankle |
+|---|---|---|---|---|---|---|---|---|
+| Effort while resting | 1 % | 2 % | 1 % | 3 % | 6 % | 3 % | 1 % | 8 % |
+| Sustainable forever | 8.6 % | 9 % | 8.5 % | 9.3 % | 6.1 % | 8.6 % | 9 % | 9 % |
+
 ## 5. Balance check and assist
 - **Support polygon**: the area between the feet (or hand + feet, foot + wall) that touch a surface this frame. Contacts come from foot/hand **pins** in the animation or from automatic ground detection.
 - A pose is **balanced** when the CoM projection lies inside the support polygon, or when the character is visibly moving into the fall (a run, a lunge). The editor marks unbalanced static frames in orange on the timeline. It never fixes them silently.

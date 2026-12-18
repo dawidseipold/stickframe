@@ -41,6 +41,11 @@
    "hand_radius": 0.06,
    "thigh_radius": 0.09,
    "shin_radius": 0.07,
+   "sword_rests_on": [
+    "col_chest",
+    "col_uarm_r"
+   ],
+   "_sword_rests_on": "drawn-size body parts the blade can lie on (red rests his sword on his shoulder); only the blade touches them",
    "_comment": "contact shapes match the drawn stickman (v44 renderer at 28 px/m: big round head, thick limbs), so nothing drawn sinks into the floor. They carry no mass; the masses and inertias stay on the thin segment geoms, which don't collide"
   }
  },
@@ -55,14 +60,15 @@
   "ankle": 130
  },
  "stiffness": {
-  "neck": 60,
+  "neck": 120,
   "trunk": 900,
   "shoulder": 300,
   "elbow": 150,
   "wrist": 120,
   "hip": 1200,
   "knee": 1200,
-  "ankle": 1500
+  "ankle": 1500,
+  "_neck": "neck 60 -> 120 (Dawid 2026-12-18, #75: the neck holds the head 24/7, strong and stiff). Halves the head wobble after a push; 250 was stiffer still but cost two of the 12 balance pushes"
  },
  "damping_ratio_kv": 0.06,
  "sword": {
@@ -184,5 +190,83 @@
   "head_vel_weight": 4.0,
   "switch_cost": 20.0,
   "noise_dt": 0.3
+ },
+ "rest": {
+  "_doc": "Rest pose: the pose each character returns to and can hold indefinitely (after a get-up, after a hit). Dawid 2026-12-15: the neck holds the head 24/7 (strong, stiff); arms can't hold a load like that; knees slightly bent, never locked or deeply bent; arms and wrists slightly bent and loose, never hyperextended or tense. Checked by rest.py.",
+  "tone": {
+   "neck": 1.0,
+   "trunk": 1.0,
+   "shoulder": 0.5,
+   "elbow": 0.5,
+   "wrist": 0.6,
+   "hip": 1.0,
+   "knee": 1.0,
+   "ankle": 1.0
+  },
+  "_tone": "muscle tone at rest per group: multiplies stiffness and damping, not strength. Below 1 = loose (arms swing and settle), 1 = holds firmly (neck, trunk, legs)",
+  "fatigue": {
+   "F": {
+    "neck": 0.0097,
+    "trunk": 0.00755,
+    "shoulder": 0.0182,
+    "elbow": 0.00912,
+    "wrist": 0.0098,
+    "hip": 0.0097,
+    "knee": 0.015,
+    "ankle": 0.00589
+   },
+   "R": {
+    "neck": 0.00091,
+    "trunk": 0.00075,
+    "shoulder": 0.00168,
+    "elbow": 0.00094,
+    "wrist": 0.00064,
+    "hip": 0.00091,
+    "knee": 0.00149,
+    "ankle": 0.00058
+   },
+   "_source": "three-compartment muscle fatigue model (Xia & Frey-Law 2008), joint-specific fatigue F and recovery R per second from Frey-Law, Looft & Heitsman 2012 (J Biomech 45:1803), Table 1; wrist = hand/grip, neck and hip = 'general'. A load held at effort f fails after ln(1 - (1-f) R / (F f)) / -R seconds; it can be held indefinitely below R / (F + R), about 9 % of the strength for every group"
+  },
+  "limits": {
+   "knee": [
+    8.0,
+    25.0
+   ],
+   "elbow_min": 8.0,
+   "wrist_max": 25.0,
+   "neck_max": 15.0,
+   "_comment": "rest.py fails a rest pose outside these (degrees): knee bend range, elbows never straight, wrists and neck near neutral"
+  },
+  "settle_time": 0.6,
+  "_settle_time": "seconds to blend from the current pose into the rest pose (handover after a get-up)",
+  "characters": {
+   "red": {
+    "upper": {
+     "sp_y": 4.0,
+     "nk_y": 3.0,
+     "sh_y_l": 6.0,
+     "sh_x_l": 10.0,
+     "el_l": 18.0,
+     "wr_y_l": 4.0,
+     "sh_y_r": 4.1,
+     "sh_x_r": -9.9,
+     "sh_z_r": 6.8,
+     "el_r": 109.9,
+     "wr_y_r": 14.0,
+     "wr_z_r": 4.5
+    },
+    "stance": {
+     "front": 0.1,
+     "width": 0.24,
+     "knee": 15.0,
+     "leg_reach": 0.995
+    },
+    "resting_on": [
+     "wr_y_r",
+     "wr_z_r"
+    ],
+    "_comment": "red's idle hold (Dawid): right fist in front of the chest, the slab blade leans back ~50 deg over the right shoulder and lies on it, so the shoulder carries it and the wrist rests (resting_on = joints without gravity feed-forward). Left arm hangs loose."
+   }
+  }
  }
 }

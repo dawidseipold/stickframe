@@ -17,6 +17,7 @@ Stickmen are superhuman (Dawid, 2026-12-15): the sword weighs and hits like 5 kg
 | Face hits | A punch on the head lands before the neck reflex: for `hit.surprise_time` the neck works at `hit.surprise_tone` of its strength, the head snaps, then the muscles bring it back. Scenes `face_jab`, `face_hook`, `face_uppercut`. | §8 |
 | Wobble | The wrist's damping is set from the sword's inertia so the blade swings with damping ratio `wobble.damping_ratio` (0.13 = each swing ~66 % of the previous). The first swing is capped by the weak wrist (a long follow-through). When the blade lags its key, the elbow helps carry it back (`arm_assist`). | §3 |
 | Ragdoll | On a big hit all motors drop to `ragdoll.tone_fraction` of their strength (slack muscles). The wrist is too weak to hold the blade up, so the sword lies flat. | §8 |
+| Rest pose | Each character's rest pose (`rest` in tuning.json, `rest.py`): relaxed stance with soft knees (`knee`, `leg_reach`), loose arms, a firm neck. The controller holds a heading. Red's blade lies on his shoulder (explicit contact pairs, `body.collision.sword_rests_on`); the wrist is `resting_on` it, so it gets no gravity feed-forward and the shoulder carries the sword. `rest.tone` sets stiffness per group at rest; `rest.fatigue` is the three-compartment muscle fatigue model with joint-specific rates (Frey-Law et al. 2012): a rest pose must keep every group under its sustainable effort (about 9 %). | §4.1 |
 | Get-up | Muscles only, no outside force, planned by sampling (`getup_opt.py`, `getup_opt` in tuning.json): predictive sampling as in MuJoCo MPC. The plan is joint targets at knots every 0.1 s; every 0.05 s the planner rolls out 64 noisy copies of the next 0.6 s from the current state (mujoco.rollout, C threads) and keeps the cheapest. The first plan is the keyed sit-up (elbows, hands) then a wide standing pose. Cost: head high above the feet, capture point over the feet, trunk upright, and once up: feet down and still, wide stance (left foot ahead and to his left), facing, pose near the guard. Calm motion: joint speeds are penalised (spine and neck x`head_vel_weight`, so the head doesn't flail), the noise is smooth (random values every `noise_dt`, interpolated), and a new plan must beat the current one by `switch_cost` so the body doesn't jump between plans. Seeded, so the result is exact. The older keyed rise (`ragdoll.py`, `getup.rise_enabled`) stays off. | §8 |
 
 ## Results (2026-12-15, strength x3.3, hammer grip, drawn-size contacts)
@@ -34,6 +35,7 @@ python3 balance.py                 # all balance scenes -> $SF_PHYS_WORK/sim_<sc
 python3 ragdoll.py                 # knockdown + get-up -> sim_knockdown.json
 python3 quick.py push_front knockdown push_side_hard:front   # fast line drawings for yourself
 python3 make_gifs.py               # GIFs in the house style -> $SF_PHYS_WORK/gif/
+python3 rest.py red                # rest pose: holds it, effort per group vs sustainable, shove and settle
 python3 grid.py "{'balance.posture_kp':[200.0,400.0]}"       # robustness on 12 pushes per setting
 ```
 `SF_PHYS_WORK` defaults to `/tmp/phys`. `make_gifs.py` draws every frame with the v44 renderer (no hand-drawn stickmen): set up `/tmp/sf/sf.html` and `/tmp/sfc` as in [tools/doc_images/README.md](../doc_images/README.md) and run with Playwright available (`NODE_PATH=$(npm root -g)` if it is installed globally).
@@ -44,4 +46,5 @@ python3 grid.py "{'balance.posture_kp':[200.0,400.0]}"       # robustness on 12 
 - `ctrl.py`: `Fighter` (model, sensing, motor commands, leg IK) and `Balance` (balance + step reflex).
 - `balance.py`: push and hit scenes. `ragdoll.py`: knockdown (and the old keyed get-up). `getup_opt.py`: knockdown + get-up planned by sampling -> sim_knockdown.json.
 - `render.py`, `make_gifs.py`, `pose.js`: projection to the game camera and the v44 renderer with a debug overlay (centre of mass, capture point, support, steps, muscle effort, wrist angle).
+- `rest.py`: rest pose per character, tone at rest, muscle fatigue and the check that a rest pose can be held forever.
 - `quick.py`, `tune.py`, `grid.py`: quick sheets and tuning helpers.

@@ -103,6 +103,14 @@ def _leg(T, side):
       </body>'''
 
 
+def _sword_rest_pairs(T):
+    """Body parts the blade can rest on (red's sword on his shoulder). Explicit pairs: the body itself has no
+    self-collision, so only the blade touches these."""
+    parts = T['body']['collision'].get('sword_rests_on', [])
+    return '<contact>' + ''.join(f'<pair geom1="{b}" geom2="{p}" friction="0.8 0.8 0.02 0.01 0.01"/>'
+                                 for p in parts for b in ('blade_in', 'blade_out')) + '</contact>' if parts else ''
+
+
 def xml_body(T=TUNING):
     L = T['body']['length']
     mf = T['body']['mass_fraction']
@@ -143,6 +151,7 @@ def xml_body(T=TUNING):
       {_leg(T, 'l')}{_leg(T, 'r')}
     </body>
   </worldbody>
+  {_sword_rest_pairs(T)}
 </mujoco>'''
 
 

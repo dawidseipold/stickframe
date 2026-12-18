@@ -4,13 +4,15 @@ from render import Cam, raster, compose, save_gif, GRN, RED, FG, YEL
 OUT = WORK + '/gif'
 VIEW = {'push_front': 'side', 'push_back': 'side', 'push_front_hard': 'side', 'push_sword_side': 'front', 'push_free_side': 'front',
         'push_side_hard': 'front', 'blade_hit': 'side', 'body_hit': 'side', 'knockdown': 'side',
-        'face_jab': 'side', 'face_hook': 'front', 'face_uppercut': 'side'}
+        'face_jab': 'side', 'face_hook': 'front', 'face_uppercut': 'side',
+        'rest_red': 'side', 'rest_red_front': 'front', 'rest_red_push': 'side'}
 PHASE = {'stand': 'standing', 'ragdoll': 'ragdoll: muscles go slack (8 % tone), the weak wrist lets the sword lie flat',
          'sit-up': 'getting up, muscles only: elbows, sit up, rock forward onto the feet',
          'rise': 'getting up: hands and feet push the hips up', 'getup': 'getting up, planned by sampling: muscles only, elbows and hands, wide stance', 'stand2': 'standing balance again'}
 def make(name):
     os.makedirs(OUT, exist_ok=True)
-    D = json.load(open(f'{WORK}/sim_{name}.json')); fr = D['frames']; v = VIEW[name]
+    src = name[:-len('_front')] if name.endswith('_front') else name  # same sim seen from the front
+    D = json.load(open(f'{WORK}/sim_{src}.json')); fr = D['frames']; v = VIEW[name]
     key = 0 if v == 'side' else 1
     xs = [f['S'][n][key] for f in fr for n in ('head', 'hips', 'tip', 'ankle_l', 'ankle_r')]
     W = int(max(200, (max(xs) - min(xs)) * 28 + 70))

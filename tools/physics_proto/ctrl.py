@@ -64,6 +64,9 @@ class Fighter:
         self.sub = int(round(1.0 / T['world']['ticks_per_second'] / self.m.opt.timestep))
         self.assist = np.zeros(3)
         self.vel_ff = True
+        self.no_ff = set()  # joints whose load rests on a support (red's sword on his shoulder): no gravity feed-forward
+        self.kp_base = self.m.actuator_gainprm[:, 0].copy()
+        self.kv_base = self.m.actuator_biasprm[:, 2].copy()
         self.set_wrist_damping()
 
     def sword_inertia(self):
@@ -85,6 +88,17 @@ class Fighter:
             kv = 2 * self.T['wobble']['damping_ratio'] * math.sqrt(kp * I)
             self.m.actuator_biasprm[a][2] = -kv
         self.wrist_period = 2 * math.pi / math.sqrt(self.m.actuator_gainprm[self.act['wr_y_r']][0] / I)
+
+    def set_tone(self, tone):
+        """Muscle tone per group: multiplies each motor's stiffness and damping (1 = full, rest.py). The torque
+        limit (strength) stays the same, so a loose arm swings more but is not weaker."""
+        m = self.m
+        for n in self.J:
+            a = self.act[n]; k = tone.get(group_of(n), 1.0)
+            m.actuator_gainprm[a, 0] = self.kp_base[a] * k
+            m.actuator_biasprm[a, 1] = -self.kp_base[a] * k
+            m.actuator_biasprm[a, 2] = self.kv_base[a] * k
+        self.set_wrist_damping()
 
     # ---------- setup ----------
     def set_pose(self, q_deg, root=(0, 0, None), feet=None):
@@ -150,7 +164,7 @@ class Fighter:
             else:
                 tgt_v = tgt
             raw = tgt; tgt = tgt_v
-            if group_of(n) in ff or n in ff_joints:
+            if (group_of(n) in ff or n in ff_joints) and n not in self.no_ff:
                 tgt += ff_scale * grav[self.da[n]] / m.actuator_gainprm[a][0]
             if tau and n in tau:
                 tgt += tau[n] / m.actuator_gainprm[a][0]
@@ -228,10 +242,12 @@ class Balance:
         self.steps = []
         self.pelvis_xy = f.d.qpos[0:2].copy()
         self.dt = 5 * f.m.opt.timestep  # control period
+        self.heading = None  # radians; None = keep whatever yaw the pelvis has
+        self.leg_reach = 0.96  # share of the full leg length the stance legs may stretch to (rest pose: almost straight)
 
     def height(self, pxy):
         """pelvis height: the standing height, lowered so every planted leg can still reach its foot"""
-        L = self.f.T['body']['length']; reach = 0.96 * (L['thigh'] + L['shin'])
+        L = self.f.T['body']['length']; reach = self.leg_reach * (L['thigh'] + L['shin'])
         h = self.h
         for s in 'lr':
             if self.state[s] != 'stance':
@@ -331,6 +347,8 @@ class Balance:
         # keep current yaw, remove tilt
         w, x, y, z = d.qpos[3:7]
         yaw = math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z))
+        if self.heading is not None:  # hold a facing (rest pose, #75); else keep the current yaw
+            yaw = self.heading
         pq = np.zeros(4); mujoco.mju_axisAngle2Quat(pq, np.array([0, 0, 1.0]), yaw)
         for s in 'lr':
             if self.state[s] == 'swing':
