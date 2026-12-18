@@ -5,27 +5,32 @@ Stickframe turns a 3D stickman into the fixed 2D pixel-art look described in [ST
 ## 1. Pipeline
 ```
 3D scene (stickman + items + FX)
-  -> flat shading: 3 tone bands (light / base / shadow), no gradients
-  -> low-resolution render target (per camera, nearest-neighbour)
-  -> palette quantisation to the character's palette
+  -> light pass: light fixed to the character, written as a value (4x the art resolution)
+  -> pixel pass: one art pixel per 4x4 block (majority coverage, mean light)
+  -> palette quantisation: 8 steps of the character's ramp, nearest-neighbour
   -> pixel outline pass (optional per style)
   -> impact / film passes (negative, threshold, speed lines)
   -> output: PNG frames, sprite sheet, video, or screen
 ```
 
 ## 2. Shading
-- Toon shader with exactly **3 bands** per material (house style). Band thresholds and light direction are per-scene settings, so a sheet stays consistent.
+Implemented in `core/render/` (#23): `SFPixelView` renders one character, `SFPixelLook` holds the settings, `SFPalette` the colours. The defaults are the look Dawid approved for red on 2026-12-18 (it replaced the earlier "3 bands" plan):
+- **Light fixed to the character**, not to the world or the camera: a key light from in front of him, from above and a little from his right (`fill 0.12 + 0.6 · smoothstep(-0.45, 0.95, n·key) + 0.28 · form`), plus a soft form light from the viewer's upper left. Turning him 180° shows the other side in shadow, which tells which way he faces.
+- **8 colour steps** of the character's ramp after "less light" (`light^1.15 × 0.88`). 16 steps were rejected. No outlines, no third light tone on top.
+- Each mesh gets a twin on a render layer only the pixel camera sees (layer 20 by default), so the editor's clay view and the pixel view show the same posed skeleton at once. Other cameras should leave that layer out.
+- Held items (anything under `Grip` or named `Weapon`) are one flat item colour (red's sword: near black). Eyes are one flat colour.
 - Face: no realistic eyes or nose. Direction of gaze reads from the **head shadow shape**; the face shows only the **eyes**, as flat shapes in one colour per character (white or another colour); **no mouth**; eyes are unlit, they keep their colour in shadow (see the Yellow close-up in [STYLE.md](STYLE.md)).
 - Items use their own palette entries (red's sword: steel greys + heat glow).
 
 ## 3. Pixelation
-- Rendering happens into a small viewport (e.g. a character cell of 128×64 in game, the ratio used by the reference sheets), then upscaled with nearest filtering. Never filtered or anti-aliased.
+- The light pass renders at 4× the art resolution; each art pixel is one 4×4 block: empty unless at least half is covered, an item or eye pixel wins when it covers more than half of the covered part, otherwise the mean light picks a ramp step. Edges come out as clean stair steps, never anti-aliased. Show the result upscaled with nearest filtering only.
+- Pixel density: **39.1 art pixels per metre** at the character (`SFPixelLook.pixels_per_metre`, the v44/v45 cell: 112 pixels for 2.86 m). Red is about 56 pixels tall in his hunched idle.
 - **Per camera**: each camera has its own pixel scale. A close-up renders the face with finer pixels than a wide shot; within one shot the scale is constant.
 - **Same pixel density for all characters** in game (from the game's design notes). Stages are pixelated too, at a higher resolution for readability.
 - Pixel snapping: camera and character root snap to the pixel grid in orthographic views to avoid shimmering.
 
 ## 4. Palettes
-- Each character has a palette resource (3 body tones + item tones + FX tones). The mirror-match palette (negative colours, game rule) is a generated palette.
+- `SFPalette`: a five-colour ramp at stops 0, 0.35, 0.62, 0.85, 1 made from the character's colour (0.27, 0.58, 0.86 and 1.0 of it, then 30 % towards white), plus the item and eye colours. The mirror-match palette (negative colours, game rule) is `negative()`: every colour inverted.
 - Quantisation maps every pixel to the nearest palette entry; FX can have their own extended palette (fire ramp).
 
 ## 5. Sprite baking
