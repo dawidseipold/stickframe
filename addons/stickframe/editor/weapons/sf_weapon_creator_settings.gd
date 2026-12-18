@@ -20,6 +20,9 @@ extends Resource
 @export var pick_radius: float = 9.0
 ## Thickness of a new part.
 @export_range(0.001, 0.5, 0.001, "suffix:m") var new_part_thickness: float = 0.02
+## Density brush defaults: radius (m) and strength per dab.
+@export_range(0.005, 0.5, 0.005, "suffix:m") var brush_radius: float = 0.05
+@export_range(0.05, 5.0, 0.05) var brush_strength: float = 0.5
 ## Half the size of a new rectangle part, metres.
 @export var new_rect_half_size: Vector2 = Vector2(0.1, 0.03)
 
@@ -39,3 +42,5 @@ extends Resource
 @export var centre_of_mass: Color = Color(0.4, 0.75, 1.0)
 @export var sweet_spot: Color = Color(1.0, 0.9, 0.25)
 @export var balance: Color = Color(0.85, 0.5, 1.0)
+@export var paint_heavy: Color = Color(1.0, 0.35, 0.2)
+@export var paint_light: Color = Color(0.3, 0.6, 1.0)

@@ -16,6 +16,7 @@ func _initialize() -> void:
 	_check_points()
 	_check_undo()
 	_check_balance()
+	_check_paint()
 	_check_library_and_preview()
 	_check_save()
 	_ws.free()
@@ -126,6 +127,21 @@ func _check_balance() -> void:
 	expect(w.balance_enabled and absf(now - (natural + 0.1)) < 0.02, "Balance tool moves the centre of mass (%.3f -> %.3f)" % [natural, now])
 
 
+func _check_paint() -> void:
+	var w: SFWeapon = _ws.get_weapon()
+	w.balance_enabled = false
+	_ws._recompute()
+	var before: float = (_ws.get_props()[&"centre_of_mass"] as Vector3).x
+	_ws.set_tool(SFWeaponCanvas.Tool.PAINT)
+	_press(_s(Vector2(0.8, 0.0)))
+	_move(_s(Vector2(0.83, 0.0)))
+	_press(_s(Vector2(0.83, 0.0)), false, MOUSE_BUTTON_LEFT, false)
+	var after: float = (_ws.get_props()[&"centre_of_mass"] as Vector3).x
+	expect(w.density_paint.size() >= 1 and after > before + 0.001, "painting heavier pulls the centre of mass (%.3f -> %.3f)" % [before, after])
+	_click(_s(Vector2(0.8, 0.0)), false, MOUSE_BUTTON_RIGHT)
+	expect(w.density_paint.is_empty(), "right click wipes the dabs under the cursor")
+
+
 func _check_library_and_preview() -> void:
 	expect(_ws.open_weapon("res://addons/stickframe/core/model/weapons/red_slab_sword.tres"), "opens red's sword from the library")
 	expect(is_equal_approx(_ws.get_props()[&"mass"], 5.0), "red's sword weighs 5 kg")
@@ -133,6 +149,14 @@ func _check_library_and_preview() -> void:
 	var node: MeshInstance3D = model.get_node_or_null(^"Skeleton/RightHand/Grip/Weapon") as MeshInstance3D
 	expect(node != null and node.has_meta(&"weapon"), "the preview character holds the weapon")
 	expect(not _ws._effort.text.is_empty(), "effort to hold it is shown")
+	expect(_ws._swing_label.text.contains("Arm 180°"), "swing times are shown")
+	_ws.play_test_swing()
+	var skeleton: Skeleton3D = _ws._preview_stickman.get_skeleton()
+	var arm: int = skeleton.find_bone(&"RightUpperArm")
+	_ws._process(_ws._swing_anim[&"time"] * 0.5)
+	expect(skeleton.get_bone_pose_rotation(arm).get_angle() > 1.4, "test swing turns the arm (halfway ~90°)")
+	_ws._process(10.0)
+	expect(_ws._swing_anim.is_empty() and skeleton.get_bone_pose_rotation(arm).is_equal_approx(Quaternion.IDENTITY), "the arm goes back to rest")
 	_ws.get_weapon().handling = SFWeapon.Handling.ONE_HANDED
 	_ws._hand.select(2)
 	_ws._refresh_preview()

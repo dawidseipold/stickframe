@@ -18,6 +18,12 @@ extends SFVersionedResource
 	set(value):
 		outline = value
 		emit_changed()
+## Round: every slice along X is a circle as wide as the outline there (shafts, handles, poles);
+## [member thickness] is not used. Flat: the outline extruded by [member thickness].
+@export var round: bool = false:
+	set(value):
+		round = value
+		emit_changed()
 @export_range(0.001, 1.0, 0.001, "suffix:m") var thickness: float = 0.02:
 	set(value):
 		thickness = value

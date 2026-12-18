@@ -19,6 +19,8 @@ const HAND_NAMES: PackedStringArray = ["Right hand", "Left hand", "Both (dual wi
 ## Preview: how far the camera stands back from the character, in heights.
 @export var preview_distance: float = 1.4
 @export var preview_size: Vector2 = Vector2(300, 300)
+## How long the test swing holds at the top before the arm drops back, seconds.
+@export var swing_hold: float = 0.4
 
 var _canvas: SFWeaponCanvas
 var _weapon: SFWeapon
@@ -38,6 +40,7 @@ var _snap_box: CheckBox
 var _parts: ItemList
 var _part_name: LineEdit
 var _part_thickness: SpinBox
+var _part_round: CheckBox
 var _part_density: SpinBox
 var _part_warning: Label
 var _mass: SpinBox
@@ -52,6 +55,9 @@ var _preview_viewport: SubViewport
 var _preview_camera: Camera3D
 var _preview_stickman: SFStickman
 var _effort: Label
+var _swing_label: Label
+## Test swing playing in the preview: {bone, time, t}.
+var _swing_anim: Dictionary = {}
 var _file_dialog: FileDialog
 var _syncing: bool = false
 
@@ -298,6 +304,16 @@ func _build_panel() -> void:
 		if p != null:
 			p.name = t
 			_parts.set_item_text(_canvas.part_index, t))
+	_part_round = CheckBox.new()
+	_part_round.text = "Round (shaft, handle)"
+	_part_round.tooltip_text = "Every slice is a circle as wide as the outline there; thickness is not used."
+	_part_round.toggled.connect(func(on: bool) -> void:
+		var p: SFWeaponPart = _part()
+		if p != null and not _syncing:
+			_push_undo()
+			p.round = on
+			_after_shape_change())
+	panel.add_child(_part_round)
 	_part_thickness = _spin(panel, "Thickness (cm)", 0.1, 50.0, 0.1, func(v: float) -> void:
 		var p: SFWeaponPart = _part()
 		if p != null:
@@ -340,6 +356,31 @@ func _build_panel() -> void:
 		_weapon.balance_point = v
 		_after_shape_change())
 	panel.add_child(_balance_slider)
+	var paint_row := HBoxContainer.new()
+	panel.add_child(paint_row)
+	var radius := SpinBox.new()
+	radius.min_value = 0.5
+	radius.max_value = 50.0
+	radius.step = 0.5
+	radius.value = settings.brush_radius * 100.0
+	radius.suffix = "cm"
+	radius.tooltip_text = "Density brush radius."
+	radius.value_changed.connect(func(v: float) -> void: _canvas.brush_radius = v / 100.0)
+	paint_row.add_child(radius)
+	var strength := SpinBox.new()
+	strength.min_value = 0.05
+	strength.max_value = 5.0
+	strength.step = 0.05
+	strength.value = settings.brush_strength
+	strength.tooltip_text = "Density brush strength per dab (Shift while painting = lighter)."
+	strength.value_changed.connect(func(v: float) -> void: _canvas.brush_strength = v)
+	paint_row.add_child(strength)
+	_button(paint_row, "Clear paint", "Remove all density paint.", func() -> void:
+		if _weapon.density_paint.is_empty():
+			return
+		_push_undo()
+		_weapon.density_paint = PackedVector4Array()
+		_after_shape_change())
 	_readout = Label.new()
 	_readout.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	panel.add_child(_readout)
@@ -395,6 +436,10 @@ func _build_panel() -> void:
 	_effort = Label.new()
 	_effort.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	panel.add_child(_effort)
+	_swing_label = Label.new()
+	_swing_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	panel.add_child(_swing_label)
+	_button(panel, "Test swing", "Swing the arm with the weapon from hanging down to straight up at full strength, in real time.", play_test_swing)
 	_button(panel, "Give to this character", "Put the saved weapon in the chosen hand(s) of the character preset and save the preset. The Pose workspace then poses with it.", give_to_character)
 
 
@@ -566,6 +611,8 @@ func _sync_part() -> void:
 		_parts.select(_canvas.part_index)
 	_part_name.text = p.name if p != null else ""
 	_part_thickness.value = p.thickness * 100.0 if p != null else 0.0
+	_part_round.button_pressed = p.round if p != null else false
+	_part_thickness.editable = p != null and not p.round
 	_part_density.value = p.density_scale if p != null else 1.0
 	var warnings: PackedStringArray = []
 	for q in _weapon.parts:
@@ -573,7 +620,7 @@ func _sync_part() -> void:
 			warnings.append("\"%s\": the outline crosses itself; it is left out until fixed." % q.name)
 		elif q.outline.size() in [1, 2]:
 			warnings.append("\"%s\": needs three corners or more." % q.name)
-		elif q.is_valid() and q.thickness < settings.game_pixel:
+		elif q.is_valid() and not q.round and q.thickness < settings.game_pixel:
 			warnings.append("\"%s\" is thinner than one game pixel (%.1f cm): fine from the side, but invisible edge-on." % [q.name, settings.game_pixel * 100.0])
 	_part_warning.text = "\n".join(warnings)
 	_syncing = false
@@ -702,6 +749,57 @@ func _update_effort(character: SFCharacter) -> void:
 		var j: StringName = keys[i]
 		lines.append("%s: %.0f N·m, %d%% of strength" % [String(j).capitalize(), loads[j][&"torque"], roundi(loads[j][&"effort"] * 100.0)])
 	_effort.text = "\n".join(lines)
+	_update_swing(character)
+
+
+## Swing times at full strength for the current weapon and character.
+func _update_swing(character: SFCharacter) -> void:
+	var w: SFWeapon = _preview_weapon()
+	if w == null or w.computed_mass <= 0.0:
+		_swing_label.text = ""
+		return
+	var swing := SFWeaponSwing.new(physics_tuning, character.body)
+	var arm: Dictionary = swing.arm(w, PI)
+	var wrist: Dictionary = swing.wrist(w, PI / 2.0)
+	_swing_label.text = "Test swing, full strength:\nArm 180°: %.2f s, sweet spot up to %.0f m/s\nWrist 90°: %.2f s" % [arm[&"time"], arm[&"peak_speed"], wrist[&"time"]]
+
+
+## The weapon as the preview holds it (with the current mass properties).
+func _preview_weapon() -> SFWeapon:
+	var c: SFCharacter = _preview_stickman.character if _preview_stickman != null else null
+	if c == null:
+		return null
+	return c.right_hand if c.right_hand != null else c.left_hand
+
+
+## Plays the arm swing in the preview: straight arm from hanging to overhead, forward.
+func play_test_swing() -> void:
+	var c: SFCharacter = _preview_stickman.character
+	var w: SFWeapon = _preview_weapon()
+	if c == null or w == null:
+		return
+	var time: float = SFWeaponSwing.new(physics_tuning, c.body).arm(w, PI)[&"time"]
+	_swing_anim = {&"bone": &"LeftUpperArm" if c.right_hand == null else &"RightUpperArm", &"time": time, &"t": 0.0}
+
+
+func _process(delta: float) -> void:
+	if _swing_anim.is_empty():
+		return
+	var skeleton: Skeleton3D = _preview_stickman.get_skeleton()
+	var idx: int = skeleton.find_bone(_swing_anim[&"bone"]) if skeleton != null else -1
+	if idx < 0:
+		_swing_anim = {}
+		return
+	_swing_anim[&"t"] += delta
+	var t: float = _swing_anim[&"t"]
+	var time: float = _swing_anim[&"time"]
+	# Swing, hold the top for a moment, then back to rest.
+	var angle: float = SFWeaponSwing.angle_at(t, time, PI)
+	if t > time + swing_hold:
+		skeleton.set_bone_pose_rotation(idx, Quaternion.IDENTITY)
+		_swing_anim = {}
+		return
+	skeleton.set_bone_pose_rotation(idx, Quaternion(Vector3.BACK, angle))
 
 
 ## Puts the saved weapon in the chosen hand(s) of the chosen preset and saves the preset.

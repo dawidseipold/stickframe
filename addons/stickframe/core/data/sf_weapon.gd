@@ -37,6 +37,10 @@ enum Handling {
 ## Where the centre of mass should sit along X (metres in the weapon frame).
 @export var balance_point: float = 0.0
 
+## Density paint: dabs (x, y, radius, strength). Where a dab lies, the density is multiplied by
+## 1 + strength with a smooth falloff to its edge (positive = heavier, negative = lighter).
+@export var density_paint: PackedVector4Array = PackedVector4Array()
+
 @export_group("Points")
 ## Grip zone: the stretch of the handle (X range on the handle line through [member grip_a]) where a
 ## hand may hold. The hand slides along it while posing. Ignored for fist-mounted weapons.

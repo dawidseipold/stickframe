@@ -10,8 +10,8 @@ extends Control
 ## to add a corner there, drag inside a part to move the whole part, Ctrl+click adds a corner at the
 ## end of the selected outline (a new part starts this way), click a part to select it.
 
-enum Tool { SHAPE, GRIP_ZONE, GRIP_A, GRIP_B, TIP, EDGE, BALANCE }
-const TOOL_NAMES: PackedStringArray = ["Shape", "Grip zone", "Grip A", "Grip B", "Tip", "Edge", "Balance"]
+enum Tool { SHAPE, GRIP_ZONE, GRIP_A, GRIP_B, TIP, EDGE, BALANCE, PAINT }
+const TOOL_NAMES: PackedStringArray = ["Shape", "Grip zone", "Grip A", "Grip B", "Tip", "Edge", "Balance", "Density"]
 const TOOL_HINTS: PackedStringArray = [
 	"Drag corners or edges, drag inside to move the part, Ctrl+click adds a corner, right click deletes one.",
 	"Drag along the handle to mark where a hand may hold it.",
@@ -20,6 +20,7 @@ const TOOL_HINTS: PackedStringArray = [
 	"Click to add a tip, drag to move it, right click to delete.",
 	"Drag from one end of a cutting edge to the other; right click deletes.",
 	"Drag where the centre of mass should be (density shifts along the weapon).",
+	"Paint density: drag = heavier (Shift = lighter), right click removes dabs under the cursor.",
 ]
 
 ## About to change the weapon (the workspace takes an undo snapshot).
@@ -49,6 +50,9 @@ var part_index: int = -1:
 		part_selected.emit(value)
 		queue_redraw()
 ## Last mass properties (SFWeaponBuilder.compute_mass), drawn as markers.
+## Density brush: radius (m) and strength per dab (+ heavier, − lighter).
+var brush_radius: float = 0.05
+var brush_strength: float = 0.5
 var props: Dictionary = {}:
 	set(value):
 		props = value
@@ -65,6 +69,8 @@ var _panning: bool = false
 func _init(p_settings: SFWeaponCreatorSettings = null) -> void:
 	settings = p_settings if p_settings != null else SFWeaponCreatorSettings.new()
 	_zoom = settings.default_zoom
+	brush_radius = settings.brush_radius
+	brush_strength = settings.brush_strength
 	snap = settings.snap_enabled
 	clip_contents = true
 	focus_mode = Control.FOCUS_CLICK
@@ -138,7 +144,7 @@ func _gui_input(event: InputEvent) -> void:
 		elif mb.button_index == MOUSE_BUTTON_LEFT:
 			if mb.pressed:
 				grab_focus()
-				_press(mb.position, mb.ctrl_pressed)
+				_press(mb.position, mb.ctrl_pressed, mb.shift_pressed)
 			else:
 				_release()
 			accept_event()
@@ -162,7 +168,7 @@ func _zoom_at(at: Vector2, factor: float) -> void:
 	queue_redraw()
 
 
-func _press(at: Vector2, ctrl: bool) -> void:
+func _press(at: Vector2, ctrl: bool, shift: bool = false) -> void:
 	var p: Vector2 = snapped_point(to_weapon(at))
 	match tool:
 		Tool.SHAPE:
@@ -208,7 +214,21 @@ func _press(at: Vector2, ctrl: bool) -> void:
 			weapon.balance_enabled = true
 			_drag = {&"kind": &"balance"}
 			_drag_to(at)
+		Tool.PAINT:
+			about_to_edit.emit()
+			_drag = {&"kind": &"paint", &"sign": -1.0 if shift else 1.0}
+			_dab(to_weapon(at))
 	queue_redraw()
+
+
+## Adds one dab of the density brush (dabs closer than a third of the radius are skipped).
+func _dab(p: Vector2) -> void:
+	var last: Variant = _drag.get(&"last_dab")
+	if last != null and (last as Vector2).distance_to(p) < brush_radius / 3.0:
+		return
+	_drag[&"last_dab"] = p
+	weapon.density_paint.append(Vector4(p.x, p.y, brush_radius, brush_strength * float(_drag.get(&"sign", 1.0))))
+	edited.emit(true)
 
 
 func _press_shape(at: Vector2, p: Vector2, ctrl: bool) -> void:
@@ -307,6 +327,8 @@ func _drag_to(at: Vector2) -> void:
 		&"balance":
 			weapon.balance_point = p.x
 			edited.emit(true)
+		&"paint":
+			_dab(to_weapon(at))
 	queue_redraw()
 
 
@@ -361,6 +383,16 @@ func _delete_at(at: Vector2) -> void:
 			about_to_edit.emit()
 			weapon.balance_enabled = false
 			edited.emit(true)
+		Tool.PAINT:
+			var w: Vector2 = to_weapon(at)
+			var kept := PackedVector4Array()
+			for dab in weapon.density_paint:
+				if Vector2(dab.x, dab.y).distance_to(w) > dab.z:
+					kept.append(dab)
+			if kept.size() != weapon.density_paint.size():
+				about_to_edit.emit()
+				weapon.density_paint = kept
+				edited.emit(true)
 	queue_redraw()
 
 
@@ -418,6 +450,9 @@ func _draw() -> void:
 	var font: Font = get_theme_default_font()
 	for i in weapon.parts.size():
 		_draw_part(weapon.parts[i], i == part_index)
+	for dab in weapon.density_paint:
+		var colour: Color = settings.paint_heavy if dab.w > 0.0 else settings.paint_light
+		draw_circle(to_screen(Vector2(dab.x, dab.y)), dab.z * _zoom, Color(colour, clampf(absf(dab.w) * 0.12, 0.03, 0.25)))
 	_draw_points(font)
 	_draw_mass(font)
 	draw_string(font, Vector2(8, 18), TOOL_HINTS[tool], HORIZONTAL_ALIGNMENT_LEFT, size.x - 16.0, 12, Color(1, 1, 1, 0.6))

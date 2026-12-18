@@ -11,6 +11,8 @@ func _initialize() -> void:
 	_test_mount()
 	_test_dual_and_two_handed()
 	_test_save_load()
+	_test_round_and_paint()
+	_test_swing()
 	finish()
 
 
@@ -202,3 +204,46 @@ func _test_save_load() -> void:
 	old.mass = 6.5
 	expect(old.upgrade() == OK and old.computed_mass == 6.5 and old.format_version == 2, "version 1 weapon upgrades")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+
+func _test_round_and_paint() -> void:
+	# A round part: a cylinder of diameter 0.05 and length 1, steel.
+	var w := SFWeapon.new()
+	var rod: SFWeaponPart = box(0.0, 1.0, -0.025, 0.025, 0.01)
+	rod.round = true
+	w.parts = [rod]
+	var r: Dictionary = SFWeaponBuilder.compute_mass(w)
+	var expected: float = 7850.0 * PI * 0.025 * 0.025
+	expect(absf(r[&"mass"] - expected) / expected < 0.01, "round part weighs like a cylinder (%.3f vs %.3f)" % [r[&"mass"], expected])
+	var mesh: ArrayMesh = SFWeaponBuilder.build_mesh(w)
+	var aabb: AABB = mesh.get_aabb()
+	expect(absf(aabb.size.z - 0.05) < 0.002 and absf(aabb.size.y - 0.05) < 0.002, "round part is as thick as it is wide (%s)" % aabb.size)
+	var v: PackedVector3Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var vol: float = 0.0
+	for i in range(0, v.size(), 3):
+		vol += v[i].dot(v[i + 2].cross(v[i + 1])) / 6.0
+	expect(vol > 0.0 and absf(vol - PI * 0.025 * 0.025) / (PI * 0.025 * 0.025) < 0.06, "round mesh is closed with faces outwards (%.6f)" % vol)
+	# Paint: a heavier dab at the far end pulls the centre of mass towards it, the set weight stays.
+	var p := SFWeapon.new()
+	p.mass = 2.0
+	p.parts = [box(0.0, 1.0, -0.02, 0.02, 0.02)]
+	p.density_paint = PackedVector4Array([Vector4(0.9, 0.0, 0.1, 3.0)])
+	r = SFWeaponBuilder.compute_mass(p)
+	expect((r[&"centre_of_mass"] as Vector3).x > 0.55 and is_equal_approx(r[&"mass"], 2.0), "density paint moves the centre of mass (%.3f)" % (r[&"centre_of_mass"] as Vector3).x)
+	p.density_paint = PackedVector4Array([Vector4(0.5, 0.0, 2.0, -5.0)])
+	expect(SFWeaponBuilder.paint_factor(p, 0.5, 0.0) == 0.0, "paint never makes density negative")
+
+
+func _test_swing() -> void:
+	var tuning := SFPhysicsTuning.new()
+	var swing := SFWeaponSwing.new(tuning)
+	var light: SFWeapon = _sword()
+	var heavy: SFWeapon = _sword()
+	heavy.mass = 20.0
+	SFWeaponBuilder.bake(heavy)
+	var a: Dictionary = swing.arm(light, PI)
+	var b: Dictionary = swing.arm(heavy, PI)
+	expect(a[&"time"] > 0.0 and b[&"time"] > a[&"time"], "a heavier weapon swings slower (%.2f s vs %.2f s)" % [a[&"time"], b[&"time"]])
+	var w: Dictionary = swing.wrist(light, PI / 2.0)
+	expect(is_equal_approx(w[&"time"], 2.0 * sqrt(PI / 2.0 * SFWeaponBuilder.swing_inertia(light, light.grip_a) / tuning.get_strength(&"wrist"))), "wrist swing time = 2 sqrt(θI/τ)")
+	expect(is_equal_approx(SFWeaponSwing.angle_at(0.5, 1.0, 2.0), 1.0) and is_equal_approx(SFWeaponSwing.angle_at(1.0, 1.0, 2.0), 2.0), "swing profile: half the arc at half time, all at the end")

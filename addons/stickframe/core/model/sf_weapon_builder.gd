@@ -16,6 +16,9 @@ extends RefCounted
 const ROW_HEIGHT: float = 0.002
 ## Lowest density factor the balance shift may leave at either end of the weapon.
 const MIN_BALANCE_DENSITY: float = 0.05
+## Round parts: slice spacing along X and segments around.
+const LATHE_STEP: float = 0.02
+const LATHE_SEGMENTS: int = 12
 
 
 ## Builds the mesh and writes the derived values into [param weapon].
@@ -38,7 +41,10 @@ static func build_mesh(weapon: SFWeapon, xform: Transform3D = Transform3D.IDENTI
 	for part in weapon.parts:
 		if part == null or not part.is_valid():
 			continue
-		_extrude(part.outline, part.thickness, verts, normals)
+		if part.round:
+			_lathe(part.outline, verts, normals)
+		else:
+			_extrude(part.outline, part.thickness, verts, normals)
 	var mesh := ArrayMesh.new()
 	if verts.is_empty():
 		return mesh
@@ -83,6 +89,56 @@ static func _extrude(outline: PackedVector2Array, thickness: float, verts: Packe
 		var b1 := Vector3(b.x, b.y, h)
 		_tri(a0, b0, b1, n, verts, normals)
 		_tri(a0, b1, a1, n, verts, normals)
+
+
+## Turns a round part: every slice along X is a circle as wide as the outline there.
+static func _lathe(outline: PackedVector2Array, verts: PackedVector3Array, normals: PackedVector3Array) -> void:
+	var lo: float = INF
+	var hi: float = -INF
+	var xs: Array[float] = []
+	for p in outline:
+		lo = minf(lo, p.x)
+		hi = maxf(hi, p.x)
+		xs.append(p.x)
+	var n: int = maxi(2, ceili((hi - lo) / LATHE_STEP))
+	for i in n + 1:
+		xs.append(lo + (hi - lo) * i / n)
+	xs.sort()
+	var swapped: PackedVector2Array = _swap(outline)
+	var rings: Array = []  # [x, centre y, radius]
+	var eps: float = (hi - lo) * 1e-4
+	for x in xs:
+		var xi: float = clampf(x, lo + eps, hi - eps)
+		if not rings.is_empty() and absf(xi - rings[-1][0]) < 1e-6:
+			continue
+		var col: PackedFloat64Array = _row_spans(swapped, xi)
+		if col.size() < 2:
+			continue
+		rings.append([xi, (col[0] + col[1]) * 0.5, (col[1] - col[0]) * 0.5])
+	if rings.size() < 2:
+		return
+	var seg: int = LATHE_SEGMENTS
+	var ring_point := func(r: Array, k: int) -> Vector3:
+		var a: float = TAU * k / seg
+		return Vector3(r[0], r[1] + r[2] * cos(a), r[2] * sin(a))
+	for i in rings.size() - 1:
+		var r0: Array = rings[i]
+		var r1: Array = rings[i + 1]
+		for k in seg:
+			var a0: Vector3 = ring_point.call(r0, k)
+			var a1: Vector3 = ring_point.call(r0, k + 1)
+			var b0: Vector3 = ring_point.call(r1, k)
+			var b1: Vector3 = ring_point.call(r1, k + 1)
+			var ang: float = TAU * (k + 0.5) / seg
+			var out := Vector3(0.0, cos(ang), sin(ang))
+			_tri(a0, b0, b1, out, verts, normals)
+			_tri(a0, b1, a1, out, verts, normals)
+	for end in [0, rings.size() - 1]:
+		var r: Array = rings[end]
+		var c := Vector3(r[0], r[1], 0.0)
+		var n_end: Vector3 = Vector3.LEFT if end == 0 else Vector3.RIGHT
+		for k in seg:
+			_tri(c, ring_point.call(r, k), ring_point.call(r, k + 1), n_end, verts, normals)
 
 
 ## Adds a triangle facing [param n] (Godot's front faces are clockwise seen from outside).
@@ -225,6 +281,9 @@ static func _pieces(weapon: SFWeapon, row_height: float) -> Array[PackedFloat64A
 	var out: Array[PackedFloat64Array] = []
 	if parts.is_empty():
 		return out
+	var detailed: bool = not weapon.density_paint.is_empty()
+	for part in parts:
+		detailed = detailed or part.round
 	var rows: int = maxi(1, ceili((y_hi - y_lo) / row_height - 1e-3))
 	var dy: float = (y_hi - y_lo) / rows
 	for r in rows:
@@ -244,18 +303,62 @@ static func _pieces(weapon: SFWeapon, row_height: float) -> Array[PackedFloat64A
 			var x1: float = cuts[i + 1]
 			if x1 - x0 < 1e-9:
 				continue
-			var xm: float = (x0 + x1) * 0.5
-			var best: SFWeaponPart = null
-			for j in parts.size():
-				var s: PackedFloat64Array = spans[j]
-				for t in range(0, s.size(), 2):
-					if xm > s[t] and xm < s[t + 1]:
-						var part: SFWeaponPart = parts[j]
-						if best == null or part.thickness > best.thickness or (part.thickness == best.thickness and part.density_scale > best.density_scale):
-							best = part
-						break
-			if best != null and best.density_scale > 0.0:
-				out.append(PackedFloat64Array([x0, x1, y, best.thickness, best.density_scale, dy]))
+			# Round parts and density paint vary along the row: integrate them in short steps.
+			var steps: int = maxi(1, ceili((x1 - x0) / row_height - 1e-3)) if detailed else 1
+			var dx: float = (x1 - x0) / steps
+			for k in steps:
+				var a: float = x0 + k * dx
+				var b: float = a + dx
+				var xm: float = (a + b) * 0.5
+				var best: SFWeaponPart = null
+				var best_t: float = 0.0
+				for j in parts.size():
+					var sp: PackedFloat64Array = spans[j]
+					for t in range(0, sp.size(), 2):
+						if xm > sp[t] and xm < sp[t + 1]:
+							var part: SFWeaponPart = parts[j]
+							var th: float = local_thickness(part, xm, y)
+							if best == null or th > best_t or (th == best_t and part.density_scale > best.density_scale):
+								best = part
+								best_t = th
+							break
+				if best == null or best_t <= 0.0:
+					continue
+				var density: float = best.density_scale * (paint_factor(weapon, xm, y) if detailed else 1.0)
+				if density > 0.0:
+					out.append(PackedFloat64Array([a, b, y, best_t, density, dy]))
+	return out
+
+
+## Thickness of [param part] at a point inside it: its slab thickness, or for a round part the
+## chord of the circle whose diameter is the outline's width at that X.
+static func local_thickness(part: SFWeaponPart, x: float, y: float) -> float:
+	if not part.round:
+		return part.thickness
+	var col: PackedFloat64Array = _row_spans(_swap(part.outline), x)
+	for t in range(0, col.size(), 2):
+		if y >= col[t] and y <= col[t + 1]:
+			var r: float = (col[t + 1] - col[t]) * 0.5
+			var d: float = y - (col[t] + col[t + 1]) * 0.5
+			return 2.0 * sqrt(maxf(r * r - d * d, 0.0))
+	return 0.0
+
+
+## Density multiplier of the paint at a point: 1 + the sum of the dabs (x, y, radius, strength)
+## with a smooth falloff to their edge, never below 0.
+static func paint_factor(weapon: SFWeapon, x: float, y: float) -> float:
+	var f: float = 1.0
+	for dab in weapon.density_paint:
+		var d2: float = (Vector2(x, y) - Vector2(dab.x, dab.y)).length_squared() / maxf(dab.z * dab.z, 1e-12)
+		if d2 < 1.0:
+			f += dab.w * (1.0 - d2) * (1.0 - d2)
+	return maxf(f, 0.0)
+
+
+static func _swap(outline: PackedVector2Array) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for p in outline:
+		out.append(Vector2(p.y, p.x))
 	return out
 
 

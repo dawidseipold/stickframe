@@ -4,7 +4,7 @@ extends SceneTree
 ## ones Dawid chose on 2026-12-18 (Python previews in the project files,
 ## stickframe-preview/weapons/tools/weapons2.py and export_editor3.py), redrawn as parts:
 ## red's slab sword, blue's leaf spear, purple's blacksmith hammer, green's claw (A: one fin,
-## B: fins on both sides). Round shafts become square bars of the same width (flat parts only).
+## B: fins on both sides). Shafts, handles and collars are round parts.
 ##
 ## Weapon frame: X along the handle towards the tip (claws: along the forearm to the stump, 0 at
 ## the wrist), Y across it as seen from the character's right side, grip A at the origin.
@@ -43,6 +43,13 @@ static func rect(name: String, x0: float, x1: float, half_width: float, thicknes
 	return part(name, [Vector2(x0, -half_width), Vector2(x1, -half_width), Vector2(x1, half_width), Vector2(x0, half_width)], thickness)
 
 
+## A round bar (shaft, handle, collar) of radius [param r].
+static func round_rect(name: String, x0: float, x1: float, r: float) -> SFWeaponPart:
+	var p: SFWeaponPart = rect(name, x0, x1, r, 2.0 * r)
+	p.round = true
+	return p
+
+
 ## Outline given as (across, along) from a base point at [param x0] (the Python previews' order).
 static func across_along(points: Array, x0: float) -> Array:
 	var out: Array = []
@@ -67,7 +74,7 @@ static func red_sword() -> SFWeapon:
 	w.handling = SFWeapon.Handling.HAND_AND_A_HALF
 	w.mass = 5.0
 	w.parts = [
-		rect("Handle", -0.12, 0.15, 0.0225, 0.045),
+		round_rect("Handle", -0.12, 0.15, 0.0225),
 		rect("Guard", 0.15, 0.19, 0.1375, 0.08),
 		rect("Blade", 0.19, 1.07, 0.11, 0.05),
 	]
@@ -93,10 +100,10 @@ static func blue_spear() -> SFWeapon:
 	w.handling = SFWeapon.Handling.TWO_HANDED
 	w.mass = 7.0
 	w.parts = [
-		rect("Shaft", butt, blade_base, 0.028, 0.056),
+		round_rect("Shaft", butt, blade_base, 0.028),
 		part("Blade", across_along([Vector2(0, 0), Vector2(0.035, 0), Vector2(0.075, 0.12), Vector2(0.07, 0.26), Vector2(0, blade_len),
 			Vector2(-0.07, 0.26), Vector2(-0.075, 0.12), Vector2(-0.035, 0)], blade_base), 0.03),
-		rect("Collar", blade_base - 0.06, blade_base + 0.01, 0.042, 0.084),
+		round_rect("Collar", blade_base - 0.06, blade_base + 0.01, 0.042),
 		part("Butt spike", across_along([Vector2(0, -0.10), Vector2(0.035, 0), Vector2(0, 0.02), Vector2(-0.035, 0)], butt), 0.03),
 	]
 	w.grip_zone = Vector2(butt + 0.05, blade_base - 0.1)
@@ -121,8 +128,8 @@ static func purple_hammer() -> SFWeapon:
 			out.append(Vector2(head - p.y, p.x))
 		return out
 	w.parts = [
-		rect("Handle", -0.07, head, 0.03, 0.06),
-		rect("Cap", -0.13, -0.07, 0.045, 0.09),
+		round_rect("Handle", -0.07, head, 0.03),
+		round_rect("Cap", -0.13, -0.07, 0.045),
 		part("Head", flip.call([Vector2(-0.26, -0.15), Vector2(-0.20, -0.17), Vector2(0.20, -0.17), Vector2(0.26, -0.15),
 			Vector2(0.26, 0.15), Vector2(0.20, 0.17), Vector2(-0.20, 0.17), Vector2(-0.26, 0.15)]), 0.26),
 		part("Core", flip.call([Vector2(-0.19, -0.11), Vector2(0.19, -0.11), Vector2(0.19, 0.11), Vector2(-0.19, 0.11)]), 0.30),
