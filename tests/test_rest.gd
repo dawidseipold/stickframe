@@ -22,6 +22,7 @@ func _check_red_rest_pose() -> void:
 			"red's sword hand is in front of the chest and the wrist rests the blade on the shoulder")
 	expect(rest.upper.get(&"el_l", 0.0) >= 8.0, "red's free arm hangs slightly bent")
 	expect(rest.knee_bend >= 8.0 and rest.knee_bend <= 25.0, "knees slightly bent (%.0f deg)" % rest.knee_bend)
+	expect(rest.pose != null and rest.pose.bone_rotations.has(&"RightLowerArm"), "red's rest pose exists on his MakeHuman body too")
 	var full := rest.get_upper(PackedStringArray(["el_r", "knee_l"]))
 	expect(full["knee_l"] == 0.0 and full["el_r"] == rest.upper[&"el_r"], "get_upper fills missing joints with 0")
 

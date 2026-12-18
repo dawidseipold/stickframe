@@ -7,7 +7,11 @@ extends SFVersionedResource
 ## Joint names and conventions are those of SFMujocoModelBuilder (degrees, zero = standing straight,
 ## arms hanging). Values come from the MuJoCo prototype (tools/physics_proto/tuning.json "rest").
 
-## Upper body (spine, neck, arms, wrists) in degrees per joint. Joints left out stay at 0.
+## The rest pose on the character's real body (core/model/bodies, MakeHuman), as posed in the Pose
+## workspace: what the editor shows and what the physics will use once it runs on these bodies.
+@export var pose: SFPose
+## Upper body (spine, neck, arms, wrists) in degrees per joint of the MuJoCo prototype's generic
+## body (SFMujocoModelBuilder). Joints left out stay at 0.
 @export var upper: Dictionary[StringName, float] = {}
 ## Front (left) foot this far ahead of the back foot, m.
 @export_range(0.0, 1.0, 0.01, "suffix:m") var stance_front: float = 0.1
