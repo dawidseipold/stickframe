@@ -179,6 +179,45 @@ func rotate_bone(bone: StringName, local_axis: Vector3, angle: float) -> void:
 	solve_pins()
 
 
+## Turns the torso about its own up axis by [param angle], spread over the hips and the three
+## spine bones ([member SFPosingSettings.twist_shares]) so it twists like a real back (#20).
+func twist_torso(angle: float) -> void:
+	var bones: Array[StringName] = [HIPS, &"Spine", &"Chest", &"UpperChest"]
+	var total: float = 0.0
+	for share in settings.twist_shares:
+		total += share
+	if total <= 0.0:
+		return
+	for i in bones.size():
+		var idx: int = _idx(bones[i])
+		if idx < 0 or i >= settings.twist_shares.size():
+			continue
+		var q: Quaternion = skeleton.get_bone_pose_rotation(idx)
+		skeleton.set_bone_pose_rotation(idx, (q * Quaternion(Vector3.UP, angle * settings.twist_shares[i] / total)).normalized())
+	solve_pins()
+
+
+## Puts every foot that is near the ground flat on it: sole level, heading kept, pinned there.
+func put_feet_flat(tolerance: float) -> void:
+	for foot: StringName in [&"LeftFoot", &"RightFoot"]:
+		var idx: int = _idx(foot)
+		if idx < 0:
+			continue
+		var t: Transform3D = _global(idx)
+		if t.origin.y - sole_height > tolerance:
+			continue
+		var toes: Vector3 = _global(_idx(StringName(String(foot).replace("Foot", "Toes")))).origin
+		var rest_dir: Vector3 = skeleton.get_bone_rest(_idx(StringName(String(foot).replace("Foot", "Toes")))).origin
+		var heading := Vector2(toes.x - t.origin.x, toes.z - t.origin.z)
+		var rest_heading := Vector2(rest_dir.x, rest_dir.z)
+		var yaw: float = 0.0
+		if heading.length() > 1e-4 and rest_heading.length() > 1e-4:
+			yaw = -rest_heading.angle_to(heading)
+		var flat := Transform3D(Basis(Vector3.UP, yaw), Vector3(t.origin.x, sole_height, t.origin.z))
+		_pins[foot] = flat
+	solve_pins()
+
+
 ## Moves the whole figure (the Root bone) by [param delta]; pins keep their place.
 func move_figure(delta: Vector3) -> void:
 	var idx: int = _idx(ROOT)
@@ -210,6 +249,11 @@ func pin(bone: StringName) -> void:
 
 func unpin(bone: StringName) -> void:
 	_pins.erase(bone)
+
+
+## Where a pinned hand or foot should be (it can't get there when the pin is out of reach).
+func get_pin_position(bone: StringName) -> Vector3:
+	return _pins[bone].origin if _pins.has(bone) else get_handle_position(bone)
 
 
 func get_pins() -> Array[StringName]:

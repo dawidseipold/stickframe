@@ -18,6 +18,12 @@ const NAMES: PackedStringArray = ["red", "blue", "purple", "green"]
 ## Which weapon variant to attach when a character has several (green: A = one wide fin).
 const VARIANT: Dictionary = {"green": "A"}
 const WEAPON_COLOUR: Color = Color(0.35, 0.36, 0.4)
+## Weapon mass per hand in kg (Dawid 2026-12-18: red's sword 5, blue's spear 6-8, purple's hammer
+## 50). Green's claws are not decided yet: 1.5 kg each is a placeholder.
+const WEAPON_MASS: Dictionary = {
+	"red": {"RightHand": 5.0}, "blue": {"RightHand": 7.0}, "purple": {"RightHand": 50.0},
+	"green": {"LeftHand": 1.5, "RightHand": 1.5},
+}
 
 ## MakeHuman bone (JSON) → humanoid bone. spine02 is split into Chest + UpperChest.
 const MAP: Dictionary = {
@@ -194,6 +200,10 @@ func build_body(data: Dictionary, name: String) -> Node3D:
 					&"radius": float(g.get("hr", 0.0)),
 				}
 	root.set_meta(&"grips", grips)
+	var masses: Dictionary = {}
+	for hand: String in WEAPON_MASS.get(name, {}):
+		masses[StringName(hand)] = WEAPON_MASS[name][hand]
+	root.set_meta(&"weapon_mass", masses)
 	# Fist centre of each hand in its bone's frame: where a hand holds a handle.
 	var fists: Dictionary = {}
 	for side: String in grips_json:
