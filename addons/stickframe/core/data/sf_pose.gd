@@ -19,6 +19,8 @@ enum Attachment { HAND_A, HAND_B, DETACHED }
 @export var grip_slides: Dictionary[StringName, float] = {}
 ## Second hand on the weapon: hand holding it → point of the grip zone the other hand holds.
 @export var grip_supports: Dictionary[StringName, float] = {}
+## Hand-over (#10): the hand the body gives a weapon to → the hand holding it in this pose.
+@export var weapon_hands: Dictionary[StringName, StringName] = {}
 ## Contact pins: marker name (e.g. &"LeftFoot") → world position kept fixed. Re-solved by IK.
 @export var pins: Dictionary[StringName, Vector3] = {}
 

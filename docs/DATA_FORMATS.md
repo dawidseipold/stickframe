@@ -29,7 +29,7 @@ Baked output is regenerated from authoring data; it is committed so the game bui
 ## 2. Authoring resources
 | Resource | Key fields |
 |---|---|
-| `SFCharacter` | id, display name, model params (`SFBodyParams`: height, limb lengths, thickness, weight), palette (colour, shadow colour, eye colour), weapons (`SFWeapon`: mesh, mass, CoM, grip points, tip points), physics tunables, bake profile, variables |
+| `SFCharacter` | id, display name, model params (`SFBodyParams`: height, limb lengths, thickness, weight), palette (colour, shadow colour, eye colour), weapons: `right_hand` / `left_hand` slots plus a `weapons` library (`SFWeapon`: id, handling, colour, `SFWeaponPart`s (outline, thickness, density factor), weight, material density, balance point, grip zone, grip A/B, tips, edges; baked mesh, mass, CoM, inertia, sweet spot), physics tunables, bake profile, variables |
 | `SFAnimation` | id, authoring rate, keys (`SFKey`: stable id, frame, kind key/breakdown/override, `SFPose`, hold, spacing to next), curves (root, item angles, physics blend, exaggeration), layers, event tracks (`event_lanes`: `SFEventTrack` → `SFEvent` with key-bound `SFEventAnchor`s), phase markers (IN/OUT, air cut, return, loop), notes |
 | `SFPose` | bone rotations (quaternions), root transform, item attachments (hand A/B), pins (foot/hand contacts) |
 | `SFScene` | actors (`SFActor`: character + animation + transform), cameras (`SFCamera` data), shot track, time track, FX, audio cues |
