@@ -8,6 +8,10 @@ Owner: Dawid. Newest first. A newer line wins over an older one and over everyth
 - **Balance:** physics gives the base damage and knockback, plus a manual multiplier per weapon.
 - **Roster weapons:** blue: all-metal spear, about 1.1 x his height, blade on one end, two-handed, 6-8 kg, "leaf" shape. Purple: huge hammer, always two-handed, about 50 kg (he weighs about 180 kg himself; may be lowered after tests), "blacksmith" shape. Green: two "claw" blades along the forearms, standing off the arm, past the elbow and past the knuckles.
 - **Readable at game scale:** a 1 px weapon part can't be seen; shafts at least 2 px, blades stand off the body, interesting outlines.
+- **Hands are stumps:** no fingers; the hand is a rounded stump continuing the forearm at the same thickness (no narrowing).
+- **Free grip:** a weapon can be turned in the hand (from the side, from behind, from the front, reversed) and slid along a **grip zone** marked on each weapon; the second hand uses the same zone. Green's claws stay fixed to the forearms.
+- **Green's claws (update):** the forearm goes into the blade: a wide base (sleeve around the forearm and stump) thinning towards the tips; a variant with blades on both sides is being compared.
+- **Posing happens in the Godot plugin, not in a browser tool:** 2D posing like Pivot (side, front, back), 3D only for refinement, pins, reference photo, balance helpers ([#12](https://github.com/dawidseipold/stickframe/issues/12), [#42](https://github.com/dawidseipold/stickframe/issues/42), [#19](https://github.com/dawidseipold/stickframe/issues/19), [#20](https://github.com/dawidseipold/stickframe/issues/20)).
 
 ## 2026-12-15: stickman generator (answers on PR #63)
 - **Red's generated look is right** (big round head, solid block torso, thick limbs).
