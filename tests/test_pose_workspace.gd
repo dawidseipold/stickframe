@@ -1,6 +1,7 @@
 extends "res://tests/sf_test_suite.gd"
 ## Pose workspace (#12): mouse drags in a 2D view, a drag that leaves the stage, right-click pins,
-## rings in 3D that win over joints, undo/redo.
+## rings in 3D that win over joints, undo/redo; the timeline under the stage (#14): keys from the
+## stage, inbetweens on scrub, dragging a key, holds, playback, forces over time.
 ## Run: godot --headless --path . --script res://tests/test_pose_workspace.gd
 
 var _ws: SFPoseWorkspace
@@ -20,6 +21,7 @@ func _initialize() -> void:
 	_check_ring_priority()
 	_check_undo()
 	_check_reference_photo()
+	_check_timeline()
 	await _check_character_switch_keeps_pose()
 	_ws.free()
 	finish()
@@ -160,3 +162,76 @@ func _same(a: SFPose, b: SFPose) -> bool:
 		if absf(a.bone_rotations[bone].dot(b.bone_rotations.get(bone, Quaternion.IDENTITY))) < 0.99999:
 			return false
 	return a.bone_rotations.size() == b.bone_rotations.size() and a.root.is_equal_approx(b.root)
+
+
+func _timeline_mouse(tl: SFTimeline, at: Vector2, pressed: bool) -> void:
+	var e := InputEventMouseButton.new()
+	e.button_index = MOUSE_BUTTON_LEFT
+	e.pressed = pressed
+	e.position = at
+	tl._gui_input(e)
+
+
+func _timeline_move(tl: SFTimeline, at: Vector2) -> void:
+	var e := InputEventMouseMotion.new()
+	e.position = at
+	tl._gui_input(e)
+
+
+func _check_timeline() -> void:
+	_ws._set_view(SFPoseWorkspace.View.SIDE)
+	_ws.new_clip()
+	var rig: SFPoseRig = _ws.get_rig()
+	var tl: SFTimeline = _ws.get_timeline()
+	expect(tl != null and _ws.get_clip().keys.is_empty(), "the workspace has a timeline with an empty clip")
+	rig.reset_all()
+	rig.put_on_ground()
+	_ws.set_frame(0)
+	var first: SFKey = _ws.set_key()
+	expect(first != null and first.frame == 0, "Key keeps the stage's pose on frame 0")
+	var hand0: Vector3 = rig.get_handle_position(&"RightHand")
+	# Editing the pose on a key updates that key.
+	var start: Vector2 = _screen(&"RightLowerArm")
+	_press(start)
+	_move(start, start + Vector2(60, -60))
+	_press(start + Vector2(60, -60), MOUSE_BUTTON_LEFT, false)
+	var hand_a: Vector3 = rig.get_handle_position(&"RightHand")
+	expect(hand_a.distance_to(hand0) > 0.05 and first.pose.bone_rotations.has(&"RightUpperArm"), "a drag on a key's frame updates that key")
+	_ws.set_frame(12)
+	rig.reset_all()
+	rig.put_on_ground()
+	_ws.set_key()
+	var hand_b: Vector3 = rig.get_handle_position(&"RightHand")
+	_ws.set_frame(6)
+	var mid: Vector3 = rig.get_handle_position(&"RightHand")
+	expect(mid.distance_to(hand_a) > 0.01 and mid.distance_to(hand_b) > 0.01, "between the keys the stage shows an inbetween")
+	_ws.set_frame(0)
+	expect(rig.get_handle_position(&"RightHand").distance_to(hand_a) < 1e-3, "back on the key the stage shows the key's pose")
+	# Holds.
+	_ws.set_hold(2)
+	_ws.set_frame(4)
+	var on4: Vector3 = rig.get_handle_position(&"RightHand")
+	_ws.set_frame(5)
+	expect(rig.get_handle_position(&"RightHand").distance_to(on4) < 1e-4, "on 2s frame 5 shows the drawing of frame 4")
+	# Drag the second key from frame 12 to 16 on the timeline.
+	tl.size = Vector2(900, 200)
+	var y: float = tl.ruler_height + tl.lane_height * 0.5
+	var key2: SFKey = _ws.get_clip().key_at(12)
+	_timeline_mouse(tl, Vector2(tl.frame_to_x(12), y), true)
+	_timeline_move(tl, Vector2(tl.frame_to_x(16), y))
+	_timeline_mouse(tl, Vector2(tl.frame_to_x(16), y), false)
+	expect(key2.frame == 16 and tl.frame == 16, "dragging a key on the timeline moves it (frame %d)" % key2.frame)
+	# Click on the ruler moves the playhead.
+	_timeline_mouse(tl, Vector2(tl.frame_to_x(3), 10), true)
+	_timeline_mouse(tl, Vector2(tl.frame_to_x(3), 10), false)
+	expect(tl.frame == 3, "clicking the ruler moves the playhead")
+	# Forces over time.
+	var r: Dictionary = _ws.analyse_motion()
+	expect(int(r.get(&"ticks", 0)) == SFClipTiming.get_length_ticks(_ws.get_clip()) + 1 and tl.charts.size() >= 3, "the clip is measured: %d ticks, %d charts" % [r.get(&"ticks", 0), tl.charts.size()])
+	# Playback.
+	_ws.set_frame(0)
+	_ws.play()
+	_ws._process(0.25)
+	expect(_ws.is_playing() and tl.frame == 6, "a quarter second plays 6 frames at 24/s (frame %d)" % tl.frame)
+	_ws.stop()
+	_ws.new_clip()
