@@ -2,7 +2,7 @@ extends SceneTree
 ## Renders the Pose workspace (#12) with red in a sample pose, in the side, front and 3D views.
 ## Needs a GPU (or lavapipe under xvfb):
 ##   xvfb-run -a godot --path . --rendering-driver vulkan --script res://tests/manual/render_pose_workspace.gd
-## Writes user://pose_workspace_<view>.png.
+## Writes user://pose_workspace_<view>.png. Optional: `-- <picture>` shows it as the reference photo.
 
 const SIDE := Vector3(0, 0, 1)
 
@@ -32,6 +32,11 @@ func _initialize() -> void:
 	rig.drag_handle(&"RightHand", rig.get_handle_position(&"RightLowerArm") + Vector3(0.05, 0.25, 0), SIDE)
 	rig.drag_handle(&"LeftLowerArm", rig.get_handle_position(&"LeftUpperArm") + Vector3(0.15, -0.25, 0), SIDE)
 	rig.drag_handle(&"LeftHand", rig.get_handle_position(&"LeftLowerArm") + Vector3(0.25, 0.05, 0), SIDE)
+	var args: PackedStringArray = OS.get_cmdline_user_args()
+	if not args.is_empty():
+		ws.load_reference(args[0])
+		ws._reference.picture_height = 2.2
+		ws._reference.opacity = 0.6
 	for view: int in [SFPoseWorkspace.View.SIDE, SFPoseWorkspace.View.FRONT, SFPoseWorkspace.View.FREE_3D]:
 		ws._set_view(view)
 		ws._selected = &"RightLowerArm" if view == SFPoseWorkspace.View.FREE_3D else &""

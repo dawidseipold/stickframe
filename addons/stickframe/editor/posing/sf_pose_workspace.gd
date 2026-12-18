@@ -80,6 +80,9 @@ var _undo: Array[SFPose] = []
 var _redo: Array[SFPose] = []
 var _file_dialog: FileDialog
 var _carried_pose: SFPose
+var _reference: SFPoseReference
+var _reference_dialog: FileDialog
+var _reference_controls: Array[Control] = []
 
 
 func _ready() -> void:
@@ -136,6 +139,8 @@ func _build_stage() -> void:
 
 	_camera = Camera3D.new()
 	_viewport.add_child(_camera)
+	_reference = SFPoseReference.new()
+	_viewport.add_child(_reference)
 	_stickman = SFStickman.new()
 	_stickman.about_to_rebuild.connect(_on_stickman_about_to_rebuild)
 	_stickman.rebuilt.connect(_on_stickman_rebuilt)
@@ -198,6 +203,31 @@ func _build_panel() -> void:
 	_button(panel, "Save pose…", "Save as an SFPose resource (.tres).", _open_file_dialog.bind(true))
 	_button(panel, "Load pose…", "Load an SFPose resource.", _open_file_dialog.bind(false))
 
+	_section(panel, "Reference photo")
+	_button(panel, "Load photo…", "Show a photo under the character in the 2D views, to match joints and pin them.", _open_reference_dialog)
+	var row := HBoxContainer.new()
+	panel.add_child(row)
+	var front_box := CheckBox.new()
+	front_box.text = "In front"
+	front_box.tooltip_text = "Draw the photo over the character instead of behind it."
+	front_box.toggled.connect(func(on: bool) -> void: _reference.in_front = on)
+	row.add_child(front_box)
+	var flip_box := CheckBox.new()
+	flip_box.text = "Flip"
+	flip_box.tooltip_text = "Mirror the photo left to right."
+	flip_box.toggled.connect(func(on: bool) -> void: _reference.mirrored = on)
+	row.add_child(flip_box)
+	_reference_controls.append(front_box)
+	_reference_controls.append(flip_box)
+	_reference_controls.append(_slider(panel, "Opacity", 0.0, 1.0, 0.01, _reference.opacity, func(v: float) -> void: _reference.opacity = v))
+	_reference_controls.append(_slider(panel, "Height (m)", 0.2, 6.0, 0.01, _reference.picture_height, func(v: float) -> void: _reference.picture_height = v))
+	_reference_controls.append(_slider(panel, "Offset X (m)", -3.0, 3.0, 0.01, 0.0, func(v: float) -> void: _reference.offset_m = Vector2(v, _reference.offset_m.y)))
+	_reference_controls.append(_slider(panel, "Offset Y (m)", -3.0, 3.0, 0.01, 0.0, func(v: float) -> void: _reference.offset_m = Vector2(_reference.offset_m.x, v)))
+	_button(panel, "Remove photo", "Take the reference photo away.", func() -> void:
+		_reference.clear()
+		_sync_reference())
+	_sync_reference()
+
 	_status = Label.new()
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_status.modulate = Color(1, 1, 1, 0.7)
@@ -210,6 +240,25 @@ func _section(parent: Control, title: String) -> void:
 	label.add_theme_color_override(&"font_color", Color(1, 1, 1, 0.55))
 	parent.add_child(HSeparator.new())
 	parent.add_child(label)
+
+
+## A labelled slider with its value; returns the slider.
+func _slider(parent: Control, text: String, from: float, to: float, step: float, value: float, on_change: Callable) -> HSlider:
+	var label := Label.new()
+	parent.add_child(label)
+	var slider := HSlider.new()
+	slider.min_value = from
+	slider.max_value = to
+	slider.step = step
+	slider.value = value
+	slider.tooltip_text = text
+	var show_value := func(v: float) -> void: label.text = "%s: %.2f" % [text, v]
+	show_value.call(value)
+	slider.value_changed.connect(func(v: float) -> void:
+		show_value.call(v)
+		on_change.call(v))
+	parent.add_child(slider)
+	return slider
 
 
 func _button(parent: Control, text: String, tooltip: String, callback: Callable) -> void:
@@ -309,7 +358,41 @@ func _update_camera() -> void:
 		_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 		_camera.size = ortho_size * _zoom
 		_camera.look_at_from_position(_focus + VIEW_DIRECTIONS[_view] * camera_distance, _focus, Vector3.UP)
+		_reference.face_view(VIEW_DIRECTIONS[_view], Vector3.ZERO)
+	_sync_reference()
 	_redraw()
+
+
+## The photo shows only in the 2D views (the game camera and its siblings).
+func _sync_reference() -> void:
+	if _reference == null:
+		return
+	_reference.visible = _reference.has_picture() and _view != View.FREE_3D
+	for c in _reference_controls:
+		if c is BaseButton:
+			(c as BaseButton).disabled = not _reference.has_picture()
+		elif c is Range:
+			(c as Range).editable = _reference.has_picture()
+
+
+func _open_reference_dialog() -> void:
+	if _reference_dialog == null:
+		_reference_dialog = FileDialog.new()
+		_reference_dialog.access = FileDialog.ACCESS_FILESYSTEM
+		_reference_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
+		_reference_dialog.title = "Reference photo"
+		_reference_dialog.filters = PackedStringArray(["*.png, *.jpg, *.jpeg, *.webp, *.bmp, *.tga ; Images"])
+		_reference_dialog.file_selected.connect(load_reference)
+		add_child(_reference_dialog)
+	_reference_dialog.popup_centered_ratio(0.6)
+
+
+## Shows the picture at [param path] (any file on disk) as the reference photo.
+func load_reference(path: String) -> bool:
+	var ok: bool = _reference.load_picture(path)
+	_status.text = "Reference: %s" % path if ok else "Could not read %s." % path
+	_sync_reference()
+	return ok
 
 
 ## Direction from the scene towards the camera: the axis 2D drags turn about.

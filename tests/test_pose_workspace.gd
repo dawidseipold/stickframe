@@ -19,6 +19,7 @@ func _initialize() -> void:
 	_check_pin_click()
 	_check_ring_priority()
 	_check_undo()
+	_check_reference_photo()
 	await _check_character_switch_keeps_pose()
 	_ws.free()
 	finish()
@@ -112,6 +113,31 @@ func _check_undo() -> void:
 	expect(_same(rig.capture(), pose), "undo restores the pose")
 	_ws._redo_step()
 	expect(not _same(rig.capture(), pose), "redo applies it again")
+
+
+func _check_reference_photo() -> void:
+	var image := Image.create(100, 200, false, Image.FORMAT_RGBA8)
+	image.fill(Color.ORANGE)
+	var path: String = ProjectSettings.globalize_path("user://reference_test.png")
+	image.save_png(path)
+	var ref: SFPoseReference = _ws._reference
+	expect(not ref.visible, "no reference photo at first")
+	expect(_ws.load_reference(path) and ref.has_picture(), "a photo from disk loads as the reference")
+	_ws._set_view(SFPoseWorkspace.View.SIDE)
+	expect(ref.visible and ref.transform.basis.z.is_equal_approx(Vector3(0, 0, 1)), "it faces the side camera")
+	ref.picture_height = 1.8
+	expect(is_equal_approx(ref.pixel_size * 200.0, 1.8) and is_equal_approx(ref.transform.origin.y, 0.9), "its height is set in metres and it stands on the ground")
+	expect(ref.transform.origin.z < 0.0 and not ref.no_depth_test, "behind the character by default")
+	ref.in_front = true
+	expect(ref.no_depth_test and is_zero_approx(ref.transform.origin.z), "in front: drawn over the character")
+	ref.offset_m = Vector2(0.3, -0.1)
+	expect(is_equal_approx(ref.transform.origin.x, 0.3) and is_equal_approx(ref.transform.origin.y, 0.8), "offsets move it on the view plane")
+	_ws._set_view(SFPoseWorkspace.View.FRONT)
+	expect(ref.transform.basis.z.is_equal_approx(Vector3(1, 0, 0)), "it turns to face the front view")
+	_ws._set_view(SFPoseWorkspace.View.FREE_3D)
+	expect(not ref.visible, "it hides in the 3D view")
+	ref.mirrored = true
+	expect(ref.flip_h, "flip mirrors it")
 
 
 func _check_character_switch_keeps_pose() -> void:
