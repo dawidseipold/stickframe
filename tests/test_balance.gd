@@ -16,6 +16,7 @@ func _initialize() -> void:
 	_check_standing()
 	_check_lean_and_balance()
 	_check_weapon_load()
+	_check_wrist_sides()
 	_check_one_foot()
 	_check_feet_flat()
 	_check_twist()
@@ -86,6 +87,19 @@ func _check_weapon_load() -> void:
 	_grips.set_support(&"RightHand", true)
 	var both: Dictionary = _st.get_joint_loads()
 	expect(both[&"LeftUpperArm"][&"torque"] > 20.0, "with two hands the other arm takes part of the hammer")
+
+
+## The wrist holds the blade up with its weaker radial side; a chop that speeds the blade down
+## faster than gravity loads the stronger ulnar side (27 vs 15 N·m, Dawid 2026-12-18).
+func _check_wrist_sides() -> void:
+	_load("red")
+	_arm_forward()
+	var t := _st.tuning
+	var held: Dictionary = _st.get_joint_loads()[&"RightHand"]
+	expect(is_equal_approx(held[&"effort"], held[&"torque"] / t.get_strength(&"wrist")), "holding the sword out: the weak radial side works (%.0f N·m, %.0f %%)" % [held[&"torque"], held[&"effort"] * 100.0])
+	var chop: Dictionary = _st.get_joint_loads({&"RightHandWeapon": Vector3(0, -3.0 * t.get_gravity(), 0)})[&"RightHand"]
+	expect(is_equal_approx(chop[&"effort"], chop[&"torque"] / t.get_wrist_ulnar_strength()), "a chop faster than gravity: the strong ulnar side works (%.0f N·m, %.0f %%)" % [chop[&"torque"], chop[&"effort"] * 100.0])
+	expect(t.get_wrist_ulnar_strength() / t.get_strength(&"wrist") > 1.79, "ulnar is 27/15 of radial")
 
 
 func _check_one_foot() -> void:
