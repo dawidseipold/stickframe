@@ -47,6 +47,8 @@ const AXIS_COLOURS: Array[Color] = [Color(0.95, 0.3, 0.3), Color(0.4, 0.85, 0.35
 @export var camera_distance: float = 4.5
 @export var orbit_speed: float = 0.008
 @export var zoom_step: float = 1.1
+## How far short of the weapon's far end its drag handle sits, in metres.
+@export var weapon_handle_inset: float = 0.05
 @export var settings: SFPosingSettings
 
 var _stage: Control
@@ -80,6 +82,8 @@ var _undo: Array[SFPose] = []
 var _redo: Array[SFPose] = []
 var _file_dialog: FileDialog
 var _carried_pose: SFPose
+var _grips: SFGripRig
+var _weapon_box: VBoxContainer
 var _reference: SFPoseReference
 var _reference_dialog: FileDialog
 var _reference_controls: Array[Control] = []
@@ -203,6 +207,10 @@ func _build_panel() -> void:
 	_button(panel, "Save pose…", "Save as an SFPose resource (.tres).", _open_file_dialog.bind(true))
 	_button(panel, "Load pose…", "Load an SFPose resource.", _open_file_dialog.bind(false))
 
+	_section(panel, "Weapon")
+	_weapon_box = VBoxContainer.new()
+	panel.add_child(_weapon_box)
+
 	_section(panel, "Reference photo")
 	_button(panel, "Load photo…", "Show a photo under the character in the 2D views, to match joints and pin them.", _open_reference_dialog)
 	var row := HBoxContainer.new()
@@ -301,8 +309,9 @@ func set_character(character: SFCharacter) -> void:
 
 
 func _on_stickman_about_to_rebuild() -> void:
-	_carried_pose = _rig.capture() if _rig != null else null
+	_carried_pose = _capture() if _rig != null else null
 	_rig = null
+	_grips = null
 
 
 ## The model is rebuilt when the character or its body changes: keep the pose on the new skeleton.
@@ -313,11 +322,28 @@ func _on_stickman_rebuilt() -> void:
 	_rig = SFPoseRig.for_model(model, _stickman.character.body, settings) if model != null else null
 	if _rig == null:
 		return
+	_grips = SFGripRig.new(_rig, model)
 	_apply_clay()
 	if pose != null:
-		_rig.apply(pose)
+		_apply(pose)
+	_build_weapon_panel()
 	_sync_pins()
 	_redraw()
+
+
+## The whole pose: bones, pins and how the weapon is held.
+func _capture() -> SFPose:
+	var pose: SFPose = _rig.capture()
+	if _grips != null:
+		_grips.capture_into(pose)
+	return pose
+
+
+func _apply(pose: SFPose) -> void:
+	_rig.apply(pose)
+	if _grips != null:
+		_grips.apply_from(pose)
+	_sync_weapon_panel()
 
 
 ## Lit clay instead of the flat game colour, near side lighter than the far side.
@@ -503,13 +529,13 @@ func _on_mouse_motion(mm: InputEventMouseMotion) -> void:
 	if _drag_ring >= 0:
 		_drag_ring_total += mm.relative.dot(_drag_ring_tangent) / _drag_ring_pixels
 		var want: float = _rig.snap_angle(_drag_ring_total) if mm.ctrl_pressed else _drag_ring_total
-		_rig.rotate_bone(_ring_bone(), _axis_vector(_drag_ring), want - _drag_ring_applied)
+		_ring_rotate(_drag_ring, want - _drag_ring_applied)
 		_drag_ring_applied = want
 		_redraw()
 		return
 	if not _dragging.is_empty():
-		var start: Vector3 = _rig.get_handle_position(_dragging)
-		_rig.drag_handle(_dragging, _mouse_on_plane(mm.position, start), _skeleton_xform().basis.inverse() * _view_normal())
+		var start: Vector3 = _handle_pos(_dragging)
+		_drag_to(_dragging, _mouse_on_plane(mm.position, start), (_skeleton_xform().basis.inverse() * _view_normal()).normalized())
 		_redraw()
 		return
 	var h: StringName = _pick_handle(mm.position)
@@ -526,8 +552,8 @@ func _pick_handle(mouse: Vector2) -> StringName:
 	var best: StringName = &""
 	var best_d: float = INF
 	var best_depth: float = INF
-	for h: StringName in _rig.get_handles():
-		var world: Vector3 = _to_world(_rig.get_handle_position(h))
+	for h: StringName in _handles():
+		var world: Vector3 = _to_world(_handle_pos(h))
 		var d: float = _camera.unproject_position(world).distance_to(mouse)
 		if d > pick_radius:
 			continue
@@ -540,7 +566,87 @@ func _pick_handle(mouse: Vector2) -> StringName:
 	return best
 
 
+# --- Handles (body + weapon) ----------------------------------------------------------------------
+
+const WEAPON_SUFFIX: String = "Weapon"
+
+
+## Body handles plus one per hand that holds a weapon with a grip (e.g. "RightHandWeapon").
+func _handles() -> Array[StringName]:
+	var out: Array[StringName] = _rig.get_handles()
+	if _grips != null:
+		for hand: StringName in _grips.get_hands():
+			out.append(StringName(String(hand) + WEAPON_SUFFIX))
+	return out
+
+
+## The hand a weapon handle belongs to, or &"" for a body handle.
+func _weapon_hand(handle: StringName) -> StringName:
+	var s := String(handle)
+	if _grips != null and s.ends_with(WEAPON_SUFFIX):
+		var hand := StringName(s.trim_suffix(WEAPON_SUFFIX))
+		if _grips.has_grip(hand):
+			return hand
+	return &""
+
+
+func _handle_pos(handle: StringName) -> Vector3:
+	var hand: StringName = _weapon_hand(handle)
+	if not hand.is_empty():
+		return _grips.get_handle_point(hand, weapon_handle_inset)
+	return _rig.get_handle_position(handle)
+
+
+## The weapon hand whose second hand is [param handle], or &"".
+func _supported_by(handle: StringName) -> StringName:
+	if _grips == null:
+		return &""
+	for hand: StringName in _grips.get_hands():
+		if _grips.is_supported(hand) and SFGripRig.OTHER_HAND[hand] == handle:
+			return hand
+	return &""
+
+
+## A drag in the view plane: body handles go to the rig; a weapon handle turns the weapon in the
+## hand about the fist; the second hand on a weapon slides along the grip zone.
+func _drag_to(handle: StringName, target: Vector3, n: Vector3) -> void:
+	var hand: StringName = _weapon_hand(handle)
+	if not hand.is_empty():
+		var pivot: Vector3 = _grips.get_grip_transform(hand).origin
+		var from: Vector3 = _handle_pos(handle) - pivot
+		var to: Vector3 = target - pivot
+		from -= n * from.dot(n)
+		to -= n * to.dot(n)
+		if from.length() > settings.min_projected_length and to.length() > settings.min_projected_length:
+			_grips.rotate_global(hand, n, from.signed_angle_to(to, n))
+		return
+	var held: StringName = _supported_by(handle)
+	if not held.is_empty():
+		var grip: Transform3D = _grips.get_grip_transform(held)
+		var axis: Vector3 = (grip.basis * _grips.get_handle_axis(held)).normalized()
+		_grips.set_support(held, true, _grips.get_slide(held) + (target - grip.origin).dot(axis))
+		_sync_weapon_panel()
+		return
+	_rig.drag_handle(handle, target, n)
+
+
 # --- Rings (3D view) ------------------------------------------------------------------------------
+
+## Frame the rings turn: the weapon's grip frame, or the bone the selected joint turns.
+func _ring_frame() -> Transform3D:
+	var hand: StringName = _weapon_hand(_selected)
+	if not hand.is_empty():
+		return _grips.get_grip_transform(hand)
+	return _rig.get_bone_transform(_ring_bone())
+
+
+func _ring_rotate(axis: int, angle: float) -> void:
+	var hand: StringName = _weapon_hand(_selected)
+	if not hand.is_empty():
+		_grips.rotate(hand, _axis_vector(axis), angle)
+	else:
+		_rig.rotate_bone(_ring_bone(), _axis_vector(axis), angle)
+
 
 func _ring_bone() -> StringName:
 	if _selected == SFPoseRig.HIPS:
@@ -549,7 +655,7 @@ func _ring_bone() -> StringName:
 
 
 func _rings_visible() -> bool:
-	return _view == View.FREE_3D and not _selected.is_empty() and not _ring_bone().is_empty()
+	return _view == View.FREE_3D and not _selected.is_empty() and (not _weapon_hand(_selected).is_empty() or not _ring_bone().is_empty())
 
 
 func _axis_vector(axis: int) -> Vector3:
@@ -558,7 +664,7 @@ func _axis_vector(axis: int) -> Vector3:
 
 ## Screen polyline of ring [param axis] around the selected bone's joint.
 func _ring_points(axis: int) -> PackedVector2Array:
-	var t: Transform3D = _rig.get_bone_transform(_ring_bone())
+	var t: Transform3D = _ring_frame()
 	var centre: Vector3 = t.origin
 	var a: Vector3 = (t.basis * _axis_vector(axis)).normalized()
 	var u: Vector3 = a.cross(Vector3.UP if absf(a.y) < 0.9 else Vector3.RIGHT).normalized()
@@ -627,21 +733,99 @@ func _draw_overlay(overlay: Control) -> void:
 		var skeleton: Skeleton3D = _stickman.get_skeleton()
 		if skeleton.find_bone(String(h)) >= 0 and skeleton.find_bone(String(bone)) >= 0:
 			overlay.draw_line(_to_screen(_rig.get_handle_position(h)), _to_screen(_rig.get_bone_transform(bone).origin), Color(1, 1, 1, 0.25), 1.0, true)
-	for h: StringName in _rig.get_handles():
-		var p: Vector2 = _to_screen(_rig.get_handle_position(h))
+	for h: StringName in _handles():
+		var p: Vector2 = _to_screen(_handle_pos(h))
 		var colour := Color(1, 0.85, 0.3) if h == _selected else (Color(1, 1, 1) if h == _hover else Color(0.3, 0.8, 1.0))
-		if _rig.is_pinned(h):
+		if not _weapon_hand(h).is_empty():
+			var r: float = handle_radius + 1.0
+			var diamond := PackedVector2Array([p + Vector2(0, -r), p + Vector2(r, 0), p + Vector2(0, r), p + Vector2(-r, 0)])
+			overlay.draw_colored_polygon(diamond, Color(1, 0.85, 0.3) if h == _selected else Color(0.95, 0.6, 1.0))
+		elif _rig.is_pinned(h):
 			var r: float = handle_radius + 1.0
 			overlay.draw_rect(Rect2(p - Vector2(r, r), Vector2(r, r) * 2.0), Color(1, 0.4, 0.3), true)
 		else:
 			overlay.draw_circle(p, handle_radius, colour)
 			overlay.draw_arc(p, handle_radius, 0, TAU, 16, Color(0, 0, 0, 0.6), 1.0, true)
 	if not _hover.is_empty() and _dragging.is_empty():
-		overlay.draw_string(font, _to_screen(_rig.get_handle_position(_hover)) + Vector2(10, -10), _nice(_hover), HORIZONTAL_ALIGNMENT_LEFT, -1, 12)
+		overlay.draw_string(font, _to_screen(_handle_pos(_hover)) + Vector2(10, -10), _nice(_hover), HORIZONTAL_ALIGNMENT_LEFT, -1, 12)
 	if _rings_visible():
 		for axis in 3:
 			var width: float = 3.0 if axis == _hover_ring or axis == _drag_ring else 1.6
 			overlay.draw_polyline(_ring_points(axis), AXIS_COLOURS[axis], width, true)
+
+
+# --- Weapon panel ---------------------------------------------------------------------------------
+
+var _weapon_sliders: Dictionary = {}
+
+
+func _build_weapon_panel() -> void:
+	for c in _weapon_box.get_children():
+		c.queue_free()
+	_weapon_sliders.clear()
+	if _grips == null or _grips.get_hands().is_empty():
+		var none := Label.new()
+		none.text = "No weapon grip on this character (fixed to the arm)."
+		none.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_weapon_box.add_child(none)
+		return
+	for hand: StringName in _grips.get_hands():
+		var zone: Vector2 = _grips.get_zone(hand)
+		var title := Label.new()
+		title.text = "%s: drag the diamond to turn it" % _nice(hand)
+		title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_weapon_box.add_child(title)
+		var slide: HSlider = _slider(_weapon_box, "Held at (m)", zone.x, zone.y, 0.005, _grips.get_slide(hand), func(v: float) -> void:
+			_grips.set_slide(hand, v)
+			_redraw())
+		slide.drag_started.connect(_push_undo)
+		var row := HBoxContainer.new()
+		_weapon_box.add_child(row)
+		_button(row, "Roll 90°", "Turn the weapon a quarter about its handle.", func() -> void:
+			_edit(func() -> void: _grips.rotate(hand, _grips.get_handle_axis(hand), PI / 2.0)))
+		_button(row, "Reverse", "Reverse grip: the weapon leaves the other side of the fist.", func() -> void:
+			_edit(func() -> void: _grips.rotate(hand, _reverse_axis(hand), PI)))
+		_button(row, "Reset", "Back to the weapon's rest grip.", func() -> void:
+			_edit(func() -> void:
+				_grips.set_rotation(hand, Quaternion.IDENTITY)
+				_grips.set_slide(hand, 0.0)))
+		var two := CheckBox.new()
+		two.text = "Second hand on it"
+		two.tooltip_text = "The other hand holds the same grip zone and follows the weapon. Drag that hand to slide it along the handle."
+		two.disabled = not _grips.can_support(hand)
+		two.toggled.connect(func(on: bool) -> void:
+			_push_undo()
+			_grips.set_support(hand, on)
+			_sync_pins()
+			_sync_weapon_panel()
+			_redraw())
+		_weapon_box.add_child(two)
+		var support: HSlider = _slider(_weapon_box, "Second hand at (m)", zone.x, zone.y, 0.005, _grips.get_support(hand), func(v: float) -> void:
+			if _grips.is_supported(hand):
+				_grips.set_support(hand, true, v)
+				_redraw())
+		support.drag_started.connect(_push_undo)
+		_weapon_sliders[hand] = [slide, two, support]
+	_sync_weapon_panel()
+
+
+func _sync_weapon_panel() -> void:
+	if _grips == null:
+		return
+	for hand: StringName in _weapon_sliders:
+		var controls: Array = _weapon_sliders[hand]
+		(controls[0] as HSlider).set_value_no_signal(_grips.get_slide(hand))
+		(controls[1] as CheckBox).set_pressed_no_signal(_grips.is_supported(hand))
+		(controls[2] as HSlider).set_value_no_signal(_grips.get_support(hand))
+		(controls[2] as HSlider).editable = _grips.is_supported(hand)
+
+
+## Axis for a reverse grip, in the grip frame: across the handle and the forearm.
+func _reverse_axis(hand: StringName) -> Vector3:
+	var skeleton: Skeleton3D = _rig.skeleton
+	var forearm: Vector3 = skeleton.get_bone_rest(skeleton.find_bone(hand)).origin.normalized()
+	var axis: Vector3 = _grips.get_handle_axis(hand).cross(forearm)
+	return axis.normalized() if axis.length() > 1e-4 else Vector3.RIGHT
 
 
 # --- Pins, undo, file ----------------------------------------------------------------------------
@@ -650,6 +834,10 @@ func _on_pin_toggled(on: bool, end: StringName) -> void:
 	if _rig == null:
 		return
 	_push_undo()
+	var held: StringName = _supported_by(end)
+	if not held.is_empty():
+		_grips.set_support(held, false)
+		_sync_weapon_panel()
 	if on:
 		_rig.pin(end)
 	else:
@@ -673,21 +861,25 @@ func _edit(change: Callable) -> void:
 
 
 func _reset_selected() -> void:
+	var hand: StringName = _weapon_hand(_selected)
+	if not hand.is_empty():
+		_edit(func() -> void: _grips.set_rotation(hand, Quaternion.IDENTITY))
+		return
 	var bone: StringName = _ring_bone()
 	if not bone.is_empty():
 		_edit(func() -> void: _rig.reset_bone(bone))
 
 
 func _push_undo() -> void:
-	_undo.append(_rig.capture())
+	_undo.append(_capture())
 	_redo.clear()
 
 
 func _undo_step() -> void:
 	if _undo.is_empty() or _rig == null:
 		return
-	_redo.append(_rig.capture())
-	_rig.apply(_undo.pop_back())
+	_redo.append(_capture())
+	_apply(_undo.pop_back())
 	_sync_pins()
 	_redraw()
 
@@ -695,8 +887,8 @@ func _undo_step() -> void:
 func _redo_step() -> void:
 	if _redo.is_empty() or _rig == null:
 		return
-	_undo.append(_rig.capture())
-	_rig.apply(_redo.pop_back())
+	_undo.append(_capture())
+	_apply(_redo.pop_back())
 	_sync_pins()
 	_redraw()
 
@@ -715,7 +907,7 @@ func _open_file_dialog(saving: bool) -> void:
 
 func _on_file_selected(path: String) -> void:
 	if _file_dialog.file_mode == FileDialog.FILE_MODE_SAVE_FILE:
-		var err: Error = ResourceSaver.save(_rig.capture(), path)
+		var err: Error = ResourceSaver.save(_capture(), path)
 		_status.text = "Saved %s." % path if err == OK else "Could not save %s (error %d)." % [path, err]
 		return
 	var pose: SFPose = SFData.load_resource(path) as SFPose
@@ -723,7 +915,7 @@ func _on_file_selected(path: String) -> void:
 		_status.text = "%s is not a pose." % path
 		return
 	_push_undo()
-	_rig.apply(pose)
+	_apply(pose)
 	_sync_pins()
 	_redraw()
 	_status.text = "Loaded %s." % path

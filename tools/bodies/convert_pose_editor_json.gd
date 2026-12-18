@@ -150,32 +150,56 @@ func build_body(data: Dictionary, name: String) -> Node3D:
 	skeleton.add_child(body)
 	body.skeleton = NodePath("..")
 
-	# Weapons: rigid on the hand bone (grip rotation and sliding come with #10).
+	# Weapons: hand bone → "Grip" frame at the fist centre (rotatable, #10) → "Weapon" mesh, which
+	# slides along its handle axis inside the grip zone. Green's claws have no zone: fixed.
 	var weapons: Dictionary = data["weapons"]
+	var grips_json: Dictionary = data["grips"]
+	var grips: Dictionary = {}
 	var variant: String = VARIANT.get(name, "main")
 	if weapons.has(variant):
 		for side: String in weapons[variant]:
 			var hand: String = "LeftHand" if side == "L" else "RightHand"
 			var part: Dictionary = weapons[variant][side]
+			var g: Dictionary = grips_json.get(side, {})
+			var centre: Vector3 = vec(g["p"]) if g.has("p") else heads[hand]
 			var wp: PackedFloat32Array = Marshalls.base64_to_raw(part["pos"]).to_float32_array()
 			var wf: PackedInt32Array = Marshalls.base64_to_raw(part["faces"]).to_int32_array()
 			var wv := PackedVector3Array()
-			var origin: Vector3 = heads[hand]
 			for i in wp.size() / 3:
-				wv.append(to_plugin(Vector3(wp[i * 3], wp[i * 3 + 1], wp[i * 3 + 2])) - origin)
+				wv.append(to_plugin(Vector3(wp[i * 3], wp[i * 3 + 1], wp[i * 3 + 2])) - centre)
 			var attach := BoneAttachment3D.new()
 			attach.name = hand
 			attach.bone_name = hand
 			skeleton.add_child(attach)
+			var grip := Node3D.new()
+			grip.name = "Grip"
+			grip.position = centre - heads[hand]
+			attach.add_child(grip)
 			var weapon := MeshInstance3D.new()
 			weapon.name = "Weapon"
 			weapon.mesh = _mesh(wv, _flip_winding(wf), PackedInt32Array(), PackedFloat32Array())
 			var mat := StandardMaterial3D.new()
 			mat.albedo_color = WEAPON_COLOUR
 			weapon.material_override = mat
-			attach.add_child(weapon)
+			grip.add_child(weapon)
 			weapon.owner = root
+			grip.owner = root
 			attach.owner = root
+			if g.has("zone"):
+				var zone: Array = g["zone"]
+				grips[StringName(hand)] = {
+					&"axis": vec(g["axis"]).normalized(),
+					&"zone": Vector2(zone[0], zone[1]),
+					&"support": float(g.get("two", 0.0)),
+					&"radius": float(g.get("hr", 0.0)),
+				}
+	root.set_meta(&"grips", grips)
+	# Fist centre of each hand in its bone's frame: where a hand holds a handle.
+	var fists: Dictionary = {}
+	for side: String in grips_json:
+		var hand: StringName = &"LeftHand" if side == "L" else &"RightHand"
+		fists[hand] = vec(grips_json[side]["p"]) - heads[hand]
+	root.set_meta(&"fists", fists)
 	skeleton.owner = root
 	body.owner = root
 

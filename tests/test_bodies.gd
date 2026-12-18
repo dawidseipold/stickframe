@@ -54,7 +54,7 @@ func _check_body(id: String) -> void:
 	expect(bad == 0, "%s skin weights add up to 1 (%d bad)" % [id, bad])
 	var tips: Dictionary = model.get_meta(&"pose_tips", {})
 	expect(tips.has(&"RightHandTip") and tips.has(&"HeadTop") and float(model.get_meta(&"sole_height")) > 0.03, "%s carries stump and head tips and the sole height" % id)
-	expect(skeleton.get_node_or_null("RightHand/Weapon") != null or skeleton.get_node_or_null("LeftHand/Weapon") != null, "%s holds its weapon" % id)
+	expect(skeleton.get_node_or_null("RightHand/Grip/Weapon") != null or skeleton.get_node_or_null("LeftHand/Grip/Weapon") != null, "%s holds its weapon" % id)
 	model.free()
 
 
