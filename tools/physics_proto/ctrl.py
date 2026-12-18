@@ -10,6 +10,11 @@ from model import TUNING, build, joint_names, group_of, strength, SITES
 DEG = math.pi / 180
 
 
+def wrap(a):
+    """angle to (-pi, pi]"""
+    return (a + math.pi) % (2 * math.pi) - math.pi
+
+
 def smooth(u):
     u = min(1.0, max(0.0, u))
     return u * u * (3 - 2 * u)
@@ -192,6 +197,7 @@ class Fighter:
             mujoco.mj_kinematics(m, d2); mujoco.mj_comPos(m, d2)
             ep = ankle_target - d2.site_xpos[site]
             qc = d2.xquat[body]; er = np.zeros(3); mujoco.mju_subQuat(er, qt, qc)
+            er = d2.xmat[body].reshape(3, 3) @ er  # subQuat gives the error in the foot's frame; the Jacobian is in world
             if np.linalg.norm(ep) < 1e-4 and np.linalg.norm(er) < 1e-3:
                 break
             mujoco.mj_jacBody(m, d2, jp, jr, body)
@@ -236,6 +242,7 @@ class Balance:
         self.B = T['balance']; self.S = T['step']
         mujoco.mj_forward(f.m, f.d)
         self.plant = {s: self._ankle_now(s) for s in 'lr'}
+        self.plant_yaw = {s: self._foot_yaw(s) for s in 'lr'}  # planted feet keep the yaw they landed with
         self.state = {s: 'stance' for s in 'lr'}
         self.swing = None
         self.last_touch = -1.0
@@ -243,10 +250,21 @@ class Balance:
         self.steps = []
         self.pelvis_xy = f.d.qpos[0:2].copy()
         self.dt = 5 * f.m.opt.timestep  # control period
+        # the balance works in his heading frame (x = where he faces, y = his left), so it holds at any yaw
         w, x, y, z = f.d.qpos[3:7]
-        self.heading = math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z))  # radians, facing at construction
-        self.hold_heading = False  # True: the stance hips pull the pelvis back to self.heading; False: keep the current yaw
+        self.heading = math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z))
+        self.hold_heading = False  # True: the stance hips also turn the pelvis back to `heading` (not only damp the yaw)
         self.leg_reach = 0.96  # share of the full leg length the stance legs may stretch to (rest pose: almost straight)
+
+    def loc(self, v):
+        """world xy vector -> heading frame (forward, left)"""
+        c, s = math.cos(self.heading), math.sin(self.heading)
+        return np.array([c * v[0] + s * v[1], -s * v[0] + c * v[1]])
+
+    def wld(self, v):
+        """heading frame (forward, left) -> world xy"""
+        c, s = math.cos(self.heading), math.sin(self.heading)
+        return np.array([c * v[0] - s * v[1], s * v[0] + c * v[1]])
 
     def height(self, pxy):
         """pelvis height: the standing height, lowered so every planted leg can still reach its foot"""
@@ -260,6 +278,10 @@ class Balance:
             if r < reach:
                 h = min(h, self.plant[s][2] + math.sqrt(reach * reach - r * r) + 0.02)
         return h
+
+    def _foot_yaw(self, s):
+        w, x, y, z = self.f.d.xquat[self.f.foot_body[s]]
+        return math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z))
 
     def _ankle_now(self, s):
         p = self.f.d.site(f'ankle_{s}').xpos.copy()
@@ -295,10 +317,12 @@ class Balance:
         target = xi + self.S['overshoot'] * u
         # keep a minimum stance width on the swing foot's side (no crossing over)
         side = 1 if sw == 'l' else -1
-        if side * (target[1] - a[st][1]) < self.S['min_width']:
-            target[1] = a[st][1] + side * self.S['min_width']
-        if side * (target[1] - a[st][1]) > self.S['max_width']:
-            target[1] = a[st][1] + side * self.S['max_width']
+        rel = self.loc(target - a[st])  # sideways distance is measured in his heading frame
+        if side * rel[1] < self.S['min_width']:
+            rel[1] = side * self.S['min_width']
+        if side * rel[1] > self.S['max_width']:
+            rel[1] = side * self.S['max_width']
+        target = a[st] + self.wld(rel)
         step = target - a[sw]; L = np.linalg.norm(step)
         if L > self.S['max_length']:
             target = a[sw] + step / L * self.S['max_length']
@@ -312,8 +336,9 @@ class Balance:
         u = dirv / n
         # swing foot: lateral fall -> the foot on that side steps out; forward/back -> the trailing foot steps through
         a = {s: self.plant[s][:2] for s in 'lr'}
-        if abs(u[1]) > abs(u[0]):
-            sw = 'l' if u[1] > 0 else 'r'
+        ul = self.loc(u)
+        if abs(ul[1]) > abs(ul[0]):
+            sw = 'l' if ul[1] > 0 else 'r'
         else:
             sw = min('lr', key=lambda s: float(np.dot(a[s], u)))
         p0 = self.plant[sw].copy()
@@ -347,11 +372,11 @@ class Balance:
         if nrm > cap:
             off *= cap / nrm
         ppos = np.array([d.qpos[0] + off[0], d.qpos[1] + off[1], self.height(d.qpos[0:2] + off)])
-        # keep current yaw, remove tilt
+        # keep current yaw (or the heading), remove tilt
         w, x, y, z = d.qpos[3:7]
         yaw = math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z))
-        if self.hold_heading:  # hold a facing (rest pose, #75); else keep the current yaw
-            yaw = self.heading
+        if self.hold_heading:
+            yaw = yaw + wrap(self.heading - yaw)
         pq = np.zeros(4); mujoco.mju_axisAngle2Quat(pq, np.array([0, 0, 1.0]), yaw)
         for s in 'lr':
             if self.state[s] == 'swing':
@@ -365,12 +390,13 @@ class Balance:
                 # the swing foot goes to a world point, so solve from where the pelvis really is
                 q.update(f.leg_ik(s, d.qpos[0:3].copy(), d.qpos[3:7].copy(), p, foot_yaw=yaw))
             else:
-                q.update(f.leg_ik(s, ppos, pq, self.plant[s], foot_yaw=0.0))
-        # ankle strategy (sagittal + lateral) and trunk (hip strategy)
+                q.update(f.leg_ik(s, ppos, pq, self.plant[s], foot_yaw=self.plant_yaw[s]))
+        # ankle strategy (sagittal + lateral) and trunk (hip strategy), in his heading frame
+        el = self.loc(err)
         for s in 'lr':
             if self.state[s] == 'stance':
-                q[f'an_y_{s}'] -= self.B['ankle_gain'] * err[0]
-                q[f'an_x_{s}'] += self.B['ankle_gain_lat'] * err[1] * (1 if s == 'l' else -1)
+                q[f'an_y_{s}'] -= self.B['ankle_gain'] * el[0]
+                q[f'an_x_{s}'] += self.B['ankle_gain_lat'] * el[1] * (1 if s == 'l' else -1)
         # virtual force on the pelvis through the stance legs: push the centre of mass back towards the support
         stance = [s for s in 'lr' if self.state[s] == 'stance']
         tau = {}
@@ -382,13 +408,14 @@ class Balance:
                 mujoco.mj_jacSite(f.m, d, jp, None, f.m.site(f'ankle_{s}').id)
                 for n in f.leg_dofs[s][:4]:
                     tau[n] = -float(jp[:, f.da[n]] @ (F / len(stance)))
-        q['sp_y'] += self.B['trunk_gain'] * err[0]
-        q['sp_x'] += self.B['trunk_gain'] * err[1]
+        q['sp_y'] += self.B['trunk_gain'] * el[0]
+        q['sp_x'] += self.B['trunk_gain'] * el[1]
         # touchdown
         if self.swing is not None:
             s = self.swing['side']; u = (t - self.swing['t0']) / self.S['duration']
             if u >= 1 and (f.foot_contact(s) or u > 1.6):
                 self.state[s] = 'stance'; self.plant[s] = self._ankle_now(s); self.plant[s][2] = self.swing['p0'][2]
+                self.plant_yaw[s] = self._foot_yaw(s)
                 self.swing = None; self.last_touch = t
         # keep the pelvis upright in the world: a torque on the pelvis made by the stance hips (SIMBICON-style)
         if stance:

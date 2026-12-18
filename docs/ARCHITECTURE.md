@@ -10,13 +10,14 @@ addons/stickframe/
 │  ├─ ui/                        main screen, panels, theme (see EDITOR_UI.md)
 │  ├─ stage/                     the 3D "set": SubViewport, free-view camera, gizmos, onion skin
 │  ├─ posing/                    selection, IK handles, mirror, copy/paste, pose library
+│  ├─ weapons/                   weapon creator: draw parts, grips, tips, edges, weight and balance
 │  ├─ timeline/                  keys, holds, spacing curves, tracks, markers, event lanes
 │  ├─ director/                  camera rigs, shots, cuts, filters (CAMERA_DIRECTOR.md)
 │  ├─ bake/                      sprite baking, sheet packing, game animation export (RENDERING.md)
 │  ├─ mcp/                       local bridge for AI agents (AI_AND_MCP.md)
 │  └─ legacy_import/             optional importer for v45 JSON (reference only)
 ├─ core/                         SHARED by editor and runtime, no editor APIs
-│  ├─ model/                     parametric stickman: build skeleton + meshes from parameters
+│  ├─ model/                     parametric stickman: build skeleton + meshes from parameters; weapons (mesh, mass, mount in the hands)
 │  ├─ anim/                      evaluation: keys → spacing → inbetweens → layers → final pose
 │  ├─ physics/                   CoM, balance solver, weights, springs, ragdoll setup
 │  ├─ deform/                    2D exaggeration (bone scale/stretch per frame)

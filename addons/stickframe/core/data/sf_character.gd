@@ -31,7 +31,22 @@ extends SFVersionedResource
 	set(value):
 		eye_colour = value
 		emit_changed()
+@export_group("Weapons")
+## Weapon in the right hand (#10). Each hand is a slot; dual wield = one weapon per slot. A
+## two-handed weapon takes this slot and uses the left hand for its second grip. Empty = keep what
+## the [member model] already holds.
+@export var right_hand: SFWeapon:
+	set(value):
+		right_hand = value
+		emit_changed()
+## Weapon in the left hand (#10). Ignored while [member right_hand] is two-handed.
+@export var left_hand: SFWeapon:
+	set(value):
+		left_hand = value
+		emit_changed()
 @export_group("")
+## Weapons this character can use (a library; what it holds is [member right_hand] and
+## [member left_hand]).
 @export var weapons: Array[SFWeapon] = []
 ## Pose the balance controller returns to and the character can hold indefinitely (#75,
 ## docs/PHYSICS.md §4.1). Empty = none yet (blue, purple and green wait for their idle pick).

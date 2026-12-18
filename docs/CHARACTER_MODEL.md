@@ -48,7 +48,7 @@ Shapes chosen by Dawid on 2026-12-18 from three variants each (previews in the p
 | red | heavy slab sword, carried on the right shoulder | heavy blade | hand-and-a-half | 5 kg |
 | blue | all-metal spear, about 1.1 x his height: big leaf blade on one end, collar under it, short butt spike | polearm | two-handed (may let go with one hand on thrusts) | 6-8 kg |
 | purple | huge "blacksmith" sledgehammer: block head with flared striking faces and a pinched middle | heavy head | two-handed, always (too heavy for one) | about 50 kg (purple weighs about 180 kg; may be lowered after tests) |
-| green | **two** "claw" blades, one per forearm: the forearm and the stump go into a wide base (a sleeve), and blades on BOTH sides of the forearm (Dawid, 2026-12-18) thin towards a back tip past the elbow and a front tip past the stump | forearm / fist | one per hand | light, fast |
+| green | **two tonfa blades**, one per forearm (Dawid, 2026-12-18 22:14, replaces the claw): a round sleeve on the forearm and one long straight blade standing off the little-finger side, from behind the elbow to just past the fist; nothing on the thumb side | forearm / fist | one per hand | light, fast |
 
 **Readability at game scale** (Dawid, 2026-12-18): about 1 px = 2.6 cm in the game view, so a part thinner than 2 px disappears. Shafts and handles are at least 2 px thick (a 5-6 cm spear shaft), blades stand off the body so they read as a weapon from the side and the front, and weapons get an interesting outline, not a plain stick or box. Thickness does not set the weight: the weight is set separately (below).
 
@@ -66,8 +66,14 @@ Bare-hand magic (e.g. black flames on the hands) is a separate kind of attack, n
 
 **Balance:** the physics gives the base damage and knockback (mass and speed at the sweet spot), and every weapon has a manual multiplier for game balance.
 
-## Weapon creator (proposal)
-Dawid asked for weapon types and a creator (2026-12-15). Decided: drawn outline with thickness, weight with mass distribution, own animations per weapon ([DECISIONS.md](DECISIONS.md)). The rest is a proposal until Dawid confirms it.
+## Weapon creator
+Dawid asked for weapon types and a creator (2026-12-15). Decided: drawn outline with thickness, weight with mass distribution, own animations per weapon ([DECISIONS.md](DECISIONS.md)).
+
+**Built (#10, 2026-12-18):** the **Weapon** tab of the Stickframe main screen (`editor/weapons/`). The drawing shows the weapon from the character's right side: X along the handle towards the tip (claws: along the forearm to the stump), Y up, thickness towards the camera, so the outline is the game silhouette. Parts are outlines with their own thickness and density factor, flat or **round** (each slice a circle as wide as the outline: shafts, handles); overlapping parts count once at the thickest. A **density brush** paints heavier or lighter spots. Tools: Shape, Grip zone, Grip A, Grip B, Tip, Edge, Balance, Density; pixel snap (default half a game pixel, 1.3 cm, so a 4.5 cm handle fits). Weight: a set total, or material density × volume; the balance point shifts the density linearly along the weapon. Readout: weight, length, centre of mass and sweet spot (centre of percussion for a swing about grip A) from grip A, swing inertia. Preview: the weapon in a character's right, left or both hands, with the effort to hold it level at rest and a **test swing** (straight arm 180° and wrist 90° at full strength: time and sweet-spot speed, played in the preview); "Give to this character" writes it into the preset's hand slot. Mesh and mass come from `SFWeaponBuilder` and the hand layout from `SFWeaponMount` (both in `core/model/`, so the game can use them). The roster weapons live in `core/model/weapons/` (made by `tools/weapons/make_roster_weapons.gd`); green holds `green_tonfa_blade` in both hands; red, blue and purple keep their bodies' own weapons until one is given to them.
+
+**Grip rules:** off by default (free grip). When a weapon limits the wrist, its turn in the hand in the drawing plane stops at the range set (towards the little finger / the thumb), optionally also around the reverse grip; rolls about the handle stay free. **Hand-over** (Pose workspace, "Hand over"): the weapon goes to the other hand without moving, that hand goes to it and is pinned; the pose stores it (`SFPose.weapon_hands`).
+
+The list below is the original spec.
 
 - **Shape (decided):** drawn in the editor as a flat outline (polygon with pixel snap) plus a thickness, extruded into the 3D weapon mesh. This keeps the solid dark silhouette of [STYLE.md](STYLE.md). Parts (blade, guard, handle, head) can use different densities.
 - **Weight and mass distribution** (Dawid, 2026-12-15): set the total weight, then where it sits: a balance point slider along the weapon (towards the tip or the hand) and/or a density brush painted on the shape (heavier tip, counterweight pommel). The creator shows the centre of mass and the sweet spot (centre of percussion). Tip-heavy hits harder but is slower to start and stop; weight near the hand is faster and easier to control. The physics uses the real distribution.

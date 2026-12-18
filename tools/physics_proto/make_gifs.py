@@ -8,7 +8,7 @@ VIEW = {'push_front': 'side', 'push_back': 'side', 'push_front_hard': 'side', 'p
         'rest_red': 'side', 'rest_red_front': 'front', 'rest_red_push': 'side'}
 PHASE = {'stand': 'standing', 'ragdoll': 'ragdoll: muscles go slack (8 % tone), the weak wrist lets the sword lie flat',
          'sit-up': 'getting up, muscles only: elbows, sit up, rock forward onto the feet',
-         'rise': 'getting up: hands and feet push the hips up', 'getup': 'getting up, planned by sampling: muscles only, elbows and hands, wide stance', 'stand2': 'standing balance again'}
+         'rise': 'getting up: hands and feet push the hips up', 'getup': 'getting up: the planner tracks an example clip (muscles only) and turns him to face the opponent', 'stand2': 'standing balance again'}
 def make(name):
     os.makedirs(OUT, exist_ok=True)
     src = name[:-len('_front')] if name.endswith('_front') else name  # same sim seen from the front
