@@ -6,5 +6,8 @@ Evaluation: keys, spacing, inbetweens, layers, final pose.
   between, held drawings (1s/2s/3s), the pose at any frame (stepped or smooth).
 - `sf_pose_blend.gd` (SFPoseBlend): the inbetween of two poses (slerp along the short arc, pins
   that both keys share glide so planted feet stay planted, weapon grip blended too).
+- `sf_flight.gd` (SFFlight): flights between airborne keys keep their momentum (ballistic arc of
+  the centre of mass, or aimed at the landing spot, or exaggerated through the keys), and moving
+  the landing key to where the arc lands (#89).
 
 Layout and rules: [docs/ARCHITECTURE.md](../../../../docs/ARCHITECTURE.md).
