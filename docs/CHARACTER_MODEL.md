@@ -37,26 +37,45 @@ Changing a parameter rebuilds the skeleton and meshes live; existing animations 
 
 ## Skeleton
 - Godot `Skeleton3D` using names compatible with Godot's humanoid `SkeletonProfileHumanoid` (Hips, Spine, Chest, Neck, Head, LeftUpperArm ...), so tools and any later retargeting work.
-- Extra bones: `Weapon` (attached to a hand socket, switchable), `WeaponTip`, optional `Weapon2` (green's second blade).
+- Extra bones: `Weapon` (attached to a hand socket), `WeaponTip`, optional `Weapon2` (green's second blade).
 - Markers the game needs: feet soles, hands/grips, weapon tip, look target, centre of mass (computed).
 
 ## Weapons (current roster)
-| Character | Weapon | Mass feel |
-|---|---|---|
-| red | heavy hand-and-a-half slab sword, carried on the right shoulder | heavy |
-| blue | spear | medium, long |
-| purple | hammer | very heavy |
-| green | **two** knuckle-guard curved blades (one per hand) | light, fast |
+Shapes chosen by Dawid on 2026-12-18 from three variants each (previews in the project files, `stickframe-preview/weapons/`).
+
+| Character | Weapon | Type | Handling | Mass |
+|---|---|---|---|---|
+| red | heavy slab sword, carried on the right shoulder | heavy blade | hand-and-a-half | 5 kg |
+| blue | all-metal spear, about 1.1 x his height: big leaf blade on one end, collar under it, short butt spike | polearm | two-handed (may let go with one hand on thrusts) | 6-8 kg |
+| purple | huge "blacksmith" sledgehammer: block head with flared striking faces and a pinched middle | heavy head | two-handed, always (too heavy for one) | about 20 kg |
+| green | **two** "claw" blades, one per hand: curved, fixed to the fist by a knuckle bar, standing off the forearm on the little-finger side; the back runs past the elbow, the curled, wider front past the knuckles | forearm / fist | one per hand | light, fast |
+
+**Readability at game scale** (Dawid, 2026-12-18): about 1 px = 2.6 cm in the game view, so a part thinner than 2 px disappears. Shafts and handles are at least 2 px thick (a 5-6 cm spear shaft), blades stand off the body so they read as a weapon from the side and the front, and weapons get an interesting outline, not a plain stick or box. Thickness does not set the weight: the weight is set separately (below).
+
+## Weapon types (Dawid, 2026-12-18)
+Two layers: a **type** is a template (allowed grips, number of hands, weight range, defaults), and each **weapon** is its own resource made from a type and balanced on its own, with its own animations. Under the types the engine only needs four kinds: rigid weapon in the hand, long shaft with a sliding grip, jointed weapon (chain), weapon fixed to the fist or forearm.
+
+Priority:
+1. **Now:** the four roster weapons above (heavy blade, polearm, heavy head, forearm/fist).
+2. **Next:** other normal weapons: one-handed swords, daggers, axes, maces, shields.
+3. **Later:** chains and flexible weapons (nunchaku, flail, whip, kusarigama), bows and other ranged weapons, magic weapons that are held (staffs, rods, small wands, fans, more to come).
+
+Bare-hand magic (e.g. black flames on the hands) is a separate kind of attack, not a held weapon; it belongs to effects ([FX.md](FX.md)).
+
+**A weapon never leaves the hand in the game:** no sheathing, no switching weapons, no disarm, no throw for these weapons. The holding pose is the character's idle. When the fighter's poise breaks, the fighter falls; the weapon stays in the hand, also in a ragdoll.
+
+**Balance:** the physics gives the base damage and knockback (mass and speed at the sweet spot), and every weapon has a manual multiplier for game balance.
+
 ## Weapon creator (proposal)
 Dawid asked for weapon types and a creator (2026-12-15). Decided: drawn outline with thickness, weight with mass distribution, own animations per weapon ([DECISIONS.md](DECISIONS.md)). The rest is a proposal until Dawid confirms it.
 
 - **Shape (decided):** drawn in the editor as a flat outline (polygon with pixel snap) plus a thickness, extruded into the 3D weapon mesh. This keeps the solid dark silhouette of [STYLE.md](STYLE.md). Parts (blade, guard, handle, head) can use different densities.
 - **Weight and mass distribution** (Dawid, 2026-12-15): set the total weight, then where it sits: a balance point slider along the weapon (towards the tip or the hand) and/or a density brush painted on the shape (heavier tip, counterweight pommel). The creator shows the centre of mass and the sweet spot (centre of percussion). Tip-heavy hits harder but is slower to start and stop; weight near the hand is faster and easier to control. The physics uses the real distribution.
-- **Points placed on the shape:** grip A (leading hand), grip B (second hand, optional), tip(s), edge segments (hitbox and trail source), carry point (shoulder, back, hip).
-- **Handling:** `one_handed`, `two_handed` (both hands required, A and B), `hand_and_a_half` (B optional, power moves add the second hand). Throwable / detachable flag.
+- **Points placed on the shape:** grip A (leading hand), grip B (second hand, optional), tip(s), edge segments (hitbox and trail source). No carry point: weapons are never put away.
+- **Handling:** `one_handed`, `two_handed` (both hands required, A and B), `hand_and_a_half` (B optional, power moves add the second hand), `fist_mounted` (fixed to the fist or forearm, like green's blades).
 - **Physics, computed from the shape:** mass (area × thickness × density, overridable), centre of mass, moment of inertia. These feed the muscle strength load, the swing time check and the weapon momentum follow-through ([PHYSICS.md](PHYSICS.md)), so a heavier head is felt without hand tuning.
 - **Grip rules (Dawid, 2026-12-15):** each weapon says how a hand may hold it, so it is never held "from underneath". A grip is a hand orientation on the handle: which way the blade leaves the fist (thumb side or little-finger side), the neutral angle between forearm and blade, and the wrist range around it (tip towards the little finger / towards the thumb, sideways). Allowed grips per weapon, e.g. a sword: `hammer` (blade on the thumb side, pommel at the little finger) only; a dagger: `hammer` and `reverse` (ice-pick, blade on the little-finger side); a spear: `hammer` with either end forward. Allowed combinations for two hands (which hand leads, which grips may pair). The rig refuses a pose that breaks the rules (the wrist stops at its range), and a grip change is an explicit key, not something the wrist slides into. The physics prototype uses this for the sword (`sword.grip` in tools/physics_proto/tuning.json: hammer, neutral 100 deg, 35 deg towards the little finger, 20 deg towards the thumb).
-- **Hands as slots:** each hand has its own slot (`right_hand`, `left_hand`), as in v44 where an item was attached to a hand. A two-handed weapon takes slot A and pins the other hand to grip B. Dual wield is simply one weapon per slot (green's two blades). Hand-over and detach keep the weapon's world position (v44 *Przełóż* / *Odłącz*).
+- **Hands as slots:** each hand has its own slot (`right_hand`, `left_hand`), as in v44 where an item was attached to a hand. A two-handed weapon takes slot A and pins the other hand to grip B. Dual wield is simply one weapon per slot (green's two blades). Hand-over between the hands keeps the weapon's world position (v44 *Przełóż*); it is an authoring tool. In the game a weapon is never detached.
 - **Library:** weapons are their own resources (`SFWeapon`); a character lists its loadout per hand. Animations are made per weapon and are not shared between weapons (Dawid, 2026-12-15).
 - **Preview:** the creator shows the weapon in the character's hand with the effort map and a test swing, so the weight can be judged before animating.
 

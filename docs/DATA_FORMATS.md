@@ -31,7 +31,7 @@ Baked output is regenerated from authoring data; it is committed so the game bui
 |---|---|
 | `SFCharacter` | id, display name, model params (`SFBodyParams`: height, limb lengths, thickness, weight), palette (colour, shadow colour, eye colour), weapons (`SFWeapon`: mesh, mass, CoM, grip points, tip points), physics tunables, bake profile, variables |
 | `SFAnimation` | id, authoring rate, keys (`SFKey`: stable id, frame, kind key/breakdown/override, `SFPose`, hold, spacing to next), curves (root, item angles, physics blend, exaggeration), layers, event tracks (`event_lanes`: `SFEventTrack` → `SFEvent` with key-bound `SFEventAnchor`s), phase markers (IN/OUT, air cut, return, loop), notes |
-| `SFPose` | bone rotations (quaternions), root transform, item attachments (hand A/B, detached), pins (foot/hand contacts) |
+| `SFPose` | bone rotations (quaternions), root transform, item attachments (hand A/B), pins (foot/hand contacts) |
 | `SFScene` | actors (`SFActor`: character + animation + transform), cameras (`SFCamera` data), shot track, time track, FX, audio cues |
 | `SFEventType` | name, colour, icon, params (`SFEventParam`, typed), range flag, handler name |
 | `SFEffect` | simulation type, seed, parameters, palette ramp |
