@@ -2,6 +2,9 @@
 
 Owner: Dawid. Newest first. A newer line wins over an older one and over everything in [legacy/](legacy/). Add a line whenever Dawid decides something; never rewrite history, strike it through instead.
 
+## 2026-12-18: the pixel look (red approved)
+- **The pixel look replaces "3 tone bands":** light fixed to the character (front, above, a little from his right), 8 colour steps of the character's ramp, the "less light" curve, no outlines and no third light tone; 1× v45 pixels (39.1 px per metre); edges as clean stair steps from a 4× render. Approved on red in the look rounds; implemented in `core/render/` (#23), see [RENDERING.md](RENDERING.md).
+
 ## 2026-12-18: weapon types and the roster weapons
 - **Weapon types:** a type is a template, each weapon is its own resource balanced on its own. Priority: the four roster weapons now, other normal weapons (swords, daggers, axes, maces, shields) next; chains and whips, bows and held magic weapons (staffs, wands, fans) later. Bare-hand magic is an attack kind, not a weapon ([CHARACTER_MODEL.md](CHARACTER_MODEL.md#weapon-types-dawid-2026-12-18)).
 - **Weapons never leave the hand:** no sheathing, no switching, no disarm or throw. The holding pose is the idle. A broken poise makes the fighter fall; the weapon stays in the hand.
@@ -10,7 +13,7 @@ Owner: Dawid. Newest first. A newer line wins over an older one and over everyth
 - **Readable at game scale:** a 1 px weapon part can't be seen; shafts at least 2 px, blades stand off the body, interesting outlines.
 - **Hands are stumps:** no fingers; the hand is a rounded stump continuing the forearm at the same thickness (no narrowing).
 - **Free grip:** a weapon can be turned in the hand (from the side, from behind, from the front, reversed) and slid along a **grip zone** marked on each weapon; the second hand uses the same zone. Green's claws stay fixed to the forearms.
-- **Green's claws (update):** the forearm goes into the blade: a wide base (sleeve around the forearm and stump) thinning towards the tips; a variant with blades on both sides is being compared.
+- **Green's claws (update):** the forearm goes into the blade: a wide base (sleeve around the forearm and stump) thinning towards the tips, with **blades on both sides** of the forearm (chosen over the one-sided variant).
 - **Posing happens in the Godot plugin, not in a browser tool:** 2D posing like Pivot (side, front, back), 3D only for refinement, pins, reference photo, balance helpers ([#12](https://github.com/dawidseipold/stickframe/issues/12), [#42](https://github.com/dawidseipold/stickframe/issues/42), [#19](https://github.com/dawidseipold/stickframe/issues/19), [#20](https://github.com/dawidseipold/stickframe/issues/20)).
 
 ## 2026-12-15: stickman generator (answers on PR #63)
