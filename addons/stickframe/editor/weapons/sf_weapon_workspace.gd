@@ -804,7 +804,7 @@ func _update_swing(character: SFCharacter) -> void:
 	var swing := SFWeaponSwing.new(physics_tuning, character.body)
 	var arm: Dictionary = swing.arm(w, PI)
 	var wrist: Dictionary = swing.wrist(w, PI / 2.0)
-	_swing_label.text = "Test swing, full strength:\nArm 180°: %.2f s, sweet spot up to %.0f m/s\nWrist 90°: %.2f s" % [arm[&"time"], arm[&"peak_speed"], wrist[&"time"]]
+	_swing_label.text = "Test swing, full strength:\nArm 180°: %.2f s, tip up to %.0f m/s\nWrist 90°: %.2f s, tip up to %.0f m/s" % [arm[&"time"], arm[&"peak_speed"], wrist[&"time"], wrist[&"peak_speed"]]
 
 
 ## The weapon as the preview holds it (with the current mass properties).

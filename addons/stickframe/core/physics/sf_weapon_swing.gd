@@ -18,10 +18,10 @@ func _init(p_tuning: SFPhysicsTuning, body: SFBodyParams = null) -> void:
 
 
 ## Wrist turn of [param angle] radians: {time (s), inertia (kg·m²), torque (N·m), peak_speed of the
-## sweet spot (m/s)}.
+## weapon's tip end (m/s)}.
 func wrist(weapon: SFWeapon, angle: float) -> Dictionary:
 	var inertia: float = SFWeaponBuilder.swing_inertia(weapon, weapon.grip_a)
-	return _swing(inertia, tuning.get_strength(&"wrist"), angle, weapon.sweet_spot.distance_to(weapon.grip_a))
+	return _swing(inertia, tuning.get_strength(&"wrist"), angle, _tip_reach(weapon))
 
 
 ## Straight-arm swing about the shoulder of [param angle] radians, weapon pointing along the arm.
@@ -35,8 +35,12 @@ func arm(weapon: SFWeapon, angle: float) -> Dictionary:
 	var com: float = weapon.centre_of_mass.x - weapon.grip_a.x
 	var inertia: float = mu * lu * lu / 3.0 + mf * (lf * lf / 12.0 + pow(lu + lf * 0.5, 2.0))
 	inertia += weapon.inertia.z.z + weapon.computed_mass * pow(reach + com, 2.0)
-	var sweet: float = reach + (weapon.sweet_spot.x - weapon.grip_a.x if not weapon.sweet_spot.is_zero_approx() else com)
-	return _swing(inertia, tuning.get_strength(&"shoulder"), angle, sweet)
+	return _swing(inertia, tuning.get_strength(&"shoulder"), angle, reach + _tip_reach(weapon))
+
+
+## How far the tip end of the weapon is from grip A along X.
+static func _tip_reach(weapon: SFWeapon) -> float:
+	return maxf(weapon.get_length_range().y - weapon.grip_a.x, 0.0)
 
 
 ## Bang-bang move over [param angle]: full torque for half the arc, full brake for the rest.
