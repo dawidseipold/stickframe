@@ -55,15 +55,43 @@ const SEGMENTS: Array[StringName] = [&"head", &"trunk", &"upper_arm", &"forearm_
 ## the thumb), this is the ulnar side (tips it down, toward the little finger), N·m. Peleg 2025,
 ## docs/PHYSICS_REFERENCES.md §5 (Dawid 2026-12-18). Sideways (wr_z) uses "wrist".
 @export var wrist_ulnar_strength: float = 27.0
-## How tightly each group follows its key, N·m per radian.
+## How tightly each group follows its key, N·m per radian. Neck 120 (#75: the neck holds the head
+## 24/7, strong and stiff; 60 let the head wobble after every push).
 @export var stiffness: Dictionary[StringName, float] = {
-	&"neck": 60.0, &"trunk": 900.0, &"shoulder": 300.0, &"elbow": 150.0,
+	&"neck": 120.0, &"trunk": 900.0, &"shoulder": 300.0, &"elbow": 150.0,
 	&"wrist": 120.0, &"hip": 1200.0, &"knee": 1200.0, &"ankle": 1500.0,
 }
 ## Motor damping as a fraction of stiffness (kv = damping_ratio_kv × kp).
 @export_range(0.0, 1.0, 0.001) var damping_ratio_kv: float = 0.06
 ## Effort above this counts as "not possible for this body" (docs/PHYSICS.md §3).
 @export_range(0.1, 2.0, 0.01) var effort_limit: float = 1.0
+
+@export_group("Rest and endurance")
+## Muscle tone at rest per group (docs/PHYSICS.md §4.1, #75): multiplies stiffness and damping, not
+## strength. Below 1 = loose (arms swing and settle), 1 = holds firmly (neck, trunk, legs).
+@export var rest_tone: Dictionary[StringName, float] = {
+	&"neck": 1.0, &"trunk": 1.0, &"shoulder": 0.5, &"elbow": 0.5,
+	&"wrist": 0.6, &"hip": 1.0, &"knee": 1.0, &"ankle": 1.0,
+}
+## Fatigue rate F per second of the three-compartment model (Frey-Law, Looft & Heitsman 2012,
+## Table 1; wrist = hand/grip, neck and hip = their "general" values).
+@export var fatigue_rate: Dictionary[StringName, float] = {
+	&"neck": 0.0097, &"trunk": 0.00755, &"shoulder": 0.0182, &"elbow": 0.00912,
+	&"wrist": 0.0098, &"hip": 0.0097, &"knee": 0.015, &"ankle": 0.00589,
+}
+## Recovery rate R per second, same source.
+@export var recovery_rate: Dictionary[StringName, float] = {
+	&"neck": 0.00091, &"trunk": 0.00075, &"shoulder": 0.00168, &"elbow": 0.00094,
+	&"wrist": 0.00064, &"hip": 0.00091, &"knee": 0.00149, &"ankle": 0.00058,
+}
+## Rest pose rules (degrees): knee bend range, elbows never locked, wrists and neck near neutral.
+@export_range(0.0, 90.0, 0.1) var rest_knee_min: float = 8.0
+@export_range(0.0, 90.0, 0.1) var rest_knee_max: float = 25.0
+@export_range(0.0, 90.0, 0.1) var rest_elbow_min: float = 8.0
+@export_range(0.0, 90.0, 0.1) var rest_wrist_max: float = 25.0
+@export_range(0.0, 90.0, 0.1) var rest_neck_max: float = 15.0
+## Seconds to blend from the current pose into the rest pose (handover after a get-up).
+@export_range(0.0, 5.0, 0.01, "suffix:s") var rest_settle_time: float = 0.6
 
 @export_group("Default weapon")
 ## Used when the character's SFWeapon has no mass. Red's slab sword: 5 kg, tip-heavy.
@@ -166,6 +194,27 @@ func get_stiffness(group: StringName) -> float:
 	if scale_strength_with_gravity:
 		value *= gravity_scale
 	return value
+
+
+## Highest effort (share of strength) a group can hold forever: R / (F + R), about 9 % for every
+## group. A rest pose must keep each group under it.
+func get_sustainable_effort(group: StringName) -> float:
+	var f: float = fatigue_rate.get(group, 0.0)
+	var r: float = recovery_rate.get(group, 0.0)
+	return 1.0 if f + r <= 0.0 else r / (f + r)
+
+
+## Seconds until [param group] fails holding a constant [param effort] (INF under the sustainable
+## level): the fatigued share F·f/R·(1 - e^(-R·t)) reaches the 1 - f still needed.
+func get_endurance_time(group: StringName, effort: float) -> float:
+	var f: float = fatigue_rate.get(group, 0.0)
+	var r: float = recovery_rate.get(group, 0.0)
+	if effort <= 0.0 or f <= 0.0:
+		return INF
+	var x := 1.0 - (1.0 - effort) * r / (f * effort)
+	if x <= 0.0:
+		return INF
+	return -log(x) / r if r > 0.0 else (1.0 - effort) / (f * effort)
 
 
 ## Flat dictionary for SFMujocoBalance.setup().
