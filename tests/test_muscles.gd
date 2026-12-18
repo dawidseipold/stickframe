@@ -10,6 +10,7 @@ func _init() -> void:
 		finish()
 		return
 	_check_static_loads()
+	_check_wrist_asymmetry()
 	_check_stance()
 	_check_swing_time()
 	finish()
@@ -71,6 +72,45 @@ func _check_static_loads() -> void:
 	expect(e[names.find("wr_y_r")] < 1.0, "a stickman holds it (strength ×3.3)")
 	var groups := game.group_efforts(e)
 	expect(groups.has(&"shoulder") and groups[&"shoulder"] == maxf(e[names.find("sh_y_r")], groups[&"shoulder"]), "effort map: highest effort per muscle group")
+
+
+## Wrist (Dawid 2026-12-18, PHYSICS_REFERENCES §5): radial (tips the blade up) 15 N·m, ulnar
+## (tips it down) 27 N·m. wr_y: + is radial, - is ulnar.
+func _check_wrist_asymmetry() -> void:
+	var t := SFPhysicsTuning.new()
+	expect(is_equal_approx(t.get_wrist_ulnar_strength(), 27.0 * 3.3 * 1.8), "ulnar wrist strength = 27 N·m × 3.3 × gravity 1.8")
+	var r := t.get_joint_strength_range("wr_y_r", &"wrist")
+	expect(is_equal_approx(r.x, t.get_wrist_ulnar_strength()) and is_equal_approx(r.y, t.get_strength(&"wrist")), "wr_y: ulnar limit on the negative side, radial on the positive")
+	var side := t.get_joint_strength_range("wr_z_r", &"wrist")
+	expect(is_equal_approx(side.x, side.y), "sideways wrist (wr_z) stays symmetric")
+	var ev := SFMuscleEvaluator.new(t)
+	var xml := ev.builder.build_xml()
+	var at := xml.find('<position name="wr_y_r"')
+	var tag := xml.substr(at, xml.find("/>", at) - at)
+	var lo := tag.get_slice('forcerange="', 1).get_slice(" ", 0).to_float()
+	var hi := tag.get_slice('forcerange="', 1).get_slice(" ", 1).get_slice('"', 0).to_float()
+	expect(absf(lo + r.x) < 0.01 and absf(hi - r.y) < 0.01, "MuJoCo motor on wr_y_r has forcerange %.1f %.1f" % [lo, hi])
+	var names := ev.get_joint_names()
+	var loads := PackedFloat64Array()
+	loads.resize(names.size())
+	var i := names.find("wr_y_r")
+	loads[i] = r.y
+	var up := ev.efforts(loads)[i]
+	loads[i] = -r.y
+	var down := ev.efforts(loads)[i]
+	expect(is_equal_approx(up, 1.0) and absf(down - 15.0 / 27.0) < 1e-6, "same torque: 100 %% lifting the blade, %.0f %% pushing it down" % (down * 100.0))
+	# The simulated motor really pushes harder downwards: hold the arm forward, key the blade far down.
+	var w := ev.world
+	var still := PackedFloat64Array()
+	still.resize(w.get_qvel().size())
+	w.set_state(ev.pose_to_qpos({"sh_y_r": 90.0, "wr_y_r": 30.0}), still)
+	var ctrl := PackedFloat64Array()
+	ctrl.resize(names.size())
+	ctrl[i] = -3.0
+	w.set_controls(ctrl)
+	w.step_frame()
+	var e := w.get_actuator_efforts()[i]
+	expect(e < -0.99 and e >= -1.0 - 1e-6, "a motor at its ulnar limit reports effort -100 %% (%.3f)" % e)
 
 
 func _check_stance() -> void:

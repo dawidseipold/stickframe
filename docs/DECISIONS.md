@@ -2,6 +2,9 @@
 
 Owner: Dawid. Newest first. A newer line wins over an older one and over everything in [legacy/](legacy/). Add a line whenever Dawid decides something; never rewrite history, strike it through instead.
 
+## 2026-12-18: asymmetric wrist
+- **The wrist is stronger towards the little finger:** lifting the blade's tip (radial, towards the thumb) 15 N·m, pushing it down (ulnar) 27 N·m, real-human base before the strength multiplier ([PHYSICS_REFERENCES.md §5](PHYSICS_REFERENCES.md#5-suggested-tuningjson-values)). Holding the blade up stays as hard as before; chops and braking a swing get stronger. Sideways stays 15.
+
 ## 2026-12-18: the pixel look (red approved)
 - **The pixel look replaces "3 tone bands":** light fixed to the character (front, above, a little from his right), 8 colour steps of the character's ramp, the "less light" curve, no outlines and no third light tone; 1× v45 pixels (39.1 px per metre); edges as clean stair steps from a 4× render. Approved on red in the look rounds; implemented in `core/render/` (#23), see [RENDERING.md](RENDERING.md).
 

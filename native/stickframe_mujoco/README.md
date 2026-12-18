@@ -16,7 +16,7 @@ addons/stickframe/editor/mujoco/
 
 `SFMujocoWorld` (RefCounted): `load_xml`, `frame_rate` + `substeps` (timestep = 1 / (fps × substeps)),
 `step_frame`, `reset`, body names/parents/transforms (MuJoCo z-up converted to Godot y-up), sites,
-centre of mass, total mass, actuator names, `set_controls`, `get_actuator_efforts` (force / limit),
+centre of mass, total mass, actuator names, `set_controls`, `get_actuator_efforts` (force / limit on the side the motor pushes, signed),
 `get_qpos`/`get_qvel`, and `get_state_hash` (FNV-1a over time, qpos, qvel, act, ctrl).
 
 Open `addons/stickframe/editor/mujoco/spike/sf_mujoco_spike.tscn` in the editor and tick **Running**

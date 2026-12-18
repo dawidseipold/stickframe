@@ -51,6 +51,10 @@ const SEGMENTS: Array[StringName] = [&"head", &"trunk", &"upper_arm", &"forearm_
 	&"neck": 30.0, &"trunk": 200.0, &"shoulder": 70.0, &"elbow": 60.0,
 	&"wrist": 15.0, &"hip": 200.0, &"knee": 220.0, &"ankle": 130.0,
 }
+## The wrist is asymmetric: [member strength] "wrist" is the radial side (tips the blade up, toward
+## the thumb), this is the ulnar side (tips it down, toward the little finger), N·m. Peleg 2025,
+## docs/PHYSICS_REFERENCES.md §5 (Dawid 2026-12-18). Sideways (wr_z) uses "wrist".
+@export var wrist_ulnar_strength: float = 27.0
 ## How tightly each group follows its key, N·m per radian.
 @export var stiffness: Dictionary[StringName, float] = {
 	&"neck": 60.0, &"trunk": 900.0, &"shoulder": 300.0, &"elbow": 150.0,
@@ -139,6 +143,21 @@ func get_strength(group: StringName) -> float:
 	if scale_strength_with_gravity:
 		value *= gravity_scale
 	return value
+
+
+## Ulnar wrist torque limit (tips the blade down) for this character, N·m.
+func get_wrist_ulnar_strength() -> float:
+	var value: float = wrist_ulnar_strength * strength_multiplier
+	if scale_strength_with_gravity:
+		value *= gravity_scale
+	return value
+
+
+## Torque limits of one joint as (negative side, positive side), both positive numbers, N·m.
+## Only the wrist's wr_y differs: its negative side is ulnar.
+func get_joint_strength_range(joint: String, group: StringName) -> Vector2:
+	var f := get_strength(group)
+	return Vector2(get_wrist_ulnar_strength() if joint.begins_with("wr_y") else f, f)
 
 
 ## Stiffness of a joint group, N·m/rad.

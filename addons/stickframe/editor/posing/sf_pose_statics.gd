@@ -274,14 +274,32 @@ func _torque(joint: StringName, names: Array, by_name: Dictionary, gravity: Vect
 	for n in extra:
 		if by_name.has(n):
 			tau += (by_name[n][&"pos"] - j).cross((gravity - accelerations.get(n, Vector3.ZERO)) * float(by_name[n][&"mass"]) * float(extra[n]))
-	return _entry(joint, tau)
+	return _entry(joint, tau, by_name)
 
 
-func _entry(joint: StringName, tau: Vector3) -> Dictionary:
+func _entry(joint: StringName, tau: Vector3, by_name: Dictionary = {}) -> Dictionary:
 	var key := StringName(String(joint).trim_prefix("Left").trim_prefix("Right"))
 	var group: StringName = GROUP_OF.get(key, &"trunk")
 	var strength: float = tuning.get_strength(group)
+	if key == &"Hand" and _wrist_works_ulnar(joint, tau, by_name):
+		strength = tuning.get_wrist_ulnar_strength()
 	return {&"vector": tau, &"torque": tau.length(), &"group": group, &"effort": tau.length() / strength if strength > 0.0 else 0.0}
+
+
+## The wrist is stronger towards the little finger (ulnar: the blade tips down towards the
+## forearm's line) than towards the thumb (radial). The muscle works against [param tau]; it is
+## ulnar when it turns the weapon towards the forearm's direction.
+func _wrist_works_ulnar(hand: StringName, tau: Vector3, by_name: Dictionary) -> bool:
+	var weapon := StringName(String(hand) + "Weapon")
+	if not by_name.has(weapon):
+		return false
+	var wrist: Vector3 = rig.get_bone_transform(hand).origin
+	var forearm: Vector3 = wrist - rig.get_bone_transform(StringName(String(hand).replace("Hand", "LowerArm"))).origin
+	var blade: Vector3 = by_name[weapon][&"pos"] - wrist
+	var towards_forearm := blade.cross(forearm)
+	if towards_forearm.length_squared() < 1e-12:
+		return false
+	return (-tau).dot(towards_forearm) > 0.0
 
 
 # --- Balance assist ------------------------------------------------------------------------------

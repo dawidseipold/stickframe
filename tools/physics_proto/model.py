@@ -165,7 +165,8 @@ def xml(T=TUNING):
         kp = T['stiffness'][g] * (T['world']['gravity_scale'] if T['world']['scale_strength_with_gravity'] else 1)
         kv = T['damping_ratio_kv'] * kp
         f = strength(T, g)
-        out.append(f'<position name="{n}" joint="{n}" kp="{kp:.2f}" kv="{kv:.3f}" forcerange="{-f:.1f} {f:.1f}" '
+        lo = strength(T, 'wrist_ulnar') if n.startswith('wr_y') else f  # wrist: + radial (weak), - ulnar (strong)
+        out.append(f'<position name="{n}" joint="{n}" kp="{kp:.2f}" kv="{kv:.3f}" forcerange="{-lo:.1f} {f:.1f}" '
                    f'ctrlrange="-3.2 3.2" ctrllimited="true" forcelimited="true"/>')
     # sensors read by the sampling planner (getup_opt.py) straight from batched rollouts
     sens = ('<framepos name="s_head" objtype="site" objname="head"/><framepos name="s_hips" objtype="site" objname="hips"/>'

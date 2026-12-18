@@ -98,7 +98,7 @@ What this means:
 
 | Key | Now | Suggested | Why |
 |---|---|---|---|
-| `strength.*` | human-ish guesses | **real-human base table**: wrist split lift 15 / drop 27 (asymmetric `forcerange` on `wr_y`), elbow 60 (or flex 60 / extend 48), shoulder 70, rest as now | Peleg 2025, Frey-Law 2012, Harbo 2012 |
+| `strength.*` | human-ish guesses | **real-human base table**: wrist split lift 15 / drop 27 (asymmetric `forcerange` on `wr_y`; **applied 2026-12-18**, `strength.wrist_ulnar` / `SFPhysicsTuning.wrist_ulnar_strength`), elbow 60 (or flex 60 / extend 48), shoulder 70, rest as now | Peleg 2025, Frey-Law 2012, Harbo 2012 |
 | `body.strength_multiplier` (new, per character) | - | **3.3** (= 5 kg / 1.5 kg), multiplies every group | Dawid 2026-12-15 |
 | `sword.mass`, `tip_heavy_share` | 5.0, 0.65 | **keep** (Dawid 2026-12-15) | |
 | strike time check | - | warn when a cut is faster than ~15 ticks for a real-weight sword | Renk |

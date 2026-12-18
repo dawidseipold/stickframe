@@ -22,7 +22,8 @@ var builder: SFMujocoModelBuilder
 var _joints: PackedStringArray
 var _qpos_adr: PackedInt32Array
 var _dof_adr: PackedInt32Array
-var _limits: PackedFloat64Array
+## Per joint: torque limit on the negative side (x) and the positive side (y), N·m.
+var _limits: PackedVector2Array
 var _feet: PackedInt32Array
 
 
@@ -38,7 +39,9 @@ func _init(p_tuning: SFPhysicsTuning, p_body: SFBodyParams = null, p_weapon: SFW
 	_joints = builder.get_joint_names()
 	_qpos_adr = world.get_actuator_qpos_addresses()
 	_dof_adr = world.get_actuator_dof_addresses()
-	_limits = world.get_actuator_force_limits()
+	_limits = PackedVector2Array()
+	for n in _joints:
+		_limits.append(p_tuning.get_joint_strength_range(n, SFMujocoModelBuilder.group_of(n)))
 	_feet = PackedInt32Array([world.find_body("foot_l"), world.find_body("foot_r")])
 
 
@@ -78,12 +81,13 @@ func loads(qpos: PackedFloat64Array, qvel: PackedFloat64Array, qacc: PackedFloat
 	return out
 
 
-## Effort per joint (|load| / strength), in joint order.
+## Effort per joint (|load| / strength on the side the load pushes), in joint order.
 func efforts(joint_loads: PackedFloat64Array) -> PackedFloat64Array:
 	var out := PackedFloat64Array()
 	out.resize(joint_loads.size())
 	for i in joint_loads.size():
-		out[i] = absf(joint_loads[i]) / _limits[i]
+		var l := joint_loads[i]
+		out[i] = l / _limits[i].y if l >= 0.0 else -l / _limits[i].x
 	return out
 
 
