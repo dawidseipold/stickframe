@@ -3,7 +3,7 @@
 **The style is fixed. Do not change it.** New features and modules are welcome; a different look is not. Every bake, preview and cinematic must match this page.
 
 ## 1. The look in one paragraph
-Stick figures with a round head and limbs as thick lines, rendered as low-resolution pixel art. Flat colour, three tones per character (light, base, shadow), no gradients and no anti-aliasing. Faces show only the eyes: flat shapes in one colour per character, no mouth. Motion is sold by jagged smears and by black-and-white impact frames. Backgrounds are simple and dark or flat, so the silhouette reads.
+Stick figures with a round head and limbs as thick lines, rendered as low-resolution pixel art. Flat colour, an 8-step ramp per character with the light fixed to the character, no gradients and no anti-aliasing. Faces show only the eyes: flat shapes in one colour per character, no mouth. Motion is sold by jagged smears and by black-and-white impact frames. Backgrounds are simple and dark or flat, so the silhouette reads.
 
 ## 2. The inspiration: "Yellow"
 The style comes from a set of yellow stickman sprites and an animation made by another artist, which inspired the whole project. They are someone else's work: **"Stickman Yellow Pixel Art" by sugiro-kimiami**, https://sugiro-kimiami.itch.io/stickman-yellow-pixel-art, published as a free asset (check the page for the exact licence terms before shipping anything derived from it). The frames below are kept as style reference only, with credit; the project's own characters are original.
@@ -27,7 +27,7 @@ Frames from the v45 browser prototype. The **look** is right (palette, proportio
 | ![Red ult U01](style/img/red_ult_u01_v45.png) | Ult U01: cinematic framing in the prototype. |
 
 ## 4. Rules
-- 3 flat tones per material; palette per character ([RENDERING.md](RENDERING.md)). Fire uses its own ramp; red's fire is fire, not magma.
+- 8 flat steps of the character's ramp, light fixed to the character, item and eyes one flat colour each (Dawid, 2026-12-18; [RENDERING.md](RENDERING.md)). Fire uses its own ramp; red's fire is fire, not magma.
 - Nearest-neighbour only; no blur, bloom or soft glow on characters. Glows are drawn as flat bands.
 - Same pixel density for all characters in game. Close-ups can use finer pixels per camera, constant within a shot.
 - Readable silhouette first: check every pose flat black.

@@ -38,3 +38,20 @@ extends Resource
 ## How a torso twist (ring about a spine bone's own up axis) spreads over Hips, Spine, Chest,
 ## UpperChest. Normalised; the hips take a little so the pelvis follows the chest.
 @export var twist_shares: PackedFloat32Array = [0.1, 0.25, 0.3, 0.35]
+
+@export_group("Motion (#14, #20)")
+## Accelerations come from positions this many ticks apart (second difference). Wider = smoother:
+## even spacing between keys turns the velocity at a key in one tick, which no body does.
+@export_range(1, 30) var accel_window_ticks: int = 4
+## Grip of the soles on the floor: sideways force above this share of the vertical one slips.
+@export_range(0.0, 2.0, 0.01) var floor_friction: float = 0.8
+## In the air the body falls freely; a centre of mass that moves otherwise by more than this share
+## of gravity needs a support that isn't there.
+@export_range(0.0, 2.0, 0.01) var air_tolerance: float = 0.25
+## Tipping over: how far (metres) the zero-moment point may leave the support area before it counts.
+@export_range(0.0, 0.1, 0.001, "suffix:m") var tip_tolerance: float = 0.01
+## Impact estimate: how long a hit lasts and how much of the weapon's mass goes into it.
+@export_range(0.001, 0.2, 0.001, "suffix:s") var impact_time: float = 0.02
+@export_range(0.0, 3.0, 0.01) var impact_mass_share: float = 1.0
+## Takeoff and landing summaries look this many ticks around the moment the feet leave or touch.
+@export_range(1, 30) var landing_window_ticks: int = 6
