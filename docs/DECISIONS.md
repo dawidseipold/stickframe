@@ -6,6 +6,7 @@ Owner: Dawid. Newest first. A newer line wins over an older one and over everyth
 - **Every character has a rest pose** the balance controller returns to (after a get-up, after a hit) and can hold indefinitely ([PHYSICS.md §4.1](PHYSICS.md#41-rest-pose-tone-and-endurance-75)). Relaxed: knees slightly bent, never locked or deeply bent; arms and wrists slightly bent and loose, never hyperextended or tense.
 - **Per-body-part stiffness and endurance:** the neck holds the head 24/7 (strong, stiff); arms can't hold a load like that. Endurance is measured, not guessed: joint-specific muscle fatigue (Frey-Law et al. 2012).
 - Red's rest pose is his idle hold: the sword lies on his right shoulder, so the shoulder carries it, not the wrist.
+- **Blue, purple and green** (Dawid 2026-12-18 19:03): their rest pose is a relaxed version of the idle Dawid picks for them, like red's.
 
 ## 2026-12-18: weapon types and the roster weapons
 - **Weapon types:** a type is a template, each weapon is its own resource balanced on its own. Priority: the four roster weapons now, other normal weapons (swords, daggers, axes, maces, shields) next; chains and whips, bows and held magic weapons (staffs, wands, fans) later. Bare-hand magic is an attack kind, not a weapon ([CHARACTER_MODEL.md](CHARACTER_MODEL.md#weapon-types-dawid-2026-12-18)).
