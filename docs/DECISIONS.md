@@ -2,6 +2,9 @@
 
 Owner: Dawid. Newest first. A newer line wins over an older one and over everything in [legacy/](legacy/). Add a line whenever Dawid decides something; never rewrite history, strike it through instead.
 
+## 2026-12-18: the pixel look (red approved)
+- **The pixel look replaces "3 tone bands":** light fixed to the character (front, above, a little from his right), 8 colour steps of the character's ramp, the "less light" curve, no outlines and no third light tone; 1× v45 pixels (39.1 px per metre); edges as clean stair steps from a 4× render. Approved on red in the look rounds; implemented in `core/render/` (#23), see [RENDERING.md](RENDERING.md).
+
 ## 2026-12-18: weapon types and the roster weapons
 - **Weapon types:** a type is a template, each weapon is its own resource balanced on its own. Priority: the four roster weapons now, other normal weapons (swords, daggers, axes, maces, shields) next; chains and whips, bows and held magic weapons (staffs, wands, fans) later. Bare-hand magic is an attack kind, not a weapon ([CHARACTER_MODEL.md](CHARACTER_MODEL.md#weapon-types-dawid-2026-12-18)).
 - **Weapons never leave the hand:** no sheathing, no switching, no disarm or throw. The holding pose is the idle. A broken poise makes the fighter fall; the weapon stays in the hand.
