@@ -5,6 +5,9 @@ Owner: Dawid. Newest first. A newer line wins over an older one and over everyth
 ## 2026-12-18: anticipatory stance
 - **People set their feet before a load in front:** lifting with the right arm, the left foot goes forward first, the right shoulder turns back and the free left arm swings back as a counterweight. The stabiliser does this from the physics (extra ankle effort over a threshold, set per character through its strength), not as a fixed style rule: it starts the run from that stance and proposes the step to the animator ([PHYSICS.md §4](PHYSICS.md#4-automatic-stabilisation-dawid-2026-12-15)). A step taken mid-move waits for a better step planner.
 
+## 2026-12-18: physics on the MakeHuman bodies (#87)
+- **Physics runs on the characters' MakeHuman bodies** (Dawid 2026-12-18, 19:06 and 21:4x): previews on the old generic body hide the real effect of a change. The prototype builds its MuJoCo model from `core/model/bodies` (real proportions and masses), and its previews are played on the skinned body and drawn in the game's pixel look, not the old stick renderer.
+
 ## 2026-12-18: rest pose, muscle tone and endurance (asked 2026-12-15, #75)
 - **Every character has a rest pose** the balance controller returns to (after a get-up, after a hit) and can hold indefinitely ([PHYSICS.md §4.1](PHYSICS.md#41-rest-pose-tone-and-endurance-75)). Relaxed: knees slightly bent, never locked or deeply bent; arms and wrists slightly bent and loose, never hyperextended or tense.
 - **Per-body-part stiffness and endurance:** the neck holds the head 24/7 (strong, stiff); arms can't hold a load like that. Endurance is measured, not guessed: joint-specific muscle fatigue (Frey-Law et al. 2012).

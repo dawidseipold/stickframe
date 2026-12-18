@@ -92,6 +92,7 @@ def hold(char='red', secs=4.0, heading=0.0, push=None):
     if heading is not None:
         b.heading = heading
     b.leg_reach = rest_of(f.T, char)['stance'].get('leg_reach', 0.999)  # don't sink below the rest knee bend
+    b.com_ahead = rest_of(f.T, char)['stance'].get('com_ahead')  # CoM a little ahead of the ankles: calves relax
     frames = []; info = {}
     pb = f.m.body(push[3]).id if push else -1
     for tick in range(int(secs * 60)):

@@ -59,10 +59,12 @@ Asked by Dawid on 2026-12-15, after the first planned get-up ended with the head
 - **Tone at rest** (`rest_tone`): multiplies stiffness and damping per group, not strength. Neck, trunk and legs 1 (hold firmly), shoulder and elbow 0.5, wrist 0.6 (loose: they swing and settle). The neck's base stiffness went from 60 to 120 N·m/rad: it halves the head wobble after a push; 250 cost two of the 12 balance pushes.
 - **Endurance** (`fatigue_rate`, `recovery_rate`, `SFMuscleFatigue`): the three-compartment fatigue model (Xia & Frey-Law 2008) with joint-specific rates measured by Frey-Law, Looft & Heitsman 2012 (J Biomech 45:1803, Table 1). A group holding effort *f* fails after ln(1 − (1 − *f*)·R / (F·*f*)) / −R seconds; under R / (F + R), about 9 % of its strength, it never fails. Examples: the elbow at 50 % lasts ~2 min (matches the measured data), the wrist at 83 % ~21 s, the neck holding the head (~1-2 %) forever. A rest pose must keep **every** group under its sustainable level; `rest.py` checks it.
 
-| Red, rest pose (prototype) | neck | trunk | shoulder | elbow | wrist | hip | knee | ankle |
+| Red, rest pose (prototype, MakeHuman body, #87) | neck | trunk | shoulder | elbow | wrist | hip | knee | ankle |
 |---|---|---|---|---|---|---|---|---|
-| Effort while resting | 1 % | 2 % | 1 % | 3 % | 6 % | 3 % | 1 % | 8 % |
+| Effort while resting | 2.7 % | 4.8 % | 2.6 % | 3.7 % | 4.0 % | 3.9 % | 1.8 % | 8.4 % |
 | Sustainable forever | 8.6 % | 9 % | 8.5 % | 9.3 % | 6.1 % | 8.6 % | 9 % | 9 % |
+
+- **Calves:** at rest the controller holds the centre of mass `com_ahead` (5 cm) in front of the ankles, as in quiet human standing, instead of over the middle of the feet; over mid-foot the ankles worked at ~10 %, above the sustainable level.
 
 ## 5. Balance check and assist
 - **Support polygon**: the area between the feet (or hand + feet, foot + wall) that touch a surface this frame. Contacts come from foot/hand **pins** in the animation or from automatic ground detection.
