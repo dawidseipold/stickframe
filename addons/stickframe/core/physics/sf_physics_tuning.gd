@@ -155,6 +155,23 @@ const SEGMENTS: Array[StringName] = [&"head", &"trunk", &"upper_arm", &"forearm_
 ## How much the stance leg keeps fighting the fall during a step (0 = not at all).
 @export_range(0.0, 1.0, 0.01) var step_stance_feedback: float = 0.0
 
+@export_group("Anticipation")
+## People set their feet before they lift a load in front, they don't wait to lose balance (Dawid
+## 2026-12-18): when the keys move the centre of mass forward so far that the ankles would need
+## more than [member anticipation_effort] of their strength, the stabiliser starts from a stance
+## with the foot opposite the loaded arm forward and proposes that step to the animator; the loaded
+## shoulder turns back and the free arm moves back as a counterweight while the load comes.
+@export var anticipation_enabled: bool = true
+## Extra ankle effort (share of both ankles' strength) from which the stance is changed.
+@export_range(0.0, 1.0, 0.01) var anticipation_effort: float = 0.1
+## How far the opposite foot leads the other one in that stance, m (red's guard: 0.24).
+@export_range(0.0, 1.0, 0.01, "suffix:m") var anticipation_stagger: float = 0.24
+## How far the loaded shoulder turns back (spine twist), degrees, reached when the load arrives.
+@export_range(0.0, 45.0, 0.1) var anticipation_twist: float = 15.0
+## The free arm as a counterweight (Dawid 2026-12-18): degrees added to its keys per joint (without
+## the side suffix): sh_y < 0 swings it back, sh_x > 0 out to the side, el bends the elbow.
+@export var anticipation_free_arm: Dictionary[String, float] = {"sh_y": -35.0, "sh_x": 20.0, "el": 15.0}
+
 
 func get_current_version() -> int:
 	return 1

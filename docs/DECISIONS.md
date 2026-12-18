@@ -2,6 +2,9 @@
 
 Owner: Dawid. Newest first. A newer line wins over an older one and over everything in [legacy/](legacy/). Add a line whenever Dawid decides something; never rewrite history, strike it through instead.
 
+## 2026-12-18: anticipatory stance
+- **People set their feet before a load in front:** lifting with the right arm, the left foot goes forward first, the right shoulder turns back and the free left arm swings back as a counterweight. The stabiliser does this from the physics (extra ankle effort over a threshold, set per character through its strength), not as a fixed style rule: it starts the run from that stance and proposes the step to the animator ([PHYSICS.md §4](PHYSICS.md#4-automatic-stabilisation-dawid-2026-12-15)). A step taken mid-move waits for a better step planner.
+
 ## 2026-12-18: physics on the MakeHuman bodies (#87)
 - **Physics runs on the characters' MakeHuman bodies** (Dawid 2026-12-18, 19:06 and 21:4x): previews on the old generic body hide the real effect of a change. The prototype builds its MuJoCo model from `core/model/bodies` (real proportions and masses), and its previews are played on the skinned body and drawn in the game's pixel look, not the old stick renderer.
 
