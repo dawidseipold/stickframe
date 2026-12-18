@@ -17,7 +17,8 @@ class Run:
 	var capture_point: PackedVector3Array = PackedVector3Array()
 	## Highest muscle effort per group per tick.
 	var efforts: Array[Dictionary] = []
-	## Step proposals: { time, tick, side, from, to, planned } (planned = the anticipation step).
+	## Step proposals: { time, tick, side, from, to, planned }. planned = true: the anticipation
+	## step, to be keyed before the move (the run already starts from where it lands).
 	var steps: Array[Dictionary] = []
 	## The anticipation plan used for this run (empty when no step was needed).
 	var plan: Dictionary = {}
@@ -60,21 +61,21 @@ func _init(p_tuning: SFPhysicsTuning, p_body: SFBodyParams = null, p_weapon: SFW
 ## Runs [param upper_per_tick] (one dictionary of degrees per tick) from a stance: front foot
 ## [param front] m ahead, feet [param width] m apart, pelvis [param drop] m lower.
 ## [param pushes]: { body, force (Vector3, N, Godot frame), start (s), duration (s) }.
-## With [param anticipate] (default: the tuning's setting) a planned step goes first when the keys
-## load the front too much (see [method plan_anticipation]).
+## With [param anticipate] (default: the tuning's setting) the run starts from a better stance when
+## the keys load the front too much, and proposes that step (see [method plan_anticipation]).
 func run(upper_per_tick: Array[Dictionary], front := 0.12, width := 0.22, drop := 0.05, pushes: Array[Dictionary] = [], anticipate: Variant = null) -> Run:
 	var out := Run.new()
 	if balance == null:
 		return out
 	var use_plan: bool = tuning.anticipation_enabled if anticipate == null else bool(anticipate)
 	if use_plan:
-		out.plan = plan_anticipation(upper_per_tick, front)
+		out.plan = plan_anticipation(upper_per_tick, front, width)
 		if not out.plan.is_empty():
 			upper_per_tick = _with_twist(upper_per_tick, out.plan)
+			front = out.plan.front
+			out.steps.append({"time": 0.0, "tick": 0, "side": out.plan.side, "from": out.plan.from, "to": out.plan.to, "planned": true})
 	var first: Dictionary = upper_per_tick[0] if not upper_per_tick.is_empty() else {}
 	balance.set_stance(front, width, drop, first)
-	if not out.plan.is_empty():
-		balance.plan_step_forward(out.plan.side, out.plan.forward, out.plan.start)
 	for p in pushes:
 		balance.push(p.body, p.force, p.start, p.duration)
 	var head := world.find_body("head")
@@ -98,6 +99,7 @@ func run(upper_per_tick: Array[Dictionary], front := 0.12, width := 0.22, drop :
 	for s in balance.get_steps():
 		var step: Dictionary = s
 		step["tick"] = int(step.time * tuning.ticks_per_second)
+		step["planned"] = false
 		out.steps.append(step)
 	var sites := world.get_site_names()
 	out.final_head_height = world.get_site_positions()[sites.find("head")].y if head >= 0 else 0.0
@@ -107,12 +109,12 @@ func run(upper_per_tick: Array[Dictionary], front := 0.12, width := 0.22, drop :
 
 ## Looks ahead through the keys (legs straight, statics only): how far the upper body moves the
 ## centre of mass forward and what that costs the ankles. When the extra ankle effort passes
-## [member SFPhysicsTuning.anticipation_effort], plans a step of the foot opposite the loaded arm,
-## long enough to bring the middle of the feet under the new centre of mass, landing
-## [member SFPhysicsTuning.anticipation_lead] s before the threshold. Returns {} when not needed, else
-## { side, forward (m), start (s), loaded ("l"/"r" arm), tick (threshold), peak_effort, twist (deg, sp_z) }.
-## Stance as in [method run]: the left foot is the front foot.
-func plan_anticipation(upper_per_tick: Array[Dictionary], front := 0.12) -> Dictionary:
+## [member SFPhysicsTuning.anticipation_effort] and the foot opposite the loaded arm doesn't already
+## lead by [member SFPhysicsTuning.anticipation_stagger], plans that foot forward. Returns {} when not
+## needed, else { side (foot), loaded (arm), front (stance value for [method run]: + = left foot
+## forward), from, to (foot, Godot frame), tick (threshold), peak_effort, twist (deg, sp_z) }.
+## Stance as in [method run]: left foot at +[param front], right foot at -[param front].
+func plan_anticipation(upper_per_tick: Array[Dictionary], front := 0.12, width := 0.22) -> Dictionary:
 	if upper_per_tick.is_empty():
 		return {}
 	var sites := world.get_site_names()
@@ -145,31 +147,40 @@ func plan_anticipation(upper_per_tick: Array[Dictionary], front := 0.12) -> Dict
 			cross = t
 	if cross < 0:
 		return {}
-	var extra := shift[peak] - shift[0]
-	var forward := minf(2.0 * extra, tuning.step_max_length)
-	if forward < tuning.anticipation_min_step:
-		return {}
 	var moved := hands[peak] - hands[0]
 	var loaded := "l" if moved.x > moved.y else "r"
-	var t_cross := float(cross) / float(tuning.ticks_per_second)
+	var foot := "r" if loaded == "l" else "l"
+	# Lead of the stepping foot over the other one now, and the stance that gives the wanted lead.
+	var lead := 2.0 * front if foot == "l" else -2.0 * front
+	if lead >= tuning.anticipation_stagger - 0.01:
+		return {}
+	var new_front := tuning.anticipation_stagger / 2.0 * (1.0 if foot == "l" else -1.0)
+	var lateral := -width / 2.0 if foot == "l" else width / 2.0  # Godot z: left is -z
+	# Seen from the other foot, which stays: the stepping foot moves forward by (stagger - lead).
+	var old_x := front if foot == "l" else -front
+	var new_x := old_x + tuning.anticipation_stagger - lead
 	return {
-		"side": "r" if loaded == "l" else "l",
-		"forward": forward,
-		"start": maxf(0.0, t_cross - tuning.step_duration - tuning.anticipation_lead),
+		"side": foot,
 		"loaded": loaded,
+		"front": new_front,
+		"from": Vector3(old_x, 0.0, lateral),
+		"to": Vector3(new_x, 0.0, lateral),
 		"tick": cross,
-		"peak_effort": weight * extra / ankles,
+		"peak_effort": weight * (shift[peak] - shift[0]) / ankles,
 		# sp_z turns the chest left (right shoulder forward) when positive: the loaded shoulder goes back.
 		"twist": tuning.anticipation_twist * (1.0 if loaded == "l" else -1.0),
 	}
 
 
-# The loaded shoulder turns back while the planned step is taken, and stays turned.
+# The loaded shoulder turns back as the load comes (over the step duration before the threshold),
+# and stays turned.
 func _with_twist(upper_per_tick: Array[Dictionary], plan: Dictionary) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
+	var end := float(plan.tick) / float(tuning.ticks_per_second)
+	var start := maxf(0.0, end - tuning.step_duration)
 	for t in upper_per_tick.size():
 		var time := float(t) / float(tuning.ticks_per_second)
-		var u := clampf((time - float(plan.start)) / tuning.step_duration, 0.0, 1.0)
+		var u := 1.0 if end <= start else clampf((time - start) / (end - start), 0.0, 1.0)
 		var pose: Dictionary = upper_per_tick[t].duplicate()
 		pose["sp_z"] = float(pose.get("sp_z", 0.0)) + float(plan.twist) * (u * u * (3.0 - 2.0 * u))
 		out.append(pose)

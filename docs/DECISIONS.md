@@ -2,6 +2,9 @@
 
 Owner: Dawid. Newest first. A newer line wins over an older one and over everything in [legacy/](legacy/). Add a line whenever Dawid decides something; never rewrite history, strike it through instead.
 
+## 2026-12-18: anticipatory stance
+- **People set their feet before a load in front:** lifting with the right arm, the left foot goes forward first and the right shoulder turns back. The stabiliser does this from the physics (extra ankle effort over a threshold, set per character through its strength), not as a fixed style rule: it starts the run from that stance and proposes the step to the animator ([PHYSICS.md §4](PHYSICS.md#4-automatic-stabilisation-dawid-2026-12-15)). A step taken mid-move waits for a better step planner.
+
 ## 2026-12-18: asymmetric wrist
 - **The wrist is stronger towards the little finger:** lifting the blade's tip (radial, towards the thumb) 15 N·m, pushing it down (ulnar) 27 N·m, real-human base before the strength multiplier ([PHYSICS_REFERENCES.md §5](PHYSICS_REFERENCES.md#5-suggested-tuningjson-values)). Holding the blade up stays as hard as before; chops and braking a swing get stronger. Sideways stays 15.
 

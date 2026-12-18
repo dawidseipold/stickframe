@@ -39,10 +39,6 @@ public:
 	void set_upper(const Dictionary &p_upper);
 	// An outside force on a body, Godot frame, from [start] for [duration] seconds of sim time.
 	void push(const String &p_body, const Vector3 &p_force, double p_start, double p_duration);
-	// A planned (voluntary) step: foot [side] ("l"/"r") moves [forward] m along the facing direction,
-	// starting at [start] s of sim time (or as soon as no other step is running). It keeps its target:
-	// unlike reflex steps it is not re-aimed at the capture point.
-	void plan_step_forward(const String &p_side, double p_forward, double p_start);
 	// One frame of the world (its substeps), the controller runs every control_every substeps.
 	void step_frame();
 
@@ -62,19 +58,12 @@ private:
 		double t0 = 0.0;
 		Vec3 p0{};
 		Vec3 pT{};
-		bool planned = false;
-	};
-	struct Planned {
-		int side;
-		double forward;
-		double start;
 	};
 	struct Step {
 		double t;
 		int side;
 		Vec3 from;
 		Vec3 to;
-		bool planned = false;
 	};
 	struct Push {
 		int body = -1;
@@ -143,11 +132,6 @@ private:
 	double stand_height = 0.0;
 	std::vector<Step> steps;
 	std::vector<Push> pushes;
-	std::vector<Planned> planned_steps;
-	// A planned step first moves the weight over the stance foot (shift), then lifts the foot.
-	bool shifting = false;
-	double shift_t0 = 0.0;
-	Planned shift_step{};
 	Vec2 last_xi{};
 	double last_margin = 0.0;
 };
