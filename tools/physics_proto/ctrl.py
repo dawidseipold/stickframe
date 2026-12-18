@@ -127,8 +127,9 @@ class Fighter:
         e = {}
         for n in self.J:
             gname = group_of(n)
-            lim = self.m.actuator_forcerange[self.act[n]][1]
-            e[gname] = max(e.get(gname, 0.0), abs(self.d.actuator_force[self.act[n]]) / lim)
+            force = self.d.actuator_force[self.act[n]]
+            lo, hi = self.m.actuator_forcerange[self.act[n]]
+            e[gname] = max(e.get(gname, 0.0), force / hi if force >= 0 else force / lo)
         return e
 
     def apply(self, q_deg, ff=('neck', 'trunk', 'shoulder', 'elbow', 'wrist'), ff_scale=1.0, ff_joints=(), tau=None, no_vff=()):
