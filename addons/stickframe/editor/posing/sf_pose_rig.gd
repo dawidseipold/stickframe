@@ -68,6 +68,22 @@ static func for_stickman(p_skeleton: Skeleton3D, body: SFBodyParams, p_settings:
 	return rig
 
 
+## A rig for whatever [SFStickman] shows: a ready-made body carries its tips and sole height as
+## metadata ("pose_tips", "sole_height"); a generated one gets them from [param body].
+static func for_model(model: Node3D, body: SFBodyParams, p_settings: SFPosingSettings = null) -> SFPoseRig:
+	var skeleton: Skeleton3D = model.get_node_or_null(^"Skeleton") as Skeleton3D
+	if skeleton == null:
+		return null
+	if not model.has_meta(&"pose_tips"):
+		return for_stickman(skeleton, body, p_settings)
+	var rig := SFPoseRig.new(skeleton, p_settings)
+	var tips: Dictionary = model.get_meta(&"pose_tips")
+	for handle: StringName in tips:
+		rig.add_tip(handle, tips[handle][0], tips[handle][1])
+	rig.sole_height = model.get_meta(&"sole_height", 0.0)
+	return rig
+
+
 func add_tip(handle: StringName, bone: StringName, offset: Vector3) -> void:
 	_tips[handle] = [bone, offset]
 

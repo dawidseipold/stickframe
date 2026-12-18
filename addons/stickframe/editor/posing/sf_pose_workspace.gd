@@ -260,8 +260,8 @@ func _on_stickman_about_to_rebuild() -> void:
 func _on_stickman_rebuilt() -> void:
 	var pose: SFPose = _carried_pose
 	_carried_pose = null
-	var skeleton: Skeleton3D = _stickman.get_skeleton()
-	_rig = SFPoseRig.for_stickman(skeleton, _stickman.character.body, settings) if skeleton != null else null
+	var model: Node3D = _stickman.get_model()
+	_rig = SFPoseRig.for_model(model, _stickman.character.body, settings) if model != null else null
 	if _rig == null:
 		return
 	_apply_clay()
@@ -281,7 +281,7 @@ func _apply_clay() -> void:
 	for mesh: Node in _stickman.find_children("*", "MeshInstance3D", true, false):
 		var attach: Node = mesh.get_parent()
 		var is_eye: bool = String(attach.name).ends_with("Eye")
-		if not is_eye:
+		if not is_eye and mesh.name != &"Weapon":
 			(mesh as MeshInstance3D).material_override = far if String(attach.name).begins_with(SFStickmanBuilder.FAR_SIDE) else near
 
 
