@@ -737,8 +737,7 @@ func _on_key(key: InputEventKey) -> void:
 		get_viewport().set_input_as_handled()
 
 
-## Free-view flight (WASD/QE), called from _process.
-func _process_flight(delta: float) -> void:
+func _process_fly(delta: float) -> void:
 	if not _flying:
 		return
 	var input := Vector3(
@@ -1510,7 +1509,7 @@ func is_playing() -> bool:
 
 
 func _process(delta: float) -> void:
-	_process_flight(delta)
+	_process_fly(delta)
 	if _playing:
 		_clock.advance_seconds(delta)
 		var length: int = SFClipTiming.get_length_frames(_clip)
