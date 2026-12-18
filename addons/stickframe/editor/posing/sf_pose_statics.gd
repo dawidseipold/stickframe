@@ -152,11 +152,16 @@ func get_support_polygon() -> PackedVector2Array:
 
 ## Signed distance (m) of the centre of mass from the support edge: positive inside.
 func get_balance_margin() -> float:
+	var c3: Vector3 = get_com()
+	return get_support_margin(Vector2(c3.x, c3.z))
+
+
+## Signed distance (m) of a ground point (x, z) from the support edge: positive inside, -INF
+## without a support area.
+func get_support_margin(c: Vector2) -> float:
 	var poly: PackedVector2Array = get_support_polygon()
 	if poly.size() < 3:
 		return -INF
-	var c3: Vector3 = get_com()
-	var c := Vector2(c3.x, c3.z)
 	var d: float = INF
 	for i in poly.size() - 1:
 		d = minf(d, Geometry2D.get_closest_point_to_segment(c, poly[i], poly[i + 1]).distance_to(c))
@@ -197,7 +202,10 @@ func _patch_centre(foot: StringName) -> Vector2:
 ## Torque (N·m) and effort (share of the joint's strength) for every joint:
 ## {bone: {torque, effort, group}}. Arms and head carry their own weight (and the weapon); the spine
 ## carries everything above it; legs carry the ground force minus their own weight.
-func get_joint_loads() -> Dictionary:
+## [param accelerations] (mass name from [method get_masses] → m/s²) makes it dynamic: each mass
+## then also needs the force that accelerates it (d'Alembert), and the ground pushes with the whole
+## body's weight plus its acceleration, split over the feet like the weight.
+func get_joint_loads(accelerations: Dictionary = {}) -> Dictionary:
 	var g: float = tuning.get_gravity()
 	var masses: Array[Dictionary] = get_masses()
 	var by_name: Dictionary = {}
@@ -219,7 +227,7 @@ func get_joint_loads() -> Dictionary:
 				names.append_array([StringName(side + "UpperArm"), StringName(side + "LowerArm")])
 			for hand: StringName in weapon_mass:
 				names.append(StringName(String(hand) + "Weapon"))
-		out[joint] = _torque(joint, names, by_name, gravity, {})
+		out[joint] = _torque(joint, names, by_name, gravity, {}, accelerations)
 	# Arms: the weapon hangs on its hand (half on each hand when the second hand holds it).
 	for side in ["Left", "Right"]:
 		var hand := StringName(side + "Hand")
@@ -233,13 +241,15 @@ func get_joint_loads() -> Dictionary:
 		var chain: Array = [StringName(side + "UpperArm"), StringName(side + "LowerArm")]
 		for i in ARM_CHAIN.size():
 			# Shoulder: upper arm + forearm; elbow: forearm; wrist: only what the hand holds.
-			out[StringName(side + ARM_CHAIN[i])] = _torque(StringName(side + ARM_CHAIN[i]), chain.slice(i), by_name, gravity, weapon_share)
+			out[StringName(side + ARM_CHAIN[i])] = _torque(StringName(side + ARM_CHAIN[i]), chain.slice(i), by_name, gravity, weapon_share, accelerations)
 	# Legs: ground force at the foot patch, minus the leg's own weight below the joint.
 	var loads: Dictionary[StringName, float] = get_foot_loads()
-	var weight: float = get_total_mass() * g
+	var ground_force := Vector3.ZERO
+	for e in masses:
+		ground_force += (accelerations.get(e[&"name"], Vector3.ZERO) - gravity) * float(e[&"mass"])
 	for side in ["Left", "Right"]:
 		var foot := StringName(side + "Foot")
-		var grf: float = loads.get(foot, 0.0) * weight
+		var grf: Vector3 = ground_force * loads.get(foot, 0.0)
 		var cop2: Vector2 = _patch_centre(foot) if loads.has(foot) else Vector2.ZERO
 		var cop := Vector3(cop2.x, 0.0, cop2.y)
 		var segs: Array[StringName] = [StringName(side + "UpperLeg"), StringName(side + "LowerLeg"), StringName(side + "Foot")]
@@ -248,22 +258,22 @@ func get_joint_loads() -> Dictionary:
 			var names: Array = []
 			for j in range(i, segs.size()):
 				names.append(segs[j])
-			var entry: Dictionary = _torque(joint, names, by_name, gravity, {})
+			var entry: Dictionary = _torque(joint, names, by_name, gravity, {}, accelerations)
 			var j_pos: Vector3 = rig.get_bone_transform(joint).origin
-			var tau: Vector3 = entry[&"vector"] + (cop - j_pos).cross(Vector3(0, grf, 0)) if grf > 0.0 else entry[&"vector"]
+			var tau: Vector3 = entry[&"vector"] + (cop - j_pos).cross(grf) if loads.has(foot) else entry[&"vector"]
 			out[joint] = _entry(joint, tau)
 	return out
 
 
-func _torque(joint: StringName, names: Array, by_name: Dictionary, gravity: Vector3, extra: Dictionary) -> Dictionary:
+func _torque(joint: StringName, names: Array, by_name: Dictionary, gravity: Vector3, extra: Dictionary, accelerations: Dictionary = {}) -> Dictionary:
 	var j: Vector3 = rig.get_bone_transform(joint).origin
 	var tau := Vector3.ZERO
 	for n in names:
 		if by_name.has(n):
-			tau += (by_name[n][&"pos"] - j).cross(gravity * float(by_name[n][&"mass"]))
+			tau += (by_name[n][&"pos"] - j).cross((gravity - accelerations.get(n, Vector3.ZERO)) * float(by_name[n][&"mass"]))
 	for n in extra:
 		if by_name.has(n):
-			tau += (by_name[n][&"pos"] - j).cross(gravity * float(by_name[n][&"mass"]) * float(extra[n]))
+			tau += (by_name[n][&"pos"] - j).cross((gravity - accelerations.get(n, Vector3.ZERO)) * float(by_name[n][&"mass"]) * float(extra[n]))
 	return _entry(joint, tau)
 
 

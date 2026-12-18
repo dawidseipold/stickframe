@@ -22,6 +22,7 @@ Every layer can be muted to compare (A/B), and every layer is deterministic.
 - The **authoring rate** is chosen per clip (e.g. 24 or 30 "drawings" per second). Keys and inbetweens live on that grid; holds are counted in drawings: **on 1s, 2s, 3s**.
 - The **game rate** is 60 ticks/s. The timeline shows both: drawings and ticks (and ms as a read-only helper; ms is never the main unit).
 - **Stepped playback:** the bake holds each drawing for its ticks, so the game looks stepped like anime at any render FPS. Sections can switch to 1s for very fast actions and back.
+- A key's hold sets how often a new drawing comes from that key to the next one (on 2s: every second frame); the last key stays on screen for its hold, which ends the clip (`SFClipTiming`, #14).
 - Inserting inbetweens shifts later keys; events are bound to **keys or named moments**, not to raw frame numbers, so they move with the motion.
 
 ## Keys
@@ -34,6 +35,7 @@ Every layer can be muted to compare (A/B), and every layer is deterministic.
 - Per transition: preset chart or custom Bezier. Presets: even, slow-in/slow-out, favour A, favour B with halving (1/2, 1/4, 1/8 ...), snap (almost all motion in the last drawing).
 - Charts are shown the classic way (a line with ticks) next to the curve.
 - Rotations interpolate along arcs (quaternion slerp with a chosen direction), never through the body; the weapon angle keeps its rotation direction unless the animator reverses it on purpose.
+- Each bone takes the shorter arc of its orientation in the body, not relative to its parent: when the upper arm swings far but the forearm and the weapon keep pointing the same way, they keep pointing that way through the inbetweens instead of spinning a full turn (`SFPoseBlend`, #14).
 - Contacts are preserved: a planted foot stays at its world position through inbetweens; hands on a two-handed grip stay on the weapon.
 - **Arc check:** the editor can draw the path of any joint or the weapon tip; spikes and zig-zags are flagged.
 
