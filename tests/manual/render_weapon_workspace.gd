@@ -6,7 +6,7 @@ extends SceneTree
 
 const SHOTS: Array = [
 	["red_slab_sword", "Red", 0], ["blue_leaf_spear", "Blue", 0], ["purple_blacksmith_hammer", "Purple", 0],
-	["green_claw_a", "Green", 2], ["green_claw_b", "Green", 2],
+	["green_tonfa_blade", "Green", 2],
 ]
 
 

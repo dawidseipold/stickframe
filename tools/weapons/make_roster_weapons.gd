@@ -3,22 +3,23 @@ extends SceneTree
 ## can be opened, tuned and saved in the Weapon workspace like any other weapon. The outlines are the
 ## ones Dawid chose on 2026-12-18 (Python previews in the project files,
 ## stickframe-preview/weapons/tools/weapons2.py and export_editor3.py), redrawn as parts:
-## red's slab sword, blue's leaf spear, purple's blacksmith hammer, green's claw (A: one fin,
-## B: fins on both sides). Shafts, handles and collars are round parts.
+## red's slab sword, blue's leaf spear, purple's blacksmith hammer, green's tonfa blade. Shafts, handles and collars are round parts.
 ##
-## Weapon frame: X along the handle towards the tip (claws: along the forearm to the stump, 0 at
+## Weapon frame: X along the handle towards the tip (fist-mounted: along the forearm to the stump, 0 at
 ## the wrist), Y across it as seen from the character's right side, grip A at the origin.
 ##
 ## Run: godot --headless --path . --script res://tools/weapons/make_roster_weapons.gd
 
 const OUT_DIR: String = "res://addons/stickframe/core/model/weapons"
 const BODY_DIR: String = "res://addons/stickframe/core/model/bodies"
+## Points along each edge of green's curved blade.
+const BLADE_SEGMENTS: int = 16
 
 
 func _initialize() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT_DIR))
 	var failed: bool = false
-	for w: SFWeapon in [red_sword(), blue_spear(), purple_hammer(), green_claw(false), green_claw(true)]:
+	for w: SFWeapon in [red_sword(), blue_spear(), purple_hammer(), green_tonfa()]:
 		SFWeaponBuilder.bake(w)
 		var path: String = OUT_DIR.path_join(String(w.id) + ".tres")
 		var err: Error = SFData.save_resource(w, path)
@@ -143,33 +144,42 @@ static func purple_hammer() -> SFWeapon:
 	return w
 
 
-## Green: claw on the forearm (0.5 kg). The forearm goes into a sleeve; the fin stands off the
-## little-finger side, back tip behind the elbow, front tip past the stump. [param both_sides] = B.
-static func green_claw(both_sides: bool) -> SFWeapon:
-	var r: float = 0.045  # green's forearm radius
-	var sleeve: float = r + 0.012
-	# (along the arm, out to the little-finger side); out is -Y seen from the right side.
-	var fin: Array = [Vector2(0.15, 0.0), Vector2(-0.27, 0.0), Vector2(-0.30, r * 0.6), Vector2(-0.45, 0.21), Vector2(-0.31, 0.185),
-		Vector2(-0.12, 0.165), Vector2(0.06, 0.145), Vector2(0.19, 0.115), Vector2(0.31, 0.07), Vector2(0.22, 0.03)]
-	var out_fin: Array = []
-	var in_fin: Array = []
-	for p: Vector2 in fin:
-		out_fin.append(Vector2(p.x, -p.y))
-		in_fin.append(p)
+## Green: tonfa blade (Dawid 2026-12-18 22:14, variant 1 of four, without the inner fist plate):
+## a round sleeve on the forearm and one long straight blade standing off the little-finger side,
+## from behind the elbow to just past the fist. 0.5 kg, one per hand.
+static func green_tonfa() -> SFWeapon:
+	var sleeve: float = 0.052
 	var w := SFWeapon.new()
-	w.id = &"green_claw_b" if both_sides else &"green_claw_a"
-	w.display_name = "Green's claw (%s)" % ("B, both sides" if both_sides else "A, one fin")
+	w.id = &"green_tonfa_blade"
+	w.display_name = "Green's tonfa blade"
 	w.handling = SFWeapon.Handling.FIST_MOUNTED
 	w.mass = 0.5
-	w.parts = [part("Fin", out_fin, 0.02)]
-	if both_sides:
-		w.parts.append(part("Inner fin", in_fin, 0.02))
-	w.parts.append(part("Sleeve", [Vector2(-0.13, -sleeve), Vector2(0.15, -sleeve), Vector2(0.17, 0), Vector2(0.15, sleeve), Vector2(-0.13, sleeve), Vector2(-0.15, 0)], 2.0 * sleeve))
-	w.tip_points = PackedVector3Array([Vector3(0.31, -0.07, 0), Vector3(-0.45, -0.21, 0)])
-	var segs: Array = [[Vector2(-0.45, -0.21), Vector2(-0.12, -0.165)], [Vector2(-0.12, -0.165), Vector2(0.19, -0.115)], [Vector2(0.19, -0.115), Vector2(0.31, -0.07)]]
-	if both_sides:
-		for s: Array in segs.duplicate():
-			segs.append([Vector2(s[0].x, -s[0].y), Vector2(s[1].x, -s[1].y)])
-		w.tip_points.append_array(PackedVector3Array([Vector3(0.31, 0.07, 0), Vector3(-0.45, 0.21, 0)]))
-	w.edge_points = edges(segs)
+	var cuff: SFWeaponPart = part("Sleeve", [Vector2(-0.12, -sleeve), Vector2(0.06, -sleeve), Vector2(0.06, sleeve), Vector2(-0.12, sleeve)], 2.0 * sleeve)
+	cuff.round = true
+	# Out (little-finger side) is -Y seen from the right side.
+	# Gently curved like a shallow crescent (Dawid 22:15 sketch): both edges sag in the middle, the
+	# tips turn up towards the arm at the elbow and past the fist.
+	var back := Vector2(-0.47, -0.035)
+	var front := Vector2(0.31, -0.03)
+	var inner: Array = []  # edge on the arm side, back to front
+	var outer: Array = []  # cutting edge, front to back
+	for i in BLADE_SEGMENTS + 1:
+		var t: float = float(i) / BLADE_SEGMENTS
+		var x: float = lerpf(back.x, front.x, t)
+		var y: float = lerpf(back.y, front.y, t)
+		var bow: float = sin(t * PI)
+		inner.append(Vector2(x, y - 0.02 * bow))
+		outer.push_front(Vector2(x, y - 0.02 * bow - 0.08 * pow(bow, 0.7)))
+	outer.pop_front()  # the front tip is already in the inner edge
+	outer.pop_back()  # and so is the back tip
+	w.parts = [cuff, part("Blade", inner + outer, 0.02)]
+	w.tip_points = PackedVector3Array([Vector3(front.x, front.y, 0), Vector3(back.x, back.y, 0)])
+	var cut: Array = []
+	var edge_line: Array = [back] + outer.duplicate()
+	edge_line.reverse()
+	edge_line.push_front(front)
+	edge_line.append(back)
+	for i in range(0, edge_line.size() - 1, 4):
+		cut.append([edge_line[i], edge_line[mini(i + 4, edge_line.size() - 1)]])
+	w.edge_points = edges(cut)
 	return w
