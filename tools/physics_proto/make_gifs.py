@@ -7,7 +7,7 @@ VIEW = {'push_front': 'side', 'push_back': 'side', 'push_front_hard': 'side', 'p
         'face_jab': 'side', 'face_hook': 'front', 'face_uppercut': 'side'}
 PHASE = {'stand': 'standing', 'ragdoll': 'ragdoll: muscles go slack (8 % tone), the weak wrist lets the sword lie flat',
          'sit-up': 'getting up, muscles only: elbows, sit up, rock forward onto the feet',
-         'rise': 'getting up: hands and feet push the hips up', 'getup': 'getting up, planned by sampling: muscles only, elbows and hands, wide stance', 'stand2': 'standing balance again'}
+         'rise': 'getting up: hands and feet push the hips up', 'getup': 'getting up: the planner tracks an example clip (muscles only) and turns him to face the opponent', 'stand2': 'standing balance again'}
 def make(name):
     os.makedirs(OUT, exist_ok=True)
     D = json.load(open(f'{WORK}/sim_{name}.json')); fr = D['frames']; v = VIEW[name]
