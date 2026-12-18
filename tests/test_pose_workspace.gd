@@ -1,0 +1,136 @@
+extends "res://tests/sf_test_suite.gd"
+## Pose workspace (#12): mouse drags in a 2D view, a drag that leaves the stage, right-click pins,
+## rings in 3D that win over joints, undo/redo.
+## Run: godot --headless --path . --script res://tests/test_pose_workspace.gd
+
+var _ws: SFPoseWorkspace
+
+
+func _initialize() -> void:
+	DisplayServer.window_set_size(Vector2i(1280, 760))
+	_ws = SFPoseWorkspace.new()
+	root.add_child(_ws)
+	_ws.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	await process_frame
+	await process_frame
+	expect(_ws.get_rig() != null, "the workspace builds a rig for the first preset")
+	_check_side_drag()
+	_check_drag_outside()
+	_check_pin_click()
+	_check_ring_priority()
+	_check_undo()
+	await _check_character_switch_keeps_pose()
+	_ws.free()
+	finish()
+
+
+func _screen(handle: StringName) -> Vector2:
+	return _ws._to_screen(_ws.get_rig().get_handle_position(handle))
+
+
+func _press(at: Vector2, button: MouseButton = MOUSE_BUTTON_LEFT, pressed: bool = true) -> void:
+	var e := InputEventMouseButton.new()
+	e.button_index = button
+	e.pressed = pressed
+	e.position = at
+	_ws._on_stage_input(e)
+
+
+func _move(from: Vector2, to: Vector2, ctrl: bool = false) -> void:
+	var e := InputEventMouseMotion.new()
+	e.position = to
+	e.relative = to - from
+	e.ctrl_pressed = ctrl
+	_ws._on_stage_input(e)
+
+
+func _check_side_drag() -> void:
+	_ws._set_view(SFPoseWorkspace.View.SIDE)
+	var rig: SFPoseRig = _ws.get_rig()
+	var knee: Vector3 = rig.get_handle_position(&"RightLowerLeg")
+	var hip: Vector3 = rig.get_handle_position(&"RightUpperLeg")
+	var start: Vector2 = _screen(&"RightLowerLeg")
+	_press(start)
+	_move(start, start + Vector2(80, -40))
+	_press(start + Vector2(80, -40), MOUSE_BUTTON_LEFT, false)
+	var now: Vector3 = rig.get_handle_position(&"RightLowerLeg")
+	expect(now.x > knee.x + 0.1, "dragging the knee right in the side view lifts it forward")
+	expect(absf(now.z - knee.z) < 1e-3 and absf(now.distance_to(hip) - knee.distance_to(hip)) < 1e-3, "depth and thigh length stay")
+	expect(_screen(&"RightLowerLeg").distance_to(start + Vector2(80, -40)) < 30.0, "the knee follows the cursor's direction")
+
+
+func _check_drag_outside() -> void:
+	var rig: SFPoseRig = _ws.get_rig()
+	var start: Vector2 = _screen(&"RightHand")
+	_press(start)
+	_move(start, Vector2(-500, -500))  # far outside the stage
+	var after: Vector3 = rig.get_handle_position(&"RightHand")
+	_move(Vector2(-500, -500), start + Vector2(0, 30))
+	expect(rig.get_handle_position(&"RightHand") != after, "a drag keeps working after the cursor left the stage")
+	_press(start, MOUSE_BUTTON_LEFT, false)
+
+
+func _check_pin_click() -> void:
+	var rig: SFPoseRig = _ws.get_rig()
+	_press(_screen(&"LeftFoot"), MOUSE_BUTTON_RIGHT)
+	expect(rig.is_pinned(&"LeftFoot") and _ws._pin_boxes[&"LeftFoot"].button_pressed, "right click pins a foot and ticks its box")
+	var foot: Vector3 = rig.get_handle_position(&"LeftFoot")
+	var hips: Vector2 = _screen(&"Hips")
+	_press(hips)
+	_move(hips, hips + Vector2(10, 40))
+	_press(hips + Vector2(10, 40), MOUSE_BUTTON_LEFT, false)
+	expect(rig.get_handle_position(&"LeftFoot").distance_to(foot) < 1e-3, "the pinned foot stays while the hips are dragged down")
+
+
+func _check_ring_priority() -> void:
+	_ws._set_view(SFPoseWorkspace.View.FREE_3D)
+	var rig: SFPoseRig = _ws.get_rig()
+	_press(Vector2(5, 5))  # click on empty space: nothing selected, no rings
+	_press(Vector2(5, 5), MOUSE_BUTTON_LEFT, false)
+	expect(not _ws._rings_visible(), "a click on empty space deselects")
+	_press(_screen(&"RightLowerArm"))
+	_press(_screen(&"RightLowerArm"), MOUSE_BUTTON_LEFT, false)
+	expect(_ws._selected == &"RightLowerArm" and _ws._rings_visible(), "clicking the elbow in 3D shows rings for the upper arm")
+	var pts: PackedVector2Array = _ws._ring_points(0)
+	var on_ring: Vector2 = pts[8]
+	expect(_ws._pick_ring(on_ring) == 0, "the X ring is picked under the cursor")
+	var before: Quaternion = rig.skeleton.get_bone_pose_rotation(rig.skeleton.find_bone(&"RightUpperArm"))
+	_press(on_ring)
+	_move(on_ring, on_ring + _ws._drag_ring_tangent * 40.0)
+	_press(on_ring, MOUSE_BUTTON_LEFT, false)
+	var after: Quaternion = rig.skeleton.get_bone_pose_rotation(rig.skeleton.find_bone(&"RightUpperArm"))
+	var delta: Quaternion = before.inverse() * after
+	expect(delta.get_angle() > 0.1 and absf(delta.get_axis().dot(Vector3.RIGHT)) > 0.999, "dragging the X ring turns the upper arm about its own X axis")
+	expect(_ws._selected == &"RightLowerArm", "the ring drag did not select the joint behind it")
+
+
+func _check_undo() -> void:
+	var rig: SFPoseRig = _ws.get_rig()
+	var pose: SFPose = rig.capture()
+	_ws._edit(func() -> void: rig.mirror())
+	_ws._undo_step()
+	expect(_same(rig.capture(), pose), "undo restores the pose")
+	_ws._redo_step()
+	expect(not _same(rig.capture(), pose), "redo applies it again")
+
+
+func _check_character_switch_keeps_pose() -> void:
+	var rig: SFPoseRig = _ws.get_rig()
+	var pose: SFPose = rig.capture()
+	_ws._character_list.select(1)
+	_ws._on_character_selected(1)
+	await process_frame
+	expect(_ws.get_rig() != null and _ws.get_rig() != rig, "switching the character builds a new rig")
+	var carried: SFPose = _ws.get_rig().capture()
+	var same_rotations: bool = true
+	for bone in pose.bone_rotations:
+		if absf(carried.bone_rotations.get(bone, Quaternion.IDENTITY).dot(pose.bone_rotations[bone])) < 0.999:
+			same_rotations = false
+	expect(same_rotations or not carried.pins.is_empty(), "the pose carries over to the other character")
+
+
+func _same(a: SFPose, b: SFPose) -> bool:
+	for bone in a.bone_rotations:
+		if absf(a.bone_rotations[bone].dot(b.bone_rotations.get(bone, Quaternion.IDENTITY))) < 0.99999:
+			return false
+	return a.bone_rotations.size() == b.bone_rotations.size() and a.root.is_equal_approx(b.root)

@@ -20,6 +20,11 @@ extends Node3D
 		if _model != null:
 			SFStickmanBuilder.set_eyes_visible(_model, value)
 
+## Emitted before a rebuild frees the current skeleton (read its pose now).
+signal about_to_rebuild
+## Emitted after every rebuild: the skeleton is a new node, so tools holding the old one re-attach.
+signal rebuilt
+
 var _model: Node3D
 var _rebuild_queued: bool = false
 var _watched_body: SFBodyParams
@@ -35,7 +40,7 @@ func rebuild() -> void:
 	if _rebuild_queued:
 		return
 	_rebuild_queued = true
-	_rebuild_now.call_deferred()
+	_rebuild_if_queued.call_deferred()
 
 
 ## Rebuilds immediately.
@@ -43,9 +48,15 @@ func rebuild_now() -> void:
 	_rebuild_now()
 
 
+func _rebuild_if_queued() -> void:
+	if _rebuild_queued:
+		_rebuild_now()
+
+
 func _rebuild_now() -> void:
 	_rebuild_queued = false
 	if _model != null:
+		about_to_rebuild.emit()
 		remove_child(_model)
 		_model.free()
 		_model = null
@@ -55,6 +66,7 @@ func _rebuild_now() -> void:
 	_model = SFStickmanBuilder.build(character, show_eyes)
 	if _model != null:
 		add_child(_model)  # No owner: generated, never saved into the scene.
+	rebuilt.emit()
 
 
 func _connect() -> void:

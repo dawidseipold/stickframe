@@ -9,6 +9,10 @@ Posing tools (#12). Editor-only.
   - `capture()` / `apply()` to and from `SFPose` (rotations on top of the rests, Root transform, pins), `mirror()`, `reset_bone()`, `put_on_ground()`, `snap_angle()`.
 - `sf_posing_settings.gd`: `SFPosingSettings`, the tunables (spine shares, bend hints for straight limbs, reach limit, angle snap).
 
-Coming next: the Pose workspace in the main screen (2D views side / other side / front / back, 3D refinement, undo/redo).
+- `sf_pose_workspace.gd`: `SFPoseWorkspace`, the Pose workspace shown in the Stickframe main screen: a stage with the character (lit clay, not the game look) and a side panel (character, view, pins, undo/redo, mirror, reset joint/pose, put on ground, save/load `SFPose` .tres).
+  - Views: side, other side, front, back (orthographic, Pivot-style drags in that plane) and 3D (orbit; click a joint to get three rings in the axes of the bone it turns; a ring under the cursor wins over a joint behind it).
+  - Mouse: left drag = pose, right click on a hand or foot = pin / unpin, middle drag = pan (2D) or orbit (3D), wheel = zoom, Ctrl while turning a ring = 5° steps. Ctrl+Z / Ctrl+Shift+Z.
+  - A drag keeps going when the cursor leaves the stage. Joints that overlap on screen (left and right in the side view) go to the one nearer the camera.
+  - The pose carries over when you switch the character or a body value changes the model.
 
 Layout and rules: [docs/ARCHITECTURE.md](../../../../docs/ARCHITECTURE.md).

@@ -1,0 +1,650 @@
+@tool
+class_name SFPoseWorkspace
+extends HBoxContainer
+## The Pose workspace (#12): a stage with the stickman and a side panel.
+##
+## 2D views (side, other side, front, back) are orthographic: dragging a joint turns the bone it
+## ends in the view plane ([SFPoseRig]). The 3D view orbits freely; there a click on a joint shows
+## three rings in that bone's own axes (never the camera's), and a ring under the cursor wins over
+## a joint behind it. A drag keeps going when the cursor leaves the stage (the stage keeps the mouse
+## while a button is held).
+##
+## Mouse: left drag = pose, right click on a hand or foot = pin / unpin, middle drag = pan
+## (2D) or orbit (3D), wheel = zoom. Ctrl while turning snaps to [member SFPosingSettings.angle_snap].
+## Ctrl+Z / Ctrl+Shift+Z = undo / redo.
+
+enum View { SIDE, OTHER_SIDE, FRONT, BACK, FREE_3D }
+
+const VIEW_NAMES: PackedStringArray = ["Side", "Other side", "Front", "Back", "3D"]
+## Direction from the character to the camera for each 2D view (the fighter faces +X, right is +Z).
+const VIEW_DIRECTIONS: Array[Vector3] = [Vector3(0, 0, 1), Vector3(0, 0, -1), Vector3(1, 0, 0), Vector3(-1, 0, 0)]
+const PRESET_DIR: String = "res://addons/stickframe/core/model/presets"
+## What a handle is called in the UI: the joint, not the bone name.
+const JOINT_NAMES: Dictionary[StringName, String] = {
+	&"Hips": "Hips", &"Neck": "Neck (bends the spine)", &"Head": "Head (turns the neck)", &"HeadTop": "Top of the head",
+	&"LeftUpperArm": "Left shoulder", &"LeftLowerArm": "Left elbow", &"LeftHand": "Left hand", &"LeftHandTip": "Left stump end",
+	&"RightUpperArm": "Right shoulder", &"RightLowerArm": "Right elbow", &"RightHand": "Right hand", &"RightHandTip": "Right stump end",
+	&"LeftLowerLeg": "Left knee", &"LeftFoot": "Left foot", &"LeftToes": "Left toes",
+	&"RightLowerLeg": "Right knee", &"RightFoot": "Right foot", &"RightToes": "Right toes",
+}
+const AXIS_COLOURS: Array[Color] = [Color(0.95, 0.3, 0.3), Color(0.4, 0.85, 0.35), Color(0.35, 0.55, 1.0)]
+
+## Look of the editor stage. Not the game look: a lit clay so the volume reads while posing.
+@export var clay_colour: Color = Color(0.72, 0.72, 0.72)
+@export var far_clay_colour: Color = Color(0.5, 0.5, 0.52)
+@export var background_colour: Color = Color(0.16, 0.17, 0.19)
+@export var ground_colour: Color = Color(0.24, 0.25, 0.28)
+## Handle and ring sizes, in screen pixels.
+@export var handle_radius: float = 6.0
+@export var pick_radius: float = 10.0
+## Handles closer than this on screen count as overlapping; the one nearer the camera wins.
+@export var overlap_pixels: float = 3.0
+@export var ring_pixels: float = 70.0
+@export var ring_pick: float = 7.0
+## Camera framing.
+@export var focus_height: float = 1.0
+@export var ortho_size: float = 2.6
+@export var camera_distance: float = 4.5
+@export var orbit_speed: float = 0.008
+@export var zoom_step: float = 1.1
+@export var settings: SFPosingSettings
+
+var _stage: Control
+var _viewport: SubViewport
+var _camera: Camera3D
+var _stickman: SFStickman
+var _rig: SFPoseRig
+var _status: Label
+var _pin_boxes: Dictionary[StringName, CheckBox] = {}
+var _character_list: OptionButton
+var _view_buttons: Array[Button] = []
+
+var _view: View = View.SIDE
+var _focus: Vector3 = Vector3.ZERO
+var _yaw: float = 0.6
+var _pitch: float = -0.2
+var _zoom: float = 1.0
+
+var _hover: StringName = &""
+var _hover_ring: int = -1
+var _selected: StringName = &""
+var _dragging: StringName = &""
+var _drag_ring: int = -1
+var _drag_ring_tangent: Vector2 = Vector2.ZERO
+var _drag_ring_pixels: float = 1.0
+var _drag_ring_total: float = 0.0
+var _drag_ring_applied: float = 0.0
+var _panning: bool = false
+
+var _undo: Array[SFPose] = []
+var _redo: Array[SFPose] = []
+var _file_dialog: FileDialog
+var _carried_pose: SFPose
+
+
+func _ready() -> void:
+	if settings == null:
+		settings = SFPosingSettings.new()
+	_focus = Vector3(0, focus_height, 0)
+	_build_stage()
+	_build_panel()
+	_load_presets()
+	_set_view(View.SIDE)
+
+
+# --- Building the UI ------------------------------------------------------------------------------
+
+func _build_stage() -> void:
+	_stage = Control.new()
+	_stage.name = "Stage"
+	_stage.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_stage.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_stage.clip_contents = true
+	add_child(_stage)
+
+	var container := SubViewportContainer.new()
+	container.stretch = true
+	container.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	container.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_stage.add_child(container)
+	_viewport = SubViewport.new()
+	_viewport.own_world_3d = true
+	_viewport.msaa_3d = Viewport.MSAA_4X
+	container.add_child(_viewport)
+
+	var env := WorldEnvironment.new()
+	env.environment = Environment.new()
+	env.environment.background_mode = Environment.BG_COLOR
+	env.environment.background_color = background_colour
+	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.environment.ambient_light_color = Color.WHITE
+	env.environment.ambient_light_energy = 0.45
+	_viewport.add_child(env)
+	var sun := DirectionalLight3D.new()
+	sun.rotation = Vector3(deg_to_rad(-50.0), deg_to_rad(35.0), 0.0)
+	sun.light_energy = 0.9
+	_viewport.add_child(sun)
+	var ground := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(8, 8)
+	ground.mesh = plane
+	var ground_mat := StandardMaterial3D.new()
+	ground_mat.albedo_color = ground_colour
+	ground_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ground.material_override = ground_mat
+	_viewport.add_child(ground)
+
+	_camera = Camera3D.new()
+	_viewport.add_child(_camera)
+	_stickman = SFStickman.new()
+	_stickman.about_to_rebuild.connect(_on_stickman_about_to_rebuild)
+	_stickman.rebuilt.connect(_on_stickman_rebuilt)
+	_viewport.add_child(_stickman)
+
+	var overlay := Control.new()
+	overlay.name = "Overlay"
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	overlay.focus_mode = Control.FOCUS_CLICK
+	overlay.draw.connect(_draw_overlay.bind(overlay))
+	overlay.gui_input.connect(_on_stage_input)
+	_stage.add_child(overlay)
+
+
+func _build_panel() -> void:
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(230, 0)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	add_child(scroll)
+	var panel := VBoxContainer.new()
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(panel)
+
+	_section(panel, "Character")
+	_character_list = OptionButton.new()
+	_character_list.tooltip_text = "Character to pose."
+	_character_list.item_selected.connect(_on_character_selected)
+	panel.add_child(_character_list)
+
+	_section(panel, "View")
+	var views := GridContainer.new()
+	views.columns = 2
+	panel.add_child(views)
+	for i in VIEW_NAMES.size():
+		var b := Button.new()
+		b.text = VIEW_NAMES[i]
+		b.toggle_mode = true
+		b.tooltip_text = "3D: orbit with the middle mouse button, turn a joint with its rings." if i == View.FREE_3D else "Drag a joint to turn the bone it ends in this plane. Bone lengths and depth stay."
+		b.pressed.connect(_set_view.bind(i))
+		views.add_child(b)
+		_view_buttons.append(b)
+
+	_section(panel, "Pins")
+	for end: StringName in SFPoseRig.LIMBS:
+		var box := CheckBox.new()
+		box.text = _nice(end)
+		box.tooltip_text = "Keep this %s in place while the rest moves (right click on it in the stage does the same)." % _nice(end).to_lower()
+		box.toggled.connect(_on_pin_toggled.bind(end))
+		panel.add_child(box)
+		_pin_boxes[end] = box
+
+	_section(panel, "Pose")
+	_button(panel, "Undo", "Ctrl+Z", _undo_step)
+	_button(panel, "Redo", "Ctrl+Shift+Z", _redo_step)
+	_button(panel, "Mirror", "Swap left and right.", _edit.bind(func() -> void: _rig.mirror()))
+	_button(panel, "Reset joint", "Put the selected joint's bone back to its rest rotation.", _reset_selected)
+	_button(panel, "Reset pose", "Back to the rest pose, no pins.", _edit.bind(func() -> void: _rig.reset_all()))
+	_button(panel, "Put on ground", "Move the figure so the lowest sole touches the ground.", _edit.bind(func() -> void: _rig.put_on_ground()))
+	_button(panel, "Save pose…", "Save as an SFPose resource (.tres).", _open_file_dialog.bind(true))
+	_button(panel, "Load pose…", "Load an SFPose resource.", _open_file_dialog.bind(false))
+
+	_status = Label.new()
+	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_status.modulate = Color(1, 1, 1, 0.7)
+	panel.add_child(_status)
+
+
+func _section(parent: Control, title: String) -> void:
+	var label := Label.new()
+	label.text = title
+	label.add_theme_color_override(&"font_color", Color(1, 1, 1, 0.55))
+	parent.add_child(HSeparator.new())
+	parent.add_child(label)
+
+
+func _button(parent: Control, text: String, tooltip: String, callback: Callable) -> void:
+	var b := Button.new()
+	b.text = text
+	b.tooltip_text = tooltip
+	b.pressed.connect(callback)
+	parent.add_child(b)
+
+
+# --- Character ------------------------------------------------------------------------------------
+
+func _load_presets() -> void:
+	_character_list.clear()
+	var dir := DirAccess.open(PRESET_DIR)
+	if dir == null:
+		push_warning("SFPoseWorkspace: no presets in %s." % PRESET_DIR)
+		return
+	var files: PackedStringArray = dir.get_files()
+	files.sort()
+	for file in files:
+		if file.ends_with(".tres"):
+			_character_list.add_item(file.get_basename().capitalize())
+			_character_list.set_item_metadata(_character_list.item_count - 1, PRESET_DIR.path_join(file))
+	if _character_list.item_count > 0:
+		_character_list.select(0)
+		_on_character_selected(0)
+
+
+func _on_character_selected(index: int) -> void:
+	var character: SFCharacter = SFData.load_resource(_character_list.get_item_metadata(index)) as SFCharacter
+	set_character(character)
+
+
+## Shows [param character]; the current pose carries over (it stores rotations, not positions).
+func set_character(character: SFCharacter) -> void:
+	_stickman.character = character
+	_stickman.rebuild_now()
+	_selected = &""
+
+
+func _on_stickman_about_to_rebuild() -> void:
+	_carried_pose = _rig.capture() if _rig != null else null
+	_rig = null
+
+
+## The model is rebuilt when the character or its body changes: keep the pose on the new skeleton.
+func _on_stickman_rebuilt() -> void:
+	var pose: SFPose = _carried_pose
+	_carried_pose = null
+	var skeleton: Skeleton3D = _stickman.get_skeleton()
+	_rig = SFPoseRig.for_stickman(skeleton, _stickman.character.body, settings) if skeleton != null else null
+	if _rig == null:
+		return
+	_apply_clay()
+	if pose != null:
+		_rig.apply(pose)
+	_sync_pins()
+	_redraw()
+
+
+## Lit clay instead of the flat game colour, near side lighter than the far side.
+func _apply_clay() -> void:
+	var near := StandardMaterial3D.new()
+	near.albedo_color = clay_colour
+	near.roughness = 0.9
+	var far := near.duplicate() as StandardMaterial3D
+	far.albedo_color = far_clay_colour
+	for mesh: Node in _stickman.find_children("*", "MeshInstance3D", true, false):
+		var attach: Node = mesh.get_parent()
+		var is_eye: bool = String(attach.name).ends_with("Eye")
+		if not is_eye:
+			(mesh as MeshInstance3D).material_override = far if String(attach.name).begins_with(SFStickmanBuilder.FAR_SIDE) else near
+
+
+func get_rig() -> SFPoseRig:
+	return _rig
+
+
+# --- Views and camera -----------------------------------------------------------------------------
+
+func _set_view(view: int) -> void:
+	_view = view as View
+	for i in _view_buttons.size():
+		_view_buttons[i].set_pressed_no_signal(i == view)
+	_update_camera()
+	_status.text = "%s view. Left drag: pose. Right click hand/foot: pin. Middle drag: %s. Wheel: zoom." % [VIEW_NAMES[view], "orbit" if _view == View.FREE_3D else "pan"]
+
+
+func _update_camera() -> void:
+	if _view == View.FREE_3D:
+		_camera.projection = Camera3D.PROJECTION_PERSPECTIVE
+		_camera.fov = 40.0
+		var dir := Vector3(cos(_pitch) * sin(_yaw), -sin(_pitch), cos(_pitch) * cos(_yaw))
+		_camera.look_at_from_position(_focus + dir * camera_distance * _zoom, _focus, Vector3.UP)
+	else:
+		_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+		_camera.size = ortho_size * _zoom
+		_camera.look_at_from_position(_focus + VIEW_DIRECTIONS[_view] * camera_distance, _focus, Vector3.UP)
+	_redraw()
+
+
+## Direction from the scene towards the camera: the axis 2D drags turn about.
+func _view_normal() -> Vector3:
+	return _camera.global_basis.z
+
+
+func _redraw() -> void:
+	var overlay: Control = _stage.get_node_or_null(^"Overlay") as Control if _stage != null else null
+	if overlay != null:
+		overlay.queue_redraw()
+
+
+# --- Coordinates ----------------------------------------------------------------------------------
+
+func _skeleton_xform() -> Transform3D:
+	var skeleton: Skeleton3D = _stickman.get_skeleton()
+	return skeleton.global_transform if skeleton != null and skeleton.is_inside_tree() else Transform3D.IDENTITY
+
+
+func _to_world(p: Vector3) -> Vector3:
+	return _skeleton_xform() * p
+
+
+func _to_screen(p_skeleton: Vector3) -> Vector2:
+	return _camera.unproject_position(_to_world(p_skeleton))
+
+
+## The point under [param mouse] on the plane through [param through] (skeleton space) facing the
+## camera, in skeleton space.
+func _mouse_on_plane(mouse: Vector2, through: Vector3) -> Vector3:
+	var xform: Transform3D = _skeleton_xform()
+	var origin: Vector3 = _camera.project_ray_origin(mouse)
+	var dir: Vector3 = _camera.project_ray_normal(mouse)
+	var n: Vector3 = _view_normal()
+	var p0: Vector3 = xform * through
+	var denom: float = dir.dot(n)
+	if absf(denom) < 1e-6:
+		return through
+	return xform.affine_inverse() * (origin + dir * ((p0 - origin).dot(n) / denom))
+
+
+# --- Input ----------------------------------------------------------------------------------------
+
+func _on_stage_input(event: InputEvent) -> void:
+	if _rig == null:
+		return
+	var mb := event as InputEventMouseButton
+	if mb != null:
+		_on_mouse_button(mb)
+		return
+	var mm := event as InputEventMouseMotion
+	if mm != null:
+		_on_mouse_motion(mm)
+		return
+	var key := event as InputEventKey
+	if key != null and key.pressed and key.ctrl_pressed and key.keycode == KEY_Z:
+		if key.shift_pressed:
+			_redo_step()
+		else:
+			_undo_step()
+		get_viewport().set_input_as_handled()
+
+
+func _on_mouse_button(mb: InputEventMouseButton) -> void:
+	if mb.button_index == MOUSE_BUTTON_WHEEL_UP or mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+		if mb.pressed:
+			_zoom *= 1.0 / zoom_step if mb.button_index == MOUSE_BUTTON_WHEEL_UP else zoom_step
+			_update_camera()
+		return
+	if mb.button_index == MOUSE_BUTTON_MIDDLE:
+		_panning = mb.pressed
+		return
+	if mb.button_index == MOUSE_BUTTON_RIGHT and mb.pressed:
+		var h: StringName = _pick_handle(mb.position)
+		if _rig.can_pin(h):
+			_on_pin_toggled(not _rig.is_pinned(h), h)
+		return
+	if mb.button_index != MOUSE_BUTTON_LEFT:
+		return
+	if mb.pressed:
+		var ring: int = _pick_ring(mb.position)
+		if ring >= 0:
+			_begin_ring_drag(ring, mb.position)
+			return
+		var h: StringName = _pick_handle(mb.position)
+		_selected = h
+		if not h.is_empty():
+			_push_undo()
+			_dragging = h
+		_redraw()
+	else:
+		_dragging = &""
+		_drag_ring = -1
+		_redraw()
+
+
+func _on_mouse_motion(mm: InputEventMouseMotion) -> void:
+	if _panning:
+		if _view == View.FREE_3D:
+			_yaw -= mm.relative.x * orbit_speed
+			_pitch = clampf(_pitch + mm.relative.y * orbit_speed, -1.5, 1.5)
+		else:
+			var units_per_px: float = _camera.size / maxf(_stage.size.y, 1.0)
+			_focus += (-_camera.global_basis.x * mm.relative.x + _camera.global_basis.y * mm.relative.y) * units_per_px
+		_update_camera()
+		return
+	if _drag_ring >= 0:
+		_drag_ring_total += mm.relative.dot(_drag_ring_tangent) / _drag_ring_pixels
+		var want: float = _rig.snap_angle(_drag_ring_total) if mm.ctrl_pressed else _drag_ring_total
+		_rig.rotate_bone(_ring_bone(), _axis_vector(_drag_ring), want - _drag_ring_applied)
+		_drag_ring_applied = want
+		_redraw()
+		return
+	if not _dragging.is_empty():
+		var start: Vector3 = _rig.get_handle_position(_dragging)
+		_rig.drag_handle(_dragging, _mouse_on_plane(mm.position, start), _skeleton_xform().basis.inverse() * _view_normal())
+		_redraw()
+		return
+	var h: StringName = _pick_handle(mm.position)
+	var ring: int = _pick_ring(mm.position)
+	if h != _hover or ring != _hover_ring:
+		_hover = h
+		_hover_ring = ring
+		_redraw()
+
+
+## The handle under [param mouse]. Joints that overlap on screen (left and right in the side view)
+## go to the one nearer the camera.
+func _pick_handle(mouse: Vector2) -> StringName:
+	var best: StringName = &""
+	var best_d: float = INF
+	var best_depth: float = INF
+	for h: StringName in _rig.get_handles():
+		var world: Vector3 = _to_world(_rig.get_handle_position(h))
+		var d: float = _camera.unproject_position(world).distance_to(mouse)
+		if d > pick_radius:
+			continue
+		var depth: float = _camera.global_transform.origin.distance_to(world)
+		var overlaps: bool = absf(d - best_d) <= overlap_pixels
+		if (overlaps and depth < best_depth) or (not overlaps and d < best_d):
+			best = h
+			best_d = d
+			best_depth = depth
+	return best
+
+
+# --- Rings (3D view) ------------------------------------------------------------------------------
+
+func _ring_bone() -> StringName:
+	if _selected == SFPoseRig.HIPS:
+		return SFPoseRig.HIPS
+	return _rig.get_turned_bone(_selected)
+
+
+func _rings_visible() -> bool:
+	return _view == View.FREE_3D and not _selected.is_empty() and not _ring_bone().is_empty()
+
+
+func _axis_vector(axis: int) -> Vector3:
+	return [Vector3.RIGHT, Vector3.UP, Vector3.BACK][axis]
+
+
+## Screen polyline of ring [param axis] around the selected bone's joint.
+func _ring_points(axis: int) -> PackedVector2Array:
+	var t: Transform3D = _rig.get_bone_transform(_ring_bone())
+	var centre: Vector3 = t.origin
+	var a: Vector3 = (t.basis * _axis_vector(axis)).normalized()
+	var u: Vector3 = a.cross(Vector3.UP if absf(a.y) < 0.9 else Vector3.RIGHT).normalized()
+	var v: Vector3 = a.cross(u)
+	var radius: float = _world_per_pixel(centre) * ring_pixels
+	var out := PackedVector2Array()
+	var steps: int = 48
+	for i in steps + 1:
+		var ang: float = TAU * float(i) / float(steps)
+		out.append(_to_screen(centre + (u * cos(ang) + v * sin(ang)) * radius))
+	return out
+
+
+func _world_per_pixel(p: Vector3) -> float:
+	var s0: Vector2 = _to_screen(p)
+	var s1: Vector2 = _camera.unproject_position(_to_world(p) + _camera.global_basis.x)
+	return 1.0 / maxf(s0.distance_to(s1), 1e-3)
+
+
+func _pick_ring(mouse: Vector2) -> int:
+	if not _rings_visible():
+		return -1
+	var best: int = -1
+	var best_d: float = ring_pick
+	for axis in 3:
+		var pts: PackedVector2Array = _ring_points(axis)
+		for i in pts.size() - 1:
+			var d: float = Geometry2D.get_closest_point_to_segment(mouse, pts[i], pts[i + 1]).distance_to(mouse)
+			if d < best_d:
+				best_d = d
+				best = axis
+	return best
+
+
+func _begin_ring_drag(axis: int, mouse: Vector2) -> void:
+	_push_undo()
+	_drag_ring = axis
+	_drag_ring_total = 0.0
+	_drag_ring_applied = 0.0
+	# Tangent of the ring at the grabbed point, on screen: moving along it turns the bone.
+	var pts: PackedVector2Array = _ring_points(axis)
+	var best: int = 0
+	for i in pts.size() - 1:
+		if pts[i].distance_to(mouse) < pts[best].distance_to(mouse):
+			best = i
+	var tangent: Vector2 = pts[best + 1] - pts[best]
+	var step_angle: float = TAU / float(pts.size() - 1)
+	_drag_ring_pixels = maxf(tangent.length() / step_angle, ring_pixels * 0.25)
+	_drag_ring_tangent = tangent.normalized() if tangent.length() > 1e-3 else Vector2.RIGHT
+
+
+# --- Drawing --------------------------------------------------------------------------------------
+
+func _draw_overlay(overlay: Control) -> void:
+	if _rig == null:
+		return
+	var font: Font = overlay.get_theme_default_font()
+	if _view != View.FREE_3D:
+		# Ground line: the plane is edge-on in the 2D views.
+		var g0: Vector2 = _camera.unproject_position(_focus - _camera.global_basis.x * 50.0 - Vector3(0, _focus.y, 0))
+		var g1: Vector2 = _camera.unproject_position(_focus + _camera.global_basis.x * 50.0 - Vector3(0, _focus.y, 0))
+		overlay.draw_line(g0, g1, ground_colour.lightened(0.35), 2.0)
+	# Bones as lines between handles, so the joints read on top of the clay.
+	for h: StringName in SFPoseRig.TURNS:
+		var bone: StringName = SFPoseRig.TURNS[h]
+		var skeleton: Skeleton3D = _stickman.get_skeleton()
+		if skeleton.find_bone(String(h)) >= 0 and skeleton.find_bone(String(bone)) >= 0:
+			overlay.draw_line(_to_screen(_rig.get_handle_position(h)), _to_screen(_rig.get_bone_transform(bone).origin), Color(1, 1, 1, 0.25), 1.0, true)
+	for h: StringName in _rig.get_handles():
+		var p: Vector2 = _to_screen(_rig.get_handle_position(h))
+		var colour := Color(1, 0.85, 0.3) if h == _selected else (Color(1, 1, 1) if h == _hover else Color(0.3, 0.8, 1.0))
+		if _rig.is_pinned(h):
+			var r: float = handle_radius + 1.0
+			overlay.draw_rect(Rect2(p - Vector2(r, r), Vector2(r, r) * 2.0), Color(1, 0.4, 0.3), true)
+		else:
+			overlay.draw_circle(p, handle_radius, colour)
+			overlay.draw_arc(p, handle_radius, 0, TAU, 16, Color(0, 0, 0, 0.6), 1.0, true)
+	if not _hover.is_empty() and _dragging.is_empty():
+		overlay.draw_string(font, _to_screen(_rig.get_handle_position(_hover)) + Vector2(10, -10), _nice(_hover), HORIZONTAL_ALIGNMENT_LEFT, -1, 12)
+	if _rings_visible():
+		for axis in 3:
+			var width: float = 3.0 if axis == _hover_ring or axis == _drag_ring else 1.6
+			overlay.draw_polyline(_ring_points(axis), AXIS_COLOURS[axis], width, true)
+
+
+# --- Pins, undo, file ----------------------------------------------------------------------------
+
+func _on_pin_toggled(on: bool, end: StringName) -> void:
+	if _rig == null:
+		return
+	_push_undo()
+	if on:
+		_rig.pin(end)
+	else:
+		_rig.unpin(end)
+	_sync_pins()
+	_redraw()
+
+
+func _sync_pins() -> void:
+	for end: StringName in _pin_boxes:
+		_pin_boxes[end].set_pressed_no_signal(_rig != null and _rig.is_pinned(end))
+
+
+func _edit(change: Callable) -> void:
+	if _rig == null:
+		return
+	_push_undo()
+	change.call()
+	_sync_pins()
+	_redraw()
+
+
+func _reset_selected() -> void:
+	var bone: StringName = _ring_bone()
+	if not bone.is_empty():
+		_edit(func() -> void: _rig.reset_bone(bone))
+
+
+func _push_undo() -> void:
+	_undo.append(_rig.capture())
+	_redo.clear()
+
+
+func _undo_step() -> void:
+	if _undo.is_empty() or _rig == null:
+		return
+	_redo.append(_rig.capture())
+	_rig.apply(_undo.pop_back())
+	_sync_pins()
+	_redraw()
+
+
+func _redo_step() -> void:
+	if _redo.is_empty() or _rig == null:
+		return
+	_undo.append(_rig.capture())
+	_rig.apply(_redo.pop_back())
+	_sync_pins()
+	_redraw()
+
+
+func _open_file_dialog(saving: bool) -> void:
+	if _file_dialog == null:
+		_file_dialog = FileDialog.new()
+		_file_dialog.access = FileDialog.ACCESS_RESOURCES
+		_file_dialog.filters = PackedStringArray(["*.tres ; SFPose"])
+		_file_dialog.file_selected.connect(_on_file_selected)
+		add_child(_file_dialog)
+	_file_dialog.file_mode = FileDialog.FILE_MODE_SAVE_FILE if saving else FileDialog.FILE_MODE_OPEN_FILE
+	_file_dialog.title = "Save pose" if saving else "Load pose"
+	_file_dialog.popup_centered_ratio(0.6)
+
+
+func _on_file_selected(path: String) -> void:
+	if _file_dialog.file_mode == FileDialog.FILE_MODE_SAVE_FILE:
+		var err: Error = ResourceSaver.save(_rig.capture(), path)
+		_status.text = "Saved %s." % path if err == OK else "Could not save %s (error %d)." % [path, err]
+		return
+	var pose: SFPose = SFData.load_resource(path) as SFPose
+	if pose == null:
+		_status.text = "%s is not a pose." % path
+		return
+	_push_undo()
+	_rig.apply(pose)
+	_sync_pins()
+	_redraw()
+	_status.text = "Loaded %s." % path
+
+
+static func _nice(handle: StringName) -> String:
+	return JOINT_NAMES.get(handle, String(handle).capitalize())
