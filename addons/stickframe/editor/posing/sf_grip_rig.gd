@@ -30,10 +30,14 @@ var _rotations: Dictionary[StringName, Quaternion] = {}
 var _slides: Dictionary[StringName, float] = {}
 ## Hand holding the weapon → where on the zone the second hand holds it (or no entry).
 var _supports: Dictionary[StringName, float] = {}
+## Hand holding a weapon now → the hand the body gave it to (after a hand-over they differ).
+var _home: Dictionary[StringName, StringName] = {}
+var _model: Node3D
 
 
 func _init(p_rig: SFPoseRig, model: Node3D) -> void:
 	rig = p_rig
+	_model = model
 	var skeleton: Skeleton3D = rig.skeleton
 	var info: Dictionary = model.get_meta(&"grips", {}) if model != null else {}
 	_fists = model.get_meta(&"fists", {}) if model != null else {}
@@ -46,10 +50,11 @@ func _init(p_rig: SFPoseRig, model: Node3D) -> void:
 		_origins[hand] = grip.position
 		_rotations[hand] = Quaternion.IDENTITY
 		_slides[hand] = 0.0
+		_home[hand] = hand
 		var weapon: MeshInstance3D = grip.get_node_or_null(^"Weapon") as MeshInstance3D
 		var axis: Vector3 = info[hand][&"axis"]
 		var far: float = 0.0
-		if weapon != null and weapon.mesh != null:
+		if weapon != null and weapon.mesh != null and weapon.mesh.get_surface_count() > 0:
 			for v: Vector3 in weapon.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
 				far = maxf(far, v.dot(axis))
 		_tips[hand] = far
@@ -89,8 +94,38 @@ func get_rotation(hand: StringName) -> Quaternion:
 
 func set_rotation(hand: StringName, rotation: Quaternion) -> void:
 	if _info.has(hand):
-		_rotations[hand] = rotation.normalized()
+		_rotations[hand] = limit_rotation(hand, rotation.normalized())
 		_update(hand)
+
+
+## Grip rules (#10): when the weapon limits the wrist, its turn in the drawing plane stays inside
+## the range around the rest grip (and around the reversed grip, if the weapon allows it); rolls
+## about the handle stay free. Returns [param rotation] clamped.
+func limit_rotation(hand: StringName, rotation: Quaternion) -> Quaternion:
+	var info: Dictionary = _info.get(hand, {})
+	if not info.has(&"limit"):
+		return rotation
+	var n: Vector3 = (info[&"plane"] as Vector3).normalized()
+	var v := Vector3(rotation.x, rotation.y, rotation.z)
+	var twist := Quaternion(n.x * v.dot(n), n.y * v.dot(n), n.z * v.dot(n), rotation.w)
+	if twist.length_squared() < 1e-12:
+		return rotation
+	twist = twist.normalized()
+	var swing: Quaternion = rotation * twist.inverse()
+	var angle: float = wrapf(2.0 * atan2(Vector3(twist.x, twist.y, twist.z).dot(n), twist.w), -PI, PI)
+	var limit: Vector2 = info[&"limit"]
+	var ranges: Array[Vector2] = [limit]
+	if info.get(&"reverse", false):
+		ranges.append(limit + Vector2(PI, PI))
+		ranges.append(limit - Vector2(PI, PI))
+	var best: float = angle
+	var best_d: float = INF
+	for r in ranges:
+		var c: float = clampf(angle, r.x, r.y)
+		if absf(c - angle) < best_d:
+			best_d = absf(c - angle)
+			best = c
+	return (swing * Quaternion(n, best)).normalized()
 
 
 ## Turns the weapon in the hand by [param angle] about [param axis] given in the grip's own frame
@@ -163,6 +198,71 @@ func set_support(hand: StringName, on: bool, at: float = NAN) -> void:
 		return get_zone_point(hand, _supports.get(hand, 0.0)) - rig.get_bone_transform(other).basis * fist)
 
 
+# --- Hand-over -----------------------------------------------------------------------------------
+
+## Whether the weapon in [param hand] can go to the other hand (that hand is free).
+func can_hand_over(hand: StringName) -> bool:
+	var other: StringName = OTHER_HAND[hand]
+	return _info.has(hand) and not _nodes.has(other) and rig.can_pin(other) \
+		and rig.skeleton.get_node_or_null(NodePath("%s/Grip" % other)) == null
+
+
+## The hand the body gave the weapon now in [param hand] to.
+func get_home(hand: StringName) -> StringName:
+	return _home.get(hand, hand)
+
+
+## Passes the weapon from [param hand] to the other hand without moving it (v44 "Przełóż"): the
+## other hand goes to the weapon (and is pinned there), the weapon keeps its place and turn.
+## Returns the distance the weapon had to move when the other hand can't reach it (0 = none).
+func hand_over(hand: StringName) -> float:
+	if not can_hand_over(hand):
+		return -1.0
+	var other: StringName = OTHER_HAND[hand]
+	var frame: Transform3D = get_grip_transform(hand)
+	set_support(hand, false)
+	_move_weapon(hand, other)
+	# The receiving hand's fist goes onto the grip point; its turn absorbs the difference.
+	var fist: Vector3 = _fists.get(other, Vector3.ZERO)
+	rig.follow(other, func() -> Vector3: return frame.origin - rig.get_bone_transform(other).basis * fist)
+	rig.unfollow(other)
+	rig.pin(other)
+	var bone: Transform3D = rig.get_bone_transform(other)
+	_rotations[other] = Quaternion(bone.basis.orthonormalized().inverse() * frame.basis.orthonormalized()).normalized()
+	_update(other)
+	return get_grip_transform(other).origin.distance_to(frame.origin)
+
+
+## Moves the weapon's nodes and bookkeeping from [param from] to [param to] (no posing).
+func _move_weapon(from: StringName, to: StringName) -> void:
+	var skeleton: Skeleton3D = rig.skeleton
+	var grip: Node3D = _nodes[from]
+	var holder: BoneAttachment3D = skeleton.get_node_or_null(NodePath(to)) as BoneAttachment3D
+	if holder == null:
+		holder = BoneAttachment3D.new()
+		holder.name = to
+		holder.bone_name = to
+		skeleton.add_child(holder)
+	grip.get_parent().remove_child(grip)
+	holder.add_child(grip)
+	for d: Dictionary in [_info, _tips, _rotations, _slides, _home]:
+		d[to] = d[from]
+		d.erase(from)
+	_nodes[to] = grip
+	_nodes.erase(from)
+	_origins[to] = _fists.get(to, Vector3.ZERO)
+	_origins.erase(from)
+	if _model != null:
+		for key: StringName in [&"grips", &"weapon_mass", &"weapon_com"]:
+			if _model.has_meta(key):
+				var m: Dictionary = (_model.get_meta(key) as Dictionary).duplicate()
+				if m.has(from):
+					m[to] = m[from]
+					m.erase(from)
+				_model.set_meta(key, m)
+	_update(to)
+
+
 # --- Pose ----------------------------------------------------------------------------------------
 
 ## Writes the grips into [param pose].
@@ -174,10 +274,19 @@ func capture_into(pose: SFPose) -> void:
 			pose.grip_slides[hand] = get_slide(hand)
 		if is_supported(hand):
 			pose.grip_supports[hand] = get_support(hand)
+		if get_home(hand) != hand:
+			pose.weapon_hands[get_home(hand)] = hand
 
 
 ## Shows the grips stored in [param pose] (missing entries = rest grip, one hand).
 func apply_from(pose: SFPose) -> void:
+	# Weapons handed over in the pose go to that hand first (and back when the pose has none).
+	for hand: StringName in _info.keys():
+		var home: StringName = get_home(hand)
+		var want: StringName = pose.weapon_hands.get(home, home)
+		if want != hand and not _nodes.has(want):
+			set_support(hand, false)
+			_move_weapon(hand, want)
 	for hand: StringName in _info:
 		_rotations[hand] = pose.grip_rotations.get(hand, Quaternion.IDENTITY)
 		_slides[hand] = pose.grip_slides.get(hand, 0.0)

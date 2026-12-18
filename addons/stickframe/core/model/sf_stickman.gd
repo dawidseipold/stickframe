@@ -73,6 +73,7 @@ func _rebuild_now() -> void:
 	else:
 		_model = SFStickmanBuilder.build(character, show_eyes)
 	if _model != null:
+		SFWeaponMount.apply_loadout(_model, character)
 		add_child(_model)  # No owner: generated, never saved into the scene.
 	rebuilt.emit()
 
