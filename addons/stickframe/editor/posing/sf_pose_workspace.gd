@@ -49,6 +49,8 @@ const AXIS_COLOURS: Array[Color] = [Color(0.95, 0.3, 0.3), Color(0.4, 0.85, 0.35
 @export var zoom_step: float = 1.1
 ## How far short of the weapon's far end its drag handle sits, in metres.
 @export var weapon_handle_inset: float = 0.05
+## Starting height of the timeline area under the stage (drag the split to change it).
+@export var timeline_height: float = 330.0
 @export var settings: SFPosingSettings
 ## Gravity, strengths and the mass table for the balance and force readouts.
 @export var physics_tuning: SFPhysicsTuning
@@ -93,6 +95,24 @@ var _reference: SFPoseReference
 var _reference_dialog: FileDialog
 var _reference_controls: Array[Control] = []
 
+# Timeline (#14).
+var _clip: SFAnimation
+var _timeline: SFTimeline
+var _frame_label: Label
+var _hold_spin: SpinBox
+var _rate_spin: SpinBox
+var _marker_kind: OptionButton
+var _stepped_box: CheckBox
+var _play_button: Button
+var _motion_label: Label
+var _clip_dialog: FileDialog
+var _clock := SFClock.new()
+var _playing: bool = false
+var _play_start_frame: int = 0
+var _analysis: Dictionary = {}
+var _analysis_dirty: bool = false
+var _analysis_wait: float = 0.0
+
 
 func _ready() -> void:
 	if settings == null:
@@ -104,6 +124,7 @@ func _ready() -> void:
 	_build_panel()
 	_load_presets()
 	_set_view(View.SIDE)
+	new_clip()
 
 
 # --- Building the UI ------------------------------------------------------------------------------
@@ -114,7 +135,18 @@ func _build_stage() -> void:
 	_stage.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_stage.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_stage.clip_contents = true
-	add_child(_stage)
+	# Stage above, timeline below; the split can be dragged.
+	var left := VSplitContainer.new()
+	left.name = "Left"
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	add_child(left)
+	left.add_child(_stage)
+	var bottom := VBoxContainer.new()
+	bottom.name = "TimelineArea"
+	bottom.custom_minimum_size.y = timeline_height
+	left.add_child(bottom)
+	_build_timeline(bottom)
 
 	var container := SubViewportContainer.new()
 	container.stretch = true
@@ -228,6 +260,12 @@ func _build_panel() -> void:
 	_forces_label = Label.new()
 	_forces_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	panel.add_child(_forces_label)
+
+	_section(panel, "Motion (whole clip)")
+	_motion_label = Label.new()
+	_motion_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_motion_label.text = "Add two keys to see forces over time."
+	panel.add_child(_motion_label)
 
 	_section(panel, "Weapon")
 	_weapon_box = VBoxContainer.new()
@@ -352,6 +390,7 @@ func _on_stickman_rebuilt() -> void:
 		_apply(pose)
 	_build_weapon_panel()
 	_sync_pins()
+	_mark_motion_dirty()
 	_redraw()
 
 
@@ -499,6 +538,8 @@ func _on_stage_input(event: InputEvent) -> void:
 		_on_mouse_motion(mm)
 		return
 	var key := event as InputEventKey
+	if key != null and _on_timeline_key(key):
+		return
 	if key != null and key.pressed and key.ctrl_pressed and key.keycode == KEY_Z:
 		if key.shift_pressed:
 			_redo_step()
@@ -535,8 +576,11 @@ func _on_mouse_button(mb: InputEventMouseButton) -> void:
 			_dragging = h
 		_redraw()
 	else:
+		var changed: bool = not _dragging.is_empty() or _drag_ring >= 0
 		_dragging = &""
 		_drag_ring = -1
+		if changed:
+			_pose_edited()
 		_redraw()
 
 
@@ -879,6 +923,7 @@ func _build_weapon_panel() -> void:
 			_grips.set_slide(hand, v)
 			_redraw())
 		slide.drag_started.connect(_push_undo)
+		slide.drag_ended.connect(func(_c: bool) -> void: _pose_edited())
 		var row := HBoxContainer.new()
 		_weapon_box.add_child(row)
 		_button(row, "Roll 90°", "Turn the weapon a quarter about its handle.", func() -> void:
@@ -898,6 +943,7 @@ func _build_weapon_panel() -> void:
 			_grips.set_support(hand, on)
 			_sync_pins()
 			_sync_weapon_panel()
+			_pose_edited()
 			_redraw())
 		_weapon_box.add_child(two)
 		var support: HSlider = _slider(_weapon_box, "Second hand at (m)", zone.x, zone.y, 0.005, _grips.get_support(hand), func(v: float) -> void:
@@ -905,6 +951,7 @@ func _build_weapon_panel() -> void:
 				_grips.set_support(hand, true, v)
 				_redraw())
 		support.drag_started.connect(_push_undo)
+		support.drag_ended.connect(func(_c: bool) -> void: _pose_edited())
 		_weapon_sliders[hand] = [slide, two, support]
 	_sync_weapon_panel()
 
@@ -928,6 +975,398 @@ func _reverse_axis(hand: StringName) -> Vector3:
 	return axis.normalized() if axis.length() > 1e-4 else Vector3.RIGHT
 
 
+# --- Timeline (#14) -------------------------------------------------------------------------------
+
+const MARKER_KINDS: PackedStringArray = ["in", "out", "apex", "air_cut", "return", "loop", "cancel"]
+
+
+func _build_timeline(parent: Control) -> void:
+	var bar := HFlowContainer.new()
+	bar.name = "TimelineBar"
+	parent.add_child(bar)
+	_play_button = _tool(bar, "Play", "Play the clip on its holds (Space).", toggle_play)
+	_tool(bar, "|<", "First frame (Home).", func() -> void: set_frame(0))
+	_tool(bar, "<", "Previous frame (Left).", func() -> void: set_frame(_timeline.frame - 1))
+	_tool(bar, ">", "Next frame (Right).", func() -> void: set_frame(_timeline.frame + 1))
+	_tool(bar, "<K", "Previous key (Shift+Left).", func() -> void: _jump_key(-1))
+	_tool(bar, "K>", "Next key (Shift+Right).", func() -> void: _jump_key(1))
+	_frame_label = Label.new()
+	_frame_label.custom_minimum_size.x = 190
+	bar.add_child(_frame_label)
+	bar.add_child(VSeparator.new())
+	_tool(bar, "Key", "Keep the current pose as a key on this frame (K). Editing the pose on a key updates it.", set_key.bind(SFKey.Kind.KEY))
+	_tool(bar, "Breakdown", "Keep the current pose as a breakdown: an extra pose that shapes the arc between keys.", set_key.bind(SFKey.Kind.BREAKDOWN))
+	_tool(bar, "Delete key", "Remove the key on this frame (Delete). Events bound to it are reported, not dropped.", delete_key)
+	bar.add_child(VSeparator.new())
+	var hold_label := Label.new()
+	hold_label.text = "Hold"
+	bar.add_child(hold_label)
+	for n in [1, 2, 3]:
+		_tool(bar, "%ds" % n, "From this key on, a new drawing every %d frame%s." % [n, "" if n == 1 else "s"], set_hold.bind(n))
+	_hold_spin = SpinBox.new()
+	_hold_spin.min_value = 1
+	_hold_spin.max_value = 12
+	_hold_spin.tooltip_text = "Frames each drawing of this key's section stays on screen."
+	_hold_spin.value_changed.connect(func(v: float) -> void: set_hold(roundi(v)))
+	bar.add_child(_hold_spin)
+	bar.add_child(VSeparator.new())
+	_tool(bar, "+frame", "Insert a frame here: everything after moves one frame later.", func() -> void: shift_frames(1))
+	_tool(bar, "-frame", "Remove a frame here: everything after moves one frame earlier.", func() -> void: shift_frames(-1))
+	_marker_kind = OptionButton.new()
+	for kind in MARKER_KINDS:
+		_marker_kind.add_item(kind)
+	_marker_kind.tooltip_text = "Phase marker to add."
+	bar.add_child(_marker_kind)
+	_tool(bar, "Marker", "Put the chosen phase marker on this frame (again removes it).", add_marker)
+	bar.add_child(VSeparator.new())
+	var rate_label := Label.new()
+	rate_label.text = "Drawings/s"
+	bar.add_child(rate_label)
+	_rate_spin = SpinBox.new()
+	_rate_spin.min_value = 1
+	_rate_spin.max_value = 60
+	_rate_spin.value = SFAnimation.DEFAULT_AUTHORING_RATE
+	_rate_spin.tooltip_text = "Authoring rate of this clip. The game always runs at 60 ticks/s."
+	_rate_spin.value_changed.connect(func(v: float) -> void:
+		if _clip != null and _clip.authoring_rate != roundi(v):
+			_clip.authoring_rate = roundi(v)
+			_clip_changed())
+	bar.add_child(_rate_spin)
+	_stepped_box = CheckBox.new()
+	_stepped_box.text = "Holds"
+	_stepped_box.button_pressed = true
+	_stepped_box.tooltip_text = "Show held drawings (stepped, as in the game). Off: smooth motion between keys."
+	_stepped_box.toggled.connect(func(_on: bool) -> void: _show_frame())
+	bar.add_child(_stepped_box)
+	bar.add_child(VSeparator.new())
+	_tool(bar, "New clip", "Start an empty clip.", new_clip)
+	_tool(bar, "Save clip…", "Save the clip as an SFAnimation resource (.tres).", _open_clip_dialog.bind(true))
+	_tool(bar, "Load clip…", "Load an SFAnimation resource.", _open_clip_dialog.bind(false))
+
+	var scroll := ScrollContainer.new()
+	scroll.name = "TimelineScroll"
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	parent.add_child(scroll)
+	_timeline = SFTimeline.new()
+	_timeline.name = "Timeline"
+	_timeline.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_timeline.frame_changed.connect(_on_timeline_frame)
+	_timeline.key_moved.connect(func(_id: int, _f: int) -> void: _clip_changed())
+	_timeline.gui_input.connect(func(e: InputEvent) -> void:
+		var k := e as InputEventKey
+		if k != null and _on_timeline_key(k):
+			_timeline.accept_event())
+	scroll.add_child(_timeline)
+
+
+func _tool(parent: Control, text: String, tooltip: String, callback: Callable) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.tooltip_text = tooltip
+	b.pressed.connect(callback)
+	parent.add_child(b)
+	return b
+
+
+func get_timeline() -> SFTimeline:
+	return _timeline
+
+
+func get_clip() -> SFAnimation:
+	return _clip
+
+
+## Starts an empty clip at the authoring rate from [constant SFAnimation.DEFAULT_AUTHORING_RATE].
+func new_clip() -> void:
+	var clip := SFAnimation.new()
+	clip.id = &"untitled"
+	set_clip(clip)
+
+
+## Edits [param clip] on the timeline; the stage shows its first frame.
+func set_clip(clip: SFAnimation) -> void:
+	stop()
+	_clip = clip
+	_timeline.animation = clip
+	_rate_spin.set_value_no_signal(clip.authoring_rate)
+	_timeline.frame = 0
+	_show_frame()
+	_clip_changed()
+
+
+## Moves the playhead; the stage shows the clip's pose there (if the clip has keys).
+func set_frame(f: int) -> void:
+	_timeline.frame = maxi(f, 0)
+	_show_frame()
+
+
+func _on_timeline_frame(_f: int) -> void:
+	_show_frame()
+
+
+func _show_frame() -> void:
+	if _clip == null:
+		return
+	var key: SFKey = _clip.key_at(_timeline.frame)
+	if _rig != null and not _clip.keys.is_empty():
+		var pose: SFPose = SFClipTiming.sample(_clip, _timeline.frame, _stepped_box.button_pressed, _rig.skeleton)
+		if pose != null:
+			_apply(pose)
+			_sync_pins()
+	_timeline.selected_key = key.id if key != null else SFTimeline.NO_KEY
+	if key != null:
+		_hold_spin.set_value_no_signal(key.hold)
+	_update_frame_label()
+	_redraw()
+
+
+func _update_frame_label() -> void:
+	var f: int = _timeline.frame
+	var length: int = SFClipTiming.get_length_frames(_clip)
+	var tick: int = SFClipTiming.frame_to_tick(f, _clip.authoring_rate)
+	var key: SFKey = _clip.key_at(f)
+	var where: String = ("key, %ds" % key.hold) if key != null and key.kind == SFKey.Kind.KEY else ("breakdown, %ds" % key.hold if key != null else "between keys")
+	_frame_label.text = "Frame %d / %d  ·  tick %d  ·  %s" % [f, length, tick, where]
+
+
+## Keeps the current pose as a key (or breakdown) on the playhead's frame; replaces the pose of a
+## key already there.
+func set_key(kind: SFKey.Kind = SFKey.Kind.KEY) -> SFKey:
+	if _rig == null or _clip == null:
+		return null
+	var key: SFKey = _clip.key_at(_timeline.frame)
+	if key == null:
+		key = SFKey.new()
+		key.frame = _timeline.frame
+		var before: Dictionary = SFClipTiming.get_segment(_clip, _timeline.frame)
+		key.hold = (before[&"a"] as SFKey).hold if before[&"a"] != null else 1
+		_clip.add_key(key)
+	key.kind = kind
+	key.pose = _capture()
+	_timeline.selected_key = key.id
+	_hold_spin.set_value_no_signal(key.hold)
+	_clip_changed()
+	return key
+
+
+func delete_key() -> void:
+	var key: SFKey = _clip.key_at(_timeline.frame) if _clip != null else null
+	if key == null:
+		return
+	var bound: bool = _clip.get_bound_key_ids().has(key.id)
+	_clip.remove_key(key.id)
+	_clip_changed()
+	_show_frame()
+	if bound:
+		_status.text = "Removed a key that events were bound to: bind them to another key (see the Events lanes)."
+
+
+## Hold of the key on the playhead, or of the key before it when between keys.
+func set_hold(frames: int) -> void:
+	if _clip == null:
+		return
+	var key: SFKey = SFClipTiming.get_segment(_clip, _timeline.frame)[&"a"]
+	if key == null or key.hold == frames:
+		return
+	key.hold = clampi(frames, 1, 12)
+	_hold_spin.set_value_no_signal(key.hold)
+	_clip_changed()
+	_show_frame()
+
+
+## Inserts ([param count] > 0) or removes frames at the playhead.
+func shift_frames(count: int) -> void:
+	if _clip == null:
+		return
+	var at: int = _timeline.frame + (1 if count < 0 and _clip.key_at(_timeline.frame) != null else 0)
+	if not _clip.shift_frames(at, count):
+		_status.text = "Can't remove a frame that holds a key; delete the key first."
+		return
+	_clip_changed()
+	_show_frame()
+
+
+func add_marker() -> void:
+	if _clip == null:
+		return
+	var kind := StringName(MARKER_KINDS[_marker_kind.selected])
+	for marker in _clip.markers:
+		if marker != null and marker.kind == kind and marker.frame == _timeline.frame:
+			_clip.markers.erase(marker)
+			_clip_changed()
+			return
+	var m := SFMarker.new()
+	m.kind = kind
+	m.frame = _timeline.frame
+	_clip.markers.append(m)
+	_clip_changed()
+
+
+func _jump_key(direction: int) -> void:
+	if _clip == null:
+		return
+	var target: int = -1
+	for key in _clip.keys:
+		if key == null:
+			continue
+		if direction > 0 and key.frame > _timeline.frame:
+			target = key.frame
+			break
+		if direction < 0 and key.frame < _timeline.frame:
+			target = key.frame
+	if target >= 0:
+		set_frame(target)
+
+
+## Space, arrows, Home, K, Delete. Returns true when the key was used.
+func _on_timeline_key(key: InputEventKey) -> bool:
+	if not key.pressed or key.ctrl_pressed:
+		return false
+	match key.keycode:
+		KEY_SPACE:
+			toggle_play()
+		KEY_LEFT:
+			if key.shift_pressed:
+				_jump_key(-1)
+			else:
+				set_frame(_timeline.frame - 1)
+		KEY_RIGHT:
+			if key.shift_pressed:
+				_jump_key(1)
+			else:
+				set_frame(_timeline.frame + 1)
+		KEY_HOME:
+			set_frame(0)
+		KEY_K:
+			set_key()
+		KEY_DELETE:
+			delete_key()
+		_:
+			return false
+	get_viewport().set_input_as_handled()
+	return true
+
+
+func toggle_play() -> void:
+	if _playing:
+		stop()
+	else:
+		play()
+
+
+func play() -> void:
+	if _clip == null or SFClipTiming.get_length_frames(_clip) <= 0:
+		return
+	_playing = true
+	_clock.reset()
+	_play_start_frame = _timeline.frame if _timeline.frame < SFClipTiming.get_length_frames(_clip) else 0
+	_play_button.text = "Pause"
+
+
+func stop() -> void:
+	_playing = false
+	if _play_button != null:
+		_play_button.text = "Play"
+
+
+func is_playing() -> bool:
+	return _playing
+
+
+func _process(delta: float) -> void:
+	if _playing:
+		_clock.advance_seconds(delta)
+		var length: int = SFClipTiming.get_length_frames(_clip)
+		var start_tick: int = SFClipTiming.frame_to_tick(_play_start_frame, _clip.authoring_rate)
+		var tick: int = (start_tick + _clock.tick_index) % maxi(SFClipTiming.get_length_ticks(_clip), 1)
+		var f: int = mini(floori(SFClipTiming.tick_to_frame(tick, _clip.authoring_rate) + 1e-6), length - 1)
+		if f != _timeline.frame:
+			set_frame(f)
+	if _analysis_dirty and not _playing:
+		_analysis_wait -= delta
+		if _analysis_wait <= 0.0:
+			analyse_motion()
+
+
+## The pose changed by hand: on a key, the key takes the new pose.
+func _pose_edited() -> void:
+	if _clip == null or _rig == null:
+		return
+	var key: SFKey = _clip.key_at(_timeline.frame)
+	if key != null:
+		key.pose = _capture()
+		_clip_changed()
+	elif not _clip.keys.is_empty():
+		_status.text = "Between keys: press Key (K) to keep this pose, or it is lost when the playhead moves."
+
+
+func _clip_changed() -> void:
+	_timeline.queue_redraw()
+	_update_frame_label()
+	_mark_motion_dirty()
+
+
+## Forces over time are measured again shortly after the last change (and not while playing).
+func _mark_motion_dirty() -> void:
+	_analysis_dirty = true
+	_analysis_wait = 0.3
+
+
+## Measures the whole clip now: charts and warnings on the timeline, peaks in the side panel.
+func analyse_motion() -> Dictionary:
+	_analysis_dirty = false
+	if _statics == null or _clip == null:
+		return {}
+	var keyed: int = 0
+	for key in _clip.keys:
+		if key != null and key.pose != null:
+			keyed += 1
+	if keyed < 2:
+		_analysis = {}
+		_timeline.charts = []
+		_timeline.warnings = []
+		_motion_label.text = "Add two keys to see forces over time."
+		return _analysis
+	_analysis = SFMotionAnalysis.new(_statics).analyse(_clip)
+	_timeline.charts = _analysis[&"charts"]
+	_timeline.warnings = _analysis[&"warnings"]
+	_motion_label.text = "\n".join(SFMotionAnalysis.summary(_analysis))
+	_redraw()
+	return _analysis
+
+
+func get_motion_analysis() -> Dictionary:
+	return _analysis
+
+
+func _open_clip_dialog(saving: bool) -> void:
+	if _clip_dialog == null:
+		_clip_dialog = FileDialog.new()
+		_clip_dialog.access = FileDialog.ACCESS_RESOURCES
+		_clip_dialog.filters = PackedStringArray(["*.tres ; SFAnimation"])
+		_clip_dialog.file_selected.connect(_on_clip_file_selected)
+		add_child(_clip_dialog)
+	_clip_dialog.file_mode = FileDialog.FILE_MODE_SAVE_FILE if saving else FileDialog.FILE_MODE_OPEN_FILE
+	_clip_dialog.title = "Save clip" if saving else "Load clip"
+	_clip_dialog.popup_centered_ratio(0.6)
+
+
+func _on_clip_file_selected(path: String) -> void:
+	if _clip_dialog.file_mode == FileDialog.FILE_MODE_SAVE_FILE:
+		if _clip.id == &"untitled":
+			_clip.id = StringName(path.get_file().get_basename())
+		var err: Error = SFData.save_resource(_clip, path)
+		_status.text = "Saved %s." % path if err == OK else "Could not save %s (error %d)." % [path, err]
+		return
+	var clip: SFAnimation = SFData.load_resource(path) as SFAnimation
+	if clip == null:
+		_status.text = "%s is not a clip." % path
+		return
+	set_clip(clip)
+	_status.text = "Loaded %s." % path
+
+
 # --- Pins, undo, file ----------------------------------------------------------------------------
 
 func _on_pin_toggled(on: bool, end: StringName) -> void:
@@ -943,6 +1382,7 @@ func _on_pin_toggled(on: bool, end: StringName) -> void:
 	else:
 		_rig.unpin(end)
 	_sync_pins()
+	_pose_edited()
 	_redraw()
 
 
@@ -957,6 +1397,7 @@ func _edit(change: Callable) -> void:
 	_push_undo()
 	change.call()
 	_sync_pins()
+	_pose_edited()
 	_redraw()
 
 
@@ -981,6 +1422,7 @@ func _undo_step() -> void:
 	_redo.append(_capture())
 	_apply(_undo.pop_back())
 	_sync_pins()
+	_pose_edited()
 	_redraw()
 
 
@@ -990,6 +1432,7 @@ func _redo_step() -> void:
 	_undo.append(_capture())
 	_apply(_redo.pop_back())
 	_sync_pins()
+	_pose_edited()
 	_redraw()
 
 
@@ -1017,6 +1460,7 @@ func _on_file_selected(path: String) -> void:
 	_push_undo()
 	_apply(pose)
 	_sync_pins()
+	_pose_edited()
 	_redraw()
 	_status.text = "Loaded %s." % path
 
