@@ -67,7 +67,6 @@ func run(upper_per_tick: Array[Dictionary], front := 0.12, width := 0.22, drop :
 	for p in pushes:
 		balance.push(p.body, p.force, p.start, p.duration)
 	var head := world.find_body("head")
-	var limits := world.get_actuator_force_limits()
 	for tick in upper_per_tick.size():
 		balance.set_upper(upper_per_tick[tick])
 		balance.step_frame()

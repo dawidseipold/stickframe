@@ -216,8 +216,10 @@ PackedFloat64Array SFMujocoWorld::get_actuator_efforts() const {
 	ERR_FAIL_NULL_V(model, out);
 	out.resize(model->nu);
 	for (int i = 0; i < model->nu; ++i) {
-		const double limit = model->actuator_forcerange[2 * i + 1];
-		out.set(i, limit > 0.0 ? data->actuator_force[i] / limit : 0.0);
+		// Effort on the side the motor pushes: the wrist's limits are asymmetric (ulnar > radial).
+		const double force = data->actuator_force[i];
+		const double limit = force >= 0.0 ? model->actuator_forcerange[2 * i + 1] : -model->actuator_forcerange[2 * i];
+		out.set(i, limit > 0.0 ? force / limit : 0.0);
 	}
 	return out;
 }

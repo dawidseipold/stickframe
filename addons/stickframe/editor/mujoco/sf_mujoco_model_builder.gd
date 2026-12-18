@@ -45,9 +45,9 @@ func build_xml() -> String:
 	for n in _joints:
 		var g := group_of(n)
 		var kp := tuning.get_stiffness(g)
-		var f := tuning.get_strength(g)
+		var f := tuning.get_joint_strength_range(n, g)
 		act.append('<position name="%s" joint="%s" kp="%s" kv="%s" forcerange="%s %s" ctrlrange="-3.2 3.2" ctrllimited="true" forcelimited="true"/>'
-				% [n, n, _f(kp), _f(tuning.damping_ratio_kv * kp), _f(-f), _f(f)])
+				% [n, n, _f(kp), _f(tuning.damping_ratio_kv * kp), _f(-f.x), _f(f.y)])
 	return body.replace("</mujoco>", "<actuator>" + "".join(act) + "</actuator></mujoco>")
 
 

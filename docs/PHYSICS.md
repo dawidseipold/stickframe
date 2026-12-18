@@ -20,7 +20,7 @@ The body is not a puppet: every joint is driven by muscles with a limited streng
 
 | Joint | Relative strength | Starting max torque (N·m) |
 |---|---|---|
-| Wrist (holding a weapon at an angle) | very weak | 15 |
+| Wrist (holding a weapon at an angle) | very weak | 15 lifting the tip (radial, also sideways), 27 pushing it down (ulnar) |
 | Elbow | weak | 60 |
 | Shoulder | weak | 70 |
 | Neck | weak | 30 |
