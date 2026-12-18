@@ -329,12 +329,13 @@ func _slider(parent: Control, text: String, from: float, to: float, step: float,
 	return slider
 
 
-func _button(parent: Control, text: String, tooltip: String, callback: Callable) -> void:
+func _button(parent: Control, text: String, tooltip: String, callback: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.tooltip_text = tooltip
 	b.pressed.connect(callback)
 	parent.add_child(b)
+	return b
 
 
 # --- Character ------------------------------------------------------------------------------------
@@ -934,6 +935,17 @@ func _build_weapon_panel() -> void:
 			_edit(func() -> void:
 				_grips.set_rotation(hand, Quaternion.IDENTITY)
 				_grips.set_slide(hand, 0.0)))
+		var over: Button = _button(row, "Hand over", "Pass the weapon to the other hand without moving it: that hand goes to the weapon and is pinned there.", func() -> void:
+			_push_undo()
+			var moved: float = _grips.hand_over(hand)
+			_statics = SFPoseStatics.new(_rig, _grips, _stickman.get_model(), _stickman.character.body, physics_tuning)
+			_build_weapon_panel()
+			_sync_pins()
+			_pose_edited()
+			_redraw()
+			if moved > 0.01:
+				_status.text = "The other hand can't reach the weapon: it moved %.0f cm." % (moved * 100.0))
+		over.disabled = not _grips.can_hand_over(hand)
 		var two := CheckBox.new()
 		two.text = "Second hand on it"
 		two.tooltip_text = "The other hand holds the same grip zone and follows the weapon. Drag that hand to slide it along the handle."

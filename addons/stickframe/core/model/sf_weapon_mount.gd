@@ -82,6 +82,10 @@ static func attach(model: Node3D, hand: StringName, weapon: SFWeapon) -> MeshIns
 			&"support": weapon.grip_b.x - weapon.grip_a.x,
 			&"radius": get_handle_radius(weapon),
 		}
+		if weapon.grip_limited:
+			grips[hand][&"limit"] = Vector2(deg_to_rad(weapon.grip_turn_min), deg_to_rad(weapon.grip_turn_max))
+			grips[hand][&"reverse"] = weapon.grip_reverse
+			grips[hand][&"plane"] = to_grip.basis.z.normalized()
 	model.set_meta(&"grips", grips)
 	var masses: Dictionary = model.get_meta(&"weapon_mass", {}).duplicate()
 	masses[hand] = props[&"mass"]

@@ -41,6 +41,16 @@ enum Handling {
 ## 1 + strength with a smooth falloff to its edge (positive = heavier, negative = lighter).
 @export var density_paint: PackedVector4Array = PackedVector4Array()
 
+@export_group("Grip rules")
+## Limit how far the weapon can turn in the hand, in the drawing plane, from the rest grip (off =
+## free grip, Dawid 2026-12-18). Rolls about the handle stay free.
+@export var grip_limited: bool = false
+## Turn range from the rest grip, degrees: towards the little finger (negative) and the thumb.
+@export_range(-180.0, 0.0, 0.5, "suffix:°") var grip_turn_min: float = -35.0
+@export_range(0.0, 180.0, 0.5, "suffix:°") var grip_turn_max: float = 20.0
+## A reverse grip (blade leaving the little-finger side) is allowed, with the same range.
+@export var grip_reverse: bool = true
+
 @export_group("Points")
 ## Grip zone: the stretch of the handle (X range on the handle line through [member grip_a]) where a
 ## hand may hold. The hand slides along it while posing. Ignored for fist-mounted weapons.

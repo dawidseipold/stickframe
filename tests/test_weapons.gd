@@ -13,6 +13,7 @@ func _initialize() -> void:
 	_test_save_load()
 	_test_round_and_paint()
 	_test_swing()
+	_test_grip_rules_and_hand_over()
 	finish()
 
 
@@ -247,3 +248,52 @@ func _test_swing() -> void:
 	var w: Dictionary = swing.wrist(light, PI / 2.0)
 	expect(is_equal_approx(w[&"time"], 2.0 * sqrt(PI / 2.0 * SFWeaponBuilder.swing_inertia(light, light.grip_a) / tuning.get_strength(&"wrist"))), "wrist swing time = 2 sqrt(θI/τ)")
 	expect(is_equal_approx(SFWeaponSwing.angle_at(0.5, 1.0, 2.0), 1.0) and is_equal_approx(SFWeaponSwing.angle_at(1.0, 1.0, 2.0), 2.0), "swing profile: half the arc at half time, all at the end")
+
+
+func _test_grip_rules_and_hand_over() -> void:
+	var red: SFCharacter = (SFData.load_resource("res://addons/stickframe/core/model/presets/red.tres") as SFCharacter).duplicate()
+	var sword: SFWeapon = _sword()
+	sword.grip_limited = true
+	sword.grip_reverse = false
+	red.right_hand = sword
+	var stickman := SFStickman.new()
+	root.add_child(stickman)
+	stickman.character = red
+	stickman.rebuild_now()
+	var model: Node3D = stickman.get_model()
+	var rig := SFPoseRig.for_model(model, red.body)
+	var grips := SFGripRig.new(rig, model)
+	var plane: Vector3 = model.get_meta(&"grips")[&"RightHand"][&"plane"]
+	grips.set_rotation(&"RightHand", Quaternion(plane, deg_to_rad(80.0)))
+	expect(absf(grips.get_rotation(&"RightHand").get_angle() - deg_to_rad(20.0)) < 1e-3, "the wrist stops at the thumb-side limit (%.1f°)" % rad_to_deg(grips.get_rotation(&"RightHand").get_angle()))
+	grips.set_rotation(&"RightHand", Quaternion(plane, deg_to_rad(-60.0)))
+	expect(absf(grips.get_rotation(&"RightHand").get_angle() - deg_to_rad(35.0)) < 1e-3, "and at the little-finger limit")
+	var axis: Vector3 = grips.get_handle_axis(&"RightHand")
+	grips.set_rotation(&"RightHand", Quaternion(axis, 1.2))
+	expect(absf(grips.get_rotation(&"RightHand").get_angle() - 1.2) < 1e-3, "rolls about the handle stay free")
+	grips.set_rotation(&"RightHand", Quaternion(plane, PI))
+	expect(grips.get_rotation(&"RightHand").get_angle() < deg_to_rad(36.0), "no reverse grip when the weapon forbids it")
+
+	# Hand-over: the weapon stays where it is, the left hand takes it.
+	grips.set_rotation(&"RightHand", Quaternion(plane, deg_to_rad(10.0)))
+	rig.drag_handle(&"RightHand", rig.get_handle_position(&"RightLowerArm") + Vector3(0.25, 0.05, 0.0), Vector3.BACK)
+	# Bring the weapon in front of the chest, where the left hand reaches it.
+	rig.drag_handle(&"RightLowerArm", Vector3(0, rig.get_handle_position(&"RightLowerArm").y, 0.05), Vector3.RIGHT)
+	var before: Transform3D = grips.get_grip_transform(&"RightHand")
+	var tip_before: Vector3 = grips.get_zone_point(&"RightHand", 0.5)
+	expect(grips.can_hand_over(&"RightHand"), "the left hand is free to take it")
+	var moved: float = grips.hand_over(&"RightHand")
+	expect(grips.has_grip(&"LeftHand") and not grips.has_grip(&"RightHand"), "the left hand holds it now")
+	expect(model.get_node_or_null(^"Skeleton/LeftHand/Grip/Weapon") != null, "its nodes moved to the left hand")
+	var after: Transform3D = grips.get_grip_transform(&"LeftHand")
+	expect(moved >= 0.0 and moved < 0.02, "the weapon did not jump (%.3f m)" % moved)
+	expect(grips.get_zone_point(&"LeftHand", 0.5).distance_to(tip_before) < 0.03 and after.basis.x.normalized().dot(before.basis.x.normalized()) > 0.99, "its far point and turn stay")
+	expect(rig.is_pinned(&"LeftHand"), "the receiving hand is pinned on it")
+	var pose := SFPose.new()
+	grips.capture_into(pose)
+	expect(pose.weapon_hands.get(&"RightHand") == &"LeftHand", "the pose records the hand-over")
+	grips.apply_from(SFPose.new())
+	expect(grips.has_grip(&"RightHand"), "a pose without hand-over gives it back to its own hand")
+	grips.apply_from(pose)
+	expect(grips.has_grip(&"LeftHand"), "applying the pose hands it over again")
+	stickman.free()

@@ -36,6 +36,10 @@ var _name_edit: LineEdit
 var _handling: OptionButton
 var _colour: ColorPickerButton
 var _tool_buttons: Array[Button] = []
+var _grip_limited: CheckBox
+var _grip_min: SpinBox
+var _grip_max: SpinBox
+var _grip_reverse: CheckBox
 var _snap_box: CheckBox
 var _parts: ItemList
 var _part_name: LineEdit
@@ -262,6 +266,20 @@ func _build_panel() -> void:
 		_refresh_preview())
 	panel.add_child(_colour)
 
+	_section(panel, "Grip rules")
+	_grip_limited = _check(panel, "Limit the wrist", "Stop the weapon's turn in the hand (in the drawing plane) at the range below. Off = free grip.", func(on: bool) -> void:
+		_weapon.grip_limited = on
+		_sync_grip_rules())
+	_grip_min = _spin(panel, "Towards the little finger (°)", -180.0, 0.0, 0.5, func(v: float) -> void:
+		_weapon.grip_turn_min = v
+		_refresh_preview())
+	_grip_max = _spin(panel, "Towards the thumb (°)", 0.0, 180.0, 0.5, func(v: float) -> void:
+		_weapon.grip_turn_max = v
+		_refresh_preview())
+	_grip_reverse = _check(panel, "Reverse grip allowed", "The blade may also leave the little-finger side (ice-pick grip), with the same range.", func(on: bool) -> void:
+		_weapon.grip_reverse = on
+		_refresh_preview())
+
 	_section(panel, "Tool")
 	var tools := GridContainer.new()
 	tools.columns = 3
@@ -475,6 +493,19 @@ func _line(parent: Control, text: String, on_change: Callable) -> LineEdit:
 	return e
 
 
+func _check(parent: Control, text: String, tooltip: String, on_change: Callable) -> CheckBox:
+	var c := CheckBox.new()
+	c.text = text
+	c.tooltip_text = tooltip
+	c.toggled.connect(func(on: bool) -> void:
+		if not _syncing:
+			_push_undo()
+			on_change.call(on)
+			_refresh_preview())
+	parent.add_child(c)
+	return c
+
+
 func _spin(parent: Control, text: String, from: float, to: float, step: float, on_change: Callable) -> SpinBox:
 	var l := Label.new()
 	l.text = text
@@ -595,13 +626,25 @@ func _sync_all() -> void:
 	_mass.value = _weapon.mass
 	_density.value = _weapon.density
 	_balance.button_pressed = _weapon.balance_enabled
+	_grip_limited.button_pressed = _weapon.grip_limited
+	_grip_min.value = _weapon.grip_turn_min
+	_grip_max.value = _weapon.grip_turn_max
+	_grip_reverse.button_pressed = _weapon.grip_reverse
 	_parts.clear()
 	for p in _weapon.parts:
 		_parts.add_item(p.name)
 	_syncing = false
 	set_tool(_canvas.tool)
+	_sync_grip_rules()
 	_sync_part()
 	_sync_readout()
+
+
+func _sync_grip_rules() -> void:
+	var on: bool = _weapon.grip_limited and not _weapon.is_fist_mounted()
+	_grip_min.editable = on
+	_grip_max.editable = on
+	_grip_reverse.disabled = not on
 
 
 func _sync_part() -> void:
