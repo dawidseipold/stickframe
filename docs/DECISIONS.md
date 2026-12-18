@@ -6,7 +6,7 @@ Owner: Dawid. Newest first. A newer line wins over an older one and over everyth
 - **Weapon types:** a type is a template, each weapon is its own resource balanced on its own. Priority: the four roster weapons now, other normal weapons (swords, daggers, axes, maces, shields) next; chains and whips, bows and held magic weapons (staffs, wands, fans) later. Bare-hand magic is an attack kind, not a weapon ([CHARACTER_MODEL.md](CHARACTER_MODEL.md#weapon-types-dawid-2026-12-18)).
 - **Weapons never leave the hand:** no sheathing, no switching, no disarm or throw. The holding pose is the idle. A broken poise makes the fighter fall; the weapon stays in the hand.
 - **Balance:** physics gives the base damage and knockback, plus a manual multiplier per weapon.
-- **Roster weapons:** blue: all-metal spear, about 1.1 x his height, blade on one end, two-handed, 6-8 kg, "leaf" shape. Purple: huge hammer, always two-handed, about 20 kg, "blacksmith" shape. Green: two "claw" blades along the forearms, standing off the arm, past the elbow and past the knuckles.
+- **Roster weapons:** blue: all-metal spear, about 1.1 x his height, blade on one end, two-handed, 6-8 kg, "leaf" shape. Purple: huge hammer, always two-handed, about 50 kg (he weighs about 180 kg himself; may be lowered after tests), "blacksmith" shape. Green: two "claw" blades along the forearms, standing off the arm, past the elbow and past the knuckles.
 - **Readable at game scale:** a 1 px weapon part can't be seen; shafts at least 2 px, blades stand off the body, interesting outlines.
 
 ## 2026-12-15: stickman generator (answers on PR #63)

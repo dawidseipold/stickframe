@@ -47,7 +47,7 @@ Shapes chosen by Dawid on 2026-12-18 from three variants each (previews in the p
 |---|---|---|---|---|
 | red | heavy slab sword, carried on the right shoulder | heavy blade | hand-and-a-half | 5 kg |
 | blue | all-metal spear, about 1.1 x his height: big leaf blade on one end, collar under it, short butt spike | polearm | two-handed (may let go with one hand on thrusts) | 6-8 kg |
-| purple | huge "blacksmith" sledgehammer: block head with flared striking faces and a pinched middle | heavy head | two-handed, always (too heavy for one) | about 20 kg |
+| purple | huge "blacksmith" sledgehammer: block head with flared striking faces and a pinched middle | heavy head | two-handed, always (too heavy for one) | about 50 kg (purple weighs about 180 kg; may be lowered after tests) |
 | green | **two** "claw" blades, one per hand: curved, fixed to the fist by a knuckle bar, standing off the forearm on the little-finger side; the back runs past the elbow, the curled, wider front past the knuckles | forearm / fist | one per hand | light, fast |
 
 **Readability at game scale** (Dawid, 2026-12-18): about 1 px = 2.6 cm in the game view, so a part thinner than 2 px disappears. Shafts and handles are at least 2 px thick (a 5-6 cm spear shaft), blades stand off the body so they read as a weapon from the side and the front, and weapons get an interesting outline, not a plain stick or box. Thickness does not set the weight: the weight is set separately (below).
