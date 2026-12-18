@@ -30,6 +30,7 @@ Dawid looks at this UI for hours. If it is ugly or annoying, nobody wants to ani
 └──────────────────────────────────────────────────────────────────────────────┘
 ```
 - The **Viewport** shows the 3D set with a free-view camera (fly with WASD + mouse, orbit, frame selection) or looks through a shot camera. A toggle shows the **styled pixel result** live, side by side or overlaid.
+- The styled pixel result (#23) shows on the stage as **Pixels only**, **Overlay** (see-through over the clay) or **Corner** (small, beside the clay); Tab switches it on and off. It uses the game's pixel density at the focus, so what you see is what the bake gets.
 - Facing/direction switches take little space (v45 feedback).
 
 ## Modes
