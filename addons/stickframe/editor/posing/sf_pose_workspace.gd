@@ -12,12 +12,23 @@ extends HBoxContainer
 ## Mouse: left drag = pose, right click on a hand or foot = pin / unpin, middle drag = pan
 ## (2D) or orbit (3D), wheel = zoom. Ctrl while turning snaps to [member SFPosingSettings.angle_snap].
 ## Ctrl+Z / Ctrl+Shift+Z = undo / redo.
+##
+## Free view in 3D (#11, docs/CAMERA_DIRECTOR.md §1): Shift + middle drag pans, hold the right
+## button to look around and fly with W A S D (Q down, E up, Shift fast, wheel = speed). F frames
+## the selected joint (or the whole figure). Numpad 1 / 3 / 7 snap to front / side / top
+## (Ctrl = the opposite side), numpad 5 goes back to 3D. Tab shows the pixel look ([SFPixelView]).
 
-enum View { SIDE, OTHER_SIDE, FRONT, BACK, FREE_3D }
+enum View { SIDE, OTHER_SIDE, FRONT, BACK, FREE_3D, TOP }
+## How the styled pixel result shows on the stage.
+enum Preview { OFF, PIXELS, OVERLAY, CORNER }
 
-const VIEW_NAMES: PackedStringArray = ["Side", "Other side", "Front", "Back", "3D"]
+const VIEW_NAMES: PackedStringArray = ["Side", "Other side", "Front", "Back", "3D", "Top"]
+const PREVIEW_NAMES: PackedStringArray = ["Off", "Pixels only", "Overlay", "Corner"]
 ## Direction from the character to the camera for each 2D view (the fighter faces +X, right is +Z).
-const VIEW_DIRECTIONS: Array[Vector3] = [Vector3(0, 0, 1), Vector3(0, 0, -1), Vector3(1, 0, 0), Vector3(-1, 0, 0)]
+## The 3D view has none (free camera).
+const VIEW_DIRECTIONS: Array[Vector3] = [Vector3(0, 0, 1), Vector3(0, 0, -1), Vector3(1, 0, 0), Vector3(-1, 0, 0), Vector3.ZERO, Vector3(0, 1, 0)]
+## Screen-up of each 2D view. Top: +X (facing) points right, like the side view.
+const VIEW_UPS: Array[Vector3] = [Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP, Vector3(0, 0, -1)]
 const PRESET_DIR: String = "res://addons/stickframe/core/model/presets"
 ## What a handle is called in the UI: the joint, not the bone name.
 const JOINT_NAMES: Dictionary[StringName, String] = {
@@ -47,6 +58,20 @@ const AXIS_COLOURS: Array[Color] = [Color(0.95, 0.3, 0.3), Color(0.4, 0.85, 0.35
 @export var camera_distance: float = 4.5
 @export var orbit_speed: float = 0.008
 @export var zoom_step: float = 1.1
+## Free view: radius framed by F when nothing is selected, and around a selected joint.
+@export var frame_figure_radius: float = 1.1
+@export var frame_joint_radius: float = 0.35
+## Field of view of the 3D view, degrees.
+@export var free_fov: float = 40.0
+## How much one wheel step changes the fly speed.
+@export var fly_speed_step: float = 1.25
+## Largest pixel preview, in art pixels (keeps the light pass small when zoomed far out).
+@export var max_preview_height: int = 540
+## Opacity of the pixel result in the Overlay preview, and its share of the stage in Corner.
+@export var overlay_opacity: float = 0.65
+@export var corner_share: float = 0.4
+## The pixel look shown by the styled preview.
+@export var pixel_look: SFPixelLook
 ## How far short of the weapon's far end its drag handle sits, in metres.
 @export var weapon_handle_inset: float = 0.05
 @export var settings: SFPosingSettings
@@ -65,8 +90,6 @@ var _view_buttons: Array[Button] = []
 
 var _view: View = View.SIDE
 var _focus: Vector3 = Vector3.ZERO
-var _yaw: float = 0.6
-var _pitch: float = -0.2
 var _zoom: float = 1.0
 
 var _hover: StringName = &""
@@ -79,6 +102,15 @@ var _drag_ring_pixels: float = 1.0
 var _drag_ring_total: float = 0.0
 var _drag_ring_applied: float = 0.0
 var _panning: bool = false
+var _free: SFFreeView = SFFreeView.new()
+var _flying: bool = false
+var _held_keys: Dictionary[Key, bool] = {}
+var _grid: SFStageGrid
+var _pixel_view: SFPixelView
+var _pixel_back: ColorRect
+var _pixel_rect: TextureRect
+var _preview: Preview = Preview.OFF
+var _preview_list: OptionButton
 
 var _undo: Array[SFPose] = []
 var _redo: Array[SFPose] = []
@@ -99,7 +131,11 @@ func _ready() -> void:
 		settings = SFPosingSettings.new()
 	if physics_tuning == null:
 		physics_tuning = SFPhysicsTuning.new()
+	if pixel_look == null:
+		pixel_look = SFPixelLook.new()
 	_focus = Vector3(0, focus_height, 0)
+	_free.focus = _focus
+	_free.distance = camera_distance
 	_build_stage()
 	_build_panel()
 	_load_presets()
@@ -147,8 +183,13 @@ func _build_stage() -> void:
 	ground_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	ground.material_override = ground_mat
 	_viewport.add_child(ground)
+	_grid = SFStageGrid.new()
+	_grid.name = "Grid"
+	_viewport.add_child(_grid)
 
 	_camera = Camera3D.new()
+	# The pixel twins of the styled preview live on their own layer; the clay camera never sees it.
+	_camera.cull_mask &= ~pixel_look.layer_bit()
 	_viewport.add_child(_camera)
 	_reference = SFPoseReference.new()
 	_viewport.add_child(_reference)
@@ -156,6 +197,31 @@ func _build_stage() -> void:
 	_stickman.about_to_rebuild.connect(_on_stickman_about_to_rebuild)
 	_stickman.rebuilt.connect(_on_stickman_rebuilt)
 	_viewport.add_child(_stickman)
+
+	_pixel_view = SFPixelView.new()
+	_pixel_view.name = "PixelView"
+	_pixel_view.look = pixel_look
+	_pixel_view.follow_camera = _camera
+	# The editor overlays the pixels on the clay view, so they must stay exactly under it.
+	_pixel_view.snap_to_pixels = false
+	_pixel_view.process_mode = Node.PROCESS_MODE_DISABLED
+	add_child(_pixel_view)
+	_pixel_view.subject = _stickman
+	_pixel_back = ColorRect.new()
+	_pixel_back.name = "PixelBackground"
+	_pixel_back.color = background_colour
+	_pixel_back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_pixel_back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_stage.add_child(_pixel_back)
+	_pixel_rect = TextureRect.new()
+	_pixel_rect.name = "Pixels"
+	_pixel_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_pixel_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_pixel_rect.stretch_mode = TextureRect.STRETCH_SCALE
+	_pixel_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_pixel_rect.texture = _pixel_view.get_texture()
+	_stage.add_child(_pixel_rect)
+	_stage.resized.connect(_sync_preview)
 
 	var overlay := Control.new()
 	overlay.name = "Overlay"
@@ -190,10 +256,26 @@ func _build_panel() -> void:
 		var b := Button.new()
 		b.text = VIEW_NAMES[i]
 		b.toggle_mode = true
-		b.tooltip_text = "3D: orbit with the middle mouse button, turn a joint with its rings." if i == View.FREE_3D else "Drag a joint to turn the bone it ends in this plane. Bone lengths and depth stay."
+		b.tooltip_text = "3D: orbit with the middle mouse button, fly with the right button + W A S D, turn a joint with its rings." if i == View.FREE_3D else "Drag a joint to turn the bone it ends in this plane. Bone lengths and depth stay."
 		b.pressed.connect(_set_view.bind(i))
 		views.add_child(b)
 		_view_buttons.append(b)
+	_button(panel, "Frame (F)", "Frame the selected joint, or the whole figure when nothing is selected.", frame_selection)
+	var grid_box := CheckBox.new()
+	grid_box.text = "Grid"
+	grid_box.button_pressed = true
+	grid_box.tooltip_text = "Ground grid: a line every half metre; red = the facing axis (+X), blue = the right side (+Z)."
+	grid_box.toggled.connect(func(on: bool) -> void: _grid.visible = on)
+	panel.add_child(grid_box)
+	var preview_label := Label.new()
+	preview_label.text = "Pixel look (Tab)"
+	panel.add_child(preview_label)
+	_preview_list = OptionButton.new()
+	for name in PREVIEW_NAMES:
+		_preview_list.add_item(name)
+	_preview_list.tooltip_text = "Show the character in the game's pixel look: alone, over the clay, or in a corner. Tab switches it on and off."
+	_preview_list.item_selected.connect(func(i: int) -> void: set_preview(i))
+	panel.add_child(_preview_list)
 
 	_section(panel, "Pins")
 	for end: StringName in SFPoseRig.LIMBS:
@@ -378,6 +460,8 @@ func _apply_clay() -> void:
 	var far := near.duplicate() as StandardMaterial3D
 	far.albedo_color = far_clay_colour
 	for mesh: Node in _stickman.find_children("*", "MeshInstance3D", true, false):
+		if mesh.has_meta(SFPixelView.TWIN_META):
+			continue
 		var attach: Node = mesh.get_parent()
 		var is_eye: bool = String(attach.name).ends_with("Eye")
 		if not is_eye and mesh.name != &"Weapon":
@@ -395,22 +479,99 @@ func _set_view(view: int) -> void:
 	for i in _view_buttons.size():
 		_view_buttons[i].set_pressed_no_signal(i == view)
 	_update_camera()
-	_status.text = "%s view. Left drag: pose. Right click hand/foot: pin. Middle drag: %s. Wheel: zoom." % [VIEW_NAMES[view], "orbit" if _view == View.FREE_3D else "pan"]
+	if _view == View.FREE_3D:
+		_status.text = "3D view. Left drag: pose. Middle drag: orbit (Shift: pan). Hold right: look, W A S D Q E fly. Wheel: zoom. F: frame. Numpad 1/3/7: front/side/top. Tab: pixel look."
+	else:
+		_status.text = "%s view. Left drag: pose. Right click hand/foot: pin. Middle drag: pan. Wheel: zoom. F: frame. Numpad 5: 3D. Tab: pixel look." % VIEW_NAMES[view]
 
 
 func _update_camera() -> void:
 	if _view == View.FREE_3D:
 		_camera.projection = Camera3D.PROJECTION_PERSPECTIVE
-		_camera.fov = 40.0
-		var dir := Vector3(cos(_pitch) * sin(_yaw), -sin(_pitch), cos(_pitch) * cos(_yaw))
-		_camera.look_at_from_position(_focus + dir * camera_distance * _zoom, _focus, Vector3.UP)
+		_camera.fov = free_fov
+		_free.apply(_camera)
 	else:
 		_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 		_camera.size = ortho_size * _zoom
-		_camera.look_at_from_position(_focus + VIEW_DIRECTIONS[_view] * camera_distance, _focus, Vector3.UP)
+		_camera.look_at_from_position(_focus + VIEW_DIRECTIONS[_view] * camera_distance, _focus, VIEW_UPS[_view])
 		_reference.face_view(VIEW_DIRECTIONS[_view], Vector3.ZERO)
 	_sync_reference()
+	_sync_preview()
 	_redraw()
+
+
+## The free-view state of the 3D view.
+func get_free_view() -> SFFreeView:
+	return _free
+
+
+## Frames the selected joint, or the whole figure (F). In the 2D views only the centre moves.
+func frame_selection() -> void:
+	if _rig == null:
+		return
+	var point: Vector3
+	var radius: float = frame_figure_radius
+	if _selected.is_empty():
+		point = _to_world(_rig.get_handle_position(&"Hips"))
+		point.y = _skeleton_xform().origin.y + focus_height
+	else:
+		point = _to_world(_handle_pos(_selected))
+		radius = frame_joint_radius
+	if _view == View.FREE_3D:
+		_free.focus_on(point, radius, free_fov)
+	else:
+		_focus = point
+		_zoom = clampf(radius * 2.0 / ortho_size, 0.05, 20.0)
+	_update_camera()
+
+
+## Shows the pixel look on the stage: [enum Preview].
+func set_preview(mode: int) -> void:
+	_preview = mode as Preview
+	if _preview_list != null:
+		_preview_list.select(mode)
+	_pixel_view.process_mode = Node.PROCESS_MODE_DISABLED if _preview == Preview.OFF else Node.PROCESS_MODE_INHERIT
+	_sync_preview()
+
+
+func get_preview() -> Preview:
+	return _preview
+
+
+func get_pixel_view() -> SFPixelView:
+	return _pixel_view
+
+
+## Art pixels for the current view: the pixel look's density at the focus.
+func preview_resolution() -> Vector2i:
+	var stage: Vector2 = _stage.size if _stage != null else Vector2(640, 480)
+	stage = Vector2(maxf(stage.x, 1.0), maxf(stage.y, 1.0))
+	var visible_height: float = _camera.size
+	if _camera.projection == Camera3D.PROJECTION_PERSPECTIVE:
+		visible_height = 2.0 * _free.distance * tan(deg_to_rad(_camera.fov) * 0.5)
+	var h: int = clampi(roundi(visible_height * pixel_look.pixels_per_metre), 8, max_preview_height)
+	return Vector2i(maxi(roundi(h * stage.x / stage.y), 1), h)
+
+
+func _sync_preview() -> void:
+	if _pixel_rect == null:
+		return
+	var on: bool = _preview != Preview.OFF
+	_pixel_rect.visible = on
+	_pixel_back.visible = _preview == Preview.PIXELS
+	if not on:
+		return
+	var res: Vector2i = preview_resolution()
+	if _pixel_view.resolution != res:
+		_pixel_view.resolution = res
+	_pixel_rect.modulate.a = overlay_opacity if _preview == Preview.OVERLAY else 1.0
+	if _preview == Preview.CORNER:
+		var box: Vector2 = _stage.size * corner_share
+		_pixel_rect.position = Vector2(_stage.size.x - box.x - 8.0, _stage.size.y - box.y - 8.0)
+		_pixel_rect.size = box
+	else:
+		_pixel_rect.position = Vector2.ZERO
+		_pixel_rect.size = _stage.size
 
 
 ## The photo shows only in the 2D views (the game camera and its siblings).
@@ -499,27 +660,81 @@ func _on_stage_input(event: InputEvent) -> void:
 		_on_mouse_motion(mm)
 		return
 	var key := event as InputEventKey
-	if key != null and key.pressed and key.ctrl_pressed and key.keycode == KEY_Z:
+	if key != null:
+		_on_key(key)
+
+
+func _on_key(key: InputEventKey) -> void:
+	_held_keys[key.physical_keycode if key.physical_keycode != KEY_NONE else key.keycode] = key.pressed
+	if not key.pressed or key.echo:
+		return
+	var handled := true
+	if key.ctrl_pressed and key.keycode == KEY_Z:
 		if key.shift_pressed:
 			_redo_step()
 		else:
 			_undo_step()
+	elif _flying:
+		handled = false  # W A S D Q E while flying: read in _process.
+	elif key.keycode == KEY_F:
+		frame_selection()
+	elif key.keycode == KEY_TAB:
+		set_preview(Preview.OFF if _preview != Preview.OFF else Preview.PIXELS)
+	elif key.keycode == KEY_KP_1:
+		_set_view(View.BACK if key.ctrl_pressed else View.FRONT)
+	elif key.keycode == KEY_KP_3:
+		_set_view(View.OTHER_SIDE if key.ctrl_pressed else View.SIDE)
+	elif key.keycode == KEY_KP_7:
+		_set_view(View.TOP)
+	elif key.keycode == KEY_KP_5:
+		_set_view(View.FREE_3D)
+	else:
+		handled = false
+	if handled and is_inside_tree():
 		get_viewport().set_input_as_handled()
+
+
+func _process(delta: float) -> void:
+	if not _flying:
+		return
+	var input := Vector3(
+		_key_axis(KEY_D, KEY_A),
+		_key_axis(KEY_E, KEY_Q),
+		_key_axis(KEY_W, KEY_S))
+	if input != Vector3.ZERO:
+		_free.fly(input, delta, _held_keys.get(KEY_SHIFT, false))
+		_update_camera()
+
+
+func _key_axis(positive: Key, negative: Key) -> float:
+	return (1.0 if _held_keys.get(positive, false) else 0.0) - (1.0 if _held_keys.get(negative, false) else 0.0)
 
 
 func _on_mouse_button(mb: InputEventMouseButton) -> void:
 	if mb.button_index == MOUSE_BUTTON_WHEEL_UP or mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 		if mb.pressed:
-			_zoom *= 1.0 / zoom_step if mb.button_index == MOUSE_BUTTON_WHEEL_UP else zoom_step
+			var closer: bool = mb.button_index == MOUSE_BUTTON_WHEEL_UP
+			if _flying:
+				_free.fly_speed *= fly_speed_step if closer else 1.0 / fly_speed_step
+			elif _view == View.FREE_3D:
+				_free.zoom(1.0 / zoom_step if closer else zoom_step)
+			else:
+				_zoom *= 1.0 / zoom_step if closer else zoom_step
 			_update_camera()
 		return
 	if mb.button_index == MOUSE_BUTTON_MIDDLE:
 		_panning = mb.pressed
 		return
-	if mb.button_index == MOUSE_BUTTON_RIGHT and mb.pressed:
+	if mb.button_index == MOUSE_BUTTON_RIGHT:
+		if not mb.pressed:
+			_flying = false
+			_held_keys.clear()
+			return
 		var h: StringName = _pick_handle(mb.position)
 		if _rig.can_pin(h):
 			_on_pin_toggled(not _rig.is_pinned(h), h)
+		elif _view == View.FREE_3D:
+			_flying = true
 		return
 	if mb.button_index != MOUSE_BUTTON_LEFT:
 		return
@@ -541,10 +756,16 @@ func _on_mouse_button(mb: InputEventMouseButton) -> void:
 
 
 func _on_mouse_motion(mm: InputEventMouseMotion) -> void:
+	if _flying:
+		_free.look(mm.relative * orbit_speed)
+		_update_camera()
+		return
 	if _panning:
 		if _view == View.FREE_3D:
-			_yaw -= mm.relative.x * orbit_speed
-			_pitch = clampf(_pitch + mm.relative.y * orbit_speed, -1.5, 1.5)
+			if mm.shift_pressed:
+				_free.pan(mm.relative, 2.0 * _free.distance * tan(deg_to_rad(free_fov) * 0.5) / maxf(_stage.size.y, 1.0))
+			else:
+				_free.orbit(mm.relative * orbit_speed)
 		else:
 			var units_per_px: float = _camera.size / maxf(_stage.size.y, 1.0)
 			_focus += (-_camera.global_basis.x * mm.relative.x + _camera.global_basis.y * mm.relative.y) * units_per_px
