@@ -126,6 +126,12 @@ func _check_anticipation() -> void:
 	if not plan.is_empty():
 		expect(plan.peak_effort > human.anticipation_effort and is_equal_approx(plan.front, human.anticipation_stagger / 2.0), "planned stance: left foot leads by %.2f m" % human.anticipation_stagger)
 		expect(plan.to.x > plan.from.x and is_equal_approx(plan.to.z, plan.from.z) and plan.twist < 0.0, "step proposal goes straight forward; the right shoulder turns back")
+	var keys := _lift("r")
+	var planned := st._with_twist(keys, plan)
+	var last := keys.size() - 1
+	expect(planned[last]["sh_y_l"] < float(keys[last].get("sh_y_l", 0.0)) - 30.0 and planned[last]["sh_x_l"] > 15.0, "the free left arm swings back and out as a counterweight")
+	var guard := SFStabiliser.new(human).plan_anticipation(keys, 0.12)
+	expect(not guard.is_empty() and guard.side == "", "already in a guard with the left foot forward: no step, but the counterweight and twist stay planned")
 	# The free left arm is light (no sword): lower the threshold to see the mirror case.
 	var low := SFPhysicsTuning.new()
 	low.strength_multiplier = 1.0

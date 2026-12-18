@@ -72,8 +72,9 @@ func run(upper_per_tick: Array[Dictionary], front := 0.12, width := 0.22, drop :
 		out.plan = plan_anticipation(upper_per_tick, front, width)
 		if not out.plan.is_empty():
 			upper_per_tick = _with_twist(upper_per_tick, out.plan)
-			front = out.plan.front
-			out.steps.append({"time": 0.0, "tick": 0, "side": out.plan.side, "from": out.plan.from, "to": out.plan.to, "planned": true})
+			if out.plan.side != "":
+				front = out.plan.front
+				out.steps.append({"time": 0.0, "tick": 0, "side": out.plan.side, "from": out.plan.from, "to": out.plan.to, "planned": true})
 	var first: Dictionary = upper_per_tick[0] if not upper_per_tick.is_empty() else {}
 	balance.set_stance(front, width, drop, first)
 	for p in pushes:
@@ -109,10 +110,12 @@ func run(upper_per_tick: Array[Dictionary], front := 0.12, width := 0.22, drop :
 
 ## Looks ahead through the keys (legs straight, statics only): how far the upper body moves the
 ## centre of mass forward and what that costs the ankles. When the extra ankle effort passes
-## [member SFPhysicsTuning.anticipation_effort] and the foot opposite the loaded arm doesn't already
-## lead by [member SFPhysicsTuning.anticipation_stagger], plans that foot forward. Returns {} when not
-## needed, else { side (foot), loaded (arm), front (stance value for [method run]: + = left foot
-## forward), from, to (foot, Godot frame), tick (threshold), peak_effort, twist (deg, sp_z) }.
+## [member SFPhysicsTuning.anticipation_effort], the loaded shoulder turns back and the free arm
+## goes back and out as a counterweight; when the foot opposite the loaded arm doesn't already lead
+## by [member SFPhysicsTuning.anticipation_stagger], that foot is planned forward too. Returns {}
+## when not needed, else { side (foot, "" = no step), loaded (arm), front (stance value for
+## [method run]: + = left foot forward), from, to (foot, Godot frame), tick (threshold),
+## peak_effort, twist (deg, sp_z) }.
 ## Stance as in [method run]: left foot at +[param front], right foot at -[param front].
 func plan_anticipation(upper_per_tick: Array[Dictionary], front := 0.12, width := 0.22) -> Dictionary:
 	if upper_per_tick.is_empty():
@@ -152,8 +155,10 @@ func plan_anticipation(upper_per_tick: Array[Dictionary], front := 0.12, width :
 	var foot := "r" if loaded == "l" else "l"
 	# Lead of the stepping foot over the other one now, and the stance that gives the wanted lead.
 	var lead := 2.0 * front if foot == "l" else -2.0 * front
+	var twist := tuning.anticipation_twist * (1.0 if loaded == "l" else -1.0)
+	var peak_effort := weight * (shift[peak] - shift[0]) / ankles
 	if lead >= tuning.anticipation_stagger - 0.01:
-		return {}
+		return {"side": "", "loaded": loaded, "front": front, "tick": cross, "peak_effort": peak_effort, "twist": twist}
 	var new_front := tuning.anticipation_stagger / 2.0 * (1.0 if foot == "l" else -1.0)
 	var lateral := -width / 2.0 if foot == "l" else width / 2.0  # Godot z: left is -z
 	# Seen from the other foot, which stays: the stepping foot moves forward by (stagger - lead).
@@ -166,14 +171,14 @@ func plan_anticipation(upper_per_tick: Array[Dictionary], front := 0.12, width :
 		"from": Vector3(old_x, 0.0, lateral),
 		"to": Vector3(new_x, 0.0, lateral),
 		"tick": cross,
-		"peak_effort": weight * (shift[peak] - shift[0]) / ankles,
+		"peak_effort": peak_effort,
 		# sp_z turns the chest left (right shoulder forward) when positive: the loaded shoulder goes back.
-		"twist": tuning.anticipation_twist * (1.0 if loaded == "l" else -1.0),
+		"twist": twist,
 	}
 
 
-# The loaded shoulder turns back as the load comes (over the step duration before the threshold),
-# and stays turned.
+# The loaded shoulder turns back and the free arm swings back and out as a counterweight while the
+# load comes (over the step duration before the threshold); both stay. Added to the keys.
 func _with_twist(upper_per_tick: Array[Dictionary], plan: Dictionary) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var end := float(plan.tick) / float(tuning.ticks_per_second)
@@ -182,6 +187,11 @@ func _with_twist(upper_per_tick: Array[Dictionary], plan: Dictionary) -> Array[D
 		var time := float(t) / float(tuning.ticks_per_second)
 		var u := 1.0 if end <= start else clampf((time - start) / (end - start), 0.0, 1.0)
 		var pose: Dictionary = upper_per_tick[t].duplicate()
-		pose["sp_z"] = float(pose.get("sp_z", 0.0)) + float(plan.twist) * (u * u * (3.0 - 2.0 * u))
+		var w := u * u * (3.0 - 2.0 * u)
+		pose["sp_z"] = float(pose.get("sp_z", 0.0)) + float(plan.twist) * w
+		var free := "l" if plan.loaded == "r" else "r"
+		for joint: String in tuning.anticipation_free_arm:
+			var key := "%s_%s" % [joint, free]
+			pose[key] = float(pose.get(key, 0.0)) + float(tuning.anticipation_free_arm[joint]) * w
 		out.append(pose)
 	return out
