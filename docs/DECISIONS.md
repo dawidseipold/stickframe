@@ -5,6 +5,12 @@ Owner: Dawid. Newest first. A newer line wins over an older one and over everyth
 ## 2026-12-18: anticipatory stance
 - **People set their feet before a load in front:** lifting with the right arm, the left foot goes forward first, the right shoulder turns back and the free left arm swings back as a counterweight. The stabiliser does this from the physics (extra ankle effort over a threshold, set per character through its strength), not as a fixed style rule: it starts the run from that stance and proposes the step to the animator ([PHYSICS.md §4](PHYSICS.md#4-automatic-stabilisation-dawid-2026-12-15)). A step taken mid-move waits for a better step planner.
 
+## 2026-12-18: rest pose, muscle tone and endurance (asked 2026-12-15, #75)
+- **Every character has a rest pose** the balance controller returns to (after a get-up, after a hit) and can hold indefinitely ([PHYSICS.md §4.1](PHYSICS.md#41-rest-pose-tone-and-endurance-75)). Relaxed: knees slightly bent, never locked or deeply bent; arms and wrists slightly bent and loose, never hyperextended or tense.
+- **Per-body-part stiffness and endurance:** the neck holds the head 24/7 (strong, stiff); arms can't hold a load like that. Endurance is measured, not guessed: joint-specific muscle fatigue (Frey-Law et al. 2012).
+- Red's rest pose is his idle hold: the sword lies on his right shoulder, so the shoulder carries it, not the wrist.
+- **Blue, purple and green** (Dawid 2026-12-18 19:03): their rest pose is a relaxed version of the idle Dawid picks for them, like red's.
+
 ## 2026-12-18: asymmetric wrist
 - **The wrist is stronger towards the little finger:** lifting the blade's tip (radial, towards the thumb) 15 N·m, pushing it down (ulnar) 27 N·m, real-human base before the strength multiplier ([PHYSICS_REFERENCES.md §5](PHYSICS_REFERENCES.md#5-suggested-tuningjson-values)). Holding the blade up stays as hard as before; chops and braking a swing get stronger. Sideways stays 15.
 
