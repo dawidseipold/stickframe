@@ -9,6 +9,13 @@ extends SFVersionedResource
 	set(value):
 		body = value
 		emit_changed()
+## Ready-made body shown instead of the generated stickman: a scene with a Skeleton3D named
+## "Skeleton" using SkeletonProfileHumanoid names, rests without rotation, facing +X
+## (core/model/bodies/, MakeHuman level-2 bodies from #66). Empty = generate from [member body].
+@export var model: PackedScene:
+	set(value):
+		model = value
+		emit_changed()
 @export_group("Palette")
 @export var colour: Color = Color.WHITE:
 	set(value):

@@ -30,6 +30,11 @@ var _rebuild_queued: bool = false
 var _watched_body: SFBodyParams
 
 
+## The model node (generated or instanced from [member SFCharacter.model]), or null.
+func get_model() -> Node3D:
+	return _model
+
+
 ## The generated Skeleton3D, or null before the first build.
 func get_skeleton() -> Skeleton3D:
 	return _model.get_node_or_null(^"Skeleton") as Skeleton3D if _model != null else null
@@ -63,7 +68,10 @@ func _rebuild_now() -> void:
 	_watch_body()
 	if character == null:
 		return
-	_model = SFStickmanBuilder.build(character, show_eyes)
+	if character.model != null:
+		_model = character.model.instantiate() as Node3D
+	else:
+		_model = SFStickmanBuilder.build(character, show_eyes)
 	if _model != null:
 		add_child(_model)  # No owner: generated, never saved into the scene.
 	rebuilt.emit()

@@ -52,6 +52,7 @@ func _check_live_rebuild() -> void:
 	var man := SFStickman.new()
 	root.add_child(man)
 	var c: SFCharacter = _preset("red").duplicate(true)
+	c.model = null  # test the generator, not the ready-made body
 	man.character = c
 	man.rebuild_now()
 	var first: Skeleton3D = man.get_skeleton()
