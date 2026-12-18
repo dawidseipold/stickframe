@@ -464,6 +464,7 @@ void SFMujocoBalance::plan_step(double p_t, const Vec2 &p_xi, const std::vector<
 	}
 	swing.active = true;
 	swing.side = sw;
+	swing.planned = false;
 	swing.t0 = p_t;
 	swing.p0 = plant[sw];
 	swing.pT = step_target(sw, p_xi, cen, param("step_duration", 0.18));
@@ -496,19 +497,54 @@ void SFMujocoBalance::control(double p_t) {
 	last_xi = xi;
 	last_margin = mg;
 	const bool active = p_t >= param("reaction_delay", 0.12);
+	// Planned steps first (the animator's or the anticipation's), then the reflex. A planned step
+	// is voluntary: like a person, the body first moves its weight over the stance foot (shift),
+	// only then lifts the other foot, and the stance leg keeps balancing during the swing.
+	if (!swing.active && !shifting && !planned_steps.empty() && p_t >= planned_steps.front().start) {
+		shift_step = planned_steps.front();
+		planned_steps.erase(planned_steps.begin());
+		shifting = true;
+		shift_t0 = p_t;
+	}
+	if (shifting && p_t - shift_t0 >= param("plan_shift_time", 0.25)) {
+		shifting = false;
+		const Planned ps = shift_step;
+		swing.active = true;
+		swing.planned = true;
+		swing.side = ps.side;
+		swing.t0 = p_t;
+		swing.p0 = plant[ps.side];
+		swing.pT = { plant[ps.side][0] + ps.forward, plant[ps.side][1], plant[ps.side][2] };
+		stance[ps.side] = false;
+		steps.push_back({ p_t, ps.side, swing.p0, swing.pT, true });
+		P = support();
+		cen = mean(P);
+	}
+	if (shifting) {
+		// Weight over the stance foot: its centre becomes the balance target.
+		std::vector<Vec2> foot;
+		for (const Vec3 &corner : foot_corners(1 - shift_step.side)) {
+			foot.push_back({ corner[0], corner[1] });
+		}
+		const Vec2 fc = mean(foot);
+		const double u = param("plan_shift_share", 0.6) * smooth(std::min(1.0, (p_t - shift_t0) / param("plan_shift_time", 0.25)));
+		cen = { cen[0] + (fc[0] - cen[0]) * u, cen[1] + (fc[1] - cen[1]) * u };
+	}
 	if (active && !swing.active && p_t - last_touch > param("step_cooldown", 0.08) && mg < param("comfort_margin", 0.0)) {
+		shifting = false; // a real loss of balance wins over the planned step
 		plan_step(p_t, xi, P);
 		P = support();
 		cen = mean(P);
 	}
 	Vec2 err = active ? Vec2{ xi[0] - cen[0], xi[1] - cen[1] } : Vec2{ 0.0, 0.0 };
 	if (swing.active) {
-		const double k = param("step_stance_feedback", 0.0); // while stepping the stance leg does not fight the fall
+		// While a reflex step runs the stance leg does not fight the fall; during a planned step it may.
+		const double k = swing.planned ? param("plan_swing_feedback", 1.0) : param("step_stance_feedback", 0.0);
 		err = { err[0] * k, err[1] * k };
 	}
 	// Pelvis target: pushed a little towards the support centre (hip strategy), capped; during a step
 	// the stance leg only holds height and posture.
-	Vec2 goal = swing.active ? Vec2{ d->qpos[0], d->qpos[1] } : Vec2{ cen[0] + (d->qpos[0] - c[0]), cen[1] + (d->qpos[1] - c[1]) };
+	Vec2 goal = swing.active && !(swing.planned && param("plan_swing_hip", 1.0) > 0.5) ? Vec2{ d->qpos[0], d->qpos[1] } : Vec2{ cen[0] + (d->qpos[0] - c[0]), cen[1] + (d->qpos[1] - c[1]) };
 	Vec2 off{ goal[0] - d->qpos[0], goal[1] - d->qpos[1] };
 	const double nrm = std::sqrt(off[0] * off[0] + off[1] * off[1]);
 	const double cap = param("pelvis_reach", 0.1);
@@ -527,7 +563,7 @@ void SFMujocoBalance::control(double p_t) {
 		Pose legs;
 		if (!stance[s]) {
 			const double u = (p_t - swing.t0) / duration;
-			if (u < param("step_retarget_until", 0.6)) {
+			if (!swing.planned && u < param("step_retarget_until", 0.6)) {
 				swing.pT = step_target(s, xi, cen, (1 - u) * duration);
 				steps.back().to = swing.pT;
 			}
@@ -680,6 +716,8 @@ void SFMujocoBalance::set_stance(double p_front, double p_width, double p_drop, 
 	stand_height = d->qpos[2] - param("height_drop", 0.0);
 	steps.clear();
 	pushes.clear();
+	planned_steps.clear();
+	shifting = false;
 	substep_counter = 0;
 }
 
@@ -700,6 +738,12 @@ void SFMujocoBalance::push(const String &p_body, const Vector3 &p_force, double 
 	p.start = p_start;
 	p.duration = p_duration;
 	pushes.push_back(p);
+}
+
+void SFMujocoBalance::plan_step_forward(const String &p_side, double p_forward, double p_start) {
+	ERR_FAIL_COND_MSG(p_side != "l" && p_side != "r", "SFMujocoBalance.plan_step_forward: side is \"l\" or \"r\"");
+	planned_steps.push_back({ p_side == "l" ? 0 : 1, p_forward, p_start });
+	std::stable_sort(planned_steps.begin(), planned_steps.end(), [](const Planned &a, const Planned &b) { return a.start < b.start; });
 }
 
 void SFMujocoBalance::step_frame() {
@@ -733,6 +777,7 @@ Array SFMujocoBalance::get_steps() const {
 		e["side"] = SIDE[s.side];
 		e["from"] = to_godot(s.from);
 		e["to"] = to_godot(s.to);
+		e["planned"] = s.planned;
 		out.push_back(e);
 	}
 	return out;
@@ -755,6 +800,7 @@ void SFMujocoBalance::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_stance", "front", "width", "drop", "upper"), &SFMujocoBalance::set_stance);
 	ClassDB::bind_method(D_METHOD("set_upper", "upper"), &SFMujocoBalance::set_upper);
 	ClassDB::bind_method(D_METHOD("push", "body", "force", "start", "duration"), &SFMujocoBalance::push);
+	ClassDB::bind_method(D_METHOD("plan_step_forward", "side", "forward", "start"), &SFMujocoBalance::plan_step_forward);
 	ClassDB::bind_method(D_METHOD("step_frame"), &SFMujocoBalance::step_frame);
 	ClassDB::bind_method(D_METHOD("get_steps"), &SFMujocoBalance::get_steps);
 	ClassDB::bind_method(D_METHOD("get_capture_point"), &SFMujocoBalance::get_capture_point);

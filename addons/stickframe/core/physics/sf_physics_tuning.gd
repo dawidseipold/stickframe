@@ -127,6 +127,21 @@ const SEGMENTS: Array[StringName] = [&"head", &"trunk", &"upper_arm", &"forearm_
 ## How much the stance leg keeps fighting the fall during a step (0 = not at all).
 @export_range(0.0, 1.0, 0.01) var step_stance_feedback: float = 0.0
 
+@export_group("Anticipation")
+## People step before they lift a load in front, they don't wait to lose balance (Dawid
+## 2026-12-18): when the keys move the centre of mass forward so far that the ankles would need
+## more than [member anticipation_effort] of their strength, the foot opposite the loaded arm steps
+## forward first, under the new centre of mass, and the loaded shoulder turns back.
+@export var anticipation_enabled: bool = true
+## Extra ankle effort (share of both ankles' strength) from which the step is planned.
+@export_range(0.0, 1.0, 0.01) var anticipation_effort: float = 0.1
+## How far the loaded shoulder turns back (spine twist), degrees, reached during the step.
+@export_range(0.0, 45.0, 0.1) var anticipation_twist: float = 15.0
+## The step lands this long before the load reaches the threshold.
+@export_range(0.0, 1.0, 0.01, "suffix:s") var anticipation_lead: float = 0.05
+## Shortest planned step; smaller corrections are left to the ankles.
+@export_range(0.0, 0.5, 0.01, "suffix:m") var anticipation_min_step: float = 0.08
+
 
 func get_current_version() -> int:
 	return 1
