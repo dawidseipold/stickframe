@@ -40,6 +40,12 @@ Changing a parameter rebuilds the skeleton and meshes live; existing animations 
 - Extra bones: `Weapon` (attached to a hand socket), `WeaponTip`, optional `Weapon2` (green's second blade).
 - Markers the game needs: feet soles, hands/grips, weapon tip, look target, centre of mass (computed).
 
+### Joint limits (#93, #107)
+- Each joint's turn is split into bend (side view), side and twist, with adult ranges of motion (`SFJointLimits.make_default()`); the left side mirrors the right.
+- A joint counts as outside only when it is more than `SFPoseRig.LIMIT_TOLERANCE` (0.25°) past a limit, so a joint put on its limit by **Fix joints** or a stopped drag still moves.
+- Knees and elbows are hinges: dragging the foot or hand in a 2D view turns the thigh or upper arm about its own length until the hinge lines up, then only bends the knee or elbow. The end still follows the cursor in the view plane, also when the leg is turned out.
+- In a 2D view a drag stops where a joint reaches its limit, so nothing leaves the view plane. A 3D ring or body-axis turn clamps the joint it turns onto its limit and goes on with the rest of the turn. A joint the edit only moves on the side (a pinned limb) still stops it.
+
 ## Weapons (current roster)
 Shapes chosen by Dawid on 2026-12-18 from three variants each (previews in the project files, `stickframe-preview/weapons/`).
 

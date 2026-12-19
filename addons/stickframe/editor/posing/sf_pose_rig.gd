@@ -54,6 +54,13 @@ var limits: SFJointLimits = SFJointLimits.make_default()
 var use_limits: bool = false
 ## Bisection steps that find how far an edit goes before a joint reaches its limit.
 const LIMIT_STEPS: int = 10
+## Degrees a joint may be past its limit and still count as inside (#107). A joint clamped onto
+## its limit (Fix joints, a stopped drag) sits on the boundary; float noise from the next edit
+## must not read as "it left its limits" and freeze every later edit that touches it.
+const LIMIT_TOLERANCE: float = 0.25
+## Hinges (#107): with limits on, dragging the joint at their end bends them about their own hinge
+## axis, towards the cursor's projection on the limb's bend plane, instead of about the view axis.
+const HINGES: Array[StringName] = [&"LeftLowerLeg", &"RightLowerLeg", &"LeftLowerArm", &"RightLowerArm"]
 ## Steps of half a turn tried when a pinned foot or hand must turn in the view plane to stay inside.
 const END_TURN_STEPS: int = 90
 var _in_edit: bool = false
@@ -155,8 +162,22 @@ func drag_handle(handle: StringName, target: Vector3, view_normal: Vector3) -> v
 	var n: Vector3 = view_normal.normalized()
 	var start: Vector3 = _pins[handle].origin if _pins.has(handle) else get_handle_position(handle)
 	_lock_normal = n
-	_within_limits(func(f: float) -> void: _drag(handle, start.lerp(target, f), n))
+	_within_limits(func(f: float) -> void: _drag(handle, start.lerp(target, f), n), _driven_by(handle))
 	_lock_normal = Vector3.ZERO
+
+
+## The bone a drag of [param handle] turns directly (it is clamped onto its limit instead of
+## stopping the drag, #107), or none for the hips, pinned ends and limbs solved onto a pin.
+func _driven_by(handle: StringName) -> Array[StringName]:
+	var out: Array[StringName] = []
+	if handle == HIPS or handle == NECK or _follows.has(handle) or _pins.has(handle):
+		return out
+	if not _pinned_limb_with_mid(handle).is_empty():
+		return out
+	var bone: StringName = get_turned_bone(handle)
+	if not bone.is_empty():
+		out.append(bone)
+	return out
 
 
 func _drag(handle: StringName, target: Vector3, n: Vector3) -> void:
@@ -188,7 +209,8 @@ func _drag(handle: StringName, target: Vector3, n: Vector3) -> void:
 			return
 		var pivot: Vector3 = _global(_idx(bone)).origin
 		var angle: float = _plane_angle(get_handle_position(handle) - pivot, target - pivot, n)
-		_rotate_global(_idx(bone), Basis(n, angle))
+		if not (use_limits and HINGES.has(bone) and _bend_hinge(bone, Basis(n, angle))):
+			_rotate_global(_idx(bone), Basis(n, angle))
 		_refresh_pin(bone)
 	solve_pins()
 
@@ -196,7 +218,7 @@ func _drag(handle: StringName, target: Vector3, n: Vector3) -> void:
 ## Turns [param bone] by [param angle] (radians) about one of its own axes ([param local_axis] in
 ## the bone's frame). This is what a 3D ring does: the axis never depends on the camera.
 func rotate_bone(bone: StringName, local_axis: Vector3, angle: float) -> void:
-	_within_limits(func(f: float) -> void: _rotate_bone(bone, local_axis, angle * f))
+	_within_limits(func(f: float) -> void: _rotate_bone(bone, local_axis, angle * f), [bone])
 
 
 func _rotate_bone(bone: StringName, local_axis: Vector3, angle: float) -> void:
@@ -218,7 +240,7 @@ func rotate_bone_global(bone: StringName, axis: Vector3, angle: float) -> void:
 	_within_limits(func(f: float) -> void:
 		_rotate_global(idx, Basis(axis.normalized(), angle * f))
 		_refresh_pin(bone)
-		solve_pins())
+		solve_pins(), [bone])
 
 
 ## Turns the torso about its own up axis by [param angle], spread over the hips and the three
@@ -337,23 +359,29 @@ func get_joints_outside_limits() -> Dictionary:
 		if found[1]:
 			q = SFJointLimits.mirror_rotation(q)
 			d = _mirror_v(d)
-		if not SFJointLimits.clamp_rotation(q, d, found[0]).is_equal_approx(q):
+		if SFJointLimits.excess(q, d, found[0]) > LIMIT_TOLERANCE:
 			out[name] = SFJointLimits.decompose(q, d)
 	return out
 
 
 ## Runs [param op] (a Callable taking the share 0..1 of the edit to do) in full, or, with joint
 ## limits on, only as far as it goes before a joint that was inside its limits leaves them: the
-## share is found by bisection. Joints are never clamped afterwards, so an edit in a 2D view stays
-## in its plane, and joints the edit doesn't reach never move.
-func _within_limits(op: Callable) -> void:
+## share is found by bisection. The bones in [param driven] are the ones the edit turns itself
+## (#107): in 3D (rings, body-axis turns) one that passes its limit is clamped onto it (and the
+## pins solved again) instead of stopping the edit, so the turn goes on as far as the joint can
+## reach on its other axes. Any other joint the edit moves on the side (a pinned limb, a foot)
+## still stops it, so joints the edit doesn't reach never jump.
+func _within_limits(op: Callable, driven: Array = []) -> void:
 	if not use_limits or limits == null or _in_edit:
 		op.call(1.0)
 		return
 	_in_edit = true
 	var outside: Dictionary = get_joints_outside_limits()
 	var snap: Array = _snapshot()
-	op.call(1.0)
+	var run := func(f: float) -> void:
+		op.call(f)
+		_clamp_driven(driven, outside)
+	run.call(1.0)
 	if not _left_limits(outside):
 		_in_edit = false
 		return
@@ -362,15 +390,64 @@ func _within_limits(op: Callable) -> void:
 	for _i in LIMIT_STEPS:
 		var mid: float = (lo + hi) * 0.5
 		_restore(snap)
-		op.call(mid)
+		run.call(mid)
 		if _left_limits(outside):
 			hi = mid
 		else:
 			lo = mid
 	_restore(snap)
 	if lo > 0.0:
-		op.call(lo)
+		run.call(lo)
 	_in_edit = false
+
+
+## Clamps every bone of [param driven] that is outside its limit now but wasn't in [param before]
+## onto its limit, then solves the pins again. Not during a 2D drag: a clamp can push a bone out of
+## the view plane, so there the drag stops at the limit instead (the bisection finds where).
+func _clamp_driven(driven: Array, before: Dictionary) -> void:
+	if _lock_normal != Vector3.ZERO:
+		return
+	var clamped: bool = false
+	for bone: StringName in driven:
+		var i: int = _idx(bone)
+		if i < 0 or before.has(bone) or not _is_outside(i):
+			continue
+		_clamp_bone(i)
+		_refresh_pin(bone)
+		clamped = true
+	if clamped:
+		solve_pins()
+
+
+## Turns hinge [param bone] (a shin or forearm) so its end goes where [param turn] would take it
+## (#107). The upper bone first turns about its own length until the hinge axis lies across the new
+## bend, then the hinge only bends: the knee or elbow bends in its own plane and its end still
+## follows the cursor in the view plane, instead of the bend tearing the joint sideways past its
+## few degrees of side play. The upper bone turning about its own length moves no joint. Returns
+## false (nothing done) when the limb stays straight.
+func _bend_hinge(bone: StringName, turn: Basis) -> bool:
+	var l: int = _idx(bone)
+	var u: int = skeleton.get_bone_parent(l)
+	var children: PackedInt32Array = skeleton.get_bone_children(l)
+	if u < 0 or children.is_empty():
+		return false
+	var s: Vector3 = _global(u).origin
+	var m: Vector3 = _global(l).origin
+	var p: Vector3 = _global(children[0]).origin
+	var new_p: Vector3 = m + turn * (p - m)
+	if (m - s).cross(new_p - m).length() < 1e-4 * (m - s).length() * (new_p - m).length():
+		return false
+	var end_basis: Basis = _global(children[0]).basis.orthonormalized()
+	var end_was_outside: bool = _is_outside(children[0])
+	_bend_at_hinge(u, l, s, m, new_p, String(bone).ends_with("Leg"))
+	# The hand or foot turns with the cursor as it did before (not with the upper bone's turn), so
+	# its tip stays in the view plane too; where its wrist or ankle can't follow, it turns about
+	# the view axis (still in the plane) just enough to be inside, like a pinned end.
+	var carried: Quaternion = _global(children[0]).basis.orthonormalized().get_rotation_quaternion()
+	_set_global_basis(children[0], turn * end_basis)
+	if not end_was_outside and _is_outside(children[0]):
+		_turn_end_inside(children[0], turn * end_basis, carried)
+	return true
 
 
 func _left_limits(before: Dictionary) -> bool:
@@ -442,7 +519,7 @@ func _is_outside(i: int) -> bool:
 	if found[1]:
 		q = SFJointLimits.mirror_rotation(q)
 		d = _mirror_v(d)
-	return not SFJointLimits.clamp_rotation(q, d, found[0]).is_equal_approx(q)
+	return SFJointLimits.excess(q, d, found[0]) > LIMIT_TOLERANCE
 
 
 ## Brings one joint inside its limit (no-op without one).
