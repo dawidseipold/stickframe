@@ -365,6 +365,9 @@ func put_on_ground() -> void:
 		var toes: int = _idx(StringName(side + "Toes"))
 		if toes >= 0:
 			lowest = minf(lowest, _global(toes).origin.y)
+		var toe_tip := StringName(side + "ToeTip")
+		if _tips.has(toe_tip):
+			lowest = minf(lowest, get_handle_position(toe_tip).y)
 	if lowest == INF:
 		return
 	var delta := Vector3(0, -lowest, 0)
