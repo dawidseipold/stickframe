@@ -18,6 +18,7 @@ func _initialize() -> void:
 	_check_balance()
 	_check_paint()
 	_check_library_and_preview()
+	_check_stretch()
 	_check_save()
 	_ws.free()
 	finish()
@@ -162,6 +163,47 @@ func _check_library_and_preview() -> void:
 	_ws._refresh_preview()
 	model = _ws._preview_stickman.get_model()
 	expect(model.get_node_or_null(^"Skeleton/LeftHand/Grip/Weapon") != null, "dual wield preview")
+
+
+func _check_stretch() -> void:
+	_ws._hand.select(0)
+	_ws._refresh_preview()
+	var w: SFWeapon = _ws.get_weapon()
+	expect(w.get_stretch("Handle") != null and w.get_stretch("Blade") != null, "red's sword comes with handle and blade zones")
+	w.stretches = []
+	_ws.get_drawing().stretch_index = -1
+	_ws._sync_stretch()
+	_ws.set_tool(SFWeaponCanvas.Tool.STRETCH)
+	_press(_s(Vector2(0.3, 0.0)))
+	_move(_s(Vector2(0.7, 0.0)))
+	_press(_s(Vector2(0.7, 0.0)), false, MOUSE_BUTTON_LEFT, false)
+	expect(w.stretches.size() == 1 and absf(w.stretches[0].from - 0.3) < 0.02 and absf(w.stretches[0].to - 0.7) < 0.02, "Stretch tool marks a zone along the weapon")
+	var z: SFWeaponStretch = w.stretches[0]
+	expect(absf(z.min_length - z.get_rest_length() * 0.5) < 1e-3 and absf(z.max_length - z.get_rest_length() * 2.0) < 1e-3, "a new zone may go from half to twice its length")
+	expect(_ws._stretch_list.item_count == 1 and _ws._length_box.get_child_count() == 3, "the zone is listed, with a length slider in the preview")
+	_press(_s(Vector2(z.to, 0.0)))
+	_move(_s(Vector2(0.8, 0.0)))
+	_press(_s(Vector2(0.8, 0.0)), false, MOUSE_BUTTON_LEFT, false)
+	expect(absf(z.to - 0.8) < 0.02 and w.stretches.size() == 1, "dragging an end resizes the zone")
+	_ws.undo()
+	expect(absf(_ws.get_weapon().stretches[0].to - 0.7) < 0.02, "undo restores the zone's end")
+	_ws.redo()
+	w = _ws.get_weapon()
+	z = w.stretches[0]
+	var model: Node3D = _ws._preview_stickman.get_model()
+	var before: float = model.get_meta(&"weapon_mass")[&"RightHand"]
+	_ws.set_length(StringName(z.name), z.get_rest_length() + 0.3)
+	model = _ws._preview_stickman.get_model()
+	var after: float = model.get_meta(&"weapon_mass")[&"RightHand"]
+	expect(after > before + 0.5, "a longer zone on this character makes the preview weapon heavier (%.2f -> %.2f kg)" % [before, after])
+	expect(_ws._swing_label.text.contains("On this character"), "the preview says what it weighs on this character")
+	expect(_ws._saved_lengths(w).size() == 1, "Give to this character would save the length")
+	expect(is_equal_approx(w.computed_mass, 5.0) or w.computed_mass == 0.0 or is_equal_approx(float(_ws.get_props()[&"mass"]), 5.0), "the drawing itself keeps its weight")
+	_ws.set_length(StringName(z.name), z.get_rest_length())
+	expect(_ws._saved_lengths(w).is_empty(), "the drawn length is not saved as a change")
+	_click(_s(Vector2(0.5, 0.0)), false, MOUSE_BUTTON_RIGHT)
+	expect(w.stretches.is_empty(), "right click deletes the zone")
+	_ws.set_tool(SFWeaponCanvas.Tool.SHAPE)
 
 
 func _check_save() -> void:

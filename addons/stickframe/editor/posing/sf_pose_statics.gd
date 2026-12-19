@@ -28,6 +28,7 @@ var settings: SFPosingSettings
 var weapon_mass: Dictionary = {}
 ## Hand → weapon centre of mass in the grip frame (rest grip, slide 0).
 var _weapon_com: Dictionary = {}
+var _model: Node3D
 
 
 func _init(p_rig: SFPoseRig, p_grips: SFGripRig, model: Node3D, body: SFBodyParams, p_tuning: SFPhysicsTuning = null) -> void:
@@ -36,6 +37,14 @@ func _init(p_rig: SFPoseRig, p_grips: SFGripRig, model: Node3D, body: SFBodyPara
 	settings = rig.settings
 	tuning = p_tuning if p_tuning != null else SFPhysicsTuning.new()
 	mass_model = SFMassModel.new(tuning, body)
+	_model = model
+	reload_weapons()
+
+
+## Reads the weapons' masses and centres of mass again (after a hand-over or a stretch, #94).
+func reload_weapons() -> void:
+	var model: Node3D = _model
+	_weapon_com = {}
 	weapon_mass = model.get_meta(&"weapon_mass", {}) if model != null else {}
 	# Weapons from the weapon creator know their real centre of mass (it may be shifted by the
 	# balance setting); the bodies' own weapons are uniform, so their mesh centroid is it.
