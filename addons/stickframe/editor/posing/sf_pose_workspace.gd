@@ -579,8 +579,8 @@ func _build_pose_pane() -> VBoxContainer:
 	well.add_child(_pin_figure)
 
 	var add_contact: MenuButton = SFUiKit.menu_button("Add", &"plus", "Add something hands and feet attach to by themselves (#118).")
-	for item in CONTACT_PRESETS:
-		add_contact.get_popup().add_item(item)
+	for i in CONTACT_PRESETS.size():
+		add_contact.get_popup().add_icon_item(SFUiKit.icon(CONTACT_PRESET_ICONS[i]), CONTACT_PRESETS[i], i)
 	add_contact.get_popup().id_pressed.connect(func(id: int) -> void: add_contact_preset(id))
 	_contacts_box = SFUiKit.section(pane, "Contacts", [add_contact])
 
@@ -2863,6 +2863,7 @@ static func _nice(handle: StringName) -> String:
 # --- Contacts (#118) -------------------------------------------------------------------------------
 
 const CONTACT_PRESETS: Array[String] = ["Floor", "Wall", "Bar", "Point"]
+const CONTACT_PRESET_ICONS: Array[StringName] = [&"contact_plane", &"contact_plane", &"contact_line", &"contact_point"]
 
 
 ## Adds a contact made from preset [param index] of [constant CONTACT_PRESETS] to the clip, placed
@@ -2925,103 +2926,25 @@ func _build_contacts_panel() -> void:
 	if _contacts_box == null:
 		return
 	for child in _contacts_box.get_children():
-		if child.has_meta(&"contact_row"):
+		if child is SFContactCard:
 			child.queue_free()
 	if _clip == null:
 		return
 	for c in _clip.contacts:
 		if c == null:
 			continue
-		var row := VBoxContainer.new()
-		row.set_meta(&"contact_row", true)
-		_contacts_box.add_child(row)
-		var head := HBoxContainer.new()
-		row.add_child(head)
-		var name_edit := LineEdit.new()
-		name_edit.text = c.label
-		name_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		name_edit.text_changed.connect(func(t: String) -> void: c.label = t)
-		head.add_child(name_edit)
-		head.add_child(SFUiKit.label(["point", "line", "plane"][c.kind], &"SFDimLabel"))
-		head.add_child(SFUiKit.icon_button(&"trash", "Remove this contact.", remove_contact.bind(c)))
-		var grid := GridContainer.new()
-		grid.columns = 4
-		row.add_child(grid)
-		var euler: Vector3 = c.transform.basis.get_euler() * (180.0 / PI)
-		_contact_spins(grid, "Place", c.transform.origin, -50.0, 50.0, 0.01, func(v: Vector3) -> void:
-			c.transform.origin = v
-			_contacts_changed_soft())
-		_contact_spins(grid, "Turn", euler, -180.0, 180.0, 1.0, func(v: Vector3) -> void:
-			c.transform.basis = Basis.from_euler(v * (PI / 180.0))
-			_contacts_changed_soft())
-		if c.kind != SFContact.Kind.POINT:
-			grid.add_child(SFUiKit.label("Size", &"SFDimLabel"))
-			for i in (1 if c.kind == SFContact.Kind.LINE else 2):
-				var spin := _contact_spin(0.0, 50.0, 0.05, c.size[i], "0 = endless")
-				spin.value_changed.connect(func(v: float) -> void:
-					c.size[i] = v
-					_contacts_changed_soft())
-				grid.add_child(spin)
-			for _i in (2 if c.kind == SFContact.Kind.LINE else 1):
-				grid.add_child(Control.new())
-		var catches := HBoxContainer.new()
-		row.add_child(catches)
-		catches.add_child(SFUiKit.label("Catches", &"SFDimLabel"))
-		for end: StringName in SFPoseRig.LIMBS:
-			var box := CheckBox.new()
-			box.text = "".join(PackedStringArray(Array(_nice(end).split(" ")).map(func(w: String) -> String: return w.left(1))))
-			box.tooltip_text = "Whether %s attaches to it by itself." % _nice(end).to_lower()
-			box.button_pressed = c.catches_end(end)
-			box.toggled.connect(func(on: bool) -> void:
-				_set_catches(c, end, on)
-				_contacts_changed_soft())
-			catches.add_child(box)
+		var card := SFContactCard.new(c)
+		card.changed.connect(_contacts_changed_soft)
+		card.remove_requested.connect(remove_contact.bind(c))
+		_contacts_box.add_child(card)
 
 
-## Turns [param end] on or off in [param c]'s catch list (an empty list means all four).
-func _set_catches(c: SFContact, end: StringName, on: bool) -> void:
-	if c.catches.is_empty():
-		for e: StringName in SFPoseRig.LIMBS:
-			c.catches.append(e)
-	if on and not c.catches.has(end):
-		c.catches.append(end)
-	elif not on:
-		c.catches.erase(end)
-	if c.catches.size() == SFPoseRig.LIMBS.size():
-		c.catches.clear()
-
-
-## A contact's values changed in the panel: re-attach without rebuilding the panel (it holds the
+## A contact's values changed on its card: re-attach without rebuilding the cards (one holds the
 ## focus).
 func _contacts_changed_soft() -> void:
 	if _rig != null and _clip != null:
 		_rig.contacts = _clip.contacts
 	_edit(func() -> void: pass)
-
-
-func _contact_spins(grid: GridContainer, text: String, value: Vector3, lo: float, hi: float, step: float, on_change: Callable) -> void:
-	grid.add_child(SFUiKit.label(text, &"SFDimLabel"))
-	var spins: Array[SpinBox] = []
-	for i in 3:
-		var spin := _contact_spin(lo, hi, step, value[i], "XYZ"[i])
-		spins.append(spin)
-		grid.add_child(spin)
-	for spin in spins:
-		spin.value_changed.connect(func(_v: float) -> void:
-			on_change.call(Vector3(spins[0].value, spins[1].value, spins[2].value)))
-
-
-func _contact_spin(lo: float, hi: float, step: float, value: float, tip: String) -> SpinBox:
-	var spin := SpinBox.new()
-	spin.min_value = lo
-	spin.max_value = hi
-	spin.step = step
-	spin.allow_greater = true
-	spin.allow_lesser = true
-	spin.set_value_no_signal(value)
-	spin.tooltip_text = tip
-	spin.custom_minimum_size.x = SFUiKit.px(58)
-	return spin
 
 
 func _draw_contacts(overlay: Control) -> void:
