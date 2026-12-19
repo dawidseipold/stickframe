@@ -24,12 +24,14 @@ const DEFAULT_AUTHORING_RATE: int = 24
 ## Variables readable by events as $name (docs/EVENTS.md §3).
 @export var variables: Dictionary[StringName, Variant] = {}
 @export_multiline var notes: String = ""
+## Things hands and feet hold on to or stand on (#118): floor, walls, bars, points.
+@export var contacts: Array[SFContact] = []
 ## Id the next key added with [method add_key] gets.
 @export var next_key_id: int = 1
 
 
 func get_current_version() -> int:
-	return 4
+	return 5
 
 
 ## Adds [param key] with a fresh [member SFKey.id] and keeps [member keys] sorted by frame.
@@ -155,6 +157,9 @@ func _migrate_step(from: int) -> bool:
 			# older clip is taken as lost: it gets the pose of the key before it (else the next
 			# one), so playback doesn't snap to the rest pose, and is flagged for the editor.
 			_recover_lost_poses()
+			return true
+		4:
+			# v5: contacts (#118). Older clips have none.
 			return true
 	return super(from)
 

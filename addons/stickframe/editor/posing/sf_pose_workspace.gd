@@ -160,6 +160,13 @@ var _preview_list: OptionButton
 
 ## Undo history: {pose, frame} entries ([method _undo_entry]).
 var _undo: Array[Dictionary] = []
+## Hands and feet that must not attach to a contact while the playhead is between keys (#118);
+## a new key takes them over. On a key its own [member SFKey.attach_off] counts.
+var _stage_attach_off: Array[StringName] = []
+var _contacts_box: VBoxContainer
+const CONTACT_COLOUR := Color(0.35, 0.85, 0.95, 0.85)
+## Size (metres) a plane without a size is drawn at, and a line without a length.
+const CONTACT_DRAW_SIZE: float = 3.0
 var _redo: Array[Dictionary] = []
 var _file_dialog: FileDialog
 var _carried_pose: SFPose
@@ -570,6 +577,12 @@ func _build_pose_pane() -> VBoxContainer:
 	_pin_figure.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_pin_figure.pin_toggled.connect(func(end: StringName, on: bool) -> void: _on_pin_toggled(on, end))
 	well.add_child(_pin_figure)
+
+	var add_contact: MenuButton = SFUiKit.menu_button("Add", &"plus", "Add something hands and feet attach to by themselves (#118).")
+	for item in CONTACT_PRESETS:
+		add_contact.get_popup().add_item(item)
+	add_contact.get_popup().id_pressed.connect(func(id: int) -> void: add_contact_preset(id))
+	_contacts_box = SFUiKit.section(pane, "Contacts", [add_contact])
 
 	var save: Button = SFUiKit.icon_button(&"save", "Save the pose to the library (.tres).", _open_file_dialog.bind(true))
 	var load: Button = SFUiKit.icon_button(&"open", "Load a pose file.", _open_file_dialog.bind(false))
@@ -1054,6 +1067,8 @@ func _on_stickman_rebuilt() -> void:
 		return
 	_rig.limits = joint_limits
 	_rig.use_limits = _use_limits
+	if _clip != null:
+		_rig.contacts = _clip.contacts
 	_grips = SFGripRig.new(_rig, model)
 	_statics = SFPoseStatics.new(_rig, _grips, model, _stickman.character.body, physics_tuning)
 	_apply_clay()
@@ -1062,6 +1077,7 @@ func _on_stickman_rebuilt() -> void:
 	if pose != null:
 		_apply(pose)
 	_build_weapon_panel()
+	_build_contacts_panel()
 	_sync_pins()
 	_mark_motion_dirty()
 	_redraw()
@@ -1422,6 +1438,7 @@ func _on_mouse_motion(mm: InputEventMouseMotion) -> void:
 		_shift_held = mm.shift_pressed
 		var start: Vector3 = _handle_pos(_dragging)
 		_drag_to(_dragging, _mouse_on_plane(mm.position, start), (_skeleton_xform().basis.inverse() * _view_normal()).normalized())
+		_attach_contacts()
 		_redraw()
 		return
 	var h: StringName = _pick_handle(mm.position)
@@ -1643,6 +1660,7 @@ func _draw_overlay(overlay: Control) -> void:
 		var g0: Vector2 = _camera.unproject_position(_focus - _camera.global_basis.x * 50.0 - Vector3(0, _focus.y, 0))
 		var g1: Vector2 = _camera.unproject_position(_focus + _camera.global_basis.x * 50.0 - Vector3(0, _focus.y, 0))
 		overlay.draw_line(g0, g1, ground_colour.lightened(0.35), 2.0)
+	_draw_contacts(overlay)
 	# Flight arc (centre of mass, one dot per frame) and the ghost of where he really lands.
 	if _flight_arc.size() > 1:
 		var arc_colour := Color(0.45, 0.75, 1.0, 0.9)
@@ -2121,7 +2139,10 @@ func set_clip(clip: SFAnimation) -> void:
 	# Undo belongs to the clip it was made in: its frames mean nothing in another clip (#111).
 	_undo.clear()
 	_redo.clear()
+	_stage_attach_off.clear()
 	_clip = clip
+	if _rig != null:
+		_rig.contacts = clip.contacts
 	_timeline.animation = clip
 	_rate_spin.set_value_no_signal(clip.authoring_rate)
 	_timeline.frame = 0
@@ -2193,6 +2214,8 @@ func set_key(kind: SFKey.Kind = SFKey.Kind.KEY) -> SFKey:
 		key.hold = (before[&"a"] as SFKey).hold if before[&"a"] != null else 1
 		_clip.add_key(key)
 	key.kind = kind
+	if key.pose == null:
+		key.attach_off = _stage_attach_off.duplicate()
 	key.pose = _capture()
 	key.pose_lost = false
 	_measure_airborne(key)
@@ -2351,6 +2374,7 @@ func _process(delta: float) -> void:
 func _pose_edited() -> void:
 	if _clip == null or _rig == null:
 		return
+	_attach_contacts()
 	var key: SFKey = _clip.key_at(_timeline.frame)
 	if key != null:
 		key.pose = _capture()
@@ -2720,6 +2744,13 @@ func _on_pin_toggled(on: bool, end: StringName) -> void:
 	if _rig == null:
 		return
 	_push_undo()
+	# Switching a pin off by hand keeps that end off the contacts on this key (#118); on again
+	# lets it attach.
+	var off: Array[StringName] = _attach_off_here()
+	if on:
+		off.erase(end)
+	elif not off.has(end):
+		off.append(end)
 	var held: StringName = _supported_by(end)
 	if not held.is_empty():
 		_grips.set_support(held, false)
@@ -2827,3 +2858,191 @@ func save_pose(path: String) -> Error:
 
 static func _nice(handle: StringName) -> String:
 	return JOINT_NAMES.get(handle, String(handle).capitalize())
+
+
+# --- Contacts (#118) -------------------------------------------------------------------------------
+
+const CONTACT_PRESETS: Array[String] = ["Floor", "Wall", "Bar", "Point"]
+
+
+## Adds a contact made from preset [param index] of [constant CONTACT_PRESETS] to the clip, placed
+## by the figure (Floor on the ground, Wall in front, Bar above the head, Point in front of the
+## chest).
+func add_contact_preset(index: int) -> SFContact:
+	if _clip == null or _rig == null:
+		return null
+	var hips: Vector3 = _rig.get_handle_position(SFPoseRig.HIPS)
+	var c: SFContact
+	match index:
+		0:
+			c = SFContact.make(SFContact.Kind.PLANE, Transform3D.IDENTITY, "Floor")
+		1:
+			c = SFContact.make(SFContact.Kind.PLANE, Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(hips.x + 0.6, 0, 0)), "Wall")
+		2:
+			c = SFContact.make(SFContact.Kind.LINE, Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(hips.x + 0.2, hips.y * 2.2, 0)), "Bar", Vector2(1.5, 0))
+		_:
+			c = SFContact.make(SFContact.Kind.POINT, Transform3D(Basis.IDENTITY, Vector3(hips.x + 0.4, hips.y * 1.3, 0)), "Point")
+	add_contact(c)
+	return c
+
+
+func add_contact(contact: SFContact) -> void:
+	if _clip == null:
+		return
+	_clip.contacts.append(contact)
+	_contacts_changed()
+
+
+func remove_contact(contact: SFContact) -> void:
+	if _clip == null:
+		return
+	_clip.contacts.erase(contact)
+	_contacts_changed()
+
+
+## A contact was added, removed or moved: ends attach or let go, the key keeps the result.
+func _contacts_changed() -> void:
+	if _rig != null and _clip != null:
+		_rig.contacts = _clip.contacts
+	_build_contacts_panel()
+	_edit(func() -> void: pass)
+
+
+## Hands and feet that may not attach here: the key's own list on a key, else the stage's.
+func _attach_off_here() -> Array[StringName]:
+	var key: SFKey = _clip.key_at(_timeline.frame) if _clip != null else null
+	return key.attach_off if key != null else _stage_attach_off
+
+
+func _attach_contacts() -> void:
+	if _rig == null or (_rig.contacts.is_empty() and not _rig.has_attached()):
+		return
+	if _rig.attach_to_contacts(_attach_off_here()):
+		_sync_pins()
+
+
+func _build_contacts_panel() -> void:
+	if _contacts_box == null:
+		return
+	for child in _contacts_box.get_children():
+		if child.has_meta(&"contact_row"):
+			child.queue_free()
+	if _clip == null:
+		return
+	for c in _clip.contacts:
+		if c == null:
+			continue
+		var row := VBoxContainer.new()
+		row.set_meta(&"contact_row", true)
+		_contacts_box.add_child(row)
+		var head := HBoxContainer.new()
+		row.add_child(head)
+		var name_edit := LineEdit.new()
+		name_edit.text = c.label
+		name_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		name_edit.text_changed.connect(func(t: String) -> void: c.label = t)
+		head.add_child(name_edit)
+		head.add_child(SFUiKit.label(["point", "line", "plane"][c.kind], &"SFDimLabel"))
+		head.add_child(SFUiKit.icon_button(&"trash", "Remove this contact.", remove_contact.bind(c)))
+		var grid := GridContainer.new()
+		grid.columns = 4
+		row.add_child(grid)
+		var euler: Vector3 = c.transform.basis.get_euler() * (180.0 / PI)
+		_contact_spins(grid, "Place", c.transform.origin, -50.0, 50.0, 0.01, func(v: Vector3) -> void:
+			c.transform.origin = v
+			_contacts_changed_soft())
+		_contact_spins(grid, "Turn", euler, -180.0, 180.0, 1.0, func(v: Vector3) -> void:
+			c.transform.basis = Basis.from_euler(v * (PI / 180.0))
+			_contacts_changed_soft())
+		if c.kind != SFContact.Kind.POINT:
+			grid.add_child(SFUiKit.label("Size", &"SFDimLabel"))
+			for i in (1 if c.kind == SFContact.Kind.LINE else 2):
+				var spin := _contact_spin(0.0, 50.0, 0.05, c.size[i], "0 = endless")
+				spin.value_changed.connect(func(v: float) -> void:
+					c.size[i] = v
+					_contacts_changed_soft())
+				grid.add_child(spin)
+			for _i in (2 if c.kind == SFContact.Kind.LINE else 1):
+				grid.add_child(Control.new())
+		var catches := HBoxContainer.new()
+		row.add_child(catches)
+		catches.add_child(SFUiKit.label("Catches", &"SFDimLabel"))
+		for end: StringName in SFPoseRig.LIMBS:
+			var box := CheckBox.new()
+			box.text = "".join(PackedStringArray(Array(_nice(end).split(" ")).map(func(w: String) -> String: return w.left(1))))
+			box.tooltip_text = "Whether %s attaches to it by itself." % _nice(end).to_lower()
+			box.button_pressed = c.catches_end(end)
+			box.toggled.connect(func(on: bool) -> void:
+				_set_catches(c, end, on)
+				_contacts_changed_soft())
+			catches.add_child(box)
+
+
+## Turns [param end] on or off in [param c]'s catch list (an empty list means all four).
+func _set_catches(c: SFContact, end: StringName, on: bool) -> void:
+	if c.catches.is_empty():
+		for e: StringName in SFPoseRig.LIMBS:
+			c.catches.append(e)
+	if on and not c.catches.has(end):
+		c.catches.append(end)
+	elif not on:
+		c.catches.erase(end)
+	if c.catches.size() == SFPoseRig.LIMBS.size():
+		c.catches.clear()
+
+
+## A contact's values changed in the panel: re-attach without rebuilding the panel (it holds the
+## focus).
+func _contacts_changed_soft() -> void:
+	if _rig != null and _clip != null:
+		_rig.contacts = _clip.contacts
+	_edit(func() -> void: pass)
+
+
+func _contact_spins(grid: GridContainer, text: String, value: Vector3, lo: float, hi: float, step: float, on_change: Callable) -> void:
+	grid.add_child(SFUiKit.label(text, &"SFDimLabel"))
+	var spins: Array[SpinBox] = []
+	for i in 3:
+		var spin := _contact_spin(lo, hi, step, value[i], "XYZ"[i])
+		spins.append(spin)
+		grid.add_child(spin)
+	for spin in spins:
+		spin.value_changed.connect(func(_v: float) -> void:
+			on_change.call(Vector3(spins[0].value, spins[1].value, spins[2].value)))
+
+
+func _contact_spin(lo: float, hi: float, step: float, value: float, tip: String) -> SpinBox:
+	var spin := SpinBox.new()
+	spin.min_value = lo
+	spin.max_value = hi
+	spin.step = step
+	spin.allow_greater = true
+	spin.allow_lesser = true
+	spin.set_value_no_signal(value)
+	spin.tooltip_text = tip
+	spin.custom_minimum_size.x = SFUiKit.px(58)
+	return spin
+
+
+func _draw_contacts(overlay: Control) -> void:
+	if _clip == null:
+		return
+	for c in _clip.contacts:
+		if c == null:
+			continue
+		var t: Transform3D = c.transform
+		match c.kind:
+			SFContact.Kind.POINT:
+				var p: Vector2 = _to_screen(t.origin)
+				overlay.draw_polyline(PackedVector2Array([p + Vector2(0, -6), p + Vector2(6, 0), p + Vector2(0, 6), p + Vector2(-6, 0), p + Vector2(0, -6)]), CONTACT_COLOUR, 2.0, true)
+			SFContact.Kind.LINE:
+				var half: float = (c.size.x if c.size.x > 0.0 else CONTACT_DRAW_SIZE) * 0.5
+				overlay.draw_line(_to_screen(t * Vector3(-half, 0, 0)), _to_screen(t * Vector3(half, 0, 0)), CONTACT_COLOUR, 3.0, true)
+			SFContact.Kind.PLANE:
+				var hx: float = (c.size.x if c.size.x > 0.0 else CONTACT_DRAW_SIZE) * 0.5
+				var hz: float = (c.size.y if c.size.y > 0.0 else CONTACT_DRAW_SIZE) * 0.5
+				var corners: PackedVector2Array = []
+				for corner: Vector3 in [Vector3(-hx, 0, -hz), Vector3(hx, 0, -hz), Vector3(hx, 0, hz), Vector3(-hx, 0, hz), Vector3(-hx, 0, -hz)]:
+					corners.append(_to_screen(t * corner))
+				overlay.draw_polyline(corners, CONTACT_COLOUR, 1.5, true)
+		overlay.draw_string(overlay.get_theme_default_font(), _to_screen(t.origin) + Vector2(6, -6), c.label, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, CONTACT_COLOUR)
