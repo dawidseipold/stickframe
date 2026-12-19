@@ -52,6 +52,14 @@ var sole_height: float = 0.0
 ## Joint limits (#93) every posing operation keeps to while [member use_limits] is on.
 var limits: SFJointLimits = SFJointLimits.make_default()
 var use_limits: bool = false
+## Bisection steps that find how far an edit goes before a joint reaches its limit.
+const LIMIT_STEPS: int = 10
+## Steps of half a turn tried when a pinned foot or hand must turn in the view plane to stay inside.
+const END_TURN_STEPS: int = 90
+var _in_edit: bool = false
+## While a drag runs: the view axis. Limbs solved onto their pins keep their elbow or knee at the
+## same depth along it, so a 2D drag never moves anything out of the view plane.
+var _lock_normal: Vector3 = Vector3.ZERO
 
 ## Tip handles on bones without a child joint (stump end, top of the head):
 ## handle → [bone, offset in the bone's frame]. They turn that bone.
@@ -141,11 +149,20 @@ func get_turned_bone(handle: StringName) -> StringName:
 
 ## Drags [param handle] towards [param target] in the plane whose normal is [param view_normal]
 ## (the camera's view axis). See the class description for what each handle does.
+## With joint limits on, the drag stops where the first joint reaches its limit, so everything
+## stays in the view plane (a limit never pushes a bone out of it).
 func drag_handle(handle: StringName, target: Vector3, view_normal: Vector3) -> void:
 	var n: Vector3 = view_normal.normalized()
+	var start: Vector3 = _pins[handle].origin if _pins.has(handle) else get_handle_position(handle)
+	_lock_normal = n
+	_within_limits(func(f: float) -> void: _drag(handle, start.lerp(target, f), n))
+	_lock_normal = Vector3.ZERO
+
+
+func _drag(handle: StringName, target: Vector3, n: Vector3) -> void:
 	if handle == HIPS:
 		var from: Vector3 = get_handle_position(HIPS)
-		move_figure(_flatten(target - from, n))
+		_move_figure(_flatten(target - from, n))
 		return
 	if _follows.has(handle):
 		return  # it goes where its target is (the weapon decides)
@@ -155,7 +172,6 @@ func drag_handle(handle: StringName, target: Vector3, view_normal: Vector3) -> v
 		pin.origin += _flatten(target - pin.origin, n)
 		_pins[handle] = pin
 		_solve_limb(handle)
-		_after_edit()
 		return
 	var pinned_end: StringName = _pinned_limb_with_mid(handle)
 	if not pinned_end.is_empty():
@@ -163,7 +179,6 @@ func drag_handle(handle: StringName, target: Vector3, view_normal: Vector3) -> v
 		var upper: Vector3 = _global(_idx(LIMBS[pinned_end][0])).origin
 		var pole: Vector3 = get_handle_position(handle) + _flatten(target - get_handle_position(handle), n) - upper
 		_solve_limb(pinned_end, pole)
-		_after_edit()
 		return
 	if handle == NECK:
 		_bend_spine(target, n)
@@ -176,12 +191,15 @@ func drag_handle(handle: StringName, target: Vector3, view_normal: Vector3) -> v
 		_rotate_global(_idx(bone), Basis(n, angle))
 		_refresh_pin(bone)
 	solve_pins()
-	_after_edit()
 
 
 ## Turns [param bone] by [param angle] (radians) about one of its own axes ([param local_axis] in
 ## the bone's frame). This is what a 3D ring does: the axis never depends on the camera.
 func rotate_bone(bone: StringName, local_axis: Vector3, angle: float) -> void:
+	_within_limits(func(f: float) -> void: _rotate_bone(bone, local_axis, angle * f))
+
+
+func _rotate_bone(bone: StringName, local_axis: Vector3, angle: float) -> void:
 	var idx: int = _idx(bone)
 	if idx < 0:
 		return
@@ -189,7 +207,6 @@ func rotate_bone(bone: StringName, local_axis: Vector3, angle: float) -> void:
 	skeleton.set_bone_pose_rotation(idx, (q * Quaternion(local_axis.normalized(), angle)).normalized())
 	_refresh_pin(bone)
 	solve_pins()
-	_after_edit()
 
 
 ## Turns [param bone] by [param angle] (radians) about [param axis] given in the skeleton's space,
@@ -207,6 +224,10 @@ func rotate_bone_global(bone: StringName, axis: Vector3, angle: float) -> void:
 ## Turns the torso about its own up axis by [param angle], spread over the hips and the three
 ## spine bones ([member SFPosingSettings.twist_shares]) so it twists like a real back (#20).
 func twist_torso(angle: float) -> void:
+	_within_limits(func(f: float) -> void: _twist_torso(angle * f))
+
+
+func _twist_torso(angle: float) -> void:
 	var bones: Array[StringName] = [HIPS, &"Spine", &"Chest", &"UpperChest"]
 	var total: float = 0.0
 	for share in settings.twist_shares:
@@ -220,7 +241,6 @@ func twist_torso(angle: float) -> void:
 		var q: Quaternion = skeleton.get_bone_pose_rotation(idx)
 		skeleton.set_bone_pose_rotation(idx, (q * Quaternion(Vector3.UP, angle * settings.twist_shares[i] / total)).normalized())
 	solve_pins()
-	_after_edit()
 
 
 ## Puts every foot that is near the ground flat on it: sole level, heading kept, pinned there.
@@ -242,24 +262,30 @@ func put_feet_flat(tolerance: float) -> void:
 		var flat := Transform3D(Basis(Vector3.UP, yaw), Vector3(t.origin.x, sole_height, t.origin.z))
 		_pins[foot] = flat
 	solve_pins()
-	_after_edit()
 
 
 ## Moves the whole figure (the Root bone) by [param delta]; pins keep their place.
 func move_figure(delta: Vector3) -> void:
+	_within_limits(func(f: float) -> void: _move_figure(delta * f))
+
+
+func _move_figure(delta: Vector3) -> void:
 	var idx: int = _idx(ROOT)
 	skeleton.set_bone_pose_position(idx, skeleton.get_bone_pose_position(idx) + delta)
 	solve_pins()
-	_after_edit()
 
 
 ## Moves only the hips by [param delta] (#93): the pelvis and the legs go, the chest and the head
 ## stay where they are (the back bends to reach them), pinned hands and feet stay on their pins.
 func move_hips(delta: Vector3) -> void:
+	_within_limits(func(f: float) -> void: _move_hips(delta * f))
+
+
+func _move_hips(delta: Vector3) -> void:
 	var neck: int = _idx(NECK)
 	var root: int = _idx(ROOT)
 	if neck < 0 or root < 0:
-		move_figure(delta)
+		_move_figure(delta)
 		return
 	var neck_pos: Vector3 = _global(neck).origin
 	var neck_basis: Basis = _global(neck).basis.orthonormalized()
@@ -267,13 +293,16 @@ func move_hips(delta: Vector3) -> void:
 	_aim_spine(neck_pos)
 	_set_global_basis(neck, neck_basis)
 	solve_pins()
-	_after_edit()
 
 
 ## Tilts the pelvis by [param angle] (radians) about [param axis] (skeleton space) through the hips
 ## joint (#93). The chest keeps its orientation: the lowest back bone turns the other way. The legs
 ## go with the pelvis unless their feet are pinned.
 func tilt_hips(axis: Vector3, angle: float) -> void:
+	_within_limits(func(f: float) -> void: _tilt_hips(axis, angle * f))
+
+
+func _tilt_hips(axis: Vector3, angle: float) -> void:
 	var hips: int = _idx(HIPS)
 	var spine: int = _idx(SPINE[0])
 	if hips < 0:
@@ -283,7 +312,6 @@ func tilt_hips(axis: Vector3, angle: float) -> void:
 	if spine >= 0:
 		_set_global_basis(spine, keep)
 	solve_pins()
-	_after_edit()
 
 
 # --- Joint limits (#93) --------------------------------------------------------------------------
@@ -314,28 +342,124 @@ func get_joints_outside_limits() -> Dictionary:
 	return out
 
 
-func _after_edit() -> void:
-	if use_limits and limits != null:
-		limit_pose()
+## Runs [param op] (a Callable taking the share 0..1 of the edit to do) in full, or, with joint
+## limits on, only as far as it goes before a joint that was inside its limits leaves them: the
+## share is found by bisection. Joints are never clamped afterwards, so an edit in a 2D view stays
+## in its plane, and joints the edit doesn't reach never move.
+func _within_limits(op: Callable) -> void:
+	if not use_limits or limits == null or _in_edit:
+		op.call(1.0)
+		return
+	_in_edit = true
+	var outside: Dictionary = get_joints_outside_limits()
+	var snap: Array = _snapshot()
+	op.call(1.0)
+	if not _left_limits(outside):
+		_in_edit = false
+		return
+	var lo: float = 0.0
+	var hi: float = 1.0
+	for _i in LIMIT_STEPS:
+		var mid: float = (lo + hi) * 0.5
+		_restore(snap)
+		op.call(mid)
+		if _left_limits(outside):
+			hi = mid
+		else:
+			lo = mid
+	_restore(snap)
+	if lo > 0.0:
+		op.call(lo)
+	_in_edit = false
+
+
+func _left_limits(before: Dictionary) -> bool:
+	for bone: StringName in get_joints_outside_limits():
+		if not before.has(bone):
+			return true
+	return false
+
+
+func _snapshot() -> Array:
+	var rotations: Array[Quaternion] = []
+	for i in skeleton.get_bone_count():
+		rotations.append(skeleton.get_bone_pose_rotation(i))
+	var root: int = _idx(ROOT)
+	return [rotations, skeleton.get_bone_pose_position(root) if root >= 0 else Vector3.ZERO, _pins.duplicate()]
+
+
+func _restore(snap: Array) -> void:
+	var rotations: Array[Quaternion] = snap[0]
+	for i in rotations.size():
+		skeleton.set_bone_pose_rotation(i, rotations[i])
+	var root: int = _idx(ROOT)
+	if root >= 0:
+		skeleton.set_bone_pose_position(root, snap[1])
+	_pins.clear()
+	_pins.merge(snap[2] as Dictionary)
 
 
 func _clamp_joints() -> void:
 	if limits == null:
 		return
 	for i in skeleton.get_bone_count():
-		var name := StringName(skeleton.get_bone_name(i))
-		var found: Array = limits.get_limit(name)
-		if found[0] == null:
-			continue
-		var q: Quaternion = skeleton.get_bone_pose_rotation(i)
-		var d: Vector3 = _bone_direction(i)
-		if found[1]:
-			var m: Quaternion = SFJointLimits.clamp_rotation(SFJointLimits.mirror_rotation(q), _mirror_v(d), found[0])
-			q = SFJointLimits.mirror_rotation(m)
+		_clamp_bone(i)
+		_refresh_pin(StringName(skeleton.get_bone_name(i)))
+
+
+## A pinned foot or hand keeps its place but turns only as far as its ankle or wrist allows (the
+## heel comes up instead of the ankle bending past its range). In a 2D drag it turns only about the
+## view axis, the least it needs, so it stays in the plane; otherwise it turns from its pinned turn
+## towards the one the shin or forearm carried it to.
+func _turn_end_inside(e: int, goal: Basis, carried: Quaternion) -> void:
+	var want: Quaternion = goal.orthonormalized().get_rotation_quaternion()
+	if _lock_normal != Vector3.ZERO:
+		for k in range(1, END_TURN_STEPS + 1):
+			for sign_ in [1.0, -1.0]:
+				_set_global_basis(e, Basis(_lock_normal, sign_ * PI * k / END_TURN_STEPS) * goal)
+				if not _is_outside(e):
+					return
+		_set_global_basis(e, goal)
+		return
+	var lo: float = 0.0
+	var hi: float = 1.0
+	for _i in LIMIT_STEPS:
+		var mid: float = (lo + hi) * 0.5
+		_set_global_basis(e, Basis(want.slerp(carried, mid)))
+		if _is_outside(e):
+			lo = mid
 		else:
-			q = SFJointLimits.clamp_rotation(q, d, found[0])
-		skeleton.set_bone_pose_rotation(i, q)
-		_refresh_pin(name)
+			hi = mid
+	_set_global_basis(e, Basis(want.slerp(carried, hi)))
+
+
+func _is_outside(i: int) -> bool:
+	var found: Array = limits.get_limit(StringName(skeleton.get_bone_name(i))) if limits != null else [null, false]
+	if found[0] == null:
+		return false
+	var q: Quaternion = skeleton.get_bone_pose_rotation(i)
+	var d: Vector3 = _bone_direction(i)
+	if found[1]:
+		q = SFJointLimits.mirror_rotation(q)
+		d = _mirror_v(d)
+	return not SFJointLimits.clamp_rotation(q, d, found[0]).is_equal_approx(q)
+
+
+## Brings one joint inside its limit (no-op without one).
+func _clamp_bone(i: int) -> void:
+	if limits == null:
+		return
+	var name := StringName(skeleton.get_bone_name(i))
+	var found: Array = limits.get_limit(name)
+	if found[0] == null:
+		return
+	var q: Quaternion = skeleton.get_bone_pose_rotation(i)
+	var d: Vector3 = _bone_direction(i)
+	if found[1]:
+		q = SFJointLimits.mirror_rotation(SFJointLimits.clamp_rotation(SFJointLimits.mirror_rotation(q), _mirror_v(d), found[0]))
+	else:
+		q = SFJointLimits.clamp_rotation(q, d, found[0])
+	skeleton.set_bone_pose_rotation(i, q)
 
 
 ## The bone's own direction at rest, in its frame: towards its main child joint, or its tip handle.
@@ -475,7 +599,6 @@ func reset_bone(bone: StringName) -> void:
 	skeleton.set_bone_pose_rotation(i, skeleton.get_bone_rest(i).basis.get_rotation_quaternion())
 	_refresh_pin(bone)
 	solve_pins()
-	_after_edit()
 
 
 ## Mirrors the pose left ↔ right across the body's middle plane (normal +Z).
@@ -606,6 +729,8 @@ func _solve_limb_to(end: StringName, goal: Transform3D, pole: Vector3 = Vector3.
 		bend = dir.cross(Vector3.UP if absf(dir.y) < 0.9 else Vector3.RIGHT)
 	bend = bend.normalized()
 	var cos_a: float = clampf((a * a + d * d - b * b) / (2.0 * a * d), -1.0, 1.0)
+	if _lock_normal != Vector3.ZERO and pole.length() <= EPSILON:
+		bend = _bend_at_depth(s, dir, bend, a * cos_a, a * sqrt(1.0 - cos_a * cos_a), m.dot(_lock_normal))
 	var new_m: Vector3 = s + dir * (a * cos_a) + bend * (a * sqrt(1.0 - cos_a * cos_a))
 	var new_p: Vector3 = s + dir * d
 	_rotate_global(u, _arc(m - s, new_m - s))
@@ -614,7 +739,34 @@ func _solve_limb_to(end: StringName, goal: Transform3D, pole: Vector3 = Vector3.
 	m = _global(l).origin
 	p = _global(e).origin
 	_rotate_global(l, _arc(p - m, new_p - m))
+	var carried: Quaternion = _global(e).basis.orthonormalized().get_rotation_quaternion()
 	_set_global_basis(e, goal.basis)
+	if use_limits and _is_outside(e):
+		_turn_end_inside(e, goal.basis, carried)
+
+
+## The bend direction (across [param dir], nearest to [param bend]) that puts the elbow or knee
+## at [param depth] along the locked view axis: during a 2D drag a solved limb stays in its plane.
+## Keeps [param bend] when no direction reaches that depth.
+func _bend_at_depth(s: Vector3, dir: Vector3, bend: Vector3, along: float, out: float, depth: float) -> Vector3:
+	if out < EPSILON:
+		return bend
+	var u: Vector3 = bend
+	var v: Vector3 = dir.cross(u).normalized()
+	var n: Vector3 = _lock_normal
+	# (s + dir·along + (u cos φ + v sin φ)·out)·n = depth  →  A cos φ + B sin φ = C
+	var a_: float = u.dot(n) * out
+	var b_: float = v.dot(n) * out
+	var c_: float = depth - (s + dir * along).dot(n)
+	var r: float = sqrt(a_ * a_ + b_ * b_)
+	if r < EPSILON or absf(c_) > r:
+		return bend
+	var base: float = atan2(b_, a_)
+	var off: float = acos(clampf(c_ / r, -1.0, 1.0))
+	var phi: float = base + off
+	if absf(wrapf(base - off, -PI, PI)) < absf(wrapf(phi, -PI, PI)):
+		phi = base - off
+	return (u * cos(phi) + v * sin(phi)).normalized()
 
 
 ## With joint limits on, a solved limb bends at its hinge (#93): the upper bone turns about its own
