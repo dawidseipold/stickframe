@@ -24,6 +24,9 @@ const _DEFS: Dictionary = {
 		[&"curve", P.RESOURCE, null], [&"impulse", P.VECTOR, Vector2.ZERO]]],
 	&"fx": [false, Color(1.0, 0.5, 0.0), [
 		[&"effect", P.RESOURCE, null], [&"anchor_bone", P.STRING, ""], [&"seed", P.INT, 0]]],
+	&"smear": [true, Color(0.85, 0.85, 0.95), [
+		[&"mode", P.ENUM, "auto", ["auto", "force", "off"]], [&"size", P.FLOAT, 1.0],
+		[&"trail_size", P.FLOAT, 1.0], [&"parts", P.STRING, ""], [&"style", P.RESOURCE, null]]],
 	&"impact": [false, Color(1.0, 1.0, 1.0), [
 		[&"strength", P.FLOAT, -1.0]]],
 	&"sound": [false, Color(0.7, 0.4, 0.9), [

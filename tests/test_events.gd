@@ -47,7 +47,7 @@ func _check_frame_to_tick() -> void:
 
 func _check_builtin_types() -> void:
 	var names: Array = SFBuiltinEvents.get_types().map(func(t: SFEventType) -> StringName: return t.name)
-	expect(names == [&"hitbox", &"hurtbox_override", &"launch", &"cancel_window", &"move", &"fx", &"impact", &"sound", &"camera", &"phase", &"projectile", &"status"], "all 12 built-in types from EVENTS.md exist")
+	expect(names == [&"hitbox", &"hurtbox_override", &"launch", &"cancel_window", &"move", &"fx", &"smear", &"impact", &"sound", &"camera", &"phase", &"projectile", &"status"], "all 13 built-in types from EVENTS.md exist")
 	var hitbox: SFEventType = SFBuiltinEvents.get_type(&"hitbox")
 	expect(hitbox.is_range and not SFBuiltinEvents.get_type(&"launch").is_range, "hitbox is a range, launch a marker")
 	expect(SFBuiltinEvents.get_type(&"nope") == null, "unknown type is not built in")
