@@ -24,6 +24,9 @@ func _initialize() -> void:
 	_check_reference_photo()
 	_check_timeline()
 	_check_stretch_keys()
+	_check_undo_on_keys()
+	_check_still_keys()
+	_check_lost_key_clip()
 	await _check_character_switch_keeps_pose()
 	_ws.free()
 	finish()
@@ -140,6 +143,76 @@ func _check_undo() -> void:
 	expect(_same(rig.capture(), pose), "undo restores the pose")
 	_ws._redo_step()
 	expect(not _same(rig.capture(), pose), "redo applies it again")
+
+
+## #111: undo pressed on another key used to write the remembered pose (often the rest pose from
+## before posing) into the key under the playhead. Undo goes back to the frame it was edited on.
+func _check_undo_on_keys() -> void:
+	_ws.new_clip()
+	var rig: SFPoseRig = _ws.get_rig()
+	rig.reset_all()
+	rig.put_on_ground()
+	_ws.set_frame(0)
+	_ws.set_key()
+	var rest: SFPose = _ws._capture()
+	_ws._edit(func() -> void: rig.rotate_bone(&"RightUpperArm", Vector3(0, 0, 1), 1.2))
+	var posed: SFPose = _ws._capture()
+	_ws.set_frame(11)
+	var second: SFKey = _ws.set_key()
+	expect(_same(second.pose, posed), "the second key keeps the pose shown without moving the figure")
+	_ws._undo_step()
+	expect(_ws.get_timeline().frame == 0, "undo goes back to the frame the edit was made on")
+	expect(_same(_ws.get_clip().key_at(0).pose, rest), "undo restores the key it was edited on")
+	expect(_same(second.pose, posed), "the key under the playhead is not overwritten by undo")
+	_ws._redo_step()
+	expect(_same(_ws.get_clip().key_at(0).pose, posed) and _same(second.pose, posed), "redo puts the edit back on its key")
+	_ws.load_clip("res://tests/data/red_fall_v3.tres")
+	expect(_ws._undo.is_empty(), "another clip starts with an empty undo history")
+	_ws.new_clip()
+
+
+## #111: two keys set without moving the figure play still.
+func _check_still_keys() -> void:
+	_ws.new_clip()
+	var rig: SFPoseRig = _ws.get_rig()
+	rig.reset_all()
+	rig.put_on_ground()
+	_ws._edit(func() -> void: rig.rotate_bone(&"LeftUpperArm", Vector3(0, 0, 1), 0.9))
+	_ws.set_frame(0)
+	_ws.set_key()
+	var shown: SFPose = _ws._capture()
+	_ws.set_frame(11)
+	_ws.set_key()
+	var still: bool = true
+	for f in SFClipTiming.get_length_frames(_ws.get_clip()):
+		_ws.set_frame(f)
+		if not _same(_ws._capture(), shown):
+			still = false
+	expect(still, "two keys of the same pose play without a jump")
+	_ws.new_clip()
+
+
+## #111: an old clip whose key lost its pose warns on that key and doesn't snap to the rest pose.
+func _check_lost_key_clip() -> void:
+	expect(_ws.load_clip("res://tests/data/red_fall_v3.tres"), "the #111 clip loads in the workspace")
+	expect(_ws._status.text.contains("#111"), "loading says which keys lost their pose")
+	_ws.analyse_motion()
+	var tick: int = SFClipTiming.frame_to_tick(11, _ws.get_clip().authoring_rate)
+	var warned: bool = false
+	for w in _ws.get_timeline().warnings:
+		if int(w[&"tick"]) == tick and String(w[&"text"]).contains("#111"):
+			warned = true
+	expect(warned, "the lost key has a warning on the timeline")
+	_ws.set_frame(11)
+	expect(_ws._capture().bone_rotations.size() > 10, "the lost key shows a pose, not the rest pose")
+	_ws.set_key()
+	_ws.analyse_motion()
+	var still_warned: bool = false
+	for w in _ws.get_timeline().warnings:
+		if String(w[&"text"]).contains("#111"):
+			still_warned = true
+	expect(not _ws.get_clip().key_at(11).pose_lost and not still_warned, "keying the pose again clears the warning")
+	_ws.new_clip()
 
 
 func _check_reference_photo() -> void:

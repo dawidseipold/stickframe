@@ -79,4 +79,4 @@ Pick clip A and B, number of repeats, transition length, preview, reverse order,
 - **Root motion:** world displacement over time, separate from body sway and camera movement.
 
 ## Shortcuts (initial)
-Space play/pause · ←/→ step · Shift+←/→ jump to key · K set key · D duplicate key · Ctrl+C/V copy/paste pose · Ctrl+Z / Ctrl+Shift+Z undo/redo · F frame selection · Tab toggle styled preview · Ctrl+P command palette. Shift while dragging rotates the end segment.
+Space play/pause · ←/→ step · Shift+←/→ jump to key · K set key · D duplicate key · Ctrl+C/V copy/paste pose · Ctrl+Z / Ctrl+Shift+Z undo/redo (in the Pose workspace undo first goes back to the frame the edit was made on, so it only ever changes that key, #111; loading another clip clears the history) · F frame selection · Tab toggle styled preview · Ctrl+P command palette. Shift while dragging rotates the end segment.

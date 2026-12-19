@@ -14,6 +14,7 @@ func _initialize() -> void:
 	_check_migration_from_old_version()
 	_check_future_version_is_refused()
 	_check_animation_v1_upgrade()
+	_check_lost_key_poses()
 	finish()
 
 
@@ -207,3 +208,62 @@ func _diff(a: Variant, b: Variant, where: String) -> String:
 	if typeof(a) != typeof(b) or a != b:
 		return "%s: %s vs %s" % [where, a, b]
 	return ""
+
+
+## #111: Dawid's clip whose second key lost its pose (empty bone rotations, an undo wrote the rest
+## pose into it). Loading recovers it from the key before and flags it; a v4 rest key stays.
+func _check_lost_key_poses() -> void:
+	var clip: SFAnimation = SFData.load_resource("res://tests/data/red_fall_v3.tres") as SFAnimation
+	expect(clip != null and clip.format_version == 4, "the #111 clip loads and upgrades to v4")
+	if clip == null:
+		return
+	var first: SFKey = clip.keys[0]
+	var second: SFKey = clip.keys[1]
+	expect(not first.pose_lost and second.pose_lost, "only the key without a pose is flagged as lost")
+	expect(second.pose.bone_rotations.size() == first.pose.bone_rotations.size() and second.pose.root.is_equal_approx(first.pose.root), "the lost key shows the key before it instead of the rest pose")
+	var before: Array[SFPose] = _sampled(clip)
+	var still: bool = true
+	for pose in before:
+		if not _same_pose(pose, before[0]):
+			still = false
+	expect(still, "the clip plays without a jump")
+	# Save, load, play: same frames, flag kept until the key is posed again.
+	var path: String = OUT_DIR.path_join("red_fall_v4.tres")
+	SFData.save_resource(clip, path)
+	var again: SFAnimation = SFData.load_resource(path) as SFAnimation
+	expect(again != null and again.keys[1].pose_lost, "the lost flag survives save and load")
+	var after: Array[SFPose] = _sampled(again)
+	var same: bool = after.size() == before.size()
+	for i in mini(after.size(), before.size()):
+		if not _same_pose(after[i], before[i]):
+			same = false
+	expect(same, "save -> load -> play gives the same frames (%d)" % after.size())
+	# From v4 on an empty pose is a rest pose keyed on purpose.
+	var rest := SFAnimation.new()
+	var k1 := SFKey.new()
+	k1.pose = first.pose.duplicate(true) as SFPose
+	rest.add_key(k1)
+	var k2 := SFKey.new()
+	k2.frame = 8
+	k2.pose = SFPose.new()
+	rest.add_key(k2)
+	var rest_path: String = OUT_DIR.path_join("rest_key_v4.tres")
+	SFData.save_resource(rest, rest_path)
+	var rest_loaded: SFAnimation = SFData.load_resource(rest_path) as SFAnimation
+	expect(rest_loaded.keys[1].pose.bone_rotations.is_empty() and not rest_loaded.keys[1].pose_lost, "a v4 rest key is kept as the rest pose")
+
+
+func _sampled(clip: SFAnimation) -> Array[SFPose]:
+	var out: Array[SFPose] = []
+	for f in SFClipTiming.get_length_frames(clip):
+		out.append(SFClipTiming.sample(clip, f))
+	return out
+
+
+func _same_pose(a: SFPose, b: SFPose) -> bool:
+	if a.bone_rotations.size() != b.bone_rotations.size() or not a.root.origin.is_equal_approx(b.root.origin):
+		return false
+	for bone in a.bone_rotations:
+		if absf(a.bone_rotations[bone].dot(b.bone_rotations.get(bone, Quaternion.IDENTITY))) < 0.99999:
+			return false
+	return true

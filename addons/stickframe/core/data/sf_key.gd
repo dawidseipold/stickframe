@@ -55,10 +55,14 @@ enum StepMode { AUTO, CUSTOM, SLIDE }
 @export_range(0.0, 1.0, 0.01) var step_land_at: float = 0.9
 ## Share of the foot's path where it is highest.
 @export_range(0.05, 0.95, 0.01) var step_peak_at: float = 0.4
+## The pose stored in an old file was empty and was replaced by a neighbour key's pose when the
+## clip was loaded (#111, [method SFAnimation._recover_lost_poses]). The editor warns on this key
+## until a pose is set on it again.
+@export var pose_lost: bool = false
 
 
 func get_current_version() -> int:
-	return 3
+	return 4
 
 
 func _migrate_step(from: int) -> bool:
@@ -69,5 +73,8 @@ func _migrate_step(from: int) -> bool:
 			return true
 		2:
 			# v3: step_mode and the custom step arc (#102). Old keys step automatically.
+			return true
+		3:
+			# v4: pose_lost (#111), set by the clip's own migration.
 			return true
 	return super(from)
