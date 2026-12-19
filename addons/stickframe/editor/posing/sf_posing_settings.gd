@@ -65,3 +65,5 @@ extends Resource
 ## A hand or foot closer than this to a contact that catches it attaches by itself (#118), and one
 ## dragged further than this from its contact lets go.
 @export_range(0.0, 0.5, 0.005, "suffix:m") var attach_distance: float = 0.06
+## How far the palm surface is from the fist centre: a flat hand (#124) lies this far from it.
+@export_range(0.0, 0.1, 0.001, "suffix:m") var palm_offset: float = 0.02

@@ -35,6 +35,7 @@ Built in #6 (Dawid approved the mockup on 2026-12-19). Panels are docked to the 
 ```
 - **Library:** Clips and Poses are flat lists. Characters are not folders: each clip and pose names its character (a coloured tag), and the filter shows one character. A new clip or pose gets the character on the stage; picking another character in the inspector reassigns the clip. It finds every clip and pose under the library folder (`SFPosingSettings.library_root`, default `res://stickframe`).
 - **Less text, more icons:** tools are icons or tiles with a short label; every control keeps a full tooltip. Pins are a clickable figure. Rare actions sit in dropdowns (Key ▾, Hold ▾, Marker ▾, Frames ▾, ⚙).
+- **Visual, grouped UI (Dawid, 2026-12-19, applies to every new panel):** build controls visually, not as a pile of buttons, texts and number fields. Things that belong together are grouped in one sub-component (a card, a figure, a strip), each sub-component in its own class; pick from pictures (icon switches, the clickable figure) before text; numbers that are rarely touched fold away in their own group. Example: each contact is a card (kind icon, name, hold switch, catches figure, placement folded).
 - **Spacing:** roomy padding and section gaps, all in `SFUiStyle`.
 - **Ultrawide:** when the workspace is wider than `SFUiStyle.wide_threshold`, the library and inspector grow, the library shows clip lengths and Forces becomes a column of its own next to the inspector.
 - The Weapon workspace keeps its own panels for now; it uses the same theme.
