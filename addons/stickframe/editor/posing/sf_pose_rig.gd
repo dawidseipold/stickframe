@@ -38,11 +38,20 @@ const LIMBS: Dictionary[StringName, Array] = {
 }
 
 const EPSILON: float = 1e-6
+## Bones with several children: which one gives the bone's direction (for its twist).
+const MAIN_CHILD: Dictionary[StringName, StringName] = {&"UpperChest": &"Neck", &"Hips": &"Spine"}
+## Direction of an end bone without a child or a tip handle.
+const DEFAULT_DIRECTION: Dictionary[StringName, Vector3] = {
+	&"LeftHand": Vector3.DOWN, &"RightHand": Vector3.DOWN, &"LeftToes": Vector3.RIGHT, &"RightToes": Vector3.RIGHT,
+}
 
 var skeleton: Skeleton3D
 var settings: SFPosingSettings
 ## Height of the sole below the ankle joint, used by [method put_on_ground].
 var sole_height: float = 0.0
+## Joint limits (#93) every posing operation keeps to while [member use_limits] is on.
+var limits: SFJointLimits = SFJointLimits.make_default()
+var use_limits: bool = false
 
 ## Tip handles on bones without a child joint (stump end, top of the head):
 ## handle → [bone, offset in the bone's frame]. They turn that bone.
@@ -146,6 +155,7 @@ func drag_handle(handle: StringName, target: Vector3, view_normal: Vector3) -> v
 		pin.origin += _flatten(target - pin.origin, n)
 		_pins[handle] = pin
 		_solve_limb(handle)
+		_after_edit()
 		return
 	var pinned_end: StringName = _pinned_limb_with_mid(handle)
 	if not pinned_end.is_empty():
@@ -153,6 +163,7 @@ func drag_handle(handle: StringName, target: Vector3, view_normal: Vector3) -> v
 		var upper: Vector3 = _global(_idx(LIMBS[pinned_end][0])).origin
 		var pole: Vector3 = get_handle_position(handle) + _flatten(target - get_handle_position(handle), n) - upper
 		_solve_limb(pinned_end, pole)
+		_after_edit()
 		return
 	if handle == NECK:
 		_bend_spine(target, n)
@@ -165,6 +176,7 @@ func drag_handle(handle: StringName, target: Vector3, view_normal: Vector3) -> v
 		_rotate_global(_idx(bone), Basis(n, angle))
 		_refresh_pin(bone)
 	solve_pins()
+	_after_edit()
 
 
 ## Turns [param bone] by [param angle] (radians) about one of its own axes ([param local_axis] in
@@ -177,6 +189,7 @@ func rotate_bone(bone: StringName, local_axis: Vector3, angle: float) -> void:
 	skeleton.set_bone_pose_rotation(idx, (q * Quaternion(local_axis.normalized(), angle)).normalized())
 	_refresh_pin(bone)
 	solve_pins()
+	_after_edit()
 
 
 ## Turns the torso about its own up axis by [param angle], spread over the hips and the three
@@ -195,6 +208,7 @@ func twist_torso(angle: float) -> void:
 		var q: Quaternion = skeleton.get_bone_pose_rotation(idx)
 		skeleton.set_bone_pose_rotation(idx, (q * Quaternion(Vector3.UP, angle * settings.twist_shares[i] / total)).normalized())
 	solve_pins()
+	_after_edit()
 
 
 ## Puts every foot that is near the ground flat on it: sole level, heading kept, pinned there.
@@ -216,6 +230,7 @@ func put_feet_flat(tolerance: float) -> void:
 		var flat := Transform3D(Basis(Vector3.UP, yaw), Vector3(t.origin.x, sole_height, t.origin.z))
 		_pins[foot] = flat
 	solve_pins()
+	_after_edit()
 
 
 ## Moves the whole figure (the Root bone) by [param delta]; pins keep their place.
@@ -223,6 +238,113 @@ func move_figure(delta: Vector3) -> void:
 	var idx: int = _idx(ROOT)
 	skeleton.set_bone_pose_position(idx, skeleton.get_bone_pose_position(idx) + delta)
 	solve_pins()
+	_after_edit()
+
+
+## Moves only the hips by [param delta] (#93): the pelvis and the legs go, the chest and the head
+## stay where they are (the back bends to reach them), pinned hands and feet stay on their pins.
+func move_hips(delta: Vector3) -> void:
+	var neck: int = _idx(NECK)
+	var root: int = _idx(ROOT)
+	if neck < 0 or root < 0:
+		move_figure(delta)
+		return
+	var neck_pos: Vector3 = _global(neck).origin
+	var neck_basis: Basis = _global(neck).basis.orthonormalized()
+	skeleton.set_bone_pose_position(root, skeleton.get_bone_pose_position(root) + delta)
+	_aim_spine(neck_pos)
+	_set_global_basis(neck, neck_basis)
+	solve_pins()
+	_after_edit()
+
+
+## Tilts the pelvis by [param angle] (radians) about [param axis] (skeleton space) through the hips
+## joint (#93). The chest keeps its orientation: the lowest back bone turns the other way. The legs
+## go with the pelvis unless their feet are pinned.
+func tilt_hips(axis: Vector3, angle: float) -> void:
+	var hips: int = _idx(HIPS)
+	var spine: int = _idx(SPINE[0])
+	if hips < 0:
+		return
+	var keep: Basis = _global(spine).basis.orthonormalized() if spine >= 0 else Basis.IDENTITY
+	_rotate_global(hips, Basis(axis.normalized(), angle))
+	if spine >= 0:
+		_set_global_basis(spine, keep)
+	solve_pins()
+	_after_edit()
+
+
+# --- Joint limits (#93) --------------------------------------------------------------------------
+
+## Brings every joint inside [member limits] (also when [member use_limits] is off): fixes a pose
+## made before the limits or with them off.
+func limit_pose() -> void:
+	_clamp_joints()
+	solve_pins()
+	_clamp_joints()
+
+
+## Joints outside their limits: bone → [bend, side, twist] in degrees.
+func get_joints_outside_limits() -> Dictionary:
+	var out: Dictionary = {}
+	for i in skeleton.get_bone_count():
+		var name := StringName(skeleton.get_bone_name(i))
+		var found: Array = limits.get_limit(name) if limits != null else [null, false]
+		if found[0] == null:
+			continue
+		var q: Quaternion = skeleton.get_bone_pose_rotation(i)
+		var d: Vector3 = _bone_direction(i)
+		if found[1]:
+			q = SFJointLimits.mirror_rotation(q)
+			d = _mirror_v(d)
+		if not SFJointLimits.clamp_rotation(q, d, found[0]).is_equal_approx(q):
+			out[name] = SFJointLimits.decompose(q, d)
+	return out
+
+
+func _after_edit() -> void:
+	if use_limits and limits != null:
+		limit_pose()
+
+
+func _clamp_joints() -> void:
+	if limits == null:
+		return
+	for i in skeleton.get_bone_count():
+		var name := StringName(skeleton.get_bone_name(i))
+		var found: Array = limits.get_limit(name)
+		if found[0] == null:
+			continue
+		var q: Quaternion = skeleton.get_bone_pose_rotation(i)
+		var d: Vector3 = _bone_direction(i)
+		if found[1]:
+			var m: Quaternion = SFJointLimits.clamp_rotation(SFJointLimits.mirror_rotation(q), _mirror_v(d), found[0])
+			q = SFJointLimits.mirror_rotation(m)
+		else:
+			q = SFJointLimits.clamp_rotation(q, d, found[0])
+		skeleton.set_bone_pose_rotation(i, q)
+		_refresh_pin(name)
+
+
+## The bone's own direction at rest, in its frame: towards its main child joint, or its tip handle.
+func _bone_direction(idx: int) -> Vector3:
+	var name := StringName(skeleton.get_bone_name(idx))
+	for h: StringName in _tips:
+		if _tips[h][0] == name:
+			var tip: Vector3 = _tips[h][1]
+			if tip.length() > EPSILON:
+				return tip.normalized()
+	var preferred: StringName = MAIN_CHILD.get(name, &"")
+	var children: PackedInt32Array = skeleton.get_bone_children(idx)
+	var pick: int = -1
+	for c in children:
+		if pick < 0 or StringName(skeleton.get_bone_name(c)) == preferred:
+			pick = c
+	if pick >= 0:
+		var off: Vector3 = skeleton.get_bone_rest(pick).origin
+		if off.length() > EPSILON:
+			return off.normalized()
+	return DEFAULT_DIRECTION.get(name, Vector3.UP)
 
 
 ## Snaps an angle in radians to [member SFPosingSettings.angle_snap].
@@ -341,6 +463,7 @@ func reset_bone(bone: StringName) -> void:
 	skeleton.set_bone_pose_rotation(i, skeleton.get_bone_rest(i).basis.get_rotation_quaternion())
 	_refresh_pin(bone)
 	solve_pins()
+	_after_edit()
 
 
 ## Mirrors the pose left ↔ right across the body's middle plane (normal +Z).
@@ -404,6 +527,35 @@ func _bend_spine(target: Vector3, n: Vector3) -> void:
 			_rotate_global(chain[j], Basis(n, angle * shares[j] / total))
 
 
+## Bends the spine (spread like [method _bend_spine]) so the neck points at [param target] from the
+## lowest spine joint, in any direction.
+func _aim_spine(target: Vector3) -> void:
+	var chain: Array[int] = []
+	var shares: Array[float] = []
+	var total: float = 0.0
+	for i in SPINE.size():
+		var idx: int = _idx(SPINE[i])
+		if idx < 0:
+			continue
+		var share: float = settings.spine_shares[i] if i < settings.spine_shares.size() else 1.0
+		chain.append(idx)
+		shares.append(share)
+		total += share
+	var neck: int = _idx(NECK)
+	if chain.is_empty() or total <= 0.0 or neck < 0:
+		return
+	for _iteration in settings.spine_iterations:
+		var pivot: Vector3 = _global(chain[0]).origin
+		var from: Vector3 = _global(neck).origin - pivot
+		var to: Vector3 = target - pivot
+		var axis: Vector3 = from.cross(to)
+		if axis.length() < EPSILON:
+			break
+		var angle: float = from.angle_to(to)
+		for j in chain.size():
+			_rotate_global(chain[j], Basis(axis.normalized(), angle * shares[j] / total))
+
+
 ## Two-bone solve of the limb ending in [param end] onto its pin. The bend side comes from
 ## [param pole] when given, else from where the elbow or knee is now.
 func _solve_limb(end: StringName, pole: Vector3 = Vector3.ZERO) -> void:
@@ -445,10 +597,55 @@ func _solve_limb_to(end: StringName, goal: Transform3D, pole: Vector3 = Vector3.
 	var new_m: Vector3 = s + dir * (a * cos_a) + bend * (a * sqrt(1.0 - cos_a * cos_a))
 	var new_p: Vector3 = s + dir * d
 	_rotate_global(u, _arc(m - s, new_m - s))
+	if use_limits:
+		_bend_at_hinge(u, l, s, new_m, new_p, String(end).ends_with("Foot"))
 	m = _global(l).origin
 	p = _global(e).origin
 	_rotate_global(l, _arc(p - m, new_p - m))
 	_set_global_basis(e, goal.basis)
+
+
+## With joint limits on, a solved limb bends at its hinge (#93): the upper bone turns about its own
+## length until the elbow's or knee's bend axis lies across the bend, then the lower bone only
+## bends about that axis (keeping its own twist). Without this the solve would bend the knee
+## sideways and twist it, which the limits then undo.
+func _bend_at_hinge(u: int, l: int, s: Vector3, new_m: Vector3, new_p: Vector3, is_leg: bool) -> void:
+	var across: Vector3 = (new_m - s).cross(new_p - new_m)
+	if across.length() < 1e-5:
+		return  # straight: no bend to line up with
+	var lower_dir: Vector3 = _bone_direction(l)
+	var hinge: Vector3 = SFJointLimits.swing_axes(lower_dir)[0]
+	# Knees bend about -hinge (the foot goes back), elbows about +hinge (the hand comes forward).
+	var want: Vector3 = across.normalized() * (-1.0 if is_leg else 1.0)
+	var axis: Vector3 = (new_m - s).normalized()
+	var w: Vector3 = (new_p - new_m).normalized()
+	# Turn the upper bone about its length by the angle that puts the hinge axis exactly across the
+	# lower bone's new direction: C + A cos θ + B sin θ = 0. Of the two answers, the one bending the
+	# right way (closest to [want]).
+	var h0: Vector3 = _global(u).basis.orthonormalized() * hinge
+	var h_par: Vector3 = axis * h0.dot(axis)
+	var h_perp: Vector3 = h0 - h_par
+	var a: float = h_perp.dot(w)
+	var b: float = axis.cross(h_perp).dot(w)
+	var c: float = h_par.dot(w)
+	var r: float = sqrt(a * a + b * b)
+	if r > EPSILON and absf(c) <= r:
+		var base: float = atan2(b, a)
+		var off: float = acos(clampf(-c / r, -1.0, 1.0))
+		var best: float = base + off
+		if (Basis(axis, base - off) * h0).dot(want) > (Basis(axis, best) * h0).dot(want):
+			best = base - off
+		_rotate_global(u, Basis(axis, best))
+	else:
+		var now: Vector3 = h_perp
+		want -= axis * want.dot(axis)
+		if now.length() > EPSILON and want.length() > EPSILON:
+			_rotate_global(u, Basis(axis, now.signed_angle_to(want, axis)))
+	var upper_basis: Basis = _global(u).basis.orthonormalized()
+	var target: Vector3 = (upper_basis.inverse() * (new_p - new_m)).normalized()
+	var flex: float = rad_to_deg(lower_dir.signed_angle_to(target, hinge))
+	var parts: Array = SFJointLimits.decompose(skeleton.get_bone_pose_rotation(l), lower_dir)
+	skeleton.set_bone_pose_rotation(l, SFJointLimits.compose(flex, 0.0, parts[2], lower_dir))
 
 
 ## Bend side for a straight limb: knees forward, elbows back, turned with the hips.

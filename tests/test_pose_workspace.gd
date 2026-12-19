@@ -20,6 +20,7 @@ func _initialize() -> void:
 	_check_pin_click()
 	_check_ring_priority()
 	_check_undo()
+	_check_hips_only()
 	_check_reference_photo()
 	_check_timeline()
 	_check_stretch_keys()
@@ -40,11 +41,12 @@ func _press(at: Vector2, button: MouseButton = MOUSE_BUTTON_LEFT, pressed: bool 
 	_ws._on_stage_input(e)
 
 
-func _move(from: Vector2, to: Vector2, ctrl: bool = false) -> void:
+func _move(from: Vector2, to: Vector2, ctrl: bool = false, shift: bool = false) -> void:
 	var e := InputEventMouseMotion.new()
 	e.position = to
 	e.relative = to - from
 	e.ctrl_pressed = ctrl
+	e.shift_pressed = shift
 	_ws._on_stage_input(e)
 
 
@@ -67,9 +69,10 @@ func _check_drag_outside() -> void:
 	var rig: SFPoseRig = _ws.get_rig()
 	var start: Vector2 = _screen(&"RightHand")
 	_press(start)
-	_move(start, Vector2(-500, -500))  # far outside the stage
+	# Far outside the stage, then back; forward and up, where the elbow can bend (joint limits, #93).
+	_move(start, Vector2(5000, start.y - 100))
 	var after: Vector3 = rig.get_handle_position(&"RightHand")
-	_move(Vector2(-500, -500), start + Vector2(0, 30))
+	_move(Vector2(5000, start.y - 100), start + Vector2(40, -60))
 	expect(rig.get_handle_position(&"RightHand") != after, "a drag keeps working after the cursor left the stage")
 	_press(start, MOUSE_BUTTON_LEFT, false)
 
@@ -106,6 +109,27 @@ func _check_ring_priority() -> void:
 	var delta: Quaternion = before.inverse() * after
 	expect(delta.get_angle() > 0.1 and absf(delta.get_axis().dot(Vector3.RIGHT)) > 0.999, "dragging the X ring turns the upper arm about its own X axis")
 	expect(_ws._selected == &"RightLowerArm", "the ring drag did not select the joint behind it")
+
+
+## "Moves only the hips" (#93): the pelvis goes, the chest stays; Shift flips the mode.
+func _check_hips_only() -> void:
+	_ws._set_view(SFPoseWorkspace.View.SIDE)
+	var rig: SFPoseRig = _ws.get_rig()
+	_ws.set_hips_mode(SFPoseWorkspace.HipsMode.HIPS_ONLY)
+	var neck: Vector3 = rig.get_handle_position(&"Neck")
+	var hips: Vector3 = rig.get_handle_position(&"Hips")
+	var at: Vector2 = _screen(&"Hips")
+	_press(at)
+	_move(at, at + Vector2(30, 0))
+	_press(at + Vector2(30, 0), MOUSE_BUTTON_LEFT, false)
+	expect(rig.get_handle_position(&"Hips").x > hips.x + 0.03 and absf(rig.get_handle_position(&"Neck").x - neck.x) < 0.02, "with 'Moves only the hips' the pelvis goes forward and the chest stays")
+	neck = rig.get_handle_position(&"Neck")
+	at = _screen(&"Hips")
+	_press(at)
+	_move(at, at + Vector2(30, 0), false, true)
+	_press(at + Vector2(30, 0), MOUSE_BUTTON_LEFT, false)
+	expect(rig.get_handle_position(&"Neck").x > neck.x + 0.03, "Shift moves the whole figure instead")
+	_ws.set_hips_mode(SFPoseWorkspace.HipsMode.WHOLE_FIGURE)
 
 
 func _check_undo() -> void:

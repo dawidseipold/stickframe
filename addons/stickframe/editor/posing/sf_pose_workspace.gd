@@ -79,6 +79,8 @@ const AXIS_COLOURS: Array[Color] = [Color(0.95, 0.3, 0.3), Color(0.4, 0.85, 0.35
 @export var settings: SFPosingSettings
 ## Gravity, strengths and the mass table for the balance and force readouts.
 @export var physics_tuning: SFPhysicsTuning
+## How far each joint turns (#93).
+@export var joint_limits: SFJointLimits
 
 var _stage: Control
 var _viewport: SubViewport
@@ -121,6 +123,12 @@ var _carried_pose: SFPose
 var _grips: SFGripRig
 var _statics: SFPoseStatics
 var _show_forces: bool = true
+## Joint limits (#93): on by default; their ranges live in [member joint_limits].
+var _use_limits: bool = true
+## What a drag on the hips handle does; Shift does the other one.
+enum HipsMode { WHOLE_FIGURE, HIPS_ONLY }
+var _hips_mode: HipsMode = HipsMode.WHOLE_FIGURE
+var _shift_held: bool = false
 var _forces_label: Label
 var _weapon_box: VBoxContainer
 var _reference: SFPoseReference
@@ -161,6 +169,8 @@ func _ready() -> void:
 		settings = SFPosingSettings.new()
 	if physics_tuning == null:
 		physics_tuning = SFPhysicsTuning.new()
+	if joint_limits == null:
+		joint_limits = SFJointLimits.make_default()
 	if pixel_look == null:
 		pixel_look = SFPixelLook.new()
 	_focus = Vector3(0, focus_height, 0)
@@ -335,6 +345,22 @@ func _build_panel() -> void:
 	_button(panel, "Reset joint", "Put the selected joint's bone back to its rest rotation.", _reset_selected)
 	_button(panel, "Reset pose", "Back to the rest pose, no pins.", _edit.bind(func() -> void: _rig.reset_all()))
 	_button(panel, "Put on ground", "Move the figure so the lowest sole touches the ground.", _edit.bind(func() -> void: _rig.put_on_ground()))
+	var limits_box := CheckBox.new()
+	limits_box.text = "Joint limits"
+	limits_box.button_pressed = _use_limits
+	limits_box.tooltip_text = "Joints only turn as far as a body can: no knee bending forward or sideways, no foot or knee twisted round. Pinned arms and legs bend at the elbow or knee."
+	limits_box.toggled.connect(set_use_limits)
+	panel.add_child(limits_box)
+	_button(panel, "Fix joints", "Bring every joint of this pose inside its limits (for poses made before the limits or with them off).", _edit.bind(func() -> void: _rig.limit_pose()))
+	var hips_label := Label.new()
+	hips_label.text = "Hips handle (Shift: the other)"
+	panel.add_child(hips_label)
+	var hips_list := OptionButton.new()
+	hips_list.add_item("Moves the whole figure")
+	hips_list.add_item("Moves only the hips")
+	hips_list.tooltip_text = "Only the hips: the pelvis and legs move, the chest and head stay (the back bends), pinned hands and feet stay. In 3D the hips' rings then tilt the pelvis without turning the chest."
+	hips_list.item_selected.connect(func(i: int) -> void: _hips_mode = i as HipsMode)
+	panel.add_child(hips_list)
 	_button(panel, "Save pose…", "Save as an SFPose resource (.tres).", _open_file_dialog.bind(true))
 	_button(panel, "Load pose…", "Load an SFPose resource.", _open_file_dialog.bind(false))
 
@@ -491,6 +517,8 @@ func _on_stickman_rebuilt() -> void:
 	_rig = SFPoseRig.for_model(model, _stickman.character.body, settings) if model != null else null
 	if _rig == null:
 		return
+	_rig.limits = joint_limits
+	_rig.use_limits = _use_limits
 	_grips = SFGripRig.new(_rig, model)
 	_statics = SFPoseStatics.new(_rig, _grips, model, _stickman.character.body, physics_tuning)
 	_apply_clay()
@@ -854,6 +882,7 @@ func _on_mouse_motion(mm: InputEventMouseMotion) -> void:
 		_redraw()
 		return
 	if not _dragging.is_empty():
+		_shift_held = mm.shift_pressed
 		var start: Vector3 = _handle_pos(_dragging)
 		_drag_to(_dragging, _mouse_on_plane(mm.position, start), (_skeleton_xform().basis.inverse() * _view_normal()).normalized())
 		_redraw()
@@ -947,7 +976,28 @@ func _drag_to(handle: StringName, target: Vector3, n: Vector3) -> void:
 		_grips.set_support(held, true, _grips.get_slide(held) + (target - grip.origin).dot(axis))
 		_sync_weapon_panel()
 		return
+	if handle == SFPoseRig.HIPS and _hips_only():
+		var from: Vector3 = _rig.get_handle_position(SFPoseRig.HIPS)
+		var delta: Vector3 = target - from
+		_rig.move_hips(delta - n * delta.dot(n))
+		return
 	_rig.drag_handle(handle, target, n)
+
+
+## Whether the hips handle moves only the hips now (the mode, flipped while Shift is held).
+func _hips_only() -> bool:
+	return (_hips_mode == HipsMode.HIPS_ONLY) != _shift_held
+
+
+## Joint limits on or off (#93); the pose isn't changed until the next edit or "Fix joints".
+func set_use_limits(on: bool) -> void:
+	_use_limits = on
+	if _rig != null:
+		_rig.use_limits = on
+
+
+func set_hips_mode(mode: HipsMode) -> void:
+	_hips_mode = mode
 
 
 # --- Rings (3D view) ------------------------------------------------------------------------------
@@ -964,6 +1014,8 @@ func _ring_rotate(axis: int, angle: float) -> void:
 	var hand: StringName = _weapon_hand(_selected)
 	if not hand.is_empty():
 		_grips.rotate(hand, _axis_vector(axis), angle)
+	elif _selected == SFPoseRig.HIPS and _hips_mode == HipsMode.HIPS_ONLY:
+		_rig.tilt_hips(_rig.get_bone_transform(SFPoseRig.HIPS).basis.orthonormalized() * _axis_vector(axis), angle)
 	elif axis == 1 and _ring_bone() in [&"Spine", &"Chest", &"UpperChest"]:
 		_rig.twist_torso(angle)  # turning the chest spreads over the whole back
 	else:
