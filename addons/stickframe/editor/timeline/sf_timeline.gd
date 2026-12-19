@@ -66,6 +66,14 @@ var warnings: Array[Dictionary] = []:
 		warnings = value
 		queue_redraw()
 
+## Frames the playback loops over (#16), first and last inclusive; x < 0 = the whole clip.
+var loop_range: Vector2i = Vector2i(-1, -1):
+	set(value):
+		loop_range = value
+		queue_redraw()
+## Colour of the loop band on the ruler.
+@export var loop_colour: Color = Color(0.45, 0.7, 1.0)
+
 ## First frame shown at the left edge.
 var scroll: float = 0.0
 var _zoom: float = 1.0
@@ -284,6 +292,12 @@ func _draw_lane_label(font: Font, top: float, text: String) -> void:
 
 
 func _draw_ruler(font: Font, length: int) -> void:
+	if loop_range.x >= 0 and loop_range.y >= loop_range.x:
+		var x0: float = maxf(frame_to_x(loop_range.x), label_width)
+		var x1: float = frame_to_x(loop_range.y + 1)
+		if x1 > x0:
+			draw_rect(Rect2(Vector2(x0, 0), Vector2(x1 - x0, ruler_height)), Color(loop_colour, 0.16))
+			draw_line(Vector2(x0, 1), Vector2(x1, 1), loop_colour, 2.0)
 	var step: int = 1
 	for s in [1, 2, 4, 6, 12, 24, 48, 96]:
 		step = s
