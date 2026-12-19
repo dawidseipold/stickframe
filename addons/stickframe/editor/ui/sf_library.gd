@@ -44,7 +44,7 @@ func _init() -> void:
 	add_theme_constant_override(&"separation", SFUiKit.px(12))
 	_tabs = SFUiKit.segmented([[&"film", "Clips", "Clips: animations"], [&"person", "Poses", "Poses: single poses to reuse"]], func(i: int) -> void: set_tab(i))
 	add_child(_tabs)
-	SFUiKit.segment_buttons(_tabs)[0].button_pressed = true
+	SFUiKit.select_segment(_tabs, 0)
 	var row := HBoxContainer.new()
 	add_child(row)
 	_search = LineEdit.new()
@@ -81,7 +81,7 @@ func get_tab() -> Tab:
 
 func set_tab(tab: int) -> void:
 	_tab = tab as Tab
-	SFUiKit.segment_buttons(_tabs)[tab].set_pressed_no_signal(true)
+	SFUiKit.select_segment(_tabs, tab)
 	_rebuild_rows()
 
 

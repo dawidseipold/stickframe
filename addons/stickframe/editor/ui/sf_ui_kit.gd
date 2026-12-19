@@ -264,6 +264,13 @@ static func segmented(items: Array, on_pick: Callable = Callable()) -> PanelCont
 	return strip
 
 
+## Marks segment [param index] as the chosen one, without signals.
+static func select_segment(strip: Control, index: int) -> void:
+	var buttons: Array[Button] = segment_buttons(strip)
+	for i in buttons.size():
+		buttons[i].set_pressed_no_signal(i == index)
+
+
 static func segment_buttons(strip: Control) -> Array[Button]:
 	var out: Array[Button] = []
 	for c in strip.get_child(0).get_children():

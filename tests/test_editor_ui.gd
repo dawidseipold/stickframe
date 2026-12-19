@@ -108,6 +108,8 @@ func _check_workspace_layout() -> void:
 	expect(ws._forces_pane.get_parent() == ws._panes[0].get_parent(), "Forces sits with the other tabs")
 	ws._show_tab(SFPoseWorkspace.Tab.FORCES)
 	expect(ws._forces_pane.visible and not ws._panes[0].visible, "the Forces tab shows only Forces")
+	var pressed: int = SFUiKit.segment_buttons(ws._tab_strip).filter(func(b: Button) -> bool: return b.button_pressed).size()
+	expect(pressed == 1 and SFUiKit.segment_buttons(ws._tab_strip)[SFPoseWorkspace.Tab.FORCES].button_pressed, "only the shown tab is lit")
 	ws.size = Vector2(3440, 1400)
 	ws._update_wide()
 	expect(ws.is_wide() and ws._forces_pane.get_parent() == ws._forces_column, "an ultrawide workspace moves Forces into its own column")

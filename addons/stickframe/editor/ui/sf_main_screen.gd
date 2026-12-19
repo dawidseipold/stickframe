@@ -62,7 +62,7 @@ func _add_workspace(ws: Control) -> void:
 
 ## Shows workspace [param index]: 0 Pose, 1 Weapon.
 func show_workspace(index: int) -> void:
-	SFUiKit.segment_buttons(_modes)[index].set_pressed_no_signal(true)
+	SFUiKit.select_segment(_modes, index)
 	for i in _workspaces.size():
 		_workspaces[i].visible = i == index
 		if _toolbars[i] != null:
