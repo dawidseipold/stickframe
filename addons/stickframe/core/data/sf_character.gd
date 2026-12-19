@@ -73,8 +73,8 @@ extends SFVersionedResource
 		emit_changed()
 ## Physics tunables remembered per character (docs/PHYSICS.md). Keys fixed by #19-#22.
 @export var physics: Dictionary[StringName, Variant] = {}
-## Bake settings (angles, cell size, palette). Fixed by the sprite bake (#25).
-@export var bake_profile: Dictionary[StringName, Variant] = {}
+## How this character's clips are baked into sprites (#25). Null = the defaults.
+@export var bake: SFBakeProfile
 ## Character variables readable by events as $name (docs/EVENTS.md §3).
 @export var variables: Dictionary[StringName, Variant] = {}
 
@@ -83,7 +83,15 @@ const AUTO_SHADOW_FACTOR: float = 0.73
 
 
 func get_current_version() -> int:
-	return 1
+	return 2
+
+
+func _migrate_step(from: int) -> bool:
+	if from == 1:
+		# v1 had an untyped `bake_profile` placeholder; nothing ever wrote into it.
+		take_legacy(&"bake_profile")
+		return true
+	return super(from)
 
 
 ## The far-side colour: [member shadow_colour], or the automatic one.

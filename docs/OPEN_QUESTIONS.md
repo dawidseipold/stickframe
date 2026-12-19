@@ -7,8 +7,8 @@ Undecided points. When Dawid decides one, move it to [DECISIONS.md](DECISIONS.md
 - How the opponent appears in a pre-rendered ult (stand-in model in the opponent's colours? per matchup renders are too many).
 
 ## Rendering
-- Sprite cell size and pixel scale in game (reference sheets use 128×64 cells): final value per character body size?
-- Effects baked into sprite frames or as a separate layer by default (current proposal: separate).
+- ~~Sprite cell size and pixel scale in game (reference sheets use 128×64 cells): final value per character body size?~~ Decided 2026-12-19 (#25): no fixed cell, each drawing is cropped tight with its own pivot; the pixel scale is the approved 39.1 px/m for every character.
+- ~~Effects baked into sprite frames or as a separate layer by default (current proposal: separate).~~ Decided 2026-12-19 (#25): everything seen goes into the drawing ([DECISIONS.md](DECISIONS.md)).
 
 ## Sword weight vs wrist (from [PHYSICS_REFERENCES.md](PHYSICS_REFERENCES.md), 2026-12-15)
 - ~~Keep 5 kg, superhuman wrist, or a real 1.5-2 kg sword?~~ Decided 2026-12-15: 5 kg, superhuman fighters with a per-character strength multiplier ([DECISIONS.md](DECISIONS.md)).

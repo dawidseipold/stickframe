@@ -49,7 +49,7 @@ Keys store **rotations, not positions**, so a pose survives changing the charact
 
 ### Mapping to The Destroyers
 - `MoveData.animation_name` → `SFGameAnimation` id.
-- `HitboxData` (shape, offset, active_from/to) is generated from `hitbox` events; the game may keep hand-tuned overrides.
+- ~~`HitboxData` (shape, offset, active_from/to) is generated from `hitbox` events; the game may keep hand-tuned overrides.~~ Hitboxes, hurtboxes and damage stay in the game (Dawid 2026-12-19, [#123](https://github.com/dawidseipold/stickframe/issues/123)); the game reads timing from `phase` events (startup, active, recovery).
 - `Events.hit_landed` / `hit_blocked` stay game-side; `SFEventBus` only forwards animation events.
 - Exact mapping is decided when the importer is built (tracked in [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md)).
 

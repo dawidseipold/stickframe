@@ -258,7 +258,12 @@ func _sync_camera() -> void:
 		_connect_source()
 
 
-## Held items: hand name → world transform of the weapon frame (the frame its points are drawn in).
+## Held items: hand name → world transform of the weapon frame (the frame its points are drawn in),
+## from the skeleton's current pose (the sprite bake reads weapon points with it).
+static func get_item_transforms(stickman: SFStickman) -> Dictionary[StringName, Transform3D]:
+	return _items(stickman)
+
+
 static func _items(stickman: SFStickman) -> Dictionary[StringName, Transform3D]:
 	var out: Dictionary[StringName, Transform3D] = {}
 	var model: Node3D = stickman.get_model()
