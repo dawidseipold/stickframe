@@ -12,6 +12,10 @@ Evaluation: keys, spacing, inbetweens, layers, final pose.
 - `sf_flight.gd` (SFFlight): flights between airborne keys keep their momentum (ballistic arc of
   the centre of mass, or aimed at the landing spot, or exaggerated through the keys), and moving
   the landing key to where the arc lands (#89).
+- `sf_gait_params.gd` (SFGaitParams), `sf_gait_cycle.gd` (SFGaitCycle), `sf_locomotion_set.gd`
+  (SFLocomotionSet): a character's locomotion library (#105): how a walk or run cycle moves, the
+  cycle clip with what it measures, and picking cycles by speed. The generator and the measuring
+  live in `editor/locomotion/`.
 - `sf_foot_step.gd` (SFFootStep) + `sf_step_settings.gd` (SFStepSettings): a foot on the ground in
   two keys at different places lifts and steps on an arc instead of sliding; both feet step one
   after the other; per-key Auto / Custom / Slide (#102).

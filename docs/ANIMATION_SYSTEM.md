@@ -61,6 +61,16 @@ Every layer can be muted to compare (A/B), and every layer is deterministic.
   - **Landing spot**: the arc keeps the take-off direction and hits the landing key's spot; take-off speed and landing frame follow.
 - The motion analysis lists every flight (mode, take-off, where it lands); a ballistic arc feels 0 g, so "moves in the air without support" only appears where an arc cheats gravity (Fit to keys).
 
+## Locomotion (walk, run, jump between keys)
+(Dawid, 2026-12-19, [#105](https://github.com/dawidseipold/stickframe/issues/105).) The animator keys the start and the goal; the editor fills the way with the character's walk, run or jump, fitting the steps so the last one lands on the goal key's feet.
+- **Library per character** (`SFCharacter.locomotion`, `SFLocomotionSet`): cycles (walk, run; later sprint, jump phases, step up, turn). Each is a normal clip of one cycle (two steps, starting at the right foot's contact, travelling along +X) with the numbers measured from it: speed, step length, ticks per cycle, how long each foot stands, foot lift, hip bob, airborne. A hand-made cycle replaces a preset and is measured the same way.
+- **Presets for every character** (decided): generated from a few parameters (`SFGaitParams`): speed as a Froude number of the leg (walk 0.25, run ~1.4; same number = same-looking gait on any leg), step length and foot lift in leg lengths, time on the ground, hip bob, lean, pelvis/chest twist, stance width, heel strike and roll over the ball. Cadence uses real gravity (red's v44 walk, ~0.5 s a step, matches it); game gravity (1.8 g) acts only in flights. A standing foot never slides; the heel lifts whenever the trailing leg couldn't reach the ground otherwise.
+- **Arms** (decided): a hand that holds something doesn't swing. Each arm swings against the leg on its side or keeps the base pose; default per character (red: the sword arm holds, the free arm swings; green swings both blades a little), to be overridable per segment.
+- **Choosing** (next part): speed = distance / time picks or blends neighbouring cycles; walk/run thresholds follow from the leg (Froude). Too little time: anime cheat (longer, faster steps) plus a warning. Too much time: the animator chooses (slower walk, walk then stand, stand then walk).
+- **Jump** (later part): chosen when the goal is higher than the character can step up, computed from the body (leg length, height, strength, balance), not a fixed height; the flight itself is `SFFlight`.
+- Works in the animation editor only; the game may reuse it later.
+- Current preset numbers and the tool that writes them: `tools/locomotion/make_presets.gd`.
+
 ## Exaggeration (2D layer)
 - Per frame and per bone: scale/stretch along the bone, squash/stretch of torso and head, temporary longer neck or limb, small offsets. Examples: neck stretch on an uppercut hit, squash on a heavy landing, arm stretch at the end of a fast punch.
 - Limits per character to keep the look consistent; defaults return to rest within a few frames.

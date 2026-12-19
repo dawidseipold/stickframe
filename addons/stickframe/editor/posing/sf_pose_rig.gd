@@ -209,6 +209,18 @@ func _rotate_bone(bone: StringName, local_axis: Vector3, angle: float) -> void:
 	solve_pins()
 
 
+## Turns [param bone] by [param angle] (radians) about [param axis] given in the skeleton's space,
+## through its own joint (#105: the gait generator leans, twists and swings in body axes).
+func rotate_bone_global(bone: StringName, axis: Vector3, angle: float) -> void:
+	var idx: int = _idx(bone)
+	if idx < 0 or axis.length() < EPSILON:
+		return
+	_within_limits(func(f: float) -> void:
+		_rotate_global(idx, Basis(axis.normalized(), angle * f))
+		_refresh_pin(bone)
+		solve_pins())
+
+
 ## Turns the torso about its own up axis by [param angle], spread over the hips and the three
 ## spine bones ([member SFPosingSettings.twist_shares]) so it twists like a real back (#20).
 func twist_torso(angle: float) -> void:
