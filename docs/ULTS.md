@@ -22,7 +22,7 @@ An ult is a short film: its own cameras, perspective, close-ups of faces, its ow
 A close-up is a storytelling tool; a zoom alone is not an ending. The fighter may switch screen side if the viewer sees the direction or gets a reference point.
 
 ## 3. Gameplay side
-- The ult's animation carries `hitbox`/`impact`/`camera` events like any animation; the game decides damage and the opponent's state.
+- The ult's animation carries `phase`/`impact`/`camera` events like any animation; the game decides damage and the opponent's state.
 - Ult timing in game: the opponent is frozen or in a scripted state for the duration; the game resumes from the end pose and positions stored in the ult resource.
 
 ## 4. Inspiration

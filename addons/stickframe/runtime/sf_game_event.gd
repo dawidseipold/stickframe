@@ -3,7 +3,7 @@ class_name SFGameEvent
 extends SFVersionedResource
 ## One event of a baked [SFGameAnimation], at a tick (docs/EVENTS.md). Ranges have an end tick.
 
-## Event type name, built-in (&"hitbox", &"launch", ...) or custom. The game connects handlers by it.
+## Event type name, built-in (&"phase", &"cancel_window", &"sound", ...) or custom. The game connects handlers by it.
 @export var type: StringName
 ## Tick from the start of the animation when it fires.
 @export var tick: int = 0

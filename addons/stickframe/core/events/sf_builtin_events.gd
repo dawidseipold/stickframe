@@ -8,15 +8,6 @@ const P := SFEventParam.ParamType
 
 ## Type name → [range?, colour, [[param name, type, default, enum values?], ...]].
 const _DEFS: Dictionary = {
-	&"hitbox": [true, Color(0.9, 0.2, 0.2), [
-		[&"shape", P.RESOURCE, null], [&"offset", P.VECTOR, Vector2.ZERO],
-		[&"damage", P.FLOAT, 0.0], [&"poise_damage", P.FLOAT, 0.0], [&"hit_force", P.FLOAT, 0.0],
-		[&"hitstun", P.INT, 0], [&"hitstop", P.INT, 0], [&"knockback", P.VECTOR, Vector2.ZERO],
-		[&"launch", P.BOOL, false], [&"hit_group", P.INT, 0]]],
-	&"hurtbox_override": [true, Color(0.2, 0.5, 0.9), [
-		[&"shapes", P.RESOURCE, null], [&"invulnerable", P.BOOL, false]]],
-	&"launch": [false, Color(0.9, 0.6, 0.1), [
-		[&"direction", P.VECTOR, Vector2.UP], [&"strength", P.FLOAT, 0.0]]],
 	&"cancel_window": [true, Color(0.3, 0.8, 0.4), [
 		[&"into", P.ENUM, "any", ["normals", "specials", "jump", "any"]],
 		[&"condition", P.ENUM, "always", ["on_hit", "on_block", "always"]]]],
@@ -39,6 +30,15 @@ const _DEFS: Dictionary = {
 		[&"scene", P.RESOURCE, null], [&"spawn_bone", P.STRING, ""], [&"velocity", P.VECTOR, Vector2.ZERO]]],
 	&"status": [false, Color(0.9, 0.4, 0.2), [
 		[&"status", P.STRING, ""], [&"duration", P.INT, 0], [&"stacks", P.INT, 1]]],
+}
+
+## Types that were built in and are gone, with the reason (#123, Dawid 2026-12-19: the game owns
+## hitboxes, hurtboxes, damage and launches; Stickframe only says when things happen). Events of
+## these types in old clips are reported by [SFEventResolver] and skipped.
+const REMOVED: Dictionary[StringName, String] = {
+	&"hitbox": "hitboxes and damage stay in the game (MoveData / HitboxData)",
+	&"hurtbox_override": "hurtboxes stay in the game",
+	&"launch": "launches stay in the game (MoveData knockback)",
 }
 
 static var _cache: Dictionary[StringName, SFEventType] = {}
@@ -78,3 +78,8 @@ static func get_type(name: StringName) -> SFEventType:
 
 static func is_builtin(name: StringName) -> bool:
 	return _DEFS.has(name)
+
+
+## Why the former built-in type [param name] was removed, or "" when it wasn't.
+static func removed_reason(name: StringName) -> String:
+	return REMOVED.get(name, "")

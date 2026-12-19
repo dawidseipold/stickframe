@@ -42,7 +42,7 @@ Implemented in `editor/bake/` (#25): `SFSpriteBaker` bakes a clip, `SFBakeProfil
 - **Sheet:** each drawing is cropped to its pixels (plus a margin) and packed in rows, tallest first. Pivots and weapon points are in pixels of the frame (`<Hand>/tip`, `/grip`, `/grip_2`, `/sweet_spot`).
 - **Directions** (Dawid, 2026-12-15): facing left is the **same animation** with the 3D model turned 180° and rendered from the other side, never a mirrored sprite. The dominant hand stays anatomical: red's sword stays in the right hand and ends up behind his head and body. Both sides are baked; the left bake is checked for draw order (weapon passing the head or a limb).
 - **Frame selection**: the bake follows the animation's timing ([ANIMATION_SYSTEM.md](ANIMATION_SYSTEM.md)): one sprite per unique drawing; holds are durations, not duplicated images. Output also includes the per-frame duration list in ticks.
-- **Anchors**: per frame the root/feet pivot is stored so the game places the sprite on the ground; item points (weapon tip) and hitboxes are stored per frame as data.
+- **Anchors**: per frame the root/feet pivot is stored so the game places the sprite on the ground; item points (weapon tip) are stored per frame as data; hitboxes stay in the game.
 - Output: sprite sheet PNG + `SFGameAnimation` resource ([DATA_FORMATS.md](DATA_FORMATS.md)) with frames, durations, anchors and events.
 - Deterministic: same inputs → byte-identical PNGs and `.tres` (fixed seeds, fixed render size, no time-based noise, fixed resource ids in the file). Checked by `tests/test_bake.gd` under a renderer.
 

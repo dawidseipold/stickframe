@@ -55,6 +55,9 @@ func _resolve_event(anim: SFAnimation, event: SFEvent, types: Dictionary) -> SFG
 	if start < 0:
 		return null
 	var type: SFEventType = types.get(event.type, SFBuiltinEvents.get_type(event.type))
+	if type == null and not SFBuiltinEvents.removed_reason(event.type).is_empty():
+		errors.append("%s: %s events are no longer part of Stickframe (%s); delete them from the clip" % [anim.id, event.type, SFBuiltinEvents.removed_reason(event.type)])
+		return null
 	var game_event := SFGameEvent.new()
 	game_event.type = event.type
 	game_event.tick = start

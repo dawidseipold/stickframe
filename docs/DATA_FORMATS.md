@@ -43,7 +43,7 @@ Keys store **rotations, not positions**, so a pose survives changing the charact
 ## 3. Game resources (runtime)
 | Resource | Key fields |
 |---|---|
-| `SFGameAnimation` | sheet texture, frame rects, per-frame duration in ticks, per-frame pivot, per-frame item points, per-frame hitboxes/hurtboxes, events with tick times, loop info, root motion per tick |
+| `SFGameAnimation` | sheet texture, frame rects, per-frame duration in ticks, per-frame pivot, per-frame item points, events with tick times, loop info, root motion per tick |
 | `SFLiveClip` | the same animation as bone tracks for the live 3D fighter (Godot `Animation` + event track) |
 | `SFCinematic` | video/frames, duration in ticks, events, start/end anchors for both fighters |
 

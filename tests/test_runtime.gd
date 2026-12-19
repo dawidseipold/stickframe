@@ -19,7 +19,7 @@ func _initialize() -> void:
 	finish()
 
 
-## 3 frames held 2, 3 and 1 ticks (6 ticks). Events: &"a" at 0, &"hitbox" range 1-3,
+## 3 frames held 2, 3 and 1 ticks (6 ticks). Events: &"a" at 0, &"window" range 1-3,
 ## &"b" at 4, &"c" at 5.
 func _make_animation(loop_from_frame: int = -1) -> SFGameAnimation:
 	var anim := SFGameAnimation.new()
@@ -30,7 +30,7 @@ func _make_animation(loop_from_frame: int = -1) -> SFGameAnimation:
 	anim.frame_rects_left = [Rect2i(0, 32, 64, 32), Rect2i(64, 32, 64, 32), Rect2i(128, 32, 64, 32)]
 	anim.pivots_left = PackedVector2Array([Vector2(32, 30), Vector2(34, 30), Vector2(30, 28)])
 	anim.loop_from_frame = loop_from_frame
-	anim.events = [_event(&"a", 0), _event(&"hitbox", 1, 3), _event(&"b", 4), _event(&"c", 5)]
+	anim.events = [_event(&"a", 0), _event(&"window", 1, 3), _event(&"b", 4), _event(&"c", 5)]
 	return anim
 
 
@@ -76,7 +76,7 @@ func _check_skipped_ticks_fire_everything_in_order() -> void:
 	var at_once := _make_player()
 	at_once.play(_make_animation())
 	at_once.advance(10)
-	expect(expected == PackedStringArray(["a", "hitbox", "/hitbox", "b", "c", "finished"]), "events fire in tick order and the range ends after its last tick (got %s)" % expected)
+	expect(expected == PackedStringArray(["a", "window", "/window", "b", "c", "finished"]), "events fire in tick order and the range ends after its last tick (got %s)" % expected)
 	expect(_log == expected, "advancing 10 ticks at once fires the same events in the same order")
 	expect(at_once.current_frame == 2 and not at_once.is_playing, "a finished animation holds its last frame")
 	at_once.free()
@@ -92,7 +92,7 @@ func _check_hitstop_pauses_playback() -> void:
 		player.advance(1 if clock.advance_frame() else 0)
 		frames.append(player.current_frame)
 	expect(frames == PackedInt32Array([0, 0, 0, 0, 1]), "hitstop holds the frame for exactly 3 frames (got %s)" % frames)
-	expect(_log == PackedStringArray(["a", "hitbox"]), "events wait during hitstop")
+	expect(_log == PackedStringArray(["a", "window"]), "events wait during hitstop")
 	player.free()
 
 
@@ -103,7 +103,7 @@ func _check_cancel_closes_ranges() -> void:
 	player.play(anim)
 	player.advance(2)
 	player.cancel()
-	expect(_log == PackedStringArray(["a", "hitbox", "armor", "/hitbox"]), "cancel ends open ranges except persistent ones (got %s)" % _log)
+	expect(_log == PackedStringArray(["a", "window", "armor", "/window"]), "cancel ends open ranges except persistent ones (got %s)" % _log)
 	expect(not player.is_playing, "cancel stops playback")
 	player.free()
 
@@ -118,7 +118,7 @@ func _check_loop() -> void:
 		player.advance()
 		frames.append(player.current_frame)
 	expect(frames == PackedInt32Array([0, 0, 1, 1, 1, 2, 1, 1, 1, 2, 1, 1]), "loop replays from the loop frame (got %s)" % frames)
-	expect(_log == PackedStringArray(["a", "hitbox", "spin", "/hitbox", "b", "c", "/spin", "spin", "b", "c", "/spin", "spin"]), "loop events fire on every pass, ranges end at the wrap (got %s)" % _log)
+	expect(_log == PackedStringArray(["a", "window", "spin", "/window", "b", "c", "/spin", "spin", "b", "c", "/spin", "spin"]), "loop events fire on every pass, ranges end at the wrap (got %s)" % _log)
 	expect(player.is_playing, "a looping animation keeps playing")
 	player.free()
 
