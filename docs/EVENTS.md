@@ -58,4 +58,4 @@ The owner wants to define new mechanics without changing the plugin.
 Both produce the same events at the same ticks for the same animation.
 
 ## 6. Debug view
-In preview: events as labels when fired, frame data counter from the `phase` events (startup/active/recovery ticks, frame advantage when a target dummy is present).
+`SFDebugOverlay` (`runtime/`, #30; runtime only, Dawid 2026-12-19): put over a fighter in the game or over a baked animation in a preview, it shows a frame data bar (startup, active, recovery from the `phase` events, cancel windows under it) with the current tick, the counts, and events as labels for a moment after they fire. `SFFrameData` computes the counts: a `phase` marker starts its phase until the next one; ticks before the first marker are startup; several active phases (multi-hit) are separate segments. Still to come: frame advantage when a target dummy is present (needs the game's hit logic).
