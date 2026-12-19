@@ -1,0 +1,496 @@
+@tool
+class_name SFSpriteBaker
+extends Node
+## Bakes a clip into a sprite sheet and an [SFGameAnimation] (docs/RENDERING.md §5, issue #25).
+##
+## The clip is played tick by tick (60/s) on the character the same way the Pose workspace shows
+## it (held drawings, flights, foot steps, grips), rendered through [SFPixelView] and [SFFxView],
+## so the sheet is exactly what the editor's pixel look shows, effects included. Each facing is
+## rendered on its own: facing left is the same motion with the character turned 180° and seen
+## from the other side, never a mirrored sprite (Dawid 2026-12-15).
+##
+## Ticks whose pictures don't change (a held drawing once its smear is gone) become one frame with
+## a longer duration, so holds are durations, not duplicate images; a picture used twice is stored
+## once in the sheet. Everything comes from the clip and the profile, never from the clock, so the
+## same inputs give byte-identical files.
+##
+## Usage (inside the tree, a GPU or lavapipe is needed):
+##   var baker := SFSpriteBaker.new(); add_child(baker)
+##   var result: SFSpriteBaker.Result = await baker.bake(character, clip, profile)
+##   SFSpriteBaker.save(result, png_path, tres_path)
+
+## Emitted after every rendered tick: ticks done and ticks in all.
+signal progress(done: int, total: int)
+
+## Bone names of the feet; the fighter's origin is the point between them on the ground.
+const FEET: Array[StringName] = [&"LeftFoot", &"RightFoot"]
+## Hands that can hold weapons.
+const HANDS: Array[StringName] = [&"RightHand", &"LeftHand"]
+## Render layers of the bake's views, away from the editor's (pixel 20, trails 19).
+const PIXEL_LAYER: int = 16
+const FX_LAYER: int = 15
+const EVENT_SCRIPT: Script = preload("res://addons/stickframe/runtime/sf_game_event.gd")
+
+## What [method bake] makes.
+class Result:
+	extends RefCounted
+	var animation: SFGameAnimation
+	var sheet: Image
+	## Things the animator should look at (drawings cut by the canvas, events that couldn't be
+	## placed). The bake still finishes.
+	var warnings: PackedStringArray = []
+
+
+var _stickman: SFStickman
+var _rig: SFPoseRig
+var _grips: SFGripRig
+var _statics: SFPoseStatics
+var _camera: Camera3D
+var _view: SFPixelView
+var _fx: SFFxView
+var _steps: SFStepSettings
+var _tuning: SFPhysicsTuning
+var _busy: bool = false
+
+
+## Bakes [param clip] on [param character]. [param profile] null = the character's
+## [member SFCharacter.bake], or the defaults. [param loop_from_tick] = first tick of the loop
+## (-1 = from a `phase` loop_start event, else the animation plays once). [param loop_travel] =
+## metres the character moves forward each time the loop wraps (locomotion cycles,
+## [member SFGaitCycle.travel]).
+func bake(character: SFCharacter, clip: SFAnimation, profile: SFBakeProfile = null,
+		loop_from_tick: int = -1, loop_travel: float = 0.0) -> Result:
+	var result := Result.new()
+	if _busy:
+		result.warnings.append("a bake is already running")
+		return result
+	if not is_inside_tree():
+		result.warnings.append("the baker must be inside the scene tree")
+		return result
+	if character == null or clip == null or clip.keys.is_empty():
+		result.warnings.append("nothing to bake: no character or a clip without keys")
+		return result
+	_busy = true
+	if profile == null:
+		profile = character.bake if character.bake != null else SFBakeProfile.new()
+	clip = clip.duplicate(true) as SFAnimation
+	await _build(character, clip, profile)
+
+	var resolver := SFEventResolver.new()
+	var types := SFEventTypes.new()
+	types.load_dir()
+	var events: Array[SFGameEvent] = resolver.resolve(clip, types.as_dictionary())
+	for e in resolver.errors:
+		result.warnings.append(e)
+	var length: int = SFClipTiming.get_length_ticks(clip)
+	if loop_from_tick < 0:
+		loop_from_tick = _loop_start(events)
+
+	var facings: Array[int] = [SFGameAnimation.Facing.RIGHT]
+	if profile.both_facings:
+		facings.append(SFGameAnimation.Facing.LEFT)
+	var ground: PackedVector3Array = _ground_track(clip, length)
+	var travels: bool = _travels(ground, _pixel_size(profile))
+	var shots: Array = []  # per facing: Array[Dictionary] per tick
+	for facing in facings:
+		shots.append(await _render_facing(clip, profile, events, length, facing, ground, travels, result, facings.size()))
+	_teardown()
+
+	var anim := SFGameAnimation.new()
+	anim.id = clip.id
+	anim.events = events
+	var vars: Dictionary[StringName, Variant] = character.variables.duplicate()
+	vars.merge(clip.variables, true)
+	anim.variables = vars
+	result.sheet = _assemble(anim, shots, length, loop_from_tick, profile, result)
+	if travels:
+		anim.root_motion = _root_motion(ground, length, loop_from_tick, loop_travel)
+	result.animation = anim
+	_busy = false
+	return result
+
+
+## Writes the sheet PNG and the game animation next to it (folders are made). The animation
+## refers to the PNG, so the game imports it like any texture. Returns the first error.
+static func save(result: Result, png_path: String, tres_path: String) -> Error:
+	if result == null or result.animation == null or result.sheet == null:
+		return ERR_INVALID_DATA
+	for path in [png_path, tres_path]:
+		var err: Error = DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+		if err != OK and err != ERR_ALREADY_EXISTS:
+			return err
+	var err: Error = result.sheet.save_png(png_path)
+	if err != OK:
+		return err
+	var texture := ImageTexture.create_from_image(result.sheet)
+	texture.take_over_path(png_path)
+	result.animation.sheet = texture
+	# Fixed ids for everything the file refers to, so any bake of the same inputs writes the same
+	# bytes (Godot would otherwise pick random ids for a new file).
+	var anim: SFGameAnimation = result.animation
+	for i in anim.events.size():
+		anim.events[i].resource_scene_unique_id = "event_%d" % i
+	EVENT_SCRIPT.set_id_for_path(tres_path, "event_script")
+	anim.get_script().set_id_for_path(tres_path, "animation_script")
+	texture.set_id_for_path(tres_path, "sheet")
+	return ResourceSaver.save(anim, tres_path)
+
+
+# --- Setup ----------------------------------------------------------------------------------------
+
+func _build(character: SFCharacter, clip: SFAnimation, profile: SFBakeProfile) -> void:
+	_steps = SFStepSettings.new()
+	_tuning = SFPhysicsTuning.new()
+	_stickman = SFStickman.new()
+	_stickman.name = "BakeStickman"
+	add_child(_stickman)
+	_stickman.character = character
+	_stickman.rebuild_now()
+	var model: Node3D = _stickman.get_model()
+	_rig = SFPoseRig.for_model(model, character.body, SFPosingSettings.new())
+	_rig.limits = SFJointLimits.make_default()
+	_rig.contacts = clip.contacts
+	_grips = SFGripRig.new(_rig, model)
+	_statics = SFPoseStatics.new(_rig, _grips, model, character.body, _tuning)
+	# Airborne keys are measured on the body, as the workspace does when it opens a clip.
+	for key in clip.keys:
+		if key != null and key.pose != null:
+			_apply(key.pose)
+			key.airborne = _statics.get_grounded_feet().is_empty()
+
+	var look: SFPixelLook = (profile.look.duplicate() as SFPixelLook) if profile.look != null else SFPixelLook.new()
+	look.render_layer = PIXEL_LAYER
+	_camera = Camera3D.new()
+	_camera.name = "BakeCamera"
+	_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	_camera.size = profile.canvas.y / look.pixels_per_metre
+	_camera.near = 0.05
+	_camera.far = profile.distance * 2.0
+	_camera.cull_mask = 0
+	add_child(_camera)
+	_view = SFPixelView.new()
+	_view.name = "BakePixelView"
+	_view.look = look
+	_view.palette = profile.palette
+	_view.negative = profile.negative
+	_view.resolution = profile.canvas
+	_view.follow_camera = _camera
+	_view.snap_to_pixels = false  # the bake snaps the camera itself, see _place_camera
+	_view.process_mode = Node.PROCESS_MODE_DISABLED
+	add_child(_view)
+	_view.subject = _stickman
+	await get_tree().process_frame
+	await get_tree().process_frame
+
+
+func _make_fx(profile: SFBakeProfile, events: Array[SFGameEvent]) -> void:
+	if _fx != null:
+		remove_child(_fx)
+		_fx.free()
+	_fx = SFFxView.new()
+	_fx.name = "BakeFx"
+	_fx.fx_layer = FX_LAYER
+	_fx.process_mode = Node.PROCESS_MODE_DISABLED
+	if profile.smears != null:
+		_fx.settings = profile.smears
+	_fx.effects_on = profile.effects_on
+	_fx.fire = profile.fire
+	_fx.events = events
+	add_child(_fx)
+	_fx.pixel_view = _view
+
+
+func _teardown() -> void:
+	for node: Node in [_fx, _view, _camera, _stickman]:
+		if node != null and is_instance_valid(node):
+			remove_child(node)
+			node.queue_free()
+	_fx = null
+	_view = null
+	_camera = null
+	_stickman = null
+	_rig = null
+	_grips = null
+	_statics = null
+
+
+## Shows [param pose] the way the Pose workspace does (bones, pins, grips, weapon lengths).
+func _apply(pose: SFPose) -> void:
+	_grips.drop_follows()
+	_rig.apply(pose)
+	_grips.apply_from(pose)
+	_statics.reload_weapons()
+
+
+func _pose_at(clip: SFAnimation, tick: int) -> SFPose:
+	var frame: float = SFClipTiming.tick_to_frame(tick, clip.authoring_rate)
+	var point_of := func(pose: SFPose) -> Vector3:
+		_rig.apply(pose)
+		_grips.apply_from(pose)
+		return _statics.get_com()
+	var feet_of := func(pose: SFPose) -> Dictionary:
+		_rig.apply(pose)
+		return _statics.get_grounded_ankles()
+	return SFClipTiming.sample(clip, frame, true, _rig.skeleton, point_of, _tuning.get_gravity(), feet_of, _steps)
+
+
+# --- Rendering ------------------------------------------------------------------------------------
+
+## The fighter's origin at every tick, model space facing +X: the point on the ground between the
+## feet of the drawing on screen.
+func _ground_track(clip: SFAnimation, length: int) -> PackedVector3Array:
+	_stickman.transform = Transform3D.IDENTITY
+	var out := PackedVector3Array()
+	var last_drawn: int = -1
+	for tick in length:
+		var drawn: int = SFClipTiming.get_drawn_frame(clip, floori(SFClipTiming.tick_to_frame(tick, clip.authoring_rate)))
+		if drawn == last_drawn and not out.is_empty():
+			out.append(out[-1])
+			continue
+		last_drawn = drawn
+		var pose: SFPose = _pose_at(clip, tick)
+		if pose != null:
+			_apply(pose)
+		var skeleton: Skeleton3D = _rig.skeleton
+		var sum := Vector3.ZERO
+		for foot in FEET:
+			var i: int = skeleton.find_bone(foot)
+			sum += skeleton.get_bone_global_pose(i).origin if i >= 0 else Vector3.ZERO
+		var mid: Vector3 = sum / FEET.size()
+		out.append(Vector3(mid.x, 0.0, mid.z))
+	return out
+
+
+## Whether the origin moves at least one art pixel during the clip.
+static func _travels(ground: PackedVector3Array, pixel: float) -> bool:
+	for p in ground:
+		if p.distance_to(ground[0]) >= pixel:
+			return true
+	return false
+
+
+func _pixel_size(profile: SFBakeProfile) -> float:
+	var ppm: float = profile.look.pixels_per_metre if profile.look != null else SFPixelLook.new().pixels_per_metre
+	return 1.0 / ppm
+
+
+## Renders every tick of one facing: {image, pivot, points} in canvas pixels.
+func _render_facing(clip: SFAnimation, profile: SFBakeProfile, events: Array[SFGameEvent], length: int,
+		facing: int, ground: PackedVector3Array, travels: bool, result: Result, facing_count: int) -> Array[Dictionary]:
+	_make_fx(profile, events)
+	_stickman.transform = Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO) if facing == SFGameAnimation.Facing.LEFT else Transform3D.IDENTITY
+	await get_tree().process_frame
+	var settings: SFSmearSettings = _fx.settings
+	var settle: int = maxi(settings.trail_hold, settings.body_max_hold) + 1
+	var fire_on: bool = profile.effects_on and profile.fire != null and profile.fire.enabled
+	var out: Array[Dictionary] = []
+	var last_drawn: int = -1
+	var drawn_at: int = 0
+	var cut_warned: bool = false
+	for tick in length:
+		var drawn: int = SFClipTiming.get_drawn_frame(clip, floori(SFClipTiming.tick_to_frame(tick, clip.authoring_rate)))
+		if drawn != last_drawn:
+			last_drawn = drawn
+			drawn_at = tick
+			var pose: SFPose = _pose_at(clip, tick)
+			if pose != null:
+				_apply(pose)
+		var origin: Vector3 = _stickman.transform * (ground[tick] if travels else ground[0])
+		_place_camera(origin, profile)
+		_fx.record(tick, tick > 0)
+		# A held drawing whose smears are gone looks like the tick before: no need to render it.
+		var still: bool = tick > 0 and tick - drawn_at > settle and not fire_on
+		var shot: Dictionary
+		if still:
+			shot = out[-1].duplicate()
+		else:
+			var image: Image = await _fx.render_image()
+			image.convert(Image.FORMAT_RGBA8)
+			shot = {&"image": image, &"pivot": _project(origin), &"points": _item_points()}
+			if not cut_warned and _touches_edge(image):
+				cut_warned = true
+				result.warnings.append("%s: tick %d touches the edge of the %dx%d canvas (facing %s); raise SFBakeProfile.canvas" % [clip.id, tick, profile.canvas.x, profile.canvas.y, "left" if facing == SFGameAnimation.Facing.LEFT else "right"])
+		out.append(shot)
+		progress.emit(facing * length + tick + 1, length * facing_count)
+	return out
+
+
+## Puts the camera so [param origin] lands on [member SFBakeProfile.ground_at] of the canvas,
+## on the art-pixel grid of the world (no shimmer between drawings of a still character).
+func _place_camera(origin: Vector3, profile: SFBakeProfile) -> void:
+	var basis := Basis(Vector3.UP, deg_to_rad(profile.yaw_degrees)) * Basis(Vector3.RIGHT, -deg_to_rad(profile.pitch_degrees))
+	var pixel: float = _camera.size / float(profile.canvas.y)
+	var shift := Vector3((0.5 - profile.ground_at.x) * profile.canvas.x * pixel, (profile.ground_at.y - 0.5) * profile.canvas.y * pixel, profile.distance)
+	var xform := Transform3D(basis, origin + basis * shift)
+	xform.origin = SFPixelView.snap_position(xform, pixel)
+	_camera.global_transform = xform
+	_view.sync()
+
+
+## [param world] in canvas pixels (top-left origin, sub-pixel).
+func _project(world: Vector3) -> Vector2:
+	var pixel: float = _camera.size / float(_view.resolution.y)
+	var local: Vector3 = _camera.global_transform.affine_inverse() * world
+	return Vector2(_view.resolution) / 2.0 + Vector2(local.x, -local.y) / pixel
+
+
+## Weapon points of every held weapon in canvas pixels: "<Hand>/tip", "/grip", "/grip_2",
+## "/sweet_spot" (stretched weapons give their stretched points).
+func _item_points() -> Dictionary:
+	var out: Dictionary = {}
+	var model: Node3D = _stickman.get_model()
+	var frames: Dictionary[StringName, Transform3D] = SFFxView.get_item_transforms(_stickman)
+	for hand in HANDS:
+		var node: MeshInstance3D = SFWeaponMount.get_weapon_node(model, hand)
+		if node == null or not frames.has(hand):
+			continue
+		var weapon: SFWeapon = node.get_meta(&"shape", node.get_meta(&"weapon", null)) as SFWeapon
+		if weapon == null:
+			continue
+		var xform: Transform3D = frames[hand]
+		var points: Dictionary = {}
+		for i in weapon.tip_points.size():
+			points[&"tip" if i == 0 else StringName("tip_%d" % i)] = weapon.tip_points[i]
+		points[&"grip"] = weapon.grip_a
+		if weapon.grip_b != weapon.grip_a:
+			points[&"grip_2"] = weapon.grip_b
+		if weapon.sweet_spot != Vector3.ZERO:
+			points[&"sweet_spot"] = weapon.sweet_spot
+		for name: StringName in points:
+			out[StringName("%s/%s" % [hand, name])] = _project(xform * (points[name] as Vector3))
+	return out
+
+
+static func _touches_edge(image: Image) -> bool:
+	var used: Rect2i = image.get_used_rect()
+	if used.size == Vector2i.ZERO:
+		return false
+	return used.position.x == 0 or used.position.y == 0 or used.end.x == image.get_width() or used.end.y == image.get_height()
+
+
+# --- Sheet ----------------------------------------------------------------------------------------
+
+## Merges unchanged ticks into frames, crops and packs the pictures, fills [param anim].
+func _assemble(anim: SFGameAnimation, shots: Array, length: int, loop_from_tick: int, profile: SFBakeProfile, result: Result) -> Image:
+	# A new frame starts where any facing's picture, pivot or points change, and at the loop start.
+	var starts: PackedInt32Array = PackedInt32Array()
+	var signature: Array = []
+	for tick in length:
+		var sig: Array = []
+		for facing_shots: Array in shots:
+			var s: Dictionary = facing_shots[tick]
+			sig.append([(s[&"image"] as Image).get_data(), s[&"pivot"], s[&"points"]])
+		if tick == 0 or tick == loop_from_tick or sig != signature:
+			starts.append(tick)
+		signature = sig
+	var ticks := PackedInt32Array()
+	for i in starts.size():
+		ticks.append((starts[i + 1] if i + 1 < starts.size() else length) - starts[i])
+	anim.frame_ticks = ticks
+	anim.loop_from_frame = starts.find(loop_from_tick) if loop_from_tick >= 0 else -1
+
+	# Unique cropped pictures, in order of first use.
+	var crops: Array[Image] = []
+	var crop_of: Dictionary = {}  # picture bytes → index in crops
+	var offsets: Array[Vector2i] = []
+	var uses: Array = []  # per facing: crop index per frame
+	for facing_shots: Array in shots:
+		var per_frame: Array[int] = []
+		for start in starts:
+			var image: Image = facing_shots[start][&"image"]
+			var used: Rect2i = image.get_used_rect()
+			var rect: Rect2i = used.grow(profile.margin) if used.size != Vector2i.ZERO else Rect2i(Vector2i.ZERO, Vector2i.ONE)
+			var crop: Image = Image.create_empty(rect.size.x, rect.size.y, false, Image.FORMAT_RGBA8)
+			var inside: Rect2i = rect.intersection(Rect2i(Vector2i.ZERO, image.get_size()))
+			if used.size != Vector2i.ZERO:
+				crop.blit_rect(image, inside, inside.position - rect.position)
+			var bytes: PackedByteArray = crop.get_data()
+			var key: String = "%dx%d:%s" % [rect.size.x, rect.size.y, bytes.hex_encode().sha256_text() if bytes.size() > 0 else ""]
+			if not crop_of.has(key):
+				crop_of[key] = crops.size()
+				crops.append(crop)
+				offsets.append(rect.position)
+			per_frame.append(crop_of[key])
+		uses.append(per_frame)
+
+	var placed: Array[Rect2i] = _pack(crops, profile.max_sheet_width)
+	var size := Vector2i.ONE
+	for r in placed:
+		size = Vector2i(maxi(size.x, r.end.x), maxi(size.y, r.end.y))
+	var sheet: Image = Image.create_empty(size.x, size.y, false, Image.FORMAT_RGBA8)
+	for i in crops.size():
+		sheet.blit_rect(crops[i], Rect2i(Vector2i.ZERO, crops[i].get_size()), placed[i].position)
+
+	for f in uses.size():
+		var rects: Array[Rect2i] = []
+		var pivots := PackedVector2Array()
+		var points: Array[Dictionary] = []
+		for i in starts.size():
+			var c: int = uses[f][i]
+			var shot: Dictionary = shots[f][starts[i]]
+			var crop_origin := Vector2(offsets[c])
+			rects.append(placed[c])
+			pivots.append((shot[&"pivot"] as Vector2) - crop_origin)
+			var p: Dictionary = {}
+			for name: StringName in shot[&"points"]:
+				p[name] = (shot[&"points"][name] as Vector2) - crop_origin
+			points.append(p)
+		if f == 0:
+			anim.frame_rects = rects
+			anim.pivots = pivots
+			anim.item_points = points
+		else:
+			anim.frame_rects_left = rects
+			anim.pivots_left = pivots
+			anim.item_points_left = points
+	if crops.size() > 0 and size.x > profile.max_sheet_width:
+		result.warnings.append("%s: a drawing is wider than max_sheet_width (%d px)" % [anim.id, profile.max_sheet_width])
+	return sheet
+
+
+## Shelf packing: tallest pictures first (ties keep their order), rows up to [param max_width].
+## Returns each picture's place, in the input order. Deterministic.
+static func _pack(images: Array[Image], max_width: int) -> Array[Rect2i]:
+	var order: Array[int] = []
+	for i in images.size():
+		order.append(i)
+	order.sort_custom(func(a: int, b: int) -> bool:
+		var ha: int = images[a].get_height()
+		var hb: int = images[b].get_height()
+		return ha > hb or (ha == hb and a < b))
+	var placed: Array[Rect2i] = []
+	placed.resize(images.size())
+	var x: int = 0
+	var y: int = 0
+	var row_height: int = 0
+	for i in order:
+		var s: Vector2i = images[i].get_size()
+		if x > 0 and x + s.x > max_width:
+			x = 0
+			y += row_height
+			row_height = 0
+		placed[i] = Rect2i(Vector2i(x, y), s)
+		x += s.x
+		row_height = maxi(row_height, s.y)
+	return placed
+
+
+## Forward travel of the origin per tick (metres, facing space; +X forward, Y stays 0: up and down
+## stay in the drawing). On a loop, the loop's first tick carries the move back from the last
+## drawing to the first one plus [param loop_travel].
+static func _root_motion(ground: PackedVector3Array, length: int, loop_from_tick: int, loop_travel: float) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	out.resize(length)
+	for tick in range(1, length):
+		out[tick] = Vector2(ground[tick].x - ground[tick - 1].x, 0.0)
+	if loop_from_tick >= 0 and loop_from_tick < length and length > 0:
+		out[loop_from_tick] = Vector2(ground[loop_from_tick].x + loop_travel - ground[length - 1].x, 0.0)
+	return out
+
+
+## First tick of a `phase` loop_start event, or -1.
+static func _loop_start(events: Array[SFGameEvent]) -> int:
+	for e in events:
+		if e.type == &"phase" and String(e.payload.get(&"phase", "")) == "loop_start":
+			return e.tick
+	return -1

@@ -2,6 +2,13 @@
 
 Owner: Dawid. Newest first. A newer line wins over an older one and over everything in [legacy/](legacy/). Add a line whenever Dawid decides something; never rewrite history, strike it through instead.
 
+## 2026-12-19: sprite bake (#25)
+- **The game decides when animations play; Stickframe says when things happen inside them.** Damage, hitstun, knockback, hitboxes and hurtboxes stay in the game (`MoveData` / `HitboxData`); hits and damage reactions are separate animations the game's logic starts. The bake writes no boxes. Removing the damage/hitbox event types is [#123](https://github.com/dawidseipold/stickframe/issues/123). Stickframe may later build dynamic combos (transitions between one hit or combo and the next).
+- **Everything seen on screen goes into the drawing:** body, weapon, smears, fire; they are part of the animation on the sprite.
+- **The game's camera angle is set at bake time** (`SFBakeProfile` yaw and pitch); the default is straight from the side, horizon level, at the approved 39.1 px/m.
+- **Bake from the approved pixel look (#23) without an outline** while #24 is open; the per-camera pixel scale comes with #24.
+- Left to Claude (Dawid: "as you think"): drawings cropped tight and packed into one sheet per move with both facings, identical pictures stored once; root motion only when the point between the feet moves; output `res://baked/<character>/<clip>.png` + `.tres` from a Bake button and a headless script. Weapon points are taken from the weapon's own points (tip, grips, sweet spot), stretch included.
+
 ## 2026-12-19: automatic walk, run and jump (#105)
 - **Key the start and the goal, the editor fills the way:** a library of walk/run/jump cycles per character, picked and blended by the speed the keys ask for, steps fitted so the last one lands on the goal key ([ANIMATION_SYSTEM.md](ANIMATION_SYSTEM.md#locomotion-walk-run-jump-between-keys)).
 - **Presets for every character first**, hand-made cycles later if needed. Red and blue are real characters of The Destroyers; they are made here because testing is easier, and move to the game repo later.

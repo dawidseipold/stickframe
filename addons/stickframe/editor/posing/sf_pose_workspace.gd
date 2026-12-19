@@ -141,6 +141,7 @@ var _clip_stats: GridContainer
 var _clip_lines: VBoxContainer
 var _clip_label: Label
 var _clip_path: String = ""
+var _bake_button: Button
 var _characters: Array[Dictionary] = []
 
 var _view: View = View.SIDE
@@ -472,6 +473,8 @@ func _build_toolbar() -> void:
 	_toolbar.add_child(_clip_label)
 	_toolbar.add_child(SFUiKit.icon_button(&"save", "Save the clip (in the library folder the first time).", save_clip))
 	_toolbar.add_child(SFUiKit.icon_button(&"open", "Open a clip file from anywhere in the project.", _open_clip_dialog.bind(false)))
+	_bake_button = SFUiKit.icon_button(&"bake", "Bake the clip into a sprite sheet and a game animation, both facings, into the character's bake folder (#25).", bake_clip)
+	_toolbar.add_child(_bake_button)
 	SFUiKit.center_row(_toolbar)
 
 
@@ -1133,6 +1136,11 @@ func _apply_clay() -> void:
 
 func get_rig() -> SFPoseRig:
 	return _rig
+
+
+## The character on the stage.
+func get_stage_character() -> SFCharacter:
+	return _stickman.character
 
 
 # --- Views and camera -----------------------------------------------------------------------------
@@ -2707,6 +2715,41 @@ func save_clip() -> void:
 		_open_clip_dialog(true)
 	else:
 		_save_clip_to(_clip_path)
+
+
+## Bakes the clip on the stage's character (docs/RENDERING.md §5): sheet PNG + SFGameAnimation in
+## the folder of the character's bake profile. Returns the written .tres path, or "".
+func bake_clip() -> String:
+	if _clip == null or _clip.keys.is_empty() or _stickman.character == null:
+		_status.text = "Nothing to bake: the clip has no keys."
+		return ""
+	var character: SFCharacter = _stickman.character
+	var profile: SFBakeProfile = character.bake if character.bake != null else SFBakeProfile.new()
+	_bake_button.disabled = true
+	var baker := SFSpriteBaker.new()
+	add_child(baker)
+	baker.progress.connect(func(done: int, total: int) -> void: _status.text = "Baking %s: %d / %d ticks..." % [_clip.id, done, total])
+	var result: SFSpriteBaker.Result = await baker.bake(character, _clip, profile)
+	remove_child(baker)
+	baker.queue_free()
+	_bake_button.disabled = false
+	if result.animation == null:
+		_status.text = "Bake failed: %s" % "; ".join(result.warnings)
+		return ""
+	var png: String = profile.get_output_path(character.id, _clip.id, "png")
+	var tres: String = profile.get_output_path(character.id, _clip.id, "tres")
+	var err: Error = SFSpriteBaker.save(result, png, tres)
+	if err != OK:
+		_status.text = "Could not write %s (%s)." % [tres, error_string(err)]
+		return ""
+	if Engine.is_editor_hint():
+		EditorInterface.get_resource_filesystem().scan()
+	var anim: SFGameAnimation = result.animation
+	_status.text = "Baked %s: %d frames, %d ticks%s." % [tres, anim.get_frame_count(), anim.get_length_ticks(),
+		"" if result.warnings.is_empty() else ". " + "; ".join(result.warnings)]
+	for w in result.warnings:
+		push_warning(w)
+	return tres
 
 
 func _save_clip_to(path: String) -> Error:

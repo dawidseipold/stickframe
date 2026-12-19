@@ -22,10 +22,11 @@ enum Facing { RIGHT, LEFT }
 ## Pixel in each facing-right frame that sits on the fighter's origin (between the feet).
 @export var pivots: PackedVector2Array = PackedVector2Array()
 @export var pivots_left: PackedVector2Array = PackedVector2Array()
-## Per facing-right frame: item point name → pixel (weapon tip, grips). Filled by the bake (#25).
+## Per facing-right frame: item point name → pixel of the frame, "<Hand>/tip", "<Hand>/grip",
+## "<Hand>/grip_2", "<Hand>/sweet_spot" (filled by the bake, #25).
 @export var item_points: Array[Dictionary] = []
 @export var item_points_left: Array[Dictionary] = []
-## Per tick hitbox/hurtbox shapes. Format fixed by the bake and event tracks (#25, #27).
+## Unused: hitboxes and hurtboxes stay in the game (Dawid 2026-12-19); removal tracked in #123.
 @export var boxes: Array[Dictionary] = []
 @export var events: Array[SFGameEvent] = []
 ## Character and animation variables read by "$name" payload values (docs/EVENTS.md §3).
@@ -33,8 +34,9 @@ enum Facing { RIGHT, LEFT }
 @export var variables: Dictionary[StringName, Variant] = {}
 ## First frame of the loop, or -1 when the animation plays once and holds its last frame.
 @export var loop_from_frame: int = -1
-## Root motion per tick, metres, in facing space (+X = forward). Empty when the controller moves
-## the fighter. Exact axes are fixed by the integration (#31).
+## Root motion per tick, metres, in facing space (+X = forward): how far the point between the feet
+## moves on that tick (Y stays 0, up and down are in the drawing). On a loop, the loop's first tick
+## carries the wrap. Empty when the clip stays in place. The integration (#31) may still change it.
 @export var root_motion: PackedVector2Array = PackedVector2Array()
 
 
