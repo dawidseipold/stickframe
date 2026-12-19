@@ -30,6 +30,8 @@ var rig: SFPoseRig
 var grips: SFGripRig
 var settings: SFPosingSettings
 var tuning: SFPhysicsTuning
+## Steps between keys on the ground (#102); null = defaults.
+var step_settings: SFStepSettings
 
 
 func _init(p_statics: SFPoseStatics) -> void:
@@ -58,6 +60,14 @@ func analyse(anim: SFAnimation) -> Dictionary:
 	var com_of: Callable = func(pose: SFPose) -> Vector3:
 		_apply(pose)
 		return statics.get_com()
+	# Steps (#102): which feet of each key are on the ground, measured once per key pose.
+	var ground_cache: Dictionary = {}
+	var feet_of: Callable = func(pose: SFPose) -> Dictionary:
+		var id: int = pose.get_instance_id()
+		if not ground_cache.has(id):
+			_apply(pose)
+			ground_cache[id] = statics.get_grounded_ankles()
+		return ground_cache[id]
 	var flights: Array[Dictionary] = []
 	for flight in SFFlight.find_flights(anim):
 		var solution: Dictionary = SFFlight.solve(anim, flight, com_of, g)
@@ -79,7 +89,7 @@ func analyse(anim: SFAnimation) -> Dictionary:
 	for hand in hands:
 		tips[hand] = PackedVector3Array()
 	for t in n:
-		var pose: SFPose = SFClipTiming.sample(anim, SFClipTiming.tick_to_frame(t, anim.authoring_rate), false, rig.skeleton, com_of, g)
+		var pose: SFPose = SFClipTiming.sample(anim, SFClipTiming.tick_to_frame(t, anim.authoring_rate), false, rig.skeleton, com_of, g, feet_of, step_settings)
 		poses.append(pose)
 		_apply(pose)
 		com.append(statics.get_com())

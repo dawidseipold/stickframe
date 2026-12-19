@@ -16,5 +16,8 @@ Evaluation: keys, spacing, inbetweens, layers, final pose.
   (SFLocomotionSet): a character's locomotion library (#105): how a walk or run cycle moves, the
   cycle clip with what it measures, and picking cycles by speed. The generator and the measuring
   live in `editor/locomotion/`.
+- `sf_foot_step.gd` (SFFootStep) + `sf_step_settings.gd` (SFStepSettings): a foot on the ground in
+  two keys at different places lifts and steps on an arc instead of sliding; both feet step one
+  after the other; per-key Auto / Custom / Slide (#102).
 
 Layout and rules: [docs/ARCHITECTURE.md](../../../../docs/ARCHITECTURE.md).

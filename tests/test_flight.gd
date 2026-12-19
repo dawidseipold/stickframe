@@ -147,8 +147,8 @@ func _check_key_v1_migrates() -> void:
 	expect(a != null and a.keys.size() == 5, "Dawid's clip loads")
 	var all_v2: bool = true
 	for k in a.keys:
-		all_v2 = all_v2 and k.format_version == 2 and not k.airborne
-	expect(all_v2, "its v1 keys upgrade to v2, on the ground until measured")
+		all_v2 = all_v2 and k.format_version == k.get_current_version() and not k.airborne
+	expect(all_v2, "its v1 keys upgrade to the current version, on the ground until measured")
 
 
 func _check_dawid_jump() -> void:

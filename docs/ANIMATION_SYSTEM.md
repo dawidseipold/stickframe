@@ -41,6 +41,16 @@ Every layer can be muted to compare (A/B), and every layer is deterministic.
 - **Second hand letting go (built, #96):** when a key holds the weapon with both hands and the next key doesn't, the second hand stays on the handle until "lets go at" (share of the way, `SFKey.release_at`, default 30 %), then moves smoothly to its pose in the next key. The other way round it reaches the handle at "grabs at" (`SFKey.catch_at`, default 70 %) and holds on (Dawid, 2026-12-18). Inbetweens carry how far it is off the handle in `SFPose.grip_release`.
 - **Arc check:** the editor can draw the path of any joint or the weapon tip; spikes and zig-zags are flagged.
 
+## Steps between keys (built, #102)
+(Dawid, 2026-12-19.) People lift a foot to move it; they don't slide it along the floor. One key with both feet down is enough for a step: no extra "foot up" key (`SFFootStep`).
+- **When.** A foot on the ground in two keys in a row (neither airborne) but at places more than `min_step` (8 cm) apart steps: it leaves the ground, travels on an arc above the straight line and lands on its spot in the next key. A foot that stays where it is stays planted; one that moves less than a step shuffles along the ground. Flights (#89) are untouched.
+- **Both feet moving.** They step one after the other, the rear one (along the way the feet travel) first, so one foot is always down.
+- **Timing and height (Auto).** The foot leaves at 10 % and lands at 90 % of the way (weight moves over before and after); the arc is highest at 40 % of the path (rises quickly, comes down softly). Height grows with the step's length and speed: 0.25 m per metre of step at walking speed, 0.45 at running speed, between 4 and 40 cm. All in `SFStepSettings` (Pose workspace: `step_settings`).
+- **Spacing.** The foot moves along its arc with the leg's own inbetween mode when the key sets one (#96), else smooth.
+- **Per key (Key tab, "Steps").** Auto, Custom (height, lifts at, lands at, highest at; starts from what Auto did) or Slide (feet glide, for a shuffle or a slide). Stored on the key: `SFKey.step_mode`, `step_height`, `step_lift_at`, `step_land_at`, `step_peak_at`.
+- **How.** Steps move the feet's pins; the rig bends the knee to reach them, so joint limits and the view-plane lock apply as for any pinned foot. Which feet of a key are on the ground is measured on the rig (`SFPoseStatics.get_grounded_ankles`); without the editor, a foot pinned in both keys counts as on the ground.
+- Not yet: heel-off / toe-off roll of the foot during the step (the foot keeps the blended orientation).
+
 ## Flight (momentum in the air)
 (Dawid, 2026-12-18, #89.) In the air the body keeps the momentum it took off with; it never slides towards the next key on a straight line (`SFFlight`).
 - **Detection.** Each key knows whether it is **airborne** (no foot on the ground, measured by the editor from the pose's contacts when a key is set, edited or a clip is loaded). A flight runs from the first airborne key to the next key on the ground (the **landing**). Air keys in between shape the body; the arc moves it.

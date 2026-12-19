@@ -3,35 +3,11 @@
 [ext_resource type="Script" path="res://addons/stickframe/core/data/sf_body_params.gd" id="1_y0ni0"]
 [ext_resource type="Script" path="res://addons/stickframe/core/data/sf_character.gd" id="2_dwasw"]
 [ext_resource type="Script" path="res://addons/stickframe/core/data/sf_weapon.gd" id="3_mdtwr"]
-
+[ext_resource type="Resource" path="res://addons/stickframe/core/model/weapons/red_slab_sword.tres" id="5_ohau4"]
 [ext_resource type="PackedScene" path="res://addons/stickframe/core/model/bodies/red.scn" id="9_body"]
 [ext_resource type="Script" path="res://addons/stickframe/core/physics/sf_rest_pose.gd" id="10_rest"]
 [ext_resource type="Resource" path="res://addons/stickframe/core/model/rest_poses/red.tres" id="11_rest_pose"]
 [ext_resource type="Resource" path="res://addons/stickframe/core/model/locomotion/red.tres" id="locomotion_red"]
-
-[sub_resource type="Resource" id="Resource_rest_red"]
-script = ExtResource("10_rest")
-pose = ExtResource("11_rest_pose")
-upper = Dictionary[StringName, float]({
-&"sp_y": 4.0,
-&"nk_y": 3.0,
-&"sh_y_l": 6.0,
-&"sh_x_l": 10.0,
-&"el_l": 18.0,
-&"wr_y_l": 4.0,
-&"sh_y_r": 4.1,
-&"sh_x_r": -9.9,
-&"sh_z_r": 6.8,
-&"el_r": 109.9,
-&"wr_y_r": 14.0,
-&"wr_z_r": 4.5
-})
-stance_front = 0.1
-stance_width = 0.24
-knee_bend = 15.0
-leg_reach = 0.995
-resting_on = Array[StringName]([&"wr_y_r", &"wr_z_r"])
-format_version = 1
 
 [sub_resource type="Resource" id="Resource_22uqv"]
 script = ExtResource("1_y0ni0")
@@ -66,14 +42,35 @@ eye_spacing = 0.11
 mass = 80.0
 format_version = 1
 
+[sub_resource type="Resource" id="Resource_rest_red"]
+script = ExtResource("10_rest")
+pose = ExtResource("11_rest_pose")
+upper = Dictionary[StringName, float]({
+&"el_l": 18.0,
+&"el_r": 109.9,
+&"nk_y": 3.0,
+&"sh_x_l": 10.0,
+&"sh_x_r": -9.9,
+&"sh_y_l": 6.0,
+&"sh_y_r": 4.1,
+&"sh_z_r": 6.8,
+&"sp_y": 4.0,
+&"wr_y_l": 4.0,
+&"wr_y_r": 14.0,
+&"wr_z_r": 4.5
+})
+resting_on = Array[StringName]([&"wr_y_r", &"wr_z_r"])
+format_version = 1
+
 [resource]
 script = ExtResource("2_dwasw")
 id = &"red"
 display_name = "Red"
-model = ExtResource("9_body")
 body = SubResource("Resource_22uqv")
-rest_pose = SubResource("Resource_rest_red")
+model = ExtResource("9_body")
 colour = Color(1, 0.22352941, 0.29411766, 1)
 eye_colour = Color(0, 0, 0, 1)
+right_hand = ExtResource("5_ohau4")
+rest_pose = SubResource("Resource_rest_red")
 locomotion = ExtResource("locomotion_red")
 format_version = 1

@@ -10,7 +10,8 @@ extends RefCounted
 ##
 ## Spacing between keys follows each key's inbetween modes ([SFEasing], #96); the spacing charts
 ## (#15) will add custom curves.
-## In the air the body keeps its momentum: see [SFFlight].
+## In the air the body keeps its momentum: see [SFFlight]. On the ground a foot that changes place
+## between two keys lifts and steps: see [SFFootStep].
 
 
 ## Game tick of authoring [param frame] at [param rate] drawings per second. Rounds the position,
@@ -71,9 +72,13 @@ static func get_drawn_frame(anim: SFAnimation, frame: int) -> int:
 ## In a flight ([SFFlight]) the body follows the arc of its mode; [param point_of] is the point
 ## that flies ((SFPose) -> Vector3, the centre of mass in the editor; the root without it) and
 ## [param gravity] the game gravity in m/s² (default: [method SFFlight.default_gravity]).
+## Steps between keys on the ground ([SFFootStep]): [param feet_of] says which feet of a key are on
+## the ground ((SFPose) -> Dictionary, foot → ankle position; without it, pinned feet) and
+## [param steps] tunes the arcs (default: [method SFFootStep.default_settings]).
 static func sample(anim: SFAnimation, frame: float, stepped: bool = true, skeleton: Skeleton3D = null,
-		point_of: Callable = Callable(), gravity: float = -1.0) -> SFPose:
-	var pose: SFPose = _sample_keys(anim, frame, stepped, skeleton)
+		point_of: Callable = Callable(), gravity: float = -1.0, feet_of: Callable = Callable(),
+		steps: SFStepSettings = null) -> SFPose:
+	var pose: SFPose = _sample_keys(anim, frame, stepped, skeleton, feet_of, steps)
 	if pose == null:
 		return null
 	var at: float = float(get_drawn_frame(anim, floori(frame))) if stepped else frame
@@ -84,7 +89,8 @@ static func sample(anim: SFAnimation, frame: float, stepped: bool = true, skelet
 	return SFFlight.place(pose, anim, at, solution, point_of)
 
 
-static func _sample_keys(anim: SFAnimation, frame: float, stepped: bool, skeleton: Skeleton3D) -> SFPose:
+static func _sample_keys(anim: SFAnimation, frame: float, stepped: bool, skeleton: Skeleton3D,
+		feet_of: Callable = Callable(), steps: SFStepSettings = null) -> SFPose:
 	var at: float = float(get_drawn_frame(anim, floori(frame))) if stepped else frame
 	var seg: Dictionary = get_segment(anim, at)
 	var a: SFKey = seg[&"a"]
@@ -96,7 +102,10 @@ static func _sample_keys(anim: SFAnimation, frame: float, stepped: bool, skeleto
 		return a.pose.duplicate(true) as SFPose
 	# Inbetween modes per body part (#96). TODO(#15): custom spacing curves bend t here too.
 	var t: float = seg[&"t"]
-	return SFPoseBlend.blend(a.pose, b.pose, t, skeleton, SFEasing.part_times(a, t), a.release_at, a.catch_at)
+	var pose: SFPose = SFPoseBlend.blend(a.pose, b.pose, t, skeleton, SFEasing.part_times(a, t), a.release_at, a.catch_at)
+	if t > 0.0 and t < 1.0:
+		SFFootStep.apply(pose, SFFootStep.plan(a, b, anim.authoring_rate, feet_of, steps), t, a, steps)
+	return pose
 
 
 static func _first_key(anim: SFAnimation) -> SFKey:
