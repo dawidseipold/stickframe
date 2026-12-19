@@ -30,6 +30,9 @@ var _rotations: Dictionary[StringName, Quaternion] = {}
 var _slides: Dictionary[StringName, float] = {}
 ## Hand holding the weapon → where on the zone the second hand holds it (or no entry).
 var _supports: Dictionary[StringName, float] = {}
+## Hand holding the weapon → [how far the second hand is off the handle 0..1, where its fist is in
+## its own pose (skeleton space)], while it lets go or grabs between keys (#96).
+var _release: Dictionary[StringName, Array] = {}
 ## Hand holding a weapon now → the hand the body gave it to (after a hand-over they differ).
 var _home: Dictionary[StringName, StringName] = {}
 ## Stretch changes of this pose (#94): SFPose.stretch_key → metres added to the character's length.
@@ -184,20 +187,43 @@ func get_support(hand: StringName) -> float:
 
 ## Puts the other hand on the weapon at zone point [param at] (default: the weapon's own place for
 ## it), or takes it off with [param on] false.
-func set_support(hand: StringName, on: bool, at: float = NAN) -> void:
+## [param release] (0..1) with [param free_fist] puts the hand that far from the handle towards
+## [param free_fist] (its fist centre in its own pose, skeleton space): a hand letting go or
+## grabbing between keys (#96).
+func set_support(hand: StringName, on: bool, at: float = NAN, release: float = 0.0, free_fist: Vector3 = Vector3.ZERO) -> void:
 	if not can_support(hand):
 		return
 	var other: StringName = OTHER_HAND[hand]
 	if not on:
 		_supports.erase(hand)
+		_release.erase(hand)
 		rig.unfollow(other)
 		return
 	var zone: Vector2 = get_zone(hand)
 	_supports[hand] = clampf(get_support(hand) if is_nan(at) else at, zone.x, zone.y)
+	if release > 0.0:
+		_release[hand] = [clampf(release, 0.0, 1.0), free_fist]
+	else:
+		_release.erase(hand)
 	# The other hand's fist centre goes onto the handle, not its wrist.
 	var fist: Vector3 = _fists.get(other, Vector3.ZERO)
 	rig.follow(other, func() -> Vector3:
-		return get_zone_point(hand, _supports.get(hand, 0.0)) - rig.get_bone_transform(other).basis * fist)
+		var target: Vector3 = get_zone_point(hand, _supports.get(hand, 0.0))
+		if _release.has(hand):
+			target = target.lerp(_release[hand][1], _release[hand][0])
+		return target - rig.get_bone_transform(other).basis * fist)
+
+
+## Stops every second hand following its weapon (the supports stay listed); [method apply_from]
+## sets them up again from a pose.
+func drop_follows() -> void:
+	for hand: StringName in _supports:
+		rig.unfollow(OTHER_HAND[hand])
+
+
+## How far the second hand is off the handle (0 = on it), while it lets go or grabs between keys.
+func get_release(hand: StringName) -> float:
+	return _release[hand][0] if _release.has(hand) else 0.0
 
 
 # --- Hand-over -----------------------------------------------------------------------------------
@@ -364,7 +390,8 @@ func capture_into(pose: SFPose) -> void:
 			pose.grip_rotations[hand] = get_rotation(hand)
 		if not is_zero_approx(get_slide(hand)):
 			pose.grip_slides[hand] = get_slide(hand)
-		if is_supported(hand):
+		# A hand more than half way off the handle counts as having let go.
+		if is_supported(hand) and get_release(hand) < 0.5:
 			pose.grip_supports[hand] = get_support(hand)
 		if get_home(hand) != hand:
 			pose.weapon_hands[get_home(hand)] = hand
@@ -390,11 +417,27 @@ func apply_from(pose: SFPose) -> void:
 		_rotations[hand] = pose.grip_rotations.get(hand, Quaternion.IDENTITY)
 		_slides[hand] = pose.grip_slides.get(hand, 0.0)
 		_update(hand)
-		if pose.grip_supports.has(hand):
+		if pose.grip_supports.has(hand) and pose.grip_release.get(hand, 0.0) > 0.0:
+			set_support(hand, true, pose.grip_supports[hand], pose.grip_release[hand], _free_fist(OTHER_HAND[hand], pose))
+		elif pose.grip_supports.has(hand):
 			set_support(hand, true, pose.grip_supports[hand])
 		else:
 			set_support(hand, false)
 	rig.solve_pins()
+
+
+## Where [param hand]'s fist centre is with its arm as [param pose] has it (no following): the arm
+## bones are put back to the pose's turns first.
+func _free_fist(hand: StringName, pose: SFPose) -> Vector3:
+	rig.unfollow(hand)
+	var side: String = String(hand).trim_suffix("Hand")
+	var skeleton: Skeleton3D = rig.skeleton
+	for part in ["Shoulder", "UpperArm", "LowerArm", "Hand"]:
+		var i: int = skeleton.find_bone(side + part)
+		if i >= 0:
+			var q: Quaternion = pose.bone_rotations.get(StringName(side + part), Quaternion.IDENTITY)
+			skeleton.set_bone_pose_rotation(i, skeleton.get_bone_rest(i).basis.get_rotation_quaternion() * q)
+	return rig.get_bone_transform(hand) * (_fists.get(hand, Vector3.ZERO) as Vector3)
 
 
 func _update(hand: StringName) -> void:

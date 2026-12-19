@@ -19,6 +19,9 @@ enum Attachment { HAND_A, HAND_B, DETACHED }
 @export var grip_slides: Dictionary[StringName, float] = {}
 ## Second hand on the weapon: hand holding it → point of the grip zone the other hand holds.
 @export var grip_supports: Dictionary[StringName, float] = {}
+## Second hand letting go or grabbing between keys (#96): hand holding the weapon → how far the
+## other hand is off the handle (0 = on it, 1 = at its own pose). Only inbetweens carry it.
+@export var grip_release: Dictionary[StringName, float] = {}
 ## Hand-over (#10): the hand the body gives a weapon to → the hand holding it in this pose.
 @export var weapon_hands: Dictionary[StringName, StringName] = {}
 ## Stretch zones changed in this pose (#94): [method stretch_key] (hand the body gives the weapon
