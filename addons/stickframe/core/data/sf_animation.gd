@@ -7,6 +7,9 @@ extends SFVersionedResource
 const DEFAULT_AUTHORING_RATE: int = 24
 
 @export var id: StringName
+## Id of the character this clip is for ([member SFCharacter.id]); the editor's library shows it
+## and loads that character with the clip. Empty = not assigned yet.
+@export var character: StringName
 ## Drawings per second for keys and holds. Game time is always 60 ticks/s.
 @export_range(1, 60) var authoring_rate: int = DEFAULT_AUTHORING_RATE
 @export var keys: Array[SFKey] = []
@@ -26,7 +29,7 @@ const DEFAULT_AUTHORING_RATE: int = 24
 
 
 func get_current_version() -> int:
-	return 2
+	return 3
 
 
 ## Adds [param key] with a fresh [member SFKey.id] and keeps [member keys] sorted by frame.
@@ -142,5 +145,8 @@ func _migrate_step(from: int) -> bool:
 			if old_tracks is Array and not (old_tracks as Array).is_empty():
 				push_warning("SFAnimation %s: %d untyped v1 event tracks can't be converted; kept as notes." % [id, (old_tracks as Array).size()])
 				notes += "\n[v1 event tracks] " + var_to_str(old_tracks)
+			return true
+		2:
+			# v3: optional [member character]; older clips stay unassigned.
 			return true
 	return super(from)

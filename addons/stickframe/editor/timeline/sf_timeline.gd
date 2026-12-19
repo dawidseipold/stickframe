@@ -15,6 +15,8 @@ signal frame_changed(frame: int)
 signal key_selected(id: int)
 ## A key was dragged to a new frame (already moved in the animation).
 signal key_moved(id: int, frame: int)
+## The width of one frame changed (wheel zoom or [method set_frame_width]).
+signal zoom_changed(frame_width: float)
 
 const NO_KEY: int = 0
 
@@ -89,6 +91,13 @@ func get_frame_width() -> float:
 	return frame_width * _zoom
 
 
+## Zooms so one frame is [param width] pixels wide (within the min and max frame width).
+func set_frame_width(width: float) -> void:
+	_zoom = clampf(width, min_frame_width, max_frame_width) / frame_width
+	queue_redraw()
+	zoom_changed.emit(get_frame_width())
+
+
 func frame_to_x(f: float) -> float:
 	return label_width + (f - scroll) * get_frame_width()
 
@@ -161,6 +170,7 @@ func _gui_input(event: InputEvent) -> void:
 					var at: float = (mb.position.x - label_width) / get_frame_width() + scroll
 					_zoom = clampf(_zoom * pow(1.15, -dir), min_frame_width / frame_width, max_frame_width / frame_width)
 					scroll = maxf(at - (mb.position.x - label_width) / get_frame_width(), 0.0)
+					zoom_changed.emit(get_frame_width())
 				else:
 					scroll = maxf(scroll + dir * 40.0 / get_frame_width(), 0.0)
 				queue_redraw()

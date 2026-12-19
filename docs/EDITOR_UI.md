@@ -4,7 +4,7 @@ Dawid looks at this UI for hours. If it is ugly or annoying, nobody wants to ani
 
 ## Quality bar
 - **Findable:** every action is in one obvious place, grouped by task (Move, Pose, FX, Camera, Events, Notes). Search for commands (a command palette) and for clips.
-- **Calm:** dark, consistent theme; one accent colour; clear hierarchy; no walls of buttons; tooltips on everything; icons with labels where space allows.
+- **Calm:** dark, consistent theme (`SFUiStyle`, `SFUiKit`); one accent colour; clear hierarchy; no walls of buttons; tooltips on everything; icons with labels where space allows.
 - **Direct:** grab a limb in the viewport and move it; drag keys on the timeline; scroll to zoom; space to play. Few modal dialogs.
 - **Fast:** no waiting on common actions; preview updates live while dragging.
 - **Safe:** unlimited undo/redo (Godot's `EditorUndoRedoManager`), autosave, nothing destructive without a clear undo.
@@ -12,23 +12,32 @@ Dawid looks at this UI for hours. If it is ugly or annoying, nobody wants to ani
 - Shortcuts must not fire while typing in a text field.
 
 ## Layout (main screen)
+Built in #6 (Dawid approved the mockup on 2026-12-19). Panels are docked to the edges, never floating over the stage.
 ```
 ┌──────────────────────────────────────────────────────────────────────────────┐
-│ Top bar: project · character · clip · mode (Animate / Direct / Bake) · search│
+│ Top bar: Pose|Weapon · undo/redo · Side Other-side Front Back 3D Top ·       │
+│ frame · grid · forces · pixel look ▾ ·················· clip · Red · save open│
 ├───────────────┬───────────────────────────────────────────┬──────────────────┤
-│ Library       │                 Viewport                  │ Inspector         │
-│ · characters  │  3D set (free view) or a shot camera,     │ tabs:             │
-│ · clips by    │  styled preview toggle (3D ↔ pixel bake), │ Move · Pose · FX  │
-│   category    │  gizmos, onion skin, trajectories         │ Camera · Events   │
-│ · combos      │                                           │ Notes             │
-│ · search      │                                           │                   │
+│ Library       │                 Stage                     │ Inspector         │
+│ Clips | Poses │  3D set (free view) or a 2D view,         │ character ▾ ·     │
+│ search, ▾ who │  styled preview toggle (3D ↔ pixel bake), │ joint · frame     │
+│ +             │  gizmos, onion skin, trajectories         │ Pose · Weapon ·   │
+│ flat list,    │                                           │ Forces · Photo    │
+│ character tag │                                           │ (ultrawide: Forces│
+│               │                                           │ is a 2nd column)  │
 ├───────────────┴───────────────────────────────────────────┴──────────────────┤
-│ Transport: play/pause, loop, step ±1, speed, frame/tick/time readout          │
-│ Timeline: keys with hold length, breakdowns, inbetweens (ghost), phases,      │
-│ markers (in/out/air cut/return/cancel), event lanes, camera shots, FX lanes,  │
-│ curve editor (spacing, bones, root, weapon angle)                             │
+│ Transport (icons) · frame / tick · Key ▾ · Hold ▾ · Marker ▾ · Frames ▾ ·    │
+│ zoom · ⚙ (drawings/s, holds)                                                  │
+│ Timeline: keys with hold length, breakdowns, markers, event lanes, charts     │
+├──────────────────────────────────────────────────────────────────────────────┤
+│ Status: mouse/key hints as chips · last message                               │
 └──────────────────────────────────────────────────────────────────────────────┘
 ```
+- **Library:** Clips and Poses are flat lists. Characters are not folders: each clip and pose names its character (a coloured tag), and the filter shows one character. A new clip or pose gets the character on the stage; picking another character in the inspector reassigns the clip. It finds every clip and pose under the library folder (`SFPosingSettings.library_root`, default `res://stickframe`).
+- **Less text, more icons:** tools are icons or tiles with a short label; every control keeps a full tooltip. Pins are a clickable figure. Rare actions sit in dropdowns (Key ▾, Hold ▾, Marker ▾, Frames ▾, ⚙).
+- **Spacing:** roomy padding and section gaps, all in `SFUiStyle`.
+- **Ultrawide:** when the workspace is wider than `SFUiStyle.wide_threshold`, the library and inspector grow, the library shows clip lengths and Forces becomes a column of its own next to the inspector.
+- The Weapon workspace keeps its own panels for now; it uses the same theme.
 - The **Viewport** shows the 3D set with a free-view camera (fly with WASD + mouse, orbit, frame selection) or looks through a shot camera. A toggle shows the **styled pixel result** live, side by side or overlaid.
 - The styled pixel result (#23) shows on the stage as **Pixels only**, **Overlay** (see-through over the clay) or **Corner** (small, beside the clay); Tab switches it on and off. It uses the game's pixel density at the focus, so what you see is what the bake gets.
 - Facing/direction switches take little space (v45 feedback).

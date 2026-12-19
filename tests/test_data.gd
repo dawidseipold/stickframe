@@ -74,7 +74,7 @@ func _check_future_version_is_refused() -> void:
 func _check_animation_v1_upgrade() -> void:
 	print("(a warning about v1 event tracks is expected below)")
 	var anim: SFAnimation = SFData.load_resource("res://tests/data/anim_v1.tres") as SFAnimation
-	expect(anim != null and anim.format_version == 2, "SFAnimation v1 file upgrades to v2")
+	expect(anim != null and anim.format_version == anim.get_current_version(), "SFAnimation v1 file upgrades to the current version")
 	if anim == null:
 		return
 	var ids: Array = anim.keys.map(func(k: SFKey) -> int: return k.id)

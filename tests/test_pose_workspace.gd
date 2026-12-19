@@ -80,7 +80,7 @@ func _check_drag_outside() -> void:
 func _check_pin_click() -> void:
 	var rig: SFPoseRig = _ws.get_rig()
 	_press(_screen(&"LeftFoot"), MOUSE_BUTTON_RIGHT)
-	expect(rig.is_pinned(&"LeftFoot") and _ws._pin_boxes[&"LeftFoot"].button_pressed, "right click pins a foot and ticks its box")
+	expect(rig.is_pinned(&"LeftFoot") and _ws._pin_figure.is_pinned(&"LeftFoot"), "right click pins a foot and the pin figure shows it")
 	var foot: Vector3 = rig.get_handle_position(&"LeftFoot")
 	var hips: Vector2 = _screen(&"Hips")
 	_press(hips)

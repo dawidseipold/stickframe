@@ -2,6 +2,12 @@
 
 Owner: Dawid. Newest first. A newer line wins over an older one and over everything in [legacy/](legacy/). Add a line whenever Dawid decides something; never rewrite history, strike it through instead.
 
+## 2026-12-19: editor layout (#6)
+- **Layout from the approved mockup:** top bar with Pose/Weapon and the tools, library on the left, inspector on the right, timeline under them across the full width ([EDITOR_UI.md](EDITOR_UI.md#layout-main-screen)). Panels are docked, not floating. Dark theme stays.
+- **Library = Clips and Poses as flat lists**, each item tagged with its character; no per-character folders, because characters will be made from scratch. A new clip or pose gets the character on the stage, and it can be changed later.
+- **Less text, more icons**, tooltips kept for every control; bigger padding and spacing; rare timeline actions in dropdowns.
+- **Ultrawide uses the space:** wider panels, and Forces becomes a column of its own next to the inspector.
+
 ## 2026-12-19: effects (smears, impact frames, auras)
 - **Nothing from v44/v45 is ported 1:1.** Its fire and aura shaders were ugly. Every effect is written anew as Godot shaders, made to look like hand-drawn 2D animation, through many quick iterations.
 - **Body smears and weapon trails are separate systems.** A body smear distorts the body itself into wind streaks (as v44 did); a weapon trail is computed from the item's motion (velocity) and comes in many kinds.
