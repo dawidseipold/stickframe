@@ -20,8 +20,10 @@ func _initialize() -> void:
 	_check_pin_click()
 	_check_ring_priority()
 	_check_undo()
+	_check_hips_only()
 	_check_reference_photo()
 	_check_timeline()
+	_check_stretch_keys()
 	await _check_character_switch_keeps_pose()
 	_ws.free()
 	finish()
@@ -39,11 +41,12 @@ func _press(at: Vector2, button: MouseButton = MOUSE_BUTTON_LEFT, pressed: bool 
 	_ws._on_stage_input(e)
 
 
-func _move(from: Vector2, to: Vector2, ctrl: bool = false) -> void:
+func _move(from: Vector2, to: Vector2, ctrl: bool = false, shift: bool = false) -> void:
 	var e := InputEventMouseMotion.new()
 	e.position = to
 	e.relative = to - from
 	e.ctrl_pressed = ctrl
+	e.shift_pressed = shift
 	_ws._on_stage_input(e)
 
 
@@ -66,9 +69,10 @@ func _check_drag_outside() -> void:
 	var rig: SFPoseRig = _ws.get_rig()
 	var start: Vector2 = _screen(&"RightHand")
 	_press(start)
-	_move(start, Vector2(-500, -500))  # far outside the stage
+	# Far outside the stage, then back; forward and up, where the elbow can bend (joint limits, #93).
+	_move(start, Vector2(5000, start.y - 100))
 	var after: Vector3 = rig.get_handle_position(&"RightHand")
-	_move(Vector2(-500, -500), start + Vector2(0, 30))
+	_move(Vector2(5000, start.y - 100), start + Vector2(40, -60))
 	expect(rig.get_handle_position(&"RightHand") != after, "a drag keeps working after the cursor left the stage")
 	_press(start, MOUSE_BUTTON_LEFT, false)
 
@@ -107,6 +111,27 @@ func _check_ring_priority() -> void:
 	expect(_ws._selected == &"RightLowerArm", "the ring drag did not select the joint behind it")
 
 
+## "Moves only the hips" (#93): the pelvis goes, the chest stays; Shift flips the mode.
+func _check_hips_only() -> void:
+	_ws._set_view(SFPoseWorkspace.View.SIDE)
+	var rig: SFPoseRig = _ws.get_rig()
+	_ws.set_hips_mode(SFPoseWorkspace.HipsMode.HIPS_ONLY)
+	var neck: Vector3 = rig.get_handle_position(&"Neck")
+	var hips: Vector3 = rig.get_handle_position(&"Hips")
+	var at: Vector2 = _screen(&"Hips")
+	_press(at)
+	_move(at, at + Vector2(30, 0))
+	_press(at + Vector2(30, 0), MOUSE_BUTTON_LEFT, false)
+	expect(rig.get_handle_position(&"Hips").x > hips.x + 0.03 and absf(rig.get_handle_position(&"Neck").x - neck.x) < 0.02, "with 'Moves only the hips' the pelvis goes forward and the chest stays")
+	neck = rig.get_handle_position(&"Neck")
+	at = _screen(&"Hips")
+	_press(at)
+	_move(at, at + Vector2(30, 0), false, true)
+	_press(at + Vector2(30, 0), MOUSE_BUTTON_LEFT, false)
+	expect(rig.get_handle_position(&"Neck").x > neck.x + 0.03, "Shift moves the whole figure instead")
+	_ws.set_hips_mode(SFPoseWorkspace.HipsMode.WHOLE_FIGURE)
+
+
 func _check_undo() -> void:
 	var rig: SFPoseRig = _ws.get_rig()
 	var pose: SFPose = rig.capture()
@@ -140,6 +165,38 @@ func _check_reference_photo() -> void:
 	expect(not ref.visible, "it hides in the 3D view")
 	ref.mirrored = true
 	expect(ref.flip_h, "flip mirrors it")
+
+
+## A key can stretch a blade (#94); between keys the length blends.
+func _check_stretch_keys() -> void:
+	var red: SFCharacter = (SFData.load_resource("res://addons/stickframe/core/model/presets/red.tres") as SFCharacter).duplicate()
+	var sword: SFWeapon = (load("res://addons/stickframe/core/model/weapons/red_slab_sword.tres") as SFWeapon).duplicate()
+	var zone := SFWeaponStretch.new()
+	zone.name = "Blade"
+	zone.from = 0.3
+	zone.to = 0.8
+	zone.min_length = 0.3
+	zone.max_length = 1.5
+	sword.stretches = [zone]
+	red.right_hand = sword
+	_ws.set_character(red)
+	_ws.new_clip()
+	expect(_ws._stretch_sliders.has([&"RightHand", "Blade"]), "the weapon panel has a length slider for the blade")
+	_ws.set_frame(0)
+	_ws.set_key()
+	_ws.set_frame(12)
+	var slider: HSlider = _ws._stretch_sliders[[&"RightHand", "Blade"]][0]
+	slider.value = 1.1
+	_ws.set_key()
+	var model: Node3D = _ws._stickman.get_model()
+	expect(is_equal_approx(_ws._grips.get_length(&"RightHand", "Blade"), 1.1), "the slider stretches the blade on this key")
+	var heavy: float = model.get_meta(&"weapon_mass")[&"RightHand"]
+	_ws.set_frame(6)
+	expect(absf(_ws._grips.get_length(&"RightHand", "Blade") - 0.8) < 0.01, "halfway between the keys the blade is halfway (%.3f)" % _ws._grips.get_length(&"RightHand", "Blade"))
+	expect(absf(float(slider.value) - _ws._grips.get_length(&"RightHand", "Blade")) < 0.01, "the slider follows the frame")
+	_ws.set_frame(0)
+	expect(is_equal_approx(_ws._grips.get_length(&"RightHand", "Blade"), 0.5), "the first key keeps the drawn blade")
+	expect(float(model.get_meta(&"weapon_mass")[&"RightHand"]) < heavy - 0.5 and _ws._statics.weapon_mass[&"RightHand"] < heavy - 0.5, "and its lighter weight (statics too)")
 
 
 func _check_character_switch_keeps_pose() -> void:

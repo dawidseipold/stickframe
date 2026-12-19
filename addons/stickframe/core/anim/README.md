@@ -9,5 +9,8 @@ Evaluation: keys, spacing, inbetweens, layers, final pose.
   part on its own eased t; the second hand lets go or grabs between keys.
 - `sf_easing.gd` (SFEasing): inbetween modes (even, smooth, ease in, ease out) and the body parts
   they can be set for (#96).
+- `sf_flight.gd` (SFFlight): flights between airborne keys keep their momentum (ballistic arc of
+  the centre of mass, or aimed at the landing spot, or exaggerated through the keys), and moving
+  the landing key to where the arc lands (#89).
 
 Layout and rules: [docs/ARCHITECTURE.md](../../../../docs/ARCHITECTURE.md).

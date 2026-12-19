@@ -28,6 +28,7 @@ var settings: SFPosingSettings
 var weapon_mass: Dictionary = {}
 ## Hand → weapon centre of mass in the grip frame (rest grip, slide 0).
 var _weapon_com: Dictionary = {}
+var _model: Node3D
 
 
 func _init(p_rig: SFPoseRig, p_grips: SFGripRig, model: Node3D, body: SFBodyParams, p_tuning: SFPhysicsTuning = null) -> void:
@@ -36,6 +37,14 @@ func _init(p_rig: SFPoseRig, p_grips: SFGripRig, model: Node3D, body: SFBodyPara
 	settings = rig.settings
 	tuning = p_tuning if p_tuning != null else SFPhysicsTuning.new()
 	mass_model = SFMassModel.new(tuning, body)
+	_model = model
+	reload_weapons()
+
+
+## Reads the weapons' masses and centres of mass again (after a hand-over or a stretch, #94).
+func reload_weapons() -> void:
+	var model: Node3D = _model
+	_weapon_com = {}
 	weapon_mass = model.get_meta(&"weapon_mass", {}) if model != null else {}
 	# Weapons from the weapon creator know their real centre of mass (it may be shifted by the
 	# balance setting); the bodies' own weapons are uniform, so their mesh centroid is it.
@@ -374,12 +383,17 @@ static func _volume_centroid(mesh: Mesh) -> Vector3:
 		var a: Vector3 = v[idx[i]]
 		var b: Vector3 = v[idx[i + 1]]
 		var d: Vector3 = v[idx[i + 2]]
+		if not (a.is_finite() and b.is_finite() and d.is_finite()):
+			continue  # broken vertices (blue's weapon mesh has some) must not poison the centre of mass
 		var tv: float = a.dot(b.cross(d)) / 6.0
 		vol += tv
 		c += (a + b + d) * (tv / 4.0)
 	if absf(vol) > 1e-9:
 		return c / vol
 	var avg := Vector3.ZERO
+	var count: int = 0
 	for p in v:
-		avg += p
-	return avg / maxf(v.size(), 1)
+		if p.is_finite():
+			avg += p
+			count += 1
+	return avg / maxf(count, 1)

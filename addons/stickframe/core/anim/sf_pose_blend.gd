@@ -10,8 +10,8 @@ extends RefCounted
 ## The root moves in a straight line and turns along its own arc. Pins (contacts) that both poses
 ## have glide from one place to the other, so a foot pinned at the same spot in both keys stays
 ## planted through every inbetween; a pin only one side has holds until that side takes over.
-## Weapon grips blend like bones: turn by slerp, slide and second-hand point linearly.
-## Each body part can move with its own inbetween mode ([SFEasing], #96).
+## Weapon grips blend like bones: turn by slerp, slide and second-hand point linearly. Weapon
+## stretch (#94) blends linearly. Each body part can move with its own inbetween mode ([SFEasing], #96).
 
 
 ## The pose [param t] of the way from [param a] to [param b] (0 = a, 1 = b). Pass the
@@ -41,6 +41,7 @@ static func blend(a: SFPose, b: SFPose, t: float, skeleton: Skeleton3D = null, t
 	var tw: float = times.get(SFEasing.WEAPON, whole)
 	out.grip_rotations = _blend_rotations(a.grip_rotations, b.grip_rotations, func(_n: StringName) -> float: return tw)
 	out.grip_slides = _blend_floats(a.grip_slides, b.grip_slides, tw, 0.0)
+	out.weapon_stretch = _blend_floats(a.weapon_stretch, b.weapon_stretch, tw, 0.0)
 	# The second hand: slides along the handle while both keys hold it; lets go or grabs on the way.
 	for hand: StringName in a.grip_supports:
 		if b.grip_supports.has(hand):

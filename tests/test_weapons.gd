@@ -14,6 +14,9 @@ func _initialize() -> void:
 	_test_round_and_paint()
 	_test_swing()
 	_test_grip_rules_and_hand_over()
+	_test_stretch_shape()
+	_test_stretch_mass()
+	_test_stretch_mount_and_pose()
 	finish()
 
 
@@ -296,4 +299,119 @@ func _test_grip_rules_and_hand_over() -> void:
 	expect(grips.has_grip(&"RightHand"), "a pose without hand-over gives it back to its own hand")
 	grips.apply_from(pose)
 	expect(grips.has_grip(&"LeftHand"), "applying the pose hands it over again")
+	stickman.free()
+
+
+# --- Stretch zones (#94) --------------------------------------------------------------------------
+
+func _zone(zone_name: String, from: float, to: float, lo: float, hi: float) -> SFWeaponStretch:
+	var z := SFWeaponStretch.new()
+	z.name = zone_name
+	z.from = from
+	z.to = to
+	z.min_length = lo
+	z.max_length = hi
+	return z
+
+
+func _test_stretch_shape() -> void:
+	var sword: SFWeapon = _sword()
+	sword.edge_points = PackedVector3Array([Vector3(0.2, 0.11, 0), Vector3(1.0, 0.11, 0)])
+	sword.stretches = [_zone("Blade", 0.3, 0.9, 0.3, 0.9), _zone("Handle", -0.08, 0.11, 0.1, 0.5)]
+	var long: SFWeapon = SFWeaponBuilder.stretched(sword, {&"Blade": 0.8})
+	expect(long != sword, "a new length gives a new weapon")
+	expect(is_equal_approx(sword.get_length_range().y, 1.0) and is_equal_approx(sword.tip_points[0].x, 1.0), "the drawn weapon is left alone")
+	expect(is_equal_approx(long.get_length_range().y, 1.2), "the blade zone grows by 20 cm, so the weapon does (%.3f)" % long.get_length_range().y)
+	expect(is_equal_approx(long.tip_points[0].x, 1.2) and is_equal_approx(long.edge_points[1].x, 1.2), "tip and edge end move with it")
+	expect(is_equal_approx(long.edge_points[0].x, 0.2), "the edge start (before the zone) stays")
+	expect(long.grip_a.is_equal_approx(sword.grip_a) and long.grip_zone.is_equal_approx(sword.grip_zone), "the hand and the grip zone stay")
+	expect(is_equal_approx(long.get_stretch("Blade").get_rest_length(), 0.8), "the zone is as long as asked")
+	expect(SFWeaponBuilder.stretched(sword, {&"Blade": 0.6}) == sword, "the drawn length changes nothing")
+	expect(is_equal_approx(SFWeaponBuilder.stretched(sword, {&"Blade": 5.0}).get_length_range().y, 1.3), "lengths stop at the zone's limit")
+	# A zone around the hand stretches both ways from grip A: the hand stays, the blade moves out.
+	var handle: SFWeapon = SFWeaponBuilder.stretched(sword, {&"Handle": 0.38})
+	expect(is_equal_approx(handle.grip_zone.x, -0.16) and is_equal_approx(handle.grip_zone.y, 0.22), "the grip zone doubles about grip A (%s)" % handle.grip_zone)
+	expect(is_equal_approx(handle.get_length_range().x, -0.2) and is_equal_approx(handle.tip_points[0].x, 1.11), "pommel end and tip move out (%s, %.3f)" % [handle.get_length_range(), handle.tip_points[0].x])
+	expect(is_equal_approx(handle.grip_b.x, 0.2), "grip B moves with the handle")
+	# Slanted edges get a corner at the zone's end, so the tip keeps its shape.
+	var spear := SFWeapon.new()
+	var head := SFWeaponPart.new()
+	head.outline = PackedVector2Array([Vector2(0.0, -0.05), Vector2(1.0, 0.0), Vector2(0.0, 0.05)])
+	spear.parts = [head]
+	spear.stretches = [_zone("Shaft", 0.0, 0.5, 0.5, 2.0)]
+	var longer: SFWeapon = SFWeaponBuilder.stretched(spear, {&"Shaft": 1.0})
+	var outline: PackedVector2Array = longer.parts[0].outline
+	expect(outline.size() == 5, "the slanted edges got a corner at the zone's end (%d corners)" % outline.size())
+	expect(outline.has(Vector2(1.5, 0.0)) and outline.has(Vector2(1.0, 0.025)), "the point beyond the zone keeps its shape (%s)" % outline)
+
+
+func _test_stretch_mass() -> void:
+	var rod := SFWeapon.new()
+	rod.density = 1000.0
+	rod.parts = [box(0.0, 1.0, -0.05, 0.05, 0.02)]
+	rod.tip_points = PackedVector3Array([Vector3(1.0, 0, 0)])
+	rod.stretches = [_zone("Shaft", 0.2, 0.8, 0.3, 1.2)]
+	SFWeaponBuilder.bake(rod)
+	var long: SFWeapon = SFWeaponBuilder.stretched(rod, {&"Shaft": 1.2})
+	expect(is_equal_approx(long.computed_mass, 3.2), "same density: 60 cm more of the rod weighs 1.2 kg more (%.3f kg)" % long.computed_mass)
+	expect(is_equal_approx(long.centre_of_mass.x, 0.8), "the centre of mass moves to the new middle (%.3f)" % long.centre_of_mass.x)
+	expect(long.inertia.z.z > rod.inertia.z.z * 3.0, "and the swing inertia grows")
+	expect(long.mesh != null and long.mesh.get_aabb().end.x > 1.59, "the mesh is rebuilt")
+	rod.mass = 5.0
+	SFWeaponBuilder.bake(rod)
+	var set_mass: SFWeapon = SFWeaponBuilder.stretched(rod, {&"Shaft": 0.3})
+	expect(is_equal_approx(set_mass.computed_mass, 5.0 * 0.7), "a set total weight scales with the drawn volume (%.3f kg)" % set_mass.computed_mass)
+	expect(is_equal_approx(rod.mass, 5.0), "and the drawn weapon keeps its own")
+	var copy: SFWeapon = rod.duplicate(true) as SFWeapon
+	copy.stretches[0].from = 0.0
+	expect(is_equal_approx(rod.stretches[0].from, 0.2), "a deep copy (undo) has its own zones")
+	var saved: String = "user://test_stretch_weapon.tres"
+	expect(ResourceSaver.save(rod, saved) == OK, "a weapon with zones saves")
+	var loaded: SFWeapon = SFData.load_resource(saved) as SFWeapon
+	expect(loaded != null and loaded.get_stretch("Shaft") != null and is_equal_approx(loaded.get_stretch("Shaft").max_length, 1.2), "and loads with its zones")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(saved))
+
+
+func _test_stretch_mount_and_pose() -> void:
+	var blue: SFCharacter = (SFData.load_resource("res://addons/stickframe/core/model/presets/red.tres") as SFCharacter).duplicate()
+	var sword: SFWeapon = _sword()
+	sword.stretches = [_zone("Handle", -0.08, 0.11, 0.1, 0.6), _zone("Blade", 0.3, 0.9, 0.3, 1.2)]
+	blue.right_hand = sword
+	blue.right_hand_lengths = {&"Handle": 0.38}
+	var stickman := SFStickman.new()
+	root.add_child(stickman)
+	stickman.character = blue
+	stickman.rebuild_now()
+	var model: Node3D = stickman.get_model()
+	var grips_meta: Dictionary = model.get_meta(&"grips")
+	expect((grips_meta[&"RightHand"][&"zone"] as Vector2).is_equal_approx(Vector2(-0.16, 0.22)), "the character's longer handle gives a longer grip zone (%s)" % grips_meta[&"RightHand"][&"zone"])
+	expect(float(model.get_meta(&"weapon_mass")[&"RightHand"]) > 5.0, "and a heavier weapon (%.2f kg)" % model.get_meta(&"weapon_mass")[&"RightHand"])
+	expect(SFWeaponMount.get_weapon(model, &"RightHand") == sword, "the node keeps the drawn weapon")
+
+	var rig := SFPoseRig.for_model(model, blue.body)
+	var grips := SFGripRig.new(rig, model)
+	var statics := SFPoseStatics.new(rig, grips, model, blue.body)
+	expect(grips.get_stretch_hands().size() == 1 and grips.get_stretch_hands()[0] == &"RightHand", "the grip rig lists the hand with zones")
+	expect(is_equal_approx(grips.get_base_length(&"RightHand", "Blade"), 0.6) and is_equal_approx(grips.get_base_length(&"RightHand", "Handle"), 0.38), "base lengths: drawn blade, the character's handle")
+	var node: MeshInstance3D = SFWeaponMount.get_weapon_node(model, &"RightHand")
+	var grip_node: Node = node.get_parent()
+	var far_before: Vector3 = grips.get_zone_point(&"RightHand", 0.0)
+	var mass_before: float = statics.weapon_mass[&"RightHand"]
+	grips.set_length(&"RightHand", "Blade", 1.0)
+	statics.reload_weapons()
+	expect(SFWeaponMount.get_weapon_node(model, &"RightHand") == node and node.get_parent() == grip_node, "the weapon is reshaped in place")
+	expect(is_equal_approx(grips.get_length(&"RightHand", "Blade"), 1.0), "the blade is 1 m in this pose")
+	expect(float(statics.weapon_mass[&"RightHand"]) > mass_before + 0.5, "the statics see the heavier weapon (%.2f kg)" % statics.weapon_mass[&"RightHand"])
+	expect(grips.get_zone_point(&"RightHand", 0.0).is_equal_approx(far_before), "the hand did not move")
+	var pose := SFPose.new()
+	grips.capture_into(pose)
+	expect(pose.weapon_stretch.size() == 1 and is_equal_approx(pose.weapon_stretch.get(SFPose.stretch_key(&"RightHand", "Blade"), 0.0), 0.4), "the pose keeps the change (+0.4 m) (%s)" % pose.weapon_stretch)
+	var mid: SFPose = SFPoseBlend.blend(SFPose.new(), pose, 0.5)
+	expect(is_equal_approx(mid.weapon_stretch.get(&"RightHand/Blade", 0.0), 0.2), "halfway between keys the blade is halfway")
+	grips.apply_from(SFPose.new())
+	expect(is_equal_approx(grips.get_length(&"RightHand", "Blade"), 0.6), "a pose without the change gives the character's length back")
+	grips.apply_from(mid)
+	expect(is_equal_approx(grips.get_length(&"RightHand", "Blade"), 0.8), "an inbetween shows the blended length")
+	grips.set_length(&"RightHand", "Blade", 9.0)
+	expect(is_equal_approx(grips.get_length(&"RightHand", "Blade"), 1.2), "lengths stop at the zone's limit")
 	stickman.free()

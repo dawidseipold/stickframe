@@ -35,14 +35,18 @@ static func apply_loadout(model: Node3D, character: SFCharacter) -> void:
 		push_warning("SFWeaponMount: %s holds a weapon for both hands and a second one; the left hand's is left out." % character.id)
 		left = null
 	if right != null:
-		attach(model, &"RightHand", right)
+		attach(model, &"RightHand", right, character.right_hand_lengths)
 	if left != null:
-		attach(model, &"LeftHand", left)
+		attach(model, &"LeftHand", left, character.left_hand_lengths)
 
 
-## Puts [param weapon] in [param hand] (bone name), replacing whatever that hand held. Returns the
-## weapon's mesh node, or null when the model has no skeleton.
-static func attach(model: Node3D, hand: StringName, weapon: SFWeapon) -> MeshInstance3D:
+## Puts [param weapon] in [param hand] (bone name), replacing whatever that hand held, with its
+## stretch zones at [param lengths] (zone name → metres, see [method SFWeaponBuilder.stretched]).
+## Returns the weapon's mesh node, or null when the model has no skeleton. The node keeps the drawn
+## weapon ("weapon"), the lengths it was given here ("base_lengths", the character's), the lengths
+## it has now ("lengths"), the weapon as shaped ("shape") and its frame in the grip ("to_grip") as
+## metadata.
+static func attach(model: Node3D, hand: StringName, weapon: SFWeapon, lengths: Dictionary = {}) -> MeshInstance3D:
 	var skeleton: Skeleton3D = model.get_node_or_null(^"Skeleton") as Skeleton3D
 	if skeleton == null or skeleton.find_bone(hand) < 0:
 		push_warning("SFWeaponMount: no %s bone to hold %s." % [hand, weapon.id])
@@ -60,12 +64,51 @@ static func attach(model: Node3D, hand: StringName, weapon: SFWeapon) -> MeshIns
 	grip.position = Vector3.ZERO if weapon.is_fist_mounted() else fists.get(hand, Vector3.ZERO)
 	holder.add_child(grip)
 
-	var to_grip: Transform3D = get_weapon_to_grip(model, hand, weapon)
 	var node := MeshInstance3D.new()
 	node.name = "Weapon"
-	node.mesh = SFWeaponBuilder.build_mesh(weapon, to_grip)
 	node.set_meta(&"weapon", weapon)
+	node.set_meta(&"to_grip", get_weapon_to_grip(model, hand, weapon))
+	node.set_meta(&"base_lengths", lengths.duplicate())
 	grip.add_child(node)
+	_shape(model, hand, node, lengths)
+	return node
+
+
+## Gives the weapon [param hand] holds new stretch lengths (zone name → metres), in place: the
+## mesh, the grip zone, the mass and the centre of mass follow; the grip and its turn stay. False
+## when the hand holds no weapon.
+static func set_lengths(model: Node3D, hand: StringName, lengths: Dictionary) -> bool:
+	var node: MeshInstance3D = get_weapon_node(model, hand)
+	if node == null or not node.has_meta(&"weapon"):
+		return false
+	_shape(model, hand, node, lengths)
+	return true
+
+
+## The mesh node of the weapon [param hand] holds, or null.
+static func get_weapon_node(model: Node3D, hand: StringName) -> MeshInstance3D:
+	return model.get_node_or_null(NodePath("Skeleton/%s/Grip/Weapon" % hand)) as MeshInstance3D if model != null else null
+
+
+## The drawn weapon [param hand] holds (before stretching), or null.
+static func get_weapon(model: Node3D, hand: StringName) -> SFWeapon:
+	var node: MeshInstance3D = get_weapon_node(model, hand)
+	return node.get_meta(&"weapon") as SFWeapon if node != null and node.has_meta(&"weapon") else null
+
+
+## The stretch lengths the weapon in [param hand] has now (zone name → metres; unlisted = drawn).
+static func get_lengths(model: Node3D, hand: StringName) -> Dictionary:
+	var node: MeshInstance3D = get_weapon_node(model, hand)
+	return (node.get_meta(&"lengths", {}) as Dictionary).duplicate() if node != null else {}
+
+
+static func _shape(model: Node3D, hand: StringName, node: MeshInstance3D, lengths: Dictionary) -> void:
+	var source: SFWeapon = node.get_meta(&"weapon")
+	var weapon: SFWeapon = SFWeaponBuilder.stretched(source, lengths)
+	var to_grip: Transform3D = node.get_meta(&"to_grip")
+	node.mesh = SFWeaponBuilder.build_mesh(weapon, to_grip)
+	node.set_meta(&"lengths", lengths.duplicate())
+	node.set_meta(&"shape", weapon)
 
 	var props: Dictionary = _props(weapon)
 	var grips: Dictionary = model.get_meta(&"grips", {}).duplicate()
@@ -93,7 +136,6 @@ static func attach(model: Node3D, hand: StringName, weapon: SFWeapon) -> MeshIns
 	var coms: Dictionary = model.get_meta(&"weapon_com", {}).duplicate()
 	coms[hand] = to_grip * (props[&"centre_of_mass"] as Vector3)
 	model.set_meta(&"weapon_com", coms)
-	return node
 
 
 ## Takes whatever [param hand] holds off the model.

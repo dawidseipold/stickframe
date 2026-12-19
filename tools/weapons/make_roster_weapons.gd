@@ -40,6 +40,16 @@ static func part(name: String, outline: Array, thickness: float) -> SFWeaponPart
 	return p
 
 
+static func stretch(zone_name: String, from: float, to: float, min_length: float, max_length: float) -> SFWeaponStretch:
+	var z := SFWeaponStretch.new()
+	z.name = zone_name
+	z.from = from
+	z.to = to
+	z.min_length = min_length
+	z.max_length = max_length
+	return z
+
+
 static func rect(name: String, x0: float, x1: float, half_width: float, thickness: float) -> SFWeaponPart:
 	return part(name, [Vector2(x0, -half_width), Vector2(x1, -half_width), Vector2(x1, half_width), Vector2(x0, half_width)], thickness)
 
@@ -83,6 +93,8 @@ static func red_sword() -> SFWeapon:
 	w.grip_b = Vector3(0.1, 0, 0)
 	w.tip_points = PackedVector3Array([Vector3(1.07, 0, 0)])
 	w.edge_points = edges([[Vector2(0.19, 0.11), Vector2(1.07, 0.11)], [Vector2(0.19, -0.11), Vector2(1.07, -0.11)]])
+	# Stretch zones (#94): the straight part of the handle, and the blade (special attacks).
+	w.stretches = [stretch("Handle", -0.09, 0.12, 0.12, 0.45), stretch("Blade", 0.25, 1.0, 0.4, 1.5)]
 	return w
 
 
@@ -111,6 +123,9 @@ static func blue_spear() -> SFWeapon:
 	w.grip_b = Vector3(0.5, 0, 0)
 	w.tip_points = PackedVector3Array([Vector3(butt + length, 0, 0), Vector3(butt - 0.10, 0, 0)])
 	w.edge_points = edges([[Vector2(blade_base + 0.12, 0.075), Vector2(butt + length, 0)], [Vector2(blade_base + 0.12, -0.075), Vector2(butt + length, 0)]])
+	# Stretch zone (#94): the shaft between the butt and the collar; it grows both ways from the hand.
+	var shaft: float = blade_base - 0.1 - (butt + 0.05)
+	w.stretches = [stretch("Shaft", butt + 0.05, blade_base - 0.1, 0.7 * shaft, 1.6 * shaft)]
 	return w
 
 

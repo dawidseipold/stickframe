@@ -10,6 +10,7 @@ extends RefCounted
 ##
 ## Spacing between keys follows each key's inbetween modes ([SFEasing], #96); the spacing charts
 ## (#15) will add custom curves.
+## In the air the body keeps its momentum: see [SFFlight].
 
 
 ## Game tick of authoring [param frame] at [param rate] drawings per second. Rounds the position,
@@ -67,7 +68,23 @@ static func get_drawn_frame(anim: SFAnimation, frame: int) -> int:
 ## false = the smooth motion between keys (used for physics readouts, where steps would be
 ## infinite accelerations). [param skeleton] (optional) blends orientations in the body, see
 ## [SFPoseBlend]. Null when the clip has no keys.
-static func sample(anim: SFAnimation, frame: float, stepped: bool = true, skeleton: Skeleton3D = null) -> SFPose:
+## In a flight ([SFFlight]) the body follows the arc of its mode; [param point_of] is the point
+## that flies ((SFPose) -> Vector3, the centre of mass in the editor; the root without it) and
+## [param gravity] the game gravity in m/s² (default: [method SFFlight.default_gravity]).
+static func sample(anim: SFAnimation, frame: float, stepped: bool = true, skeleton: Skeleton3D = null,
+		point_of: Callable = Callable(), gravity: float = -1.0) -> SFPose:
+	var pose: SFPose = _sample_keys(anim, frame, stepped, skeleton)
+	if pose == null:
+		return null
+	var at: float = float(get_drawn_frame(anim, floori(frame))) if stepped else frame
+	var flight: Dictionary = SFFlight.flight_at(anim, at)
+	if flight.is_empty():
+		return pose
+	var solution: Dictionary = SFFlight.solve(anim, flight, point_of, gravity)
+	return SFFlight.place(pose, anim, at, solution, point_of)
+
+
+static func _sample_keys(anim: SFAnimation, frame: float, stepped: bool, skeleton: Skeleton3D) -> SFPose:
 	var at: float = float(get_drawn_frame(anim, floori(frame))) if stepped else frame
 	var seg: Dictionary = get_segment(anim, at)
 	var a: SFKey = seg[&"a"]

@@ -44,6 +44,17 @@ extends SFVersionedResource
 	set(value):
 		left_hand = value
 		emit_changed()
+## Lengths of [member right_hand]'s stretch zones on this character (#94): zone name → metres.
+## Zones not listed keep the length drawn in the weapon creator (e.g. blue's longer spear shaft).
+@export var right_hand_lengths: Dictionary[StringName, float] = {}:
+	set(value):
+		right_hand_lengths = value
+		emit_changed()
+## Lengths of [member left_hand]'s stretch zones on this character.
+@export var left_hand_lengths: Dictionary[StringName, float] = {}:
+	set(value):
+		left_hand_lengths = value
+		emit_changed()
 @export_group("")
 ## Weapons this character can use (a library; what it holds is [member right_hand] and
 ## [member left_hand]).
