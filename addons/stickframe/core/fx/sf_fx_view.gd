@@ -31,8 +31,6 @@ var events: Array[SFGameEvent] = []
 
 ## Settings in force at the current tick (after `smear` events) and the parts they allow.
 var _active: SFSmearSettings
-## Weapon triangles in the weapon frame, by mesh instance id (blade smear copies).
-var _shapes: Dictionary[int, PackedVector3Array] = {}
 var _parts: PackedStringArray = PackedStringArray()
 
 var _trail_viewport: SubViewport
@@ -41,9 +39,7 @@ var _composite_viewport: SubViewport
 var _composite_rect: ColorRect
 var _composite: ShaderMaterial
 var _trail_meshes: Dictionary[StringName, MeshInstance3D] = {}
-var _blade_meshes: Dictionary[StringName, MeshInstance3D] = {}
 var _trail_material: ShaderMaterial
-var _blade_material: ShaderMaterial
 var _style_in_use: SFTrailStyle
 
 
@@ -120,17 +116,15 @@ func _activate(tick: int) -> void:
 	var trail_size: float = maxf(float(o.get(&"trail_size", 1.0)), 0.0)
 	if mode == "off":
 		s.body_enabled = false
-		s.blade_enabled = false
 		s.trail_enabled = false
 	elif mode == "force":
 		# Any motion at all smears at full strength.
 		s.body_threshold = 0.0
 		s.body_full_speed = 0.05
-		s.blade_threshold = 0.0
 		s.trail_threshold = 0.0
 		s.trail_full_speed = 0.05
 	s.body_tail = maxi(roundi(s.body_tail * size), 1)
-	s.blade_life = maxi(roundi(s.blade_life * size), 1)
+	s.trail_inner = clampf(1.0 - (1.0 - s.trail_inner) * size, 0.0, 1.0)
 	s.trail_life = maxi(roundi(s.trail_life * trail_size), 1)
 	var style: SFTrailStyle = o.get(&"style") as SFTrailStyle
 	if style != null:
@@ -213,11 +207,6 @@ func _apply_style() -> void:
 	_trail_material.set_shader_parameter(&"seed", settings.rng_seed)
 	for mesh: MeshInstance3D in _trail_meshes.values():
 		mesh.material_override = _trail_material
-	_blade_material = SFTrailStyle.make_blade(Color.BLACK).make_material()
-	_blade_material.render_priority = 1
-	_blade_material.set_shader_parameter(&"seed", settings.rng_seed)
-	for mesh: MeshInstance3D in _blade_meshes.values():
-		mesh.material_override = _blade_material
 
 
 ## Switches the trail material when a `smear` event changes the style (and back after it).
@@ -296,7 +285,6 @@ func _update_trails(on: bool) -> void:
 	_composite.set_shader_parameter(&"use_trail", on)
 	var stickman := _subject()
 	var weapons: Dictionary[StringName, SFWeapon] = {}
-	var shapes: Dictionary[StringName, PackedVector3Array] = {}
 	if on and stickman != null and stickman.get_model() != null:
 		var model: Node3D = stickman.get_model()
 		for node: Node in model.find_children("Weapon", "MeshInstance3D", true, false):
@@ -304,39 +292,17 @@ func _update_trails(on: bool) -> void:
 			var hand: StringName = node.get_parent().get_parent().name
 			if weapon != null and weapon.edge_points.size() >= 2 and (_parts.is_empty() or _parts.has("item:" + String(hand))):
 				weapons[hand] = weapon
-				shapes[hand] = _shape(node as MeshInstance3D, SFWeaponMount.get_weapon_to_grip(model, hand, weapon))
-	for meshes: Dictionary in [_trail_meshes, _blade_meshes]:
+	for meshes: Dictionary in [_trail_meshes]:
 		for hand: StringName in meshes.keys():
 			if not weapons.has(hand):
 				(meshes[hand] as Node).queue_free()
 				meshes.erase(hand)
-	var palette: SFPalette = pixel_view.get_active_palette()
-	_blade_material.set_shader_parameter(&"blade_colour", palette.item_colour)
-	for m: ShaderMaterial in [_trail_material, _blade_material]:
-		m.set_shader_parameter(&"now_tick", history.get_now())
-	var blade_settings: SFSmearSettings = _active.duplicate() as SFSmearSettings
-	blade_settings.trail_life = _active.blade_life
-	blade_settings.trail_threshold = _active.blade_threshold
-	blade_settings.trail_full_speed = maxf(_active.trail_full_speed, _active.blade_threshold + 1.0)
-	blade_settings.trail_inner = 0.0
-	blade_settings.trail_outer = 0.0
+	_trail_material.set_shader_parameter(&"now_tick", history.get_now())
 	for hand: StringName in weapons:
 		var weapon: SFWeapon = weapons[hand]
 		var a: Vector3 = weapon.edge_points[0]
 		var b: Vector3 = weapon.edge_points[1]
 		_set_ribbon(_trail_meshes, hand, "Trail", _trail_material, SFWeaponTrail.build(history, hand, a, b, settings, pixel_view.get_pixel_size()))
-		var blade: ArrayMesh = SFWeaponTrail.build_copies(history, hand, shapes[hand], a, b, blade_settings, pixel_view.get_pixel_size()) if _active.blade_enabled else null
-		_set_ribbon(_blade_meshes, hand, "Blade", _blade_material, blade)
-
-
-## The weapon's triangles in its own frame (cached per mesh).
-func _shape(node: MeshInstance3D, to_grip: Transform3D) -> PackedVector3Array:
-	var key: int = node.mesh.get_instance_id() if node.mesh != null else 0
-	if not _shapes.has(key):
-		if _shapes.size() > 8:
-			_shapes.clear()
-		_shapes[key] = SFWeaponTrail.mesh_triangles(node.mesh, to_grip.affine_inverse())
-	return _shapes[key]
 
 
 func _set_ribbon(meshes: Dictionary[StringName, MeshInstance3D], hand: StringName, prefix: String, material: ShaderMaterial, mesh: ArrayMesh) -> void:
@@ -387,7 +353,10 @@ func _update_body(on: bool) -> void:
 		var v: Vector2 = (p0 - p1) / gap * weight
 		stations.append(Vector4(p0.x, p0.y, v.x, v.y))
 		previous.append((p1 - p2) / gap_before * weight)
+	var a0: Vector2 = camera.unproject_position(SFWeaponTrail.anchor_of(samples[-1])) * to_art
+	var a1: Vector2 = camera.unproject_position(SFWeaponTrail.anchor_of(samples[-2])) * to_art
 	var palette: SFPalette = pixel_view.get_active_palette()
+	_composite.set_shader_parameter(&"travel", (a0 - a1) / gap)
 	_composite.set_shader_parameter(&"stations", stations)
 	_composite.set_shader_parameter(&"station_before", previous)
 	_composite.set_shader_parameter(&"station_count", stations.size())

@@ -13,8 +13,6 @@ extends SFVersionedResource
 ## Built-in style shaders.
 const WIND: Shader = preload("res://addons/stickframe/core/fx/shaders/sf_trail_wind.gdshader")
 const FIRE: Shader = preload("res://addons/stickframe/core/fx/shaders/sf_trail_fire.gdshader")
-## The blade's own smear (always under the power trail's front, in the item's colour).
-const BLADE: Shader = preload("res://addons/stickframe/core/fx/shaders/sf_trail_blade.gdshader")
 
 @export var id: StringName
 @export var shader: Shader
@@ -47,16 +45,6 @@ static func make_fire() -> SFTrailStyle:
 	s.shader = FIRE
 	s.colours = PackedColorArray([Color8(112, 22, 14), Color8(196, 36, 10), Color8(244, 84, 12), Color8(255, 150, 20), Color8(255, 214, 60), Color8(255, 248, 180)])
 	s.parameters = {&"tongues": 5.0, &"lick": 0.5, &"lift": 0.18, &"tear": 0.75, &"pieces": 5.0, &"rim": 0.08}
-	return s
-
-
-## The blade smear: the swept area in [param colour] with a toothed old end.
-static func make_blade(colour: Color) -> SFTrailStyle:
-	var s := SFTrailStyle.new()
-	s.id = &"blade"
-	s.shader = BLADE
-	s.colours = PackedColorArray([colour])
-	s.parameters = {&"teeth": 7.0, &"jag": 0.7, &"blade_colour": colour}
 	return s
 
 

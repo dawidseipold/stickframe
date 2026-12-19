@@ -24,6 +24,9 @@ uniform vec4 dark_colour : source_color = vec4(0.1, 0.05, 0.05, 1.0);
 uniform vec4 item_colour : source_color = vec4(0.02, 0.02, 0.02, 1.0);
 uniform vec4 eye_colour : source_color = vec4(0.0, 0.0, 0.0, 1.0);
 uniform int now_tick = 0;
+// The whole character's travel (its anchor, px/tick): what a held item streaks with, since a weapon
+// smear shows only the swing.
+uniform vec2 travel = vec2(0.0);
 
 const int MAX_TAIL = 32;
 const int MAX_RUN = 28;
@@ -45,9 +48,15 @@ bool same(vec3 a, vec3 b) {
 	return all(lessThan(abs(a - b), vec3(0.01)));
 }
 
+bool is_item(ivec2 q) {
+	vec4 c = at(q);
+	return c.a > 0.5 && same(c.rgb, item_colour.rgb);
+}
+
+// Pixels that leave streaks: the body and held items (not the eyes).
 bool is_body(ivec2 q) {
 	vec4 c = at(q);
-	return c.a > 0.5 && !same(c.rgb, item_colour.rgb) && !same(c.rgb, eye_colour.rgb);
+	return c.a > 0.5 && !same(c.rgb, eye_colour.rgb);
 }
 
 // Nearest joint to pixel q (its centre); returns its index.
@@ -73,7 +82,8 @@ vec2 streak(ivec2 q, out ivec2 motion, out float bend) {
 	bend = 0.0;
 	int index = nearest(vec2(q) + 0.5);
 	vec4 st = stations[index];
-	vec2 v = st.zw;
+	bool item = is_item(q);
+	vec2 v = item ? travel : st.zw;
 	float speed = length(v);
 	float power = clamp((speed - threshold) / max(full_speed, 0.001), 0.0, 1.0);
 	if (power <= 0.0) return vec2(0.0);
@@ -88,7 +98,7 @@ vec2 streak(ivec2 q, out ivec2 motion, out float bend) {
 		run++;
 	}
 	if (run < 3) return vec2(0.0);
-	vec2 u0 = station_before[index];
+	vec2 u0 = item ? travel : station_before[index];
 	float acc = clamp((speed - length(u0)) / 8.3, -1.0, 1.0);
 	float phase = float(now_tick) * 0.617 + float(index) * 0.93;
 	float transverse = horizontal ? float(q.y) + 0.5 - st.y : float(q.x) + 0.5 - st.x;
@@ -114,7 +124,7 @@ void fragment() {
 	if (station_count > 0) {
 		if (own.a > 0.5) {
 			// Dark cuts into the trailing edge: look back along each axis for the edge pixel.
-			if (is_body(p) && cut > 0) {
+			if (is_body(p) && !is_item(p) && cut > 0) {
 				for (int dir = 0; dir < 4; dir++) {
 					ivec2 d = dir == 0 ? ivec2(1, 0) : dir == 1 ? ivec2(-1, 0) : dir == 2 ? ivec2(0, 1) : ivec2(0, -1);
 					for (int t = 0; t < 8; t++) {

@@ -15,7 +15,7 @@ func _initialize() -> void:
 	_check_trail_arc_and_ages()
 	_check_trail_is_deterministic()
 	_check_trail_strength_from_speed()
-	_check_blade_copies()
+	_check_travel_alone_leaves_no_trail()
 	_check_styles()
 	finish()
 
@@ -91,12 +91,25 @@ func _check_trail_arc_and_ages() -> void:
 	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
 	var round_arc := true
+	var inner_ok := true
 	for i in verts.size():
 		var r: float = verts[i].length()
-		var want: float = EDGE_B.length() if uvs[i].y > 0.5 else EDGE_A.length()
-		if absf(r - want) > 0.02:
-			round_arc = false
-	expect(round_arc, "a swing about the hand leaves a round arc, not a straight chord")
+		if uvs[i].y > 0.5:
+			if absf(r - EDGE_B.length()) > 0.02:
+				round_arc = false
+		else:
+			if r < EDGE_A.length() - 0.02 or r > EDGE_B.length() + 0.02:
+				inner_ok = false
+	expect(round_arc, "the tip side of a swing about the hand is a round arc, not a straight chord")
+	expect(inner_ok, "the inner edge stays on the blade")
+	var newest_inner := INF
+	var oldest_inner := -INF
+	for i in verts.size():
+		if uvs[i].y < 0.5:
+			if is_zero_approx(uvs[i].x):
+				newest_inner = verts[i].length()
+			oldest_inner = maxf(oldest_inner, verts[i].length()) if uvs[i].x >= 0.06 else oldest_inner
+	expect(newest_inner < oldest_inner, "the crescent is wide at the blade and narrows towards its old end")
 	var ages_ok := true
 	for uv in uvs:
 		if uv.x < 0.0 or uv.x > 1.0:
@@ -124,35 +137,24 @@ func _check_trail_strength_from_speed() -> void:
 		var s := SFSmearSettings.new()
 		h.record_transforms(0, _bones(0), _sword(0))
 		h.record_transforms(2, _bones(0), _sword(angle))
-		var cols: PackedColorArray = SFWeaponTrail.build(h, &"RightHand", EDGE_A, EDGE_B, s, 0.02).surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+		var mesh: ArrayMesh = SFWeaponTrail.build(h, &"RightHand", EDGE_A, EDGE_B, s, 0.02)
+		if mesh == null:
+			strengths.append(0.0)
+			continue
+		var cols: PackedColorArray = mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
 		strengths.append(cols[cols.size() - 1].r)
-	expect(strengths[0] == 0.0 and strengths[1] > 0.9, "slow edges leave no strength, fast ones full strength")
+	expect(strengths[0] == 0.0 and strengths[1] > 0.9, "slow edges leave no trail, fast ones full strength")
 
 
-func _check_blade_copies() -> void:
+func _check_travel_alone_leaves_no_trail() -> void:
 	var h := SFMotionHistory.new()
 	var s := SFSmearSettings.new()
-	s.trail_life = 30
-	s.trail_threshold = 0.0
-	# One triangle covering the blade from its base to its tip.
-	var shape := PackedVector3Array([EDGE_A, EDGE_B, EDGE_A + Vector3(0, 0.05, 0)])
-	h.record_transforms(0, _bones(0), _sword(0))
-	h.record_transforms(2, _bones(0), _sword(90))
-	var mesh: ArrayMesh = SFWeaponTrail.build_copies(h, &"RightHand", shape, EDGE_A, EDGE_B, s, 0.02)
-	expect(mesh != null, "a swing makes blade copies")
-	var verts: PackedVector3Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
-	var uvs: PackedVector2Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV]
-	expect(verts.size() % 3 == 0 and verts.size() >= 3 * s.trail_substeps, "one copy of the blade per in-between")
-	var whole := true
-	for i in verts.size():
-		var r: float = verts[i].length()
-		if i % 3 == 1 and absf(r - EDGE_B.length()) > 0.02:
-			whole = false
-		if i % 3 == 0 and absf(r - EDGE_A.length()) > 0.02:
-			whole = false
-	expect(whole, "each copy is the whole blade, base to tip, turned about the hand")
-	expect(is_equal_approx(uvs[1].y, 1.0) and is_equal_approx(uvs[0].y, 0.0), "UV.y runs along the blade")
-	expect(SFWeaponTrail.build_copies(h, &"RightHand", PackedVector3Array(), EDGE_A, EDGE_B, s, 0.02) == null, "no shape, no copies")
+	s.trail_threshold = 0.5
+	# The whole character (root bone and sword) slides one metre per drawing, sword still in hand.
+	for k in 4:
+		var x: float = float(k)
+		h.record_transforms(k * 2, _bones(x), {&"RightHand": Transform3D(Basis.IDENTITY, Vector3(x, 0, 0))})
+	expect(SFWeaponTrail.build(h, &"RightHand", EDGE_A, EDGE_B, s, 0.02) == null, "travel with a still weapon leaves no weapon smear")
 
 
 func _check_styles() -> void:

@@ -38,14 +38,6 @@ extends SFVersionedResource
 ## (Japanese smears sit on drawings held 1-2 frames, docs/animation/RESOURCES.md).
 @export_range(1, 30) var body_max_hold: int = 5
 
-@export_group("Blade smear")
-## The blade's own smear: the area it swept since the previous drawing, filled with its colour.
-@export var blade_enabled: bool = true
-## How long a piece of the blade smear lives (ticks). Short: it belongs to the fast drawing only.
-@export_range(1, 30) var blade_life: int = 3
-## Below this tip speed the blade leaves no smear (art px per tick).
-@export_range(0.0, 60.0, 0.1, "suffix:px/tick") var blade_threshold: float = 5.0
-
 @export_group("Weapon trail")
 @export var trail_enabled: bool = true
 ## Below this edge speed (tip, art px per tick) the item leaves no trail.
@@ -56,9 +48,11 @@ extends SFVersionedResource
 @export_range(1, 60) var trail_life: int = 9
 ## Arc pieces between two drawings (more = rounder arcs on fast swings).
 @export_range(1, 32) var trail_substeps: int = 10
-## Where the ribbon starts along the edge (0 = edge start, 1 = tip); 0.3 leaves the part near the
-## hand clean.
-@export_range(0.0, 1.0, 0.01) var trail_inner: float = 0.0
+## Where the crescent starts along the edge when new (0 = blade base, 1 = tip): the band covers
+## the tip side only, since the tip moves fastest and carries the mass.
+@export_range(0.0, 1.0, 0.01) var trail_inner: float = 0.45
+## How fast the crescent narrows towards its old end (1 = linear, more = thinner tail).
+@export_range(0.1, 4.0, 0.05) var trail_taper: float = 1.4
 ## The ribbon reaches this far past the tip (share of the edge length).
 @export_range(0.0, 1.0, 0.01) var trail_outer: float = 0.05
 ## Look of the trail.
