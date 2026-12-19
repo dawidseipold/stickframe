@@ -59,10 +59,13 @@ enum StepMode { AUTO, CUSTOM, SLIDE }
 ## clip was loaded (#111, [method SFAnimation._recover_lost_poses]). The editor warns on this key
 ## until a pose is set on it again.
 @export var pose_lost: bool = false
+## Hands and feet that must not attach to a contact on this key (#118): the user switched their
+## pin off here. The others attach by themselves when they come close to a contact.
+@export var attach_off: Array[StringName] = []
 
 
 func get_current_version() -> int:
-	return 4
+	return 5
 
 
 func _migrate_step(from: int) -> bool:
@@ -76,5 +79,8 @@ func _migrate_step(from: int) -> bool:
 			return true
 		3:
 			# v4: pose_lost (#111), set by the clip's own migration.
+			return true
+		4:
+			# v5: attach_off (#118). Every hand and foot may attach.
 			return true
 	return super(from)

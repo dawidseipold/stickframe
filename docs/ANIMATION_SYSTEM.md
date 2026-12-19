@@ -51,6 +51,11 @@ Every layer can be muted to compare (A/B), and every layer is deterministic.
 - **How.** Steps move the feet's pins; the rig bends the knee to reach them, so joint limits and the view-plane lock apply as for any pinned foot. Which feet of a key are on the ground is measured on the rig (`SFPoseStatics.get_grounded_ankles`); without the editor, a foot pinned in both keys counts as on the ground.
 - Not yet: heel-off / toe-off roll of the foot during the step (the foot keeps the blended orientation).
 
+## Contacts: floor, walls, bars, points (built, #118)
+- **What.** Things hands and feet hold on to or stand on, placed per clip (`SFAnimation.contacts`): a **point**, a **line** (pipe, bar, ledge edge) or a **plane** (floor, wall). Pose workspace → Contacts → Add (Floor, Wall, Bar, Point), then place, turn and size it. Each contact lists which hands and feet it **catches**, so a landing can pull the feet onto the floor while the hand stays free.
+- **Attaching (Dawid, 2026-12-19).** A hand or foot within `SFPosingSettings.attach_distance` (6 cm) of a contact that catches it attaches by itself to the **nearest** one: it is pinned to the nearest point, a foot on a plane stands flat on it. Dragging an attached end slides it along its contact; pulling it further than the attach distance away lets go. Switching its pin off by hand keeps it off the contacts **on that key** (`SFKey.attach_off`); switching it on again (or pinning it next to a contact) attaches it.
+- **Between keys.** The pose still stores plain pins, so feet on a floor step between keys with the steps module (#102): they stay planted unless the step needs a lift.
+
 ## Flight (momentum in the air)
 (Dawid, 2026-12-18, #89.) In the air the body keeps the momentum it took off with; it never slides towards the next key on a straight line (`SFFlight`).
 - **Detection.** Each key knows whether it is **airborne** (no foot on the ground, measured by the editor from the pose's contacts when a key is set, edited or a clip is loaded). A flight runs from the first airborne key to the next key on the ground (the **landing**). Air keys in between shape the body; the arc moves it.

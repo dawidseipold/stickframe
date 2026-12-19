@@ -62,3 +62,6 @@ extends Resource
 @export_range(0.0, 3.0, 0.01) var impact_mass_share: float = 1.0
 ## Takeoff and landing summaries look this many ticks around the moment the feet leave or touch.
 @export_range(1, 30) var landing_window_ticks: int = 6
+## A hand or foot closer than this to a contact that catches it attaches by itself (#118), and one
+## dragged further than this from its contact lets go.
+@export_range(0.0, 0.5, 0.005, "suffix:m") var attach_distance: float = 0.06

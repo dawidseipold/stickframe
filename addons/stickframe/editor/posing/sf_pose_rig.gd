@@ -76,6 +76,10 @@ var _pins: Dictionary[StringName, Transform3D] = {}
 ## Hand or foot that follows a moving target (the second hand on a weapon) → Callable returning
 ## the target position in skeleton space. Solved after the pins.
 var _follows: Dictionary[StringName, Callable] = {}
+## Contacts hands and feet attach to (#118), usually the clip's [member SFAnimation.contacts].
+var contacts: Array[SFContact] = []
+## Pinned end that is attached to a contact → that contact. Its pin slides along the contact.
+var _attached: Dictionary[StringName, SFContact] = {}
 
 
 func _init(p_skeleton: Skeleton3D, p_settings: SFPosingSettings = null) -> void:
@@ -192,6 +196,7 @@ func _drag(handle: StringName, target: Vector3, n: Vector3) -> void:
 		var pin: Transform3D = _pins[handle]
 		pin.origin += _flatten(target - pin.origin, n)
 		_pins[handle] = pin
+		_keep_on_contact(handle)
 		_solve_limb(handle)
 		return
 	var pinned_end: StringName = _pinned_limb_with_mid(handle)
@@ -484,7 +489,7 @@ func _snapshot() -> Array:
 	for i in skeleton.get_bone_count():
 		rotations.append(skeleton.get_bone_pose_rotation(i))
 	var root: int = _idx(ROOT)
-	return [rotations, skeleton.get_bone_pose_position(root) if root >= 0 else Vector3.ZERO, _pins.duplicate()]
+	return [rotations, skeleton.get_bone_pose_position(root) if root >= 0 else Vector3.ZERO, _pins.duplicate(), _attached.duplicate()]
 
 
 func _restore(snap: Array) -> void:
@@ -496,6 +501,8 @@ func _restore(snap: Array) -> void:
 		skeleton.set_bone_pose_position(root, snap[1])
 	_pins.clear()
 	_pins.merge(snap[2] as Dictionary)
+	_attached.clear()
+	_attached.merge(snap[3] as Dictionary)
 
 
 func _clamp_joints() -> void:
@@ -602,10 +609,130 @@ func pin(bone: StringName) -> void:
 	if can_pin(bone):
 		_follows.erase(bone)
 		_pins[bone] = _global(_idx(bone))
+		# Pinned next to a contact that catches it: it attaches there (#118).
+		var near: SFContact = _nearest_contact(bone)
+		if near != null:
+			_attach(bone, near)
+			_solve_limb(bone)
 
 
 func unpin(bone: StringName) -> void:
 	_pins.erase(bone)
+	_attached.erase(bone)
+
+
+# --- Contacts (#118) -------------------------------------------------------------------------------
+
+## The contact [param end] is attached to, or null.
+func get_attached(end: StringName) -> SFContact:
+	return _attached.get(end)
+
+
+## Attaches every hand and foot that is near a contact catching it (within
+## [member SFPosingSettings.attach_distance]) to the nearest one, and lets go of those that left
+## theirs. Ends in [param off] (the key's [member SFKey.attach_off]) and ends the user pinned to a
+## plain point stay as they are. Returns whether anything changed.
+func attach_to_contacts(off: Array = []) -> bool:
+	var changed: bool = false
+	for end: StringName in LIMBS:
+		if not _has(end) or _follows.has(end):
+			continue
+		if off.has(end):
+			if _attached.has(end):
+				unpin(end)
+				changed = true
+			continue
+		if _pins.has(end) and not _attached.has(end):
+			continue  # a plain pin the user set
+		var best: SFContact = _nearest_contact(end)
+		if best == null:
+			if _attached.has(end):
+				unpin(end)
+				changed = true
+			continue
+		if _attached.get(end) != best or not _pins.has(end):
+			changed = true
+		_attach(end, best)
+	if changed:
+		solve_pins()
+	return changed
+
+
+## Whether any hand or foot is attached to a contact.
+func has_attached() -> bool:
+	return not _attached.is_empty()
+
+
+## The contact catching [param end] nearest to it within [member SFPosingSettings.attach_distance],
+## or null.
+func _nearest_contact(end: StringName) -> SFContact:
+	var at: Vector3 = _contact_point(end)
+	var best: SFContact = null
+	var best_d: float = settings.attach_distance
+	for c in contacts:
+		if c == null or not c.catches_end(end):
+			continue
+		var d: float = at.distance_to(c.closest_point(at))
+		if d <= best_d + EPSILON:
+			best = c
+			best_d = d
+	return best
+
+
+## The point of [param end] that touches a contact: the sole under the ankle for a foot, the
+## middle of the fist for a hand.
+func _contact_point(end: StringName) -> Vector3:
+	var t: Transform3D = _pins[end] if _pins.has(end) else _global(_idx(end))
+	return t.origin + _contact_offset(end, t.basis)
+
+
+func _contact_offset(end: StringName, basis: Basis) -> Vector3:
+	if String(end).ends_with("Foot"):
+		return basis.orthonormalized() * Vector3(0, -sole_height, 0)
+	var tip := StringName(String(end) + "Tip")
+	if _tips.has(tip):
+		return basis.orthonormalized() * (_tips[tip][1] as Vector3) * 0.5
+	return Vector3.ZERO
+
+
+## Pins [param end] onto the nearest point of [param contact]. A foot on a plane stands flat on
+## it (sole along the plane, heading kept); a hand keeps its turn.
+func _attach(end: StringName, contact: SFContact) -> void:
+	var t: Transform3D = _pins[end] if _pins.has(end) else _global(_idx(end))
+	var basis: Basis = t.basis.orthonormalized()
+	if String(end).ends_with("Foot") and contact.kind == SFContact.Kind.PLANE:
+		var n: Vector3 = contact.normal_at(t.origin)
+		var up: Vector3 = basis * Vector3.UP
+		basis = (_arc(up, n) * basis).orthonormalized()
+	var at: Vector3 = t.origin + _contact_offset(end, basis)
+	var on: Vector3 = contact.closest_point(at)
+	_follows.erase(end)
+	_pins[end] = Transform3D(basis, on - _contact_offset(end, basis))
+	_attached[end] = contact
+
+
+## After its pin moved: an attached end slides along its contact, or lets go when it was pulled
+## further than [member SFPosingSettings.attach_distance] away.
+func _keep_on_contact(end: StringName) -> void:
+	if not _attached.has(end) or not _pins.has(end):
+		return
+	var contact: SFContact = _attached[end]
+	var at: Vector3 = _contact_point(end)
+	if at.distance_to(contact.closest_point(at)) > settings.attach_distance:
+		_attached.erase(end)  # stays pinned where it was dragged, free of the contact
+		return
+	_attach(end, contact)
+
+
+## Contacts the pins of [param pose] lie on: their ends count as attached again after a load.
+func _match_attached() -> void:
+	_attached.clear()
+	for end: StringName in _pins:
+		var at: Vector3 = _contact_point(end)
+		for c in contacts:
+			if c != null and c.catches_end(end) and at.distance_to(c.closest_point(at)) < 1e-3:
+				_attached[end] = c
+				break
 
 
 ## Where a pinned hand or foot should be (it can't get there when the pin is out of reach).
@@ -682,12 +809,14 @@ func apply(pose: SFPose) -> void:
 			t.origin = pose.pins[end]
 			_pins[end] = t
 	solve_pins()
+	_match_attached()
 
 
 ## Back to the rest pose, no pins.
 func reset_all() -> void:
 	skeleton.reset_bone_poses()
 	_pins.clear()
+	_attached.clear()
 
 
 ## Puts [param bone] back to its rest rotation.

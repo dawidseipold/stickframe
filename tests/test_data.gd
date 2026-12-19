@@ -214,7 +214,7 @@ func _diff(a: Variant, b: Variant, where: String) -> String:
 ## pose into it). Loading recovers it from the key before and flags it; a v4 rest key stays.
 func _check_lost_key_poses() -> void:
 	var clip: SFAnimation = SFData.load_resource("res://tests/data/red_fall_v3.tres") as SFAnimation
-	expect(clip != null and clip.format_version == 4, "the #111 clip loads and upgrades to v4")
+	expect(clip != null and clip.format_version == clip.get_current_version(), "the #111 clip loads and upgrades to the current version")
 	if clip == null:
 		return
 	var first: SFKey = clip.keys[0]
