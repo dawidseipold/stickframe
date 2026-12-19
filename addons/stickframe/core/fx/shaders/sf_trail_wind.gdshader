@@ -35,7 +35,7 @@ void fragment() {
 	float d = float(sf_drawing());
 	float tooth = floor(across * teeth);
 	float h = sf_hash(vec3(tooth, d, float(seed) + 9.0));
-	float reach = strength * mix(0.45, 1.0, across) * mix(1.0, 0.45 + 0.55 * h, jag) * (0.85 + 0.3 * wander(across * 3.0, d));
+	float reach = strength * mix(0.85, 1.0, across) * mix(1.0, 0.45 + 0.55 * h, jag) * (0.85 + 0.3 * wander(across * 3.0, d));
 	float t = age / max(reach, 0.001);
 	if (t > 1.0) {
 		discard;

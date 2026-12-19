@@ -15,6 +15,7 @@ func _initialize() -> void:
 	_check_trail_arc_and_ages()
 	_check_trail_is_deterministic()
 	_check_trail_strength_from_speed()
+	_check_blade_copies()
 	_check_styles()
 	finish()
 
@@ -126,6 +127,32 @@ func _check_trail_strength_from_speed() -> void:
 		var cols: PackedColorArray = SFWeaponTrail.build(h, &"RightHand", EDGE_A, EDGE_B, s, 0.02).surface_get_arrays(0)[Mesh.ARRAY_COLOR]
 		strengths.append(cols[cols.size() - 1].r)
 	expect(strengths[0] == 0.0 and strengths[1] > 0.9, "slow edges leave no strength, fast ones full strength")
+
+
+func _check_blade_copies() -> void:
+	var h := SFMotionHistory.new()
+	var s := SFSmearSettings.new()
+	s.trail_life = 30
+	s.trail_threshold = 0.0
+	# One triangle covering the blade from its base to its tip.
+	var shape := PackedVector3Array([EDGE_A, EDGE_B, EDGE_A + Vector3(0, 0.05, 0)])
+	h.record_transforms(0, _bones(0), _sword(0))
+	h.record_transforms(2, _bones(0), _sword(90))
+	var mesh: ArrayMesh = SFWeaponTrail.build_copies(h, &"RightHand", shape, EDGE_A, EDGE_B, s, 0.02)
+	expect(mesh != null, "a swing makes blade copies")
+	var verts: PackedVector3Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var uvs: PackedVector2Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV]
+	expect(verts.size() % 3 == 0 and verts.size() >= 3 * s.trail_substeps, "one copy of the blade per in-between")
+	var whole := true
+	for i in verts.size():
+		var r: float = verts[i].length()
+		if i % 3 == 1 and absf(r - EDGE_B.length()) > 0.02:
+			whole = false
+		if i % 3 == 0 and absf(r - EDGE_A.length()) > 0.02:
+			whole = false
+	expect(whole, "each copy is the whole blade, base to tip, turned about the hand")
+	expect(is_equal_approx(uvs[1].y, 1.0) and is_equal_approx(uvs[0].y, 0.0), "UV.y runs along the blade")
+	expect(SFWeaponTrail.build_copies(h, &"RightHand", PackedVector3Array(), EDGE_A, EDGE_B, s, 0.02) == null, "no shape, no copies")
 
 
 func _check_styles() -> void:

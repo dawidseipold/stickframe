@@ -38,7 +38,7 @@ void fragment() {
 	float h = sf_hash(vec3(cell, d, float(seed)));
 	float side = abs(fract(f) - 0.5) * 2.0;
 	// A solid body first, tongues only past it.
-	float body = strength * 0.4 * mix(0.6, 1.0, across);
+	float body = strength * 0.4 * mix(0.85, 1.0, across);
 	float reach = body + strength * lick * (1.0 - side) * mix(0.4, 1.0, h);
 	if (age > reach) {
 		discard;

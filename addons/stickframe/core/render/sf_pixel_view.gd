@@ -60,9 +60,6 @@ var _post_rect: ColorRect
 var _post_material: ShaderMaterial
 var _materials: Dictionary[float, ShaderMaterial] = {}
 var _twins: Array[MeshInstance3D] = []
-## Own copies of the light material for rigid twins (items, eyes): twin → rigid key (the hand for
-## an item, "bone:<name>" for an eye), so a smear can move each with its own transform.
-var _rigid_materials: Dictionary[ShaderMaterial, StringName] = {}
 
 
 func _init() -> void:
@@ -136,7 +133,7 @@ func sync() -> void:
 	if subject != null and subject.is_inside_tree():
 		forward = subject.global_basis.x.normalized()
 		right = subject.global_basis.z.normalized()
-	for material: ShaderMaterial in _all_materials():
+	for material: ShaderMaterial in _materials.values():
 		material.set_shader_parameter(&"character_forward", forward)
 		material.set_shader_parameter(&"character_right", right)
 
@@ -163,33 +160,6 @@ func render_image() -> Image:
 	_light_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	_post_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	return _post_viewport.get_texture().get_image()
-
-
-## Smear inputs from [SFFxView] (docs/FX.md §2): [param params] are the light shader's smear_*
-## uniforms shared by every twin; [param past] the 128 world transforms (step × 32 + index);
-## [param rigid] where each rigid twin's transforms sit (item hand or "bone:<name>" → index).
-## Rigid twins missing from [param rigid] show unsmeared. [param params] empty = smear off.
-func set_smear(params: Dictionary, past: Array[Projection] = [], rigid: Dictionary[StringName, int] = {}) -> void:
-	var on: bool = not params.is_empty()
-	for material: ShaderMaterial in _all_materials():
-		var key: StringName = _rigid_materials.get(material, &"")
-		var mine: bool = on and (key == &"" or rigid.has(key))
-		material.set_shader_parameter(&"smear_on", mine)
-		if not mine:
-			continue
-		for name: StringName in params:
-			material.set_shader_parameter(name, params[name])
-		material.set_shader_parameter(&"smear_past", past)
-		material.set_shader_parameter(&"smear_rigid_index", rigid.get(key, -1) if key != &"" else -1)
-
-
-## Rigid twins' keys (item hands and "bone:<name>" for eyes), for [method set_smear].
-func get_rigid_keys() -> Array[StringName]:
-	var out: Array[StringName] = []
-	for key: StringName in _rigid_materials.values():
-		if not out.has(key):
-			out.append(key)
-	return out
 
 
 ## Re-creates the twins (call after changing the subject's meshes by hand).
@@ -242,7 +212,7 @@ func _apply_settings() -> void:
 	if look == null:
 		look = SFPixelLook.new()
 		return
-	for material: ShaderMaterial in _all_materials():
+	for material: ShaderMaterial in _materials.values():
 		material.set_shader_parameter(&"fill", look.fill)
 		material.set_shader_parameter(&"key_strength", look.key_strength)
 		material.set_shader_parameter(&"key_up", look.key_up)
@@ -298,7 +268,6 @@ func _unwatch() -> void:
 
 func _on_rebuilt() -> void:
 	_twins.clear()
-	_rigid_materials.clear()
 	_attach()
 	_apply_settings()
 
@@ -323,14 +292,7 @@ func _attach() -> void:
 		twin.skin = mesh.skin
 		twin.layers = look.layer_bit()
 		twin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var part: float = _part_of(mesh)
-		var rigid: StringName = _rigid_key(mesh, part)
-		if rigid != &"":
-			var own := _materials[part].duplicate() as ShaderMaterial
-			_rigid_materials[own] = rigid
-			twin.material_override = own
-		else:
-			twin.material_override = _materials[part]
+		twin.material_override = _materials[_part_of(mesh)]
 		# A child follows the original's transform and visibility (eyes are shown per shot).
 		mesh.add_child(twin)
 		var skeleton: Node = mesh.get_node_or_null(mesh.skeleton)
@@ -341,7 +303,6 @@ func _attach() -> void:
 
 
 func _detach() -> void:
-	_rigid_materials.clear()
 	for twin in _twins:
 		if is_instance_valid(twin):
 			twin.get_parent().remove_child(twin)
@@ -351,32 +312,6 @@ func _detach() -> void:
 
 func _exit_tree() -> void:
 	_detach()
-
-
-func _all_materials() -> Array[ShaderMaterial]:
-	var out: Array[ShaderMaterial] = []
-	out.assign(_materials.values())
-	out.append_array(_rigid_materials.keys())
-	return out
-
-
-## Rigid twins move with one transform: an item with its hand ("RightHand"), anything else not
-## skinned with the bone it hangs on ("bone:Head"). Skinned meshes return "".
-static func _rigid_key(mesh: MeshInstance3D, part: float) -> StringName:
-	if mesh.skin != null and part == PART_BODY:
-		return &""
-	var node: Node = mesh
-	var bone_name: StringName = &""
-	while node != null:
-		if node is BoneAttachment3D:
-			bone_name = (node as BoneAttachment3D).bone_name
-			break
-		if node is Skeleton3D:
-			break
-		node = node.get_parent()
-	if bone_name == &"":
-		return &""
-	return bone_name if part == PART_ITEM else StringName("bone:" + String(bone_name))
 
 
 ## Which part a mesh is: held items (anything under a Grip or named Weapon), eyes, or the body.
