@@ -2,6 +2,14 @@
 
 Owner: Dawid. Newest first. A newer line wins over an older one and over everything in [legacy/](legacy/). Add a line whenever Dawid decides something; never rewrite history, strike it through instead.
 
+## 2026-12-19: effects (smears, impact frames, auras)
+- **Nothing from v44/v45 is ported 1:1.** Its fire and aura shaders were ugly. Every effect is written anew as Godot shaders, made to look like hand-drawn 2D animation, through many quick iterations.
+- **Body smears and weapon trails are separate systems.** A body smear distorts the body itself into wind streaks (as v44 did); a weapon trail is computed from the item's motion (velocity) and comes in many kinds.
+- **Each power gets its own trail shader:** white wind streaks for plain steel, fire for a fire weapon, dripping poison (falls off the weapon like water), and more later. The look differs per power; the system is shared.
+- **Hand control over smears:** reference is Lez's smear rig (a thin mesh on bones following the weapon with growing influence, reshaped by hand): automatic trails must stay editable per frame.
+- **Weapon and body powers are a Stickframe feature, not a character rule:** any character can carry a power in its weapon and its body (e.g. a fire spell that makes the sword burn and glow hot). Red's fire is one use of it. Heat is a look in Stickframe with a `heat` value the game can read.
+- **Impact frames** follow [animation/IMPACT_FRAMES.md](animation/IMPACT_FRAMES.md). Automatic force bands get starting values from Claude, editable; hitstop and shake come with them.
+
 ## 2026-12-18: anticipatory stance
 - **People set their feet before a load in front:** lifting with the right arm, the left foot goes forward first, the right shoulder turns back and the free left arm swings back as a counterweight. The stabiliser does this from the physics (extra ankle effort over a threshold, set per character through its strength), not as a fixed style rule: it starts the run from that stance and proposes the step to the animator ([PHYSICS.md §4](PHYSICS.md#4-automatic-stabilisation-dawid-2026-12-15)). A step taken mid-move waits for a better step planner.
 

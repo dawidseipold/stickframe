@@ -34,6 +34,17 @@ Owning layer matters more than particle count (lesson from v45):
 - History resets on camera cuts, teleports and scrubbing jumps; a loop is continuous motion, not a jump.
 - Manual: any smear frame can be edited, disabled or replaced with a hand-made pose on the exaggeration layer.
 
+### How it is built (#32, Dawid 2026-12-19)
+Body smears and weapon trails are **separate systems** with their own look; nothing is ported 1:1 from v44 ([DECISIONS.md](DECISIONS.md)). Code: `addons/stickframe/core/fx/`, runtime-safe.
+
+- **Motion history** (`SFMotionHistory`): one sample per drawing (bone and held-item world transforms), so a hold is not motion. Resets on a jump back in time, a cut (`continuous = false`) or a teleport.
+- **Body smear** (in `shaders/sf_fx_composite.gdshader`): each art pixel takes the velocity of the nearest bone segment (projected joints, art px per tick). Behind a moving part's trailing edge its own pixels are pulled out into streaks across the motion: each band of `body_streak_width` pixels has its own seeded length, some bands are gaps, some cut into the silhouette instead, the streak end takes the darkest ramp colour. The pattern changes every `body_step_ticks` (on twos). A held drawing keeps its smear for at most `body_max_hold` ticks.
+- **Weapon trail** (`SFWeaponTrail`): a ribbon swept by the item's first edge (`SFWeapon.edge_points`), between drawings along a Catmull-Rom path with a slerped turn, so a swing on twos still leaves a round arc. Strength comes from the tip speed (art px per tick), each piece lives `trail_life` ticks.
+- **Trail styles** (`SFTrailStyle`): one shader per power, flat colours only, stepped clock. Built in: `wind` (white streaks for plain steel), `fire` (tapering tongues that tear and rise). Poison, lightning and others come as more styles.
+- **`SFFxView`** puts it together on top of an `SFPixelView`: trails behind, the character on top, the body smear from its pixels. `effects_on = false` shows the clean character for the check without effects.
+- Settings: `SFSmearSettings` (speeds in art px per tick, lengths in px or ticks). Manual render: `tests/manual/render_smears.gd`; previews in project files `stickframe-preview/fx/`.
+- Next: per-frame hand control of a trail (length, width, bend, off), after Lez's smear rig: a thin mesh on a bone chain that follows the weapon with growing influence and can be pulled into shape.
+
 ## 3. Impact frames
 Design vocabulary and references (the new One Piece as the main reference): [animation/IMPACT_FRAMES.md](animation/IMPACT_FRAMES.md).
 
