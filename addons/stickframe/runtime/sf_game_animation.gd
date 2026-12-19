@@ -7,7 +7,7 @@ extends SFVersionedResource
 ## character turned 180° and seen from the other side (Dawid, 2026-12-15). The bake renders it
 ## twice, so each facing has its own frames (draw order of the sword through the head and limbs
 ## differs, it is not a flipped sprite) while ticks and events are shared. Pixel values are in
-## sheet pixels; positions in events, boxes and root motion are in facing space (+X = forward).
+## sheet pixels; positions in events and root motion are in facing space (+X = forward).
 
 enum Facing { RIGHT, LEFT }
 
@@ -26,8 +26,6 @@ enum Facing { RIGHT, LEFT }
 ## "<Hand>/grip_2", "<Hand>/sweet_spot" (filled by the bake, #25).
 @export var item_points: Array[Dictionary] = []
 @export var item_points_left: Array[Dictionary] = []
-## Unused: hitboxes and hurtboxes stay in the game (Dawid 2026-12-19); removal tracked in #123.
-@export var boxes: Array[Dictionary] = []
 @export var events: Array[SFGameEvent] = []
 ## Character and animation variables read by "$name" payload values (docs/EVENTS.md §3).
 ## The game can override them per fighter ([member SFSpritePlayer.variable_overrides]).
@@ -44,7 +42,15 @@ var _warned_missing_left: bool = false
 
 
 func get_current_version() -> int:
-	return 1
+	return 2
+
+
+func _migrate_step(from: int) -> bool:
+	if from == 1:
+		# v2 (#123): hitboxes and hurtboxes stay in the game; the unused `boxes` field is gone.
+		take_legacy(&"boxes")
+		return true
+	return super(from)
 
 
 func get_frame_count() -> int:

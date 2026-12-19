@@ -31,6 +31,8 @@ addons/stickframe/
    ├─ sf_game_event.gd           SFGameEvent: one event (tick or range) of a baked move
    ├─ sf_event_resolver.gd       authored event lanes → tick-timed SFGameEvents (bake and live)
    ├─ sf_sprite_player.gd        plays a baked animation (sprites + events) on ticks
+   ├─ sf_frame_data.gd           SFFrameData: startup/active/recovery from phase events
+   ├─ sf_debug_overlay.gd        SFDebugOverlay: frame data bar and event labels over a fighter
    ├─ sf_live_fighter.gd         live 3D stickman (ragdoll, hit reactions) rendered in style
    └─ sf_event_bus.gd            delivers timeline events to game code
 ```

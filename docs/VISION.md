@@ -18,7 +18,7 @@ Stickframe lets one animator stand inside a 3D set with a camera, pose and time 
  limbs,     │  2D exaggeration layer (stretch, squash, smears)                 │
  weight)    │  FX from motion (smears, impact frames, fire, particles)         │
             │  camera director (free view, cameras on timeline, filters)       │
-            │  gameplay events on the same timeline (damage, launch, custom)   │
+            │  timing markers on the same timeline (phases, windows, custom)   │
             │                                                                  │
             └───────────────┬──────────────────────────────┬───────────────────┘
                             │ bake                         │ runtime addon

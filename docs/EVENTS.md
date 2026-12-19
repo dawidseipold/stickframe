@@ -1,6 +1,8 @@
 # Gameplay events
 
-Animations in Stickframe are not only pictures: their timeline carries **gameplay**. A move's damage, launch, hitboxes, sounds, effects and any custom logic are placed on the same timeline as the keys, so timing changes move the gameplay with them.
+Animations in Stickframe are not only pictures: their timeline carries **gameplay**. A move's phases (startup, active, recovery), cancel windows, sounds, effects and any custom markers are placed on the same timeline as the keys, so timing changes move the gameplay with them.
+
+**The game owns the gameplay** (Dawid, 2026-12-19, #123): damage, hitstun, knockback, launches, hitboxes and hurtboxes live in the game's data (`MoveData` / `HitboxData`), and the game's logic decides which animation plays when (hits, damage reactions are their own animations). Stickframe says *when* things happen inside an animation; the game reads those markers.
 
 ## 1. What an event is
 An event is a marker (one tick) or a range (from–to) on an **event track** of an animation.
@@ -11,7 +13,7 @@ An event is a marker (one tick) or a range (from–to) on an **event track** of 
 | anchor | Bound to a **key** (moves when the key moves) or to an absolute frame. Default: bound to the nearest key. |
 | `offset` | Ticks after the anchor key. |
 | `payload` | Typed parameters of the event type. |
-| `bone` (optional) | Bone or item point the event follows (hitbox on the sword, FX at the weapon tip). |
+| `bone` (optional) | Bone or item point the event follows (FX at the weapon tip, a projectile's spawn point). |
 
 Ranges show on the timeline as coloured bars (startup / active / recovery like a fighting-game frame data view).
 
@@ -22,21 +24,18 @@ Built in code as `SFBuiltinEvents` (positions in facing space, +X = forward; tim
 
 | Type | Payload (examples) | Game meaning |
 |---|---|---|
-| `hitbox` (range) | shape, size, bone/offset, damage, poise damage, hit force N, hitstun, hitstop, knockback vector, launch flag, hit group id | Active hit area. Same hit group hits once. |
-| `hurtbox_override` (range) | shape per bone, invulnerable flag | Changes vulnerability (i-frames, armor if the game allows it). |
-| `launch` | direction, strength | Explicit launch, independent of a hitbox. |
 | `cancel_window` (range) | into: normals / specials / jump / any, condition: on hit / on block / always | When the move may be cancelled. |
 | `move` (range) | root motion curve or impulse | Fighter displacement owned by gameplay. |
 | `fx` | effect id, anchor bone, seed | Spawns an effect ([FX.md](FX.md)). |
 | `smear` (range) | mode: auto / force / off, size, trail size, parts (bone names or `item:<hand>`, empty = all), trail style | Hand control of the motion smears over its ticks ([FX.md §2](FX.md#2-smears-from-motion-automatic)): force them on a motion too slow to smear (a staff twirl), scale them, limit them to parts, or switch them off. Editor and bake only. |
-| `impact` | strength (or auto from hit force) | Impact frame sequence + hitstop + shake. |
+| `impact` | strength (or auto from the motion) | Impact frame sequence + hitstop + shake. |
 | `sound` | sound id, volume, pitch range | Audio cue. |
 | `camera` | shake / zoom / shot switch | Only in cinematics and skills with a director track ([CAMERA_DIRECTOR.md](CAMERA_DIRECTOR.md)). |
 | `phase` | startup / active / recovery / loop start / loop end | Labels used by the game's state machine (charge loops, hang). |
 | `projectile` | scene/resource id, spawn bone, velocity | For skills that shoot. |
 | `status` | status id, duration, stacks | Applies burn etc. (red: burn). |
 
-The set maps onto the game's contracts (`MoveData`, `HitboxData`, `Events.hit_landed` in The Destroyers' ARCHITECTURE.md). Anything the game doesn't know yet is still stored and forwarded by name.
+~~`hitbox`, `hurtbox_override`, `launch`~~ were removed (#123): the game owns them. An old clip that still has such events loads; `SFEventResolver` reports each one and skips it, so delete them from the clip. The game reads `phase` for its startup/active/recovery frame data. Anything the game doesn't know yet is still stored and forwarded by name.
 
 ## 3. Custom events, variables and functions
 The owner wants to define new mechanics without changing the plugin.
@@ -54,9 +53,9 @@ The owner wants to define new mechanics without changing the plugin.
 - Facing left is the same animation seen from the other side (Dawid, 2026-12-15): events are authored once; positions and directions in payloads are relative to the facing and flipped by the runtime for the left bake.
 
 ## 5. Baked vs live
-- **Baked sprite animation**: events are copied into the game animation resource with their tick times; hitboxes keep their bone positions as per-tick shapes (sprites have no bones).
-- **Live 3D fighter**: hitboxes follow real bones.
+- **Baked sprite animation**: events are copied into the game animation resource with their tick times.
+- **Live 3D fighter**: events that follow a bone use the real bone.
 Both produce the same events at the same ticks for the same animation.
 
 ## 6. Debug view
-In preview: hitboxes red, hurtboxes blue/green, events as labels when fired, frame data counter (startup/active/recovery ticks, frame advantage when a target dummy is present).
+`SFDebugOverlay` (`runtime/`, #30; runtime only, Dawid 2026-12-19): put over a fighter in the game or over a baked animation in a preview, it shows a frame data bar (startup, active, recovery from the `phase` events, cancel windows under it) with the current tick, the counts, and events as labels for a moment after they fire. `SFFrameData` computes the counts: a `phase` marker starts its phase until the next one; ticks before the first marker are startup; several active phases (multi-hit) are separate segments. Still to come: frame advantage when a target dummy is present (needs the game's hit logic).

@@ -133,10 +133,10 @@ func _sample_resources() -> Array[SFVersionedResource]:
 	anim.add_key(key)
 	anim.markers = [marker]
 	var hit := SFEvent.new()
-	hit.type = &"hitbox"
+	hit.type = &"cancel_window"
 	hit.start = SFEventAnchor.on_key(1, 2)
 	hit.end = SFEventAnchor.on_frame(9)
-	hit.payload = {&"damage": 12.0}
+	hit.payload = {&"into": "specials"}
 	hit.bone = &"WeaponTip"
 	var track := SFEventTrack.new()
 	track.name = &"hits"

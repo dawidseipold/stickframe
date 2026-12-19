@@ -2,8 +2,11 @@
 
 Owner: Dawid. Newest first. A newer line wins over an older one and over everything in [legacy/](legacy/). Add a line whenever Dawid decides something; never rewrite history, strike it through instead.
 
+## 2026-12-19: debug view (#30)
+- **Runtime only for now:** the frame data overlay works in the game and over baked previews; the Pose workspace doesn't show it yet (that area belongs to the other line of work).
+
 ## 2026-12-19: sprite bake (#25)
-- **The game decides when animations play; Stickframe says when things happen inside them.** Damage, hitstun, knockback, hitboxes and hurtboxes stay in the game (`MoveData` / `HitboxData`); hits and damage reactions are separate animations the game's logic starts. The bake writes no boxes. Removing the damage/hitbox event types is [#123](https://github.com/dawidseipold/stickframe/issues/123). Stickframe may later build dynamic combos (transitions between one hit or combo and the next).
+- **The game decides when animations play; Stickframe says when things happen inside them.** Damage, hitstun, knockback, hitboxes and hurtboxes stay in the game (`MoveData` / `HitboxData`); hits and damage reactions are separate animations the game's logic starts. The bake writes no boxes. Removing the damage/hitbox event types is [#123](https://github.com/dawidseipold/stickframe/issues/123): `hitbox`, `hurtbox_override` and `launch` are gone; old events are reported and skipped; `SFGameAnimation.boxes` is gone. Stickframe may later build dynamic combos (transitions between one hit or combo and the next).
 - **Everything seen on screen goes into the drawing:** body, weapon, smears, fire; they are part of the animation on the sprite.
 - **The game's camera angle is set at bake time** (`SFBakeProfile` yaw and pitch); the default is straight from the side, horizon level, at the approved 39.1 px/m.
 - **Bake from the approved pixel look (#23) without an outline** while #24 is open; the per-camera pixel scale comes with #24.
