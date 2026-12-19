@@ -162,7 +162,26 @@ func get_bone_transform(bone: StringName) -> Transform3D:
 	return _global(idx) if idx >= 0 else Transform3D.IDENTITY
 
 
-## The bone a handle turns (for the 3D rings), or &"" for the hips handle.
+## Joints that only the 3D rings use (#109): the hip joints, where the thighs start. They have no
+## 2D drag (in the side view they sit on the hips handle).
+const RING_ONLY: Array[StringName] = [&"LeftUpperLeg", &"RightUpperLeg"]
+
+
+## The bone the 3D rings on [param handle] turn (#109): the bone that starts at that joint, so the
+## rings sit on the clicked joint and turn about it (the knee's rings bend the shin, the ankle's turn
+## the foot). The neck's rings turn the back (spread over the spine, like a neck drag), a tip's
+## (stump end, top of the head, toe tip) turn the bone it ends, the hips' the hips. &"" for none.
+func get_ring_bone(handle: StringName) -> StringName:
+	if _tips.has(handle):
+		return _tips[handle][0]
+	if handle == NECK:
+		return SPINE[SPINE.size() - 1]
+	if handle == HIPS or TURNS.has(handle) or handle in RING_ONLY:
+		return handle if _has(handle) else &""
+	return &""
+
+
+## The bone a drag on [param handle] turns, or &"" for the hips handle.
 func get_turned_bone(handle: StringName) -> StringName:
 	if _tips.has(handle):
 		return _tips[handle][0]

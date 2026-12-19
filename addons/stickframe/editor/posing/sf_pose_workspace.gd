@@ -6,8 +6,9 @@ extends VBoxContainer
 ##
 ## 2D views (side, other side, front, back) are orthographic: dragging a joint turns the bone it
 ## ends in the view plane ([SFPoseRig]). The 3D view orbits freely; there a click on a joint shows
-## three rings in that bone's own axes (never the camera's), and a ring under the cursor wins over
-## a joint behind it. A drag keeps going when the cursor leaves the stage (the stage keeps the mouse
+## three rings centred on it that turn the bone starting there (#109: the knee's bend the shin; the
+## hip joints get handles of their own in 3D), in that bone's own axes (never the camera's); the
+## status line says what they turn. A ring under the cursor wins over a joint behind it. A drag keeps going when the cursor leaves the stage (the stage keeps the mouse
 ## while a button is held).
 ##
 ## Mouse: left drag = pose, right click on a hand or foot = pin / unpin, middle drag = pan
@@ -51,7 +52,15 @@ const JOINT_NAMES: Dictionary[StringName, String] = {
 	&"LeftUpperArm": "Left shoulder", &"LeftLowerArm": "Left elbow", &"LeftHand": "Left hand", &"LeftHandTip": "Left stump end",
 	&"RightUpperArm": "Right shoulder", &"RightLowerArm": "Right elbow", &"RightHand": "Right hand", &"RightHandTip": "Right stump end",
 	&"LeftLowerLeg": "Left knee", &"LeftFoot": "Left foot", &"LeftToes": "Left ball of the foot", &"LeftToeTip": "Left toe tip (bends the toes)",
+	&"LeftUpperLeg": "Left hip", &"RightUpperLeg": "Right hip",
 	&"RightLowerLeg": "Right knee", &"RightFoot": "Right foot", &"RightToes": "Right ball of the foot", &"RightToeTip": "Right toe tip (bends the toes)",
+}
+## What a bone is called in the UI (the status line says which bone the rings turn, #109). Left
+## bones use their right twin's name with "left".
+const BONE_NAMES: Dictionary[StringName, String] = {
+	&"Hips": "hips", &"UpperChest": "back", &"Neck": "neck", &"Head": "head",
+	&"RightShoulder": "collarbone", &"RightUpperArm": "upper arm", &"RightLowerArm": "forearm", &"RightHand": "hand",
+	&"RightUpperLeg": "thigh", &"RightLowerLeg": "shin", &"RightFoot": "foot", &"RightToes": "toes",
 }
 const AXIS_COLOURS: Array[Color] = [Color(0.95, 0.3, 0.3), Color(0.4, 0.85, 0.35), Color(0.35, 0.55, 1.0)]
 
@@ -1007,6 +1016,8 @@ func _update_selection_label() -> void:
 	var parts: PackedStringArray = []
 	if not _selected.is_empty():
 		parts.append(_nice(_selected))
+		if _rings_visible():
+			parts.append("rings turn the " + _ring_target_name())
 	if _timeline != null:
 		parts.append("frame %d" % _timeline.frame)
 	var text: String = "  ·  ".join(parts)
@@ -1500,9 +1511,14 @@ func _pick_handle(mouse: Vector2) -> StringName:
 const WEAPON_SUFFIX: String = "Weapon"
 
 
-## Body handles plus one per hand that holds a weapon with a grip (e.g. "RightHandWeapon").
+## Body handles plus one per hand that holds a weapon with a grip (e.g. "RightHandWeapon"); in
+## the 3D view also the hip joints, which only have rings (#109).
 func _handles() -> Array[StringName]:
 	var out: Array[StringName] = _rig.get_handles()
+	if _view == View.FREE_3D:
+		for h: StringName in SFPoseRig.RING_ONLY:
+			if not _rig.get_ring_bone(h).is_empty():
+				out.append(h)
 	if _grips != null:
 		for hand: StringName in _grips.get_hands():
 			out.append(StringName(String(hand) + WEAPON_SUFFIX))
@@ -1539,6 +1555,8 @@ func _supported_by(handle: StringName) -> StringName:
 ## A drag in the view plane: body handles go to the rig; a weapon handle turns the weapon in the
 ## hand about the fist; the second hand on a weapon slides along the grip zone.
 func _drag_to(handle: StringName, target: Vector3, n: Vector3) -> void:
+	if handle in SFPoseRig.RING_ONLY:
+		return  # the hip joints only have rings
 	var hand: StringName = _weapon_hand(handle)
 	if not hand.is_empty():
 		var pivot: Vector3 = _grips.get_grip_transform(hand).origin
@@ -1589,7 +1607,8 @@ func _ring_frame() -> Transform3D:
 	var hand: StringName = _weapon_hand(_selected)
 	if not hand.is_empty():
 		return _grips.get_grip_transform(hand)
-	return _rig.get_bone_transform(_ring_bone())
+	# Centred on the clicked joint (#109), in the axes of the bone the rings turn.
+	return Transform3D(_rig.get_bone_transform(_ring_bone()).basis, _rig.get_handle_position(_selected))
 
 
 func _ring_rotate(axis: int, angle: float) -> void:
@@ -1608,9 +1627,20 @@ func _ring_rotate(axis: int, angle: float) -> void:
 
 
 func _ring_bone() -> StringName:
+	return _rig.get_ring_bone(_selected)
+
+
+## What the rings turn, for the status line: the weapon, the whole figure, the pelvis or a bone.
+func _ring_target_name() -> String:
+	if not _weapon_hand(_selected).is_empty():
+		return "weapon"
 	if _selected == SFPoseRig.HIPS:
-		return SFPoseRig.HIPS
-	return _rig.get_turned_bone(_selected)
+		return "pelvis" if _hips_only() else "whole figure"
+	var bone := String(_ring_bone())
+	for side in ["Left", "Right"]:
+		if bone.begins_with(side):
+			return side.to_lower() + " " + BONE_NAMES.get(StringName("Right" + bone.substr(side.length())), bone)
+	return BONE_NAMES.get(StringName(bone), bone)
 
 
 func _rings_visible() -> bool:
@@ -2977,7 +3007,10 @@ func _reset_selected() -> void:
 	if not hand.is_empty():
 		_edit(func() -> void: _grips.set_rotation(hand, Quaternion.IDENTITY))
 		return
+	# What the selection turns here: the rings' bone in 3D, the dragged bone in the 2D views.
 	var bone: StringName = _ring_bone()
+	if _view != View.FREE_3D and _selected != SFPoseRig.HIPS:
+		bone = _rig.get_turned_bone(_selected)
 	if not bone.is_empty():
 		_edit(func() -> void: _rig.reset_bone(bone))
 

@@ -4,7 +4,7 @@
 
 The first (and for now only) game using it is *The Destroyers*, a local 1v1 2.5D fighter (repository `dawidseipold/the-destroyers`).
 
-> **Status: plugin skeleton.** `addons/stickframe/` enables in Godot 4.8 and shows an empty Stickframe main screen; features come stage by stage ([ROADMAP](docs/ROADMAP.md)). A browser prototype (Stickframe v45, built with another AI) proved the ideas and the visual style; it is archived as a reference in [`docs/legacy/`](docs/legacy/). The plugin is built from these docs.
+> **Status: early development, editor first.** The plugin enables in Godot 4.8 and already has the parametric stickman and MakeHuman bodies, the Pose workspace (2D views, 3D rings, IK pins, joint limits, contacts on the floor, walls and bars), weapons and a weapon creator, a timeline with keys, holds, inbetween modes and ballistic jumps, a physics layer (centre of mass, muscle effort, balance assist, MuJoCo prototype), weapon and body smears and fire, a pixel-look preview, a walk and run library per character, event tracks, and a runtime sprite player with an event bus. Not built yet: sprite baking, the camera director, MCP, and the integration with The Destroyers. Progress by stage is in the [ROADMAP](docs/ROADMAP.md) milestones. A browser prototype (Stickframe v45, built with another AI) proved the ideas and the visual style; it is archived as a reference in [`docs/legacy/`](docs/legacy/).
 
 ## Working on the plugin
 Open this folder in Godot 4.8 (`project.godot` at the root is a development project with the plugin enabled), then click the **Stickframe** tab at the top. Headless checks: [tests/README.md](tests/README.md).
