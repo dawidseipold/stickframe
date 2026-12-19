@@ -44,7 +44,7 @@ static func make_fire() -> SFTrailStyle:
 	s.id = &"fire"
 	s.shader = FIRE
 	s.colours = PackedColorArray([Color8(112, 22, 14), Color8(196, 36, 10), Color8(244, 84, 12), Color8(255, 150, 20), Color8(255, 214, 60), Color8(255, 248, 180)])
-	s.parameters = {&"tongues": 9.0, &"lick": 0.45}
+	s.parameters = {&"tongues": 4.0, &"lick": 0.5, &"lift": 0.18, &"tear": 0.75, &"pieces": 5.0}
 	return s
 
 
