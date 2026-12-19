@@ -53,6 +53,7 @@ Built in #6 (Dawid approved the mockup on 2026-12-19). Panels are docked to the 
 |---|---|
 | Library | Characters, clip categories with icons, search, combo marker. Template vs own copy. New clip from the current pose. Transfer a motion from one character to another as a starting point. |
 | New character | Name, colour, weapon, body parameters with an instant preview ([CHARACTER_MODEL.md](CHARACTER_MODEL.md)). |
+| Problems | Every problem of the clip in one list (#106, #113): lost keys, joints past their limits on a key (one row per key), strength, balance and ground, moves in the air. Grouped, each row with its frame; a click moves the playhead there, selects the joint and scrolls the timeline to the frame and the warnings lane. A warning badge with the count in the top bar opens it; the Forces readout links to it. No "see X" text without a link. |
 | Player | Playback speed, loop, step, grid, background colour switch, fit, bone visibility, onion skin 1-12 frames, trajectory of any joint or the weapon tip. |
 | Timeline | Thumbnails, per-key hold, phases, combo parts, in/out, apex, return, cancel windows, A/B diff, zoom. Keys show animation timing (holds in 1s/2s/3s at the chosen rate) and the matching game ticks. |
 | Pose | Drag joints (IK) and the whole body by the hips, bone lengths per clip where allowed, spine bend, support selection (both feet, one, none), mirror, copy/paste pose, pose library. |

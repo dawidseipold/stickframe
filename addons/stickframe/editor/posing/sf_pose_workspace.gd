@@ -212,6 +212,17 @@ var _onion_sliders: Array[HSlider] = []
 var _onion_counts: Array[Label] = []
 ## Limit view (#110) on/off.
 var _show_limits: bool = false
+## Problems list (#106, #113): every problem of the clip, the toolbar badge and its pop-up.
+var _problems: Array[Dictionary] = []
+var _problems_badge: Button
+var _problems_panel: PopupPanel
+var _problems_list: SFProblemsList
+var _timeline_scroll: ScrollContainer
+## Group title of each kind of problem, in the order groups are listed.
+const PROBLEM_GROUPS: Dictionary[StringName, String] = {
+	&"lost_key": "Keys", &"limit": "Joint limits", &"effort": "Strength",
+	&"tip": "Balance and ground", &"pull": "Balance and ground", &"slip": "Balance and ground", &"air": "In the air",
+}
 var _limits_view_button: Button
 var _grips: SFGripRig
 var _statics: SFPoseStatics
@@ -501,6 +512,11 @@ func _build_toolbar() -> void:
 	_preview_list.focus_mode = Control.FOCUS_NONE
 	_preview_list.item_selected.connect(func(i: int) -> void: set_preview(i))
 	_toolbar.add_child(_preview_list)
+	_problems_badge = SFUiKit.button("", &"warn", "Problems in this clip: click for the list, each one goes to its frame.", open_problems, &"SFChipButton")
+	_problems_badge.name = "ProblemsBadge"
+	_problems_badge.add_theme_color_override(&"font_color", SFUiKit.style.caution)
+	_problems_badge.visible = false
+	_toolbar.add_child(_problems_badge)
 	_toolbar.add_child(SFUiKit.spacer())
 	_clip_label = SFUiKit.label("", &"SFDimLabel")
 	_toolbar.add_child(_clip_label)
@@ -2147,6 +2163,7 @@ func _build_timeline(parent: Control) -> void:
 
 	var scroll := ScrollContainer.new()
 	scroll.name = "TimelineScroll"
+	_timeline_scroll = scroll
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	parent.add_child(scroll)
@@ -2646,7 +2663,7 @@ func analyse_motion() -> Dictionary:
 	if keyed < 2:
 		_analysis = {}
 		_timeline.charts = []
-		_timeline.warnings = _lost_key_warnings()
+		_set_problems(_lost_key_warnings())
 		_set_clip_readout([], "Add two keys to see forces over time.")
 		return _analysis
 	var analysis := SFMotionAnalysis.new(_statics)
@@ -2654,12 +2671,133 @@ func analyse_motion() -> Dictionary:
 	_analysis = analysis.analyse(_clip)
 	_timeline.charts = _analysis[&"charts"]
 	var warnings: Array[Dictionary] = _lost_key_warnings()
+	warnings.append_array(_limit_warnings())
 	warnings.append_array(_analysis[&"warnings"])
 	_analysis[&"warnings"] = warnings
-	_timeline.warnings = warnings
+	_set_problems(warnings)
 	_fill_clip_readout()
 	_redraw()
 	return _analysis
+
+
+## A warning on every key with a joint past its limit (#113), when joint limits are on.
+func _limit_warnings() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if _rig == null or not _use_limits:
+		return out
+	var snap: Array = _rig._snapshot()
+	for key in _clip.keys:
+		if key == null or key.pose == null:
+			continue
+		_rig.apply(key.pose)
+		var bones: Array = _rig.get_joints_outside_limits().keys()
+		if bones.is_empty():
+			continue
+		# One problem per key, worst joint first, so an old clip doesn't flood the list.
+		bones.sort_custom(func(a: StringName, b: StringName) -> bool: return _rig._excess(_rig.skeleton.find_bone(a)) > _rig._excess(_rig.skeleton.find_bone(b)))
+		var names: PackedStringArray = []
+		for bone: StringName in bones:
+			names.append(_joint_label(bone).to_lower())
+		out.append({
+			&"tick": SFClipTiming.frame_to_tick(key.frame, _clip.authoring_rate),
+			&"level": "warning",
+			&"kind": &"limit",
+			&"joint": bones[0],
+			&"joints": bones,
+			&"text": _limit_text(names),
+		})
+	_rig._restore(snap)
+	return out
+
+
+func _limit_text(names: PackedStringArray) -> String:
+	var list: String = ", ".join(names)
+	list = list.left(1).to_upper() + list.substr(1)
+	if names.size() == 1:
+		return "%s is past its limit on this key. Fix joints brings it back." % list
+	return "%s are past their limits on this key. Fix joints brings them back." % list
+
+
+## Puts [param warnings] on the timeline and into the problems list and badge.
+func _set_problems(warnings: Array[Dictionary]) -> void:
+	_timeline.warnings = warnings
+	_problems = []
+	var rate: int = _clip.authoring_rate if _clip != null else SFAnimation.DEFAULT_AUTHORING_RATE
+	var order: Array = PROBLEM_GROUPS.values()
+	for w: Dictionary in warnings:
+		var kind: StringName = w.get(&"kind", &"")
+		_problems.append({
+			&"level": w.get(&"level", "warning"),
+			&"group": PROBLEM_GROUPS.get(kind, "Other"),
+			&"text": w.get(&"text", ""),
+			&"frame": floori(SFClipTiming.tick_to_frame(w.get(&"tick", 0), rate)),
+			&"end_frame": floori(SFClipTiming.tick_to_frame(w.get(&"end_tick", w.get(&"tick", 0)), rate)),
+			&"joint": w.get(&"joint", &""),
+		})
+	# Grouped in a fixed order, by frame inside a group.
+	_problems.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var ga: int = order.find(a[&"group"])
+		var gb: int = order.find(b[&"group"])
+		if ga != gb:
+			return (ga if ga >= 0 else 99) < (gb if gb >= 0 else 99)
+		return a[&"frame"] < b[&"frame"])
+	if _problems_list != null:
+		_problems_list.set_problems(_problems)
+	if _problems_badge != null:
+		_problems_badge.visible = not _problems.is_empty()
+		_problems_badge.text = str(_problems.size())
+
+
+## Every problem of the clip: {level, group, text, frame, end_frame, joint}.
+func get_problems() -> Array[Dictionary]:
+	return _problems
+
+
+## Opens the problems list under the toolbar badge.
+func open_problems() -> void:
+	if _problems_panel == null:
+		_problems_panel = PopupPanel.new()
+		_problems_panel.name = "ProblemsPanel"
+		add_child(_problems_panel)
+		var margin := MarginContainer.new()
+		for side: StringName in [&"margin_left", &"margin_right", &"margin_top", &"margin_bottom"]:
+			margin.add_theme_constant_override(side, SFUiKit.px(10))
+		_problems_panel.add_child(margin)
+		_problems_list = SFProblemsList.new()
+		_problems_list.problem_picked.connect(go_to_problem)
+		margin.add_child(_problems_list)
+		_problems_list.set_problems(_problems)
+	var anchor: Control = _problems_badge if _problems_badge != null and _problems_badge.is_visible_in_tree() else self
+	var at: Vector2 = anchor.get_screen_position() + Vector2(0, anchor.size.y + SFUiKit.px(4)) if anchor != self else get_screen_position() + Vector2(SFUiKit.px(40), SFUiKit.px(60))
+	_problems_panel.popup(Rect2i(Vector2i(at), Vector2i(SFUiKit.px(420), SFUiKit.px(420))))
+
+
+## Goes to a problem: the playhead on its frame, its joint selected, the timeline scrolled so the
+## frame and the warnings lane are in sight, its text in the status line.
+func go_to_problem(problem: Dictionary) -> void:
+	if _problems_panel != null:
+		_problems_panel.hide()
+	set_frame(problem.get(&"frame", 0))
+	var joint: StringName = problem.get(&"joint", &"")
+	if not joint.is_empty() and _rig != null and _handles().has(joint):
+		_selected = joint
+		_update_selection_label()
+	_reveal_on_timeline(problem.get(&"frame", 0))
+	_status.text = "%s: %s" % [SFProblemsList.frames_text(problem).capitalize(), problem.get(&"text", "")]
+	_redraw()
+
+
+func _reveal_on_timeline(frame: int) -> void:
+	var x: float = _timeline.frame_to_x(frame)
+	if x < _timeline.label_width or x > _timeline.size.x - _timeline.get_frame_width():
+		_timeline.scroll = maxf(frame - 4.0, 0.0)
+		_timeline.queue_redraw()
+	if _timeline_scroll != null:
+		var top: float = _timeline._warnings_top()
+		var bottom: float = top + _timeline.lane_height
+		var view: float = maxf(_timeline_scroll.size.y, 1.0)
+		if top < _timeline_scroll.scroll_vertical or bottom > _timeline_scroll.scroll_vertical + view:
+			_timeline_scroll.scroll_vertical = maxi(int(bottom - view + SFUiKit.px(4)), 0)
 
 
 ## A warning on every key whose pose was lost in an old file and replaced on load (#111).
@@ -2670,6 +2808,7 @@ func _lost_key_warnings() -> Array[Dictionary]:
 			out.append({
 				&"tick": SFClipTiming.frame_to_tick(key.frame, _clip.authoring_rate),
 				&"level": "warning",
+				&"kind": &"lost_key",
 				&"text": "Key at frame %d had no pose saved (old bug, #111). It shows the key before it; pose it and press Key, or Reset pose + Key for the rest pose." % key.frame,
 			})
 	return out
@@ -2732,9 +2871,14 @@ func _set_clip_readout(tiles: Array, empty_text: String, lines: Array = [], prob
 		var row := HBoxContainer.new()
 		warn.add_child(row)
 		row.add_child(_icon_rect(&"warn", st.caution))
-		var text: Label = SFUiKit.label("%d problem%s, see the timeline" % [problems, "" if problems == 1 else "s"])
+		var text: Label = SFUiKit.label("%d problem%s" % [problems, "" if problems == 1 else "s"])
 		text.add_theme_color_override(&"font_color", st.caution)
+		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(text)
+		var show: Button = SFUiKit.button("Show the list", &"", "Every problem with its frame; click one to go there.", open_problems, &"SFChipButton")
+		show.name = "ShowProblems"
+		row.add_child(show)
+		SFUiKit.center_row(row)
 		_clip_lines.add_child(warn)
 
 
