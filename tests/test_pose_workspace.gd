@@ -22,6 +22,7 @@ func _initialize() -> void:
 	_check_undo()
 	_check_hips_only()
 	_check_hips_rings()
+	_check_rings_on_clicked_joint()
 	_check_reference_photo()
 	_check_timeline()
 	_check_stretch_keys()
@@ -101,17 +102,18 @@ func _check_ring_priority() -> void:
 	expect(not _ws._rings_visible(), "a click on empty space deselects")
 	_press(_screen(&"RightLowerArm"))
 	_press(_screen(&"RightLowerArm"), MOUSE_BUTTON_LEFT, false)
-	expect(_ws._selected == &"RightLowerArm" and _ws._rings_visible(), "clicking the elbow in 3D shows rings for the upper arm")
-	var pts: PackedVector2Array = _ws._ring_points(0)
+	expect(_ws._selected == &"RightLowerArm" and _ws._rings_visible(), "clicking the elbow in 3D shows rings for the forearm")
+	expect(_ws._selection_label.text.contains("rings turn the right forearm"), "the status line says the rings turn the forearm (%s)" % _ws._selection_label.text)
+	var pts: PackedVector2Array = _ws._ring_points(2)
 	var on_ring: Vector2 = pts[8]
-	expect(_ws._pick_ring(on_ring) == 0, "the X ring is picked under the cursor")
-	var before: Quaternion = rig.skeleton.get_bone_pose_rotation(rig.skeleton.find_bone(&"RightUpperArm"))
+	expect(_ws._pick_ring(on_ring) == 2, "the Z ring is picked under the cursor")
+	var before: Quaternion = rig.skeleton.get_bone_pose_rotation(rig.skeleton.find_bone(&"RightLowerArm"))
 	_press(on_ring)
 	_move(on_ring, on_ring + _ws._drag_ring_tangent * 40.0)
 	_press(on_ring, MOUSE_BUTTON_LEFT, false)
-	var after: Quaternion = rig.skeleton.get_bone_pose_rotation(rig.skeleton.find_bone(&"RightUpperArm"))
+	var after: Quaternion = rig.skeleton.get_bone_pose_rotation(rig.skeleton.find_bone(&"RightLowerArm"))
 	var delta: Quaternion = before.inverse() * after
-	expect(delta.get_angle() > 0.1 and absf(delta.get_axis().dot(Vector3.RIGHT)) > 0.999, "dragging the X ring turns the upper arm about its own X axis")
+	expect(delta.get_angle() > 0.1 and absf(delta.get_axis().dot(Vector3.BACK)) > 0.999, "dragging the Z ring bends the forearm about its own Z axis (%.2f rad)" % delta.get_angle())
 	expect(_ws._selected == &"RightLowerArm", "the ring drag did not select the joint behind it")
 
 
@@ -391,3 +393,50 @@ func _check_timeline() -> void:
 	expect(_ws.is_playing() and tl.frame == 6, "a quarter second plays 6 frames at 24/s (frame %d)" % tl.frame)
 	_ws.stop()
 	_ws.new_clip()
+
+
+## #109: the rings sit on the clicked joint for every handle (both sides, hips, neck, head, hands,
+## feet, toes, tips, the hip joints and the weapon grip), also with the figure moved and turned, and
+## turn the bone that starts there.
+func _check_rings_on_clicked_joint() -> void:
+	_ws._set_view(SFPoseWorkspace.View.FREE_3D)
+	var rig: SFPoseRig = _ws.get_rig()
+	for placed in 2:
+		rig.reset_all()
+		rig.put_on_ground()
+		if placed == 1:
+			rig.move_figure(Vector3(0.4, 0.2, -0.3))
+			rig.rotate_figure(Vector3(1, 1, 0).normalized(), 0.8)
+		var worst: float = 0.0
+		var culprit: StringName = &""
+		for h: StringName in _ws._handles():
+			_ws._selected = h
+			if not _ws._rings_visible():
+				worst = INF
+				culprit = h
+				continue
+			# The weapon's rings sit on the fist that holds it, the point it turns about.
+			var at: Vector3 = _ws._grips.get_grip_transform(_ws._weapon_hand(h)).origin if not _ws._weapon_hand(h).is_empty() else _ws._handle_pos(h)
+			var off: float = _ws._to_screen(_ws._ring_frame().origin).distance_to(_ws._to_screen(at))
+			if off > worst:
+				worst = off
+				culprit = h
+		expect(worst < 0.5, "the rings are centred on the clicked joint for every handle%s (worst %.2f px, %s)" % [" with the figure moved and turned" if placed == 1 else "", worst, culprit])
+	expect(&"RightUpperLeg" in _ws._handles() and &"LeftUpperLeg" in _ws._handles(), "the hip joints have handles in 3D")
+	rig.reset_all()
+	rig.put_on_ground()
+	_ws._selected = &"RightLowerLeg"
+	var shin: int = rig.skeleton.find_bone(&"RightLowerLeg")
+	var thigh: int = rig.skeleton.find_bone(&"RightUpperLeg")
+	var knee: Vector3 = rig.get_handle_position(&"RightLowerLeg")
+	var thigh_before: Quaternion = rig.skeleton.get_bone_pose_rotation(thigh)
+	_ws._ring_rotate(2, -0.5)
+	expect(rig.get_handle_position(&"RightLowerLeg").distance_to(knee) < 1e-5 and rig.skeleton.get_bone_pose_rotation(thigh).is_equal_approx(thigh_before) and rig.skeleton.get_bone_pose_rotation(shin).angle_to(Quaternion.IDENTITY) > 0.4, "the knee's rings bend the shin about the knee; the thigh stays")
+	_ws._selected = &"RightUpperLeg"
+	_ws._ring_rotate(2, 0.3)
+	expect(not rig.skeleton.get_bone_pose_rotation(thigh).is_equal_approx(thigh_before), "the hip joint's rings turn the thigh")
+	_ws._set_view(SFPoseWorkspace.View.SIDE)
+	expect(not &"RightUpperLeg" in _ws._handles(), "the hip joints have no handle in the 2D views")
+	_ws._selected = &""
+	rig.reset_all()
+	rig.put_on_ground()
