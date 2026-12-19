@@ -129,6 +129,14 @@ var _use_limits: bool = true
 enum HipsMode { WHOLE_FIGURE, HIPS_ONLY }
 var _hips_mode: HipsMode = HipsMode.WHOLE_FIGURE
 var _shift_held: bool = false
+## Inbetween modes of the key that starts the section under the playhead (#96).
+var _ease_whole: OptionButton
+var _ease_parts: Dictionary[StringName, OptionButton] = {}
+var _release_slider: HSlider
+var _release_label: Label
+var _catch_slider: HSlider
+var _catch_label: Label
+var _inbetween_label: Label
 var _forces_label: Label
 var _weapon_box: VBoxContainer
 var _reference: SFPoseReference
@@ -400,6 +408,8 @@ func _build_panel() -> void:
 	_flight_fix_button = _button(panel, "Move landing key here", "Move the landing key (and every key after it) to where and when the arc lands.", move_landing_key)
 	_sync_flight_panel()
 
+	_build_inbetween_panel(panel)
+
 	_section(panel, "Weapon")
 	_weapon_box = VBoxContainer.new()
 	panel.add_child(_weapon_box)
@@ -433,6 +443,119 @@ func _build_panel() -> void:
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_status.modulate = Color(1, 1, 1, 0.7)
 	panel.add_child(_status)
+
+
+## Inbetween modes (#96): how the pose moves from the key at or before the playhead to the next
+## key, for the whole pose and per body part, and when the second hand lets go or grabs.
+func _build_inbetween_panel(panel: Control) -> void:
+	_section(panel, "Inbetweens (this key → next)")
+	_inbetween_label = Label.new()
+	_inbetween_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_inbetween_label.modulate = Color(1, 1, 1, 0.7)
+	panel.add_child(_inbetween_label)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	panel.add_child(grid)
+	var whole_label := Label.new()
+	whole_label.text = "Whole pose"
+	grid.add_child(whole_label)
+	_ease_whole = OptionButton.new()
+	for mode: StringName in SFEasing.MODES:
+		_ease_whole.add_item(SFEasing.MODE_NAMES[mode])
+	_ease_whole.tooltip_text = "How the inbetweens move to the next key: even steps, slow at both keys, starting slow, or ending slow."
+	_ease_whole.item_selected.connect(func(i: int) -> void: set_spacing(&"", SFEasing.MODES[i]))
+	grid.add_child(_ease_whole)
+	for part: StringName in SFEasing.PARTS:
+		var label := Label.new()
+		label.text = SFEasing.PART_NAMES[part]
+		grid.add_child(label)
+		var list := OptionButton.new()
+		list.add_item("Like the whole pose")
+		for mode: StringName in SFEasing.MODES:
+			list.add_item(SFEasing.MODE_NAMES[mode])
+		list.tooltip_text = "Own inbetween mode for the %s, e.g. one arm smooth while a leg eases in." % SFEasing.PART_NAMES[part].to_lower()
+		list.item_selected.connect(func(i: int) -> void: set_spacing(part, &"" if i == 0 else SFEasing.MODES[i - 1]))
+		grid.add_child(list)
+		_ease_parts[part] = list
+	_release_label = Label.new()
+	panel.add_child(_release_label)
+	_release_slider = HSlider.new()
+	_release_slider.max_value = 1.0
+	_release_slider.step = 0.01
+	_release_slider.tooltip_text = "This key has the second hand on the weapon and the next one doesn't: where on the way it lets go. It then moves to its pose in the next key."
+	_release_slider.value_changed.connect(func(v: float) -> void: set_hand_timing(v, NAN))
+	panel.add_child(_release_slider)
+	_catch_label = Label.new()
+	panel.add_child(_catch_label)
+	_catch_slider = HSlider.new()
+	_catch_slider.max_value = 1.0
+	_catch_slider.step = 0.01
+	_catch_slider.tooltip_text = "The next key has the second hand on the weapon and this one doesn't: where on the way the hand reaches the weapon and holds on."
+	_catch_slider.value_changed.connect(func(v: float) -> void: set_hand_timing(NAN, v))
+	panel.add_child(_catch_slider)
+	_sync_inbetween_panel()
+
+
+## The key whose section the playhead is in (its inbetween settings apply up to the next key).
+func _section_key() -> SFKey:
+	if _clip == null:
+		return null
+	return SFClipTiming.get_segment(_clip, _timeline.frame)[&"a"]
+
+
+## Sets the inbetween mode of [param part] (&"" = the whole pose) from the playhead's key to the
+## next; an empty [param mode] on a part makes it follow the whole pose again.
+func set_spacing(part: StringName, mode: StringName) -> void:
+	var key: SFKey = _section_key()
+	if key == null:
+		return
+	if part.is_empty():
+		key.spacing = mode
+	elif mode.is_empty():
+		key.part_spacing.erase(part)
+	else:
+		key.part_spacing[part] = mode
+	_clip_changed()
+	_show_frame()
+
+
+## When the second hand lets go ([param release_at]) or grabs ([param catch_at]) on the way to the
+## next key, as a share of the way; NAN keeps a value.
+func set_hand_timing(release_at: float, catch_at: float) -> void:
+	var key: SFKey = _section_key()
+	if key == null:
+		return
+	if not is_nan(release_at):
+		key.release_at = clampf(release_at, 0.0, 1.0)
+	if not is_nan(catch_at):
+		key.catch_at = clampf(catch_at, 0.0, 1.0)
+	_sync_inbetween_panel()
+	_clip_changed()
+	_show_frame()
+
+
+func _sync_inbetween_panel() -> void:
+	if _ease_whole == null:
+		return
+	var key: SFKey = _section_key()
+	var controls: Array[Control] = [_ease_whole, _release_slider, _catch_slider]
+	controls.append_array(_ease_parts.values())
+	for c in controls:
+		if c is BaseButton:
+			(c as BaseButton).disabled = key == null
+		elif c is Range:
+			(c as Range).editable = key != null
+	_inbetween_label.text = "Frames %d → next key." % key.frame if key != null else "Put a key first."
+	if key == null:
+		return
+	_ease_whole.select(maxi(SFEasing.MODES.find(SFEasing.mode_of(key, &"")), 0))
+	for part: StringName in _ease_parts:
+		var own: StringName = key.part_spacing.get(part, &"")
+		_ease_parts[part].select(SFEasing.MODES.find(own) + 1 if SFEasing.MODES.has(own) else 0)
+	_release_slider.set_value_no_signal(key.release_at)
+	_catch_slider.set_value_no_signal(key.catch_at)
+	_release_label.text = "Second hand lets go at %d %%" % roundi(key.release_at * 100.0)
+	_catch_label.text = "Second hand grabs at %d %%" % roundi(key.catch_at * 100.0)
 
 
 func _section(parent: Control, title: String) -> void:
@@ -541,6 +664,10 @@ func _capture() -> SFPose:
 
 
 func _apply(pose: SFPose) -> void:
+	# The second hand's following comes from the new pose, not the last one shown: without this the
+	# rig would put it back on the handle while it shows a pose where it has let go.
+	if _grips != null:
+		_grips.drop_follows()
 	_rig.apply(pose)
 	if _grips != null:
 		_grips.apply_from(pose)
@@ -1476,6 +1603,7 @@ func _show_frame() -> void:
 	_timeline.selected_key = key.id if key != null else SFTimeline.NO_KEY
 	if key != null:
 		_hold_spin.set_value_no_signal(key.hold)
+	_sync_inbetween_panel()
 	_update_frame_label()
 	_redraw()
 
