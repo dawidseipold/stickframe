@@ -29,6 +29,7 @@ func _initialize() -> void:
 	_check_copy_paste()
 	_check_mirror_keeps_weapon()
 	_check_onion_skin()
+	_check_limit_view()
 	_check_undo_on_keys()
 	_check_still_keys()
 	_check_lost_key_clip()
@@ -407,6 +408,25 @@ func _check_onion_skin() -> void:
 
 
 const MAX_ONION_TEST: int = 40
+
+
+## #110: Show limits gives the selected joint's bend, side and twist with its range and state.
+func _check_limit_view() -> void:
+	var rig: SFPoseRig = _ws.get_rig()
+	rig.reset_all()
+	rig.put_on_ground()
+	_ws._selected = &"RightLowerLeg"
+	_ws.set_show_limits(true)
+	expect(_ws._limits_view_button.button_pressed, "the Show limits chip shows it is on")
+	var readout: Dictionary = _ws.get_limit_readout()
+	expect(readout.get(&"bone") == &"RightLowerLeg", "the knee's limits are shown")
+	var rows: Array = readout.get(&"rows", [])
+	var angles: Dictionary = rig.get_joint_angles(&"RightLowerLeg")
+	expect(rows.size() == 3 and rows[0][&"axis"] == &"bend" and is_equal_approx(rows[0][&"value"], angles[&"bend"]), "bend, side and twist with the rig's angles")
+	expect(_ws.limit_state(0.0, Vector2(-10, 10)) == 0 and _ws.limit_state(8.0, Vector2(-10, 10)) == 1 and _ws.limit_state(0.0, Vector2(-3, 3)) == 0 and _ws.limit_state(10.0, Vector2(-10, 10)) == 2, "inside, near the end, at the end")
+	_ws._redraw()
+	_ws.set_show_limits(false)
+	_ws._selected = &""
 
 
 func _same(a: SFPose, b: SFPose) -> bool:
