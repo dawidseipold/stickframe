@@ -22,6 +22,7 @@ func _initialize() -> void:
 	_check_back_bends_forward()
 	_check_move_hips()
 	_check_tilt_hips()
+	_check_side_view_keeps_plane()
 	_model.free()
 	finish()
 
@@ -154,3 +155,37 @@ func _check_tilt_hips() -> void:
 	_rig.tilt_hips(Vector3(0, 0, 1), deg_to_rad(20))
 	expect(_rig.get_bone_transform(&"Spine").basis.get_rotation_quaternion().angle_to(chest) < 0.01, "tilting the pelvis keeps the chest's orientation")
 	expect(_pos(&"RightLowerLeg").distance_to(knee) > 0.05, "the free legs go with the pelvis")
+
+
+## Dawid 2026-12-19: in a 2D view nothing may move out of the view plane. 300 random side-view
+## drags on every handle, feet and a hand pinned on the way: no joint changes depth. (Dragging the
+## knee or elbow of a pinned limb is left out: it swings the bend round the line from hip to foot,
+## which is the point of it and can't stay in a plane.)
+func _check_side_view_keeps_plane() -> void:
+	_fresh()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	var worst: float = 0.0
+	var culprit: StringName = &""
+	for step in 300:
+		if step == 50:
+			_rig.pin(&"LeftFoot")
+			_rig.pin(&"RightFoot")
+		if step == 150:
+			_rig.pin(&"RightHand")
+		var handles: Array[StringName] = _rig.get_handles()
+		var h: StringName = handles[rng.randi() % handles.size()]
+		if not _rig._pinned_limb_with_mid(h).is_empty():
+			continue
+		var before: Dictionary = {}
+		for k in handles:
+			before[k] = _rig.get_handle_position(k).z
+		var p: Vector3 = _rig.get_handle_position(h)
+		_rig.drag_handle(h, p + Vector3(rng.randf_range(-0.2, 0.2), rng.randf_range(-0.2, 0.2), 0), SIDE)
+		for k in handles:
+			var dz: float = absf(_rig.get_handle_position(k).z - before[k])
+			if dz > worst:
+				worst = dz
+				culprit = h
+	expect(worst < 0.002, "side-view drags keep every joint in its depth (worst %.4f m, dragging %s)" % [worst, culprit])
+	expect(_rig.get_joints_outside_limits().is_empty(), "and every joint inside its limits")
