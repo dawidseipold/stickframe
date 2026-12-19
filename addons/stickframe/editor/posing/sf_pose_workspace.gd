@@ -37,6 +37,8 @@ const VIEW_TOOLTIPS: PackedStringArray = [
 const PREVIEW_NAMES: PackedStringArray = ["Off", "Pixels only", "Overlay", "Corner"]
 ## Longest hold offered, in frames per drawing.
 const MAX_HOLD: int = 12
+## Most frames onion skin shows before or after the playhead (#13).
+const MAX_ONION: int = 12
 ## Direction from the character to the camera for each 2D view (the fighter faces +X, right is +Z).
 ## The 3D view has none (free camera).
 const VIEW_DIRECTIONS: Array[Vector3] = [Vector3(0, 0, 1), Vector3(0, 0, -1), Vector3(1, 0, 0), Vector3(-1, 0, 0), Vector3.ZERO, Vector3(0, 1, 0)]
@@ -98,6 +100,12 @@ const AXIS_COLOURS: Array[Color] = [Color(0.95, 0.3, 0.3), Color(0.4, 0.85, 0.35
 @export var joint_limits: SFJointLimits
 ## How feet that change place between keys on the ground are lifted (#102).
 @export var step_settings: SFStepSettings
+## Onion skin (#13): colour of the frames before and after the playhead, and the opacity of the
+## nearest and the farthest one.
+@export var onion_before_colour: Color = Color(1.0, 0.45, 0.4)
+@export var onion_after_colour: Color = Color(0.45, 0.9, 0.5)
+@export var onion_near_alpha: float = 0.6
+@export var onion_far_alpha: float = 0.12
 
 var _stage: Control
 var _viewport: SubViewport
@@ -170,6 +178,18 @@ const CONTACT_DRAW_SIZE: float = 3.0
 var _redo: Array[Dictionary] = []
 var _file_dialog: FileDialog
 var _carried_pose: SFPose
+## Pose copied with Ctrl+C, pasted with Ctrl+V (#13).
+var _clipboard: SFPose
+## Onion skin (#13): on/off, frames shown on each side, and the bone lines of each shown frame
+## ({lines: pairs of skeleton-space points, colour}).
+var _onion_on: bool = false
+var _onion_before: int = 2
+var _onion_after: int = 2
+var _onion: Array[Dictionary] = []
+var _onion_button: Button
+var _onion_panel: PopupPanel
+var _onion_sliders: Array[HSlider] = []
+var _onion_counts: Array[Label] = []
 var _grips: SFGripRig
 var _statics: SFPoseStatics
 var _show_forces: bool = true
@@ -592,7 +612,9 @@ func _build_pose_pane() -> VBoxContainer:
 	var grid := GridContainer.new()
 	grid.columns = 3
 	tools.add_child(grid)
-	grid.add_child(SFUiKit.tile("Mirror", &"mirror", "Swap left and right.", _edit.bind(func() -> void: _rig.mirror())))
+	grid.add_child(SFUiKit.tile("Copy", &"copy", "Copy this pose (Ctrl+C).", copy_pose))
+	grid.add_child(SFUiKit.tile("Paste", &"paste", "Paste the copied pose here (Ctrl+V). On a key it updates the key.", paste_pose))
+	grid.add_child(SFUiKit.tile("Mirror", &"mirror", "Swap left and right. Weapons stay in the hand that holds them (red's sword stays in the right hand).", mirror_pose))
 	grid.add_child(SFUiKit.tile("Reset joint", &"joint", "Put the selected joint's bone back to its rest rotation.", _reset_selected))
 	grid.add_child(SFUiKit.tile("Reset pose", &"reset", "Back to the rest pose, no pins.", _edit.bind(func() -> void: _rig.reset_all())))
 	grid.add_child(SFUiKit.tile("To ground", &"ground", "Move the figure so the lowest sole touches the ground.", _edit.bind(func() -> void: _rig.put_on_ground())))
@@ -1327,6 +1349,10 @@ func _on_key(key: InputEventKey) -> void:
 			_redo_step()
 		else:
 			_undo_step()
+	elif key.ctrl_pressed and key.keycode == KEY_C:
+		copy_pose()
+	elif key.ctrl_pressed and key.keycode == KEY_V:
+		paste_pose()
 	elif _flying:
 		handled = false  # W A S D Q E while flying: read in _process.
 	elif key.keycode == KEY_F:
@@ -1669,6 +1695,10 @@ func _draw_overlay(overlay: Control) -> void:
 			overlay.draw_circle(_to_screen(_flight_arc[i]), 2.5, arc_colour)
 	for i in range(0, _flight_ghost.size() - 1, 2):
 		overlay.draw_dashed_line(_to_screen(_flight_ghost[i]), _to_screen(_flight_ghost[i + 1]), Color(0.45, 0.75, 1.0, 0.8), 2.0, 5.0)
+	for ghost: Dictionary in _onion:
+		var lines: PackedVector3Array = ghost[&"lines"]
+		for i in range(0, lines.size() - 1, 2):
+			overlay.draw_line(_to_screen(lines[i]), _to_screen(lines[i + 1]), ghost[&"colour"], 2.0, true)
 	# Bones as lines between handles, so the joints read on top of the clay.
 	for h: StringName in SFPoseRig.TURNS:
 		var bone: StringName = SFPoseRig.TURNS[h]
@@ -2036,6 +2066,7 @@ func _build_timeline(parent: Control) -> void:
 	frames.get_popup().set_item_tooltip(1, "Everything after moves one frame earlier.")
 	frames.get_popup().id_pressed.connect(func(id: int) -> void: shift_frames(1 if id == 0 else -1))
 	bar.add_child(frames)
+	bar.add_child(_build_onion_control())
 
 	bar.add_child(SFUiKit.spacer())
 	bar.add_child(_icon_rect(&"search", st.text_dim))
@@ -2173,6 +2204,7 @@ func _show_frame() -> void:
 		_step_plan = SFFootStep.plan(seg[&"a"], seg[&"b"], _clip.authoring_rate, _feet_of(), step_settings)
 		var pose: SFPose = SFClipTiming.sample(_clip, _timeline.frame, _stepped_box.button_pressed, _rig.skeleton, _flight_point(), _gravity(), _feet_of(), step_settings)
 		_update_flight()
+		_update_onion()
 		if pose != null:
 			_apply(pose)
 			_sync_pins()
@@ -2767,6 +2799,167 @@ func _on_pin_toggled(on: bool, end: StringName) -> void:
 func _sync_pins() -> void:
 	for end: StringName in SFPoseRig.LIMBS:
 		_pin_figure.set_pinned(end, _rig != null and _rig.is_pinned(end))
+
+
+## Copies the pose on the stage (with the weapon grips) for [method paste_pose].
+func copy_pose() -> void:
+	if _rig == null:
+		return
+	_clipboard = _capture().duplicate(true) as SFPose
+	_status.text = "Pose copied. Ctrl+V pastes it on another frame."
+
+
+func has_copied_pose() -> bool:
+	return _clipboard != null
+
+
+## Puts the copied pose on the stage; on a key it becomes the key's pose (undo brings the old one back).
+func paste_pose() -> void:
+	if _rig == null or _clipboard == null:
+		return
+	var pose: SFPose = _clipboard.duplicate(true) as SFPose
+	_edit(func() -> void: _apply(pose))
+	_status.text = "Pose pasted."
+
+
+## Mirrors the body left ↔ right. Weapons stay in the hand that holds them (the dominant hand),
+## so red's sword stays in his right hand: the right arm takes the left arm's mirrored pose.
+func mirror_pose() -> void:
+	if _rig == null:
+		return
+	_edit(func() -> void: _rig.mirror())
+
+
+## The onion skin switch in the timeline bar and its pop-up with the frame counts.
+func _build_onion_control() -> Control:
+	var row := HBoxContainer.new()
+	row.name = "OnionSkin"
+	row.add_theme_constant_override(&"separation", 1)
+	_onion_button = SFUiKit.button("Onion", &"onion", "Onion skin: faint figures of the frames before (red) and after (green) the playhead.", Callable(), &"SFChipButton")
+	_onion_button.toggle_mode = true
+	_onion_button.toggled.connect(set_onion)
+	row.add_child(_onion_button)
+	var more: Button = SFUiKit.icon_button(&"down", "How many frames onion skin shows before and after.", _open_onion_panel)
+	row.add_child(more)
+	SFUiKit.center_row(row)
+
+	_onion_panel = PopupPanel.new()
+	_onion_panel.name = "OnionPanel"
+	add_child(_onion_panel)
+	var margin := MarginContainer.new()
+	for side: StringName in [&"margin_left", &"margin_right", &"margin_top", &"margin_bottom"]:
+		margin.add_theme_constant_override(side, SFUiKit.px(10))
+	_onion_panel.add_child(margin)
+	var column := VBoxContainer.new()
+	margin.add_child(column)
+	column.add_child(SFUiKit.label("Onion skin", &"SFDimLabel"))
+	var well := PanelContainer.new()
+	well.theme_type_variation = &"SFWell"
+	column.add_child(well)
+	var rows := VBoxContainer.new()
+	well.add_child(rows)
+	_onion_sliders.clear()
+	_onion_counts.clear()
+	for side in 2:
+		var line := HBoxContainer.new()
+		rows.add_child(line)
+		var swatch := TextureRect.new()
+		swatch.texture = SFUiKit.dot(onion_before_colour if side == 0 else onion_after_colour, 12)
+		swatch.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+		line.add_child(swatch)
+		var name_label: Label = SFUiKit.label("Before" if side == 0 else "After", &"SFDimLabel")
+		name_label.custom_minimum_size.x = SFUiKit.px(50)
+		line.add_child(name_label)
+		var slider := HSlider.new()
+		slider.min_value = 0
+		slider.max_value = MAX_ONION
+		slider.step = 1
+		slider.value = _onion_before if side == 0 else _onion_after
+		slider.custom_minimum_size.x = SFUiKit.px(140)
+		slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		slider.tooltip_text = "Frames shown %s the playhead (0 = none)." % ("before" if side == 0 else "after")
+		line.add_child(slider)
+		var count: Label = SFUiKit.label("", &"SFDimLabel")
+		count.custom_minimum_size.x = SFUiKit.px(24)
+		count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		count.text = str(int(slider.value))
+		line.add_child(count)
+		SFUiKit.center_row(line)
+		slider.value_changed.connect(func(v: float) -> void:
+			count.text = str(int(v))
+			if side == 0:
+				set_onion_frames(int(v), _onion_after)
+			else:
+				set_onion_frames(_onion_before, int(v)))
+		_onion_sliders.append(slider)
+		_onion_counts.append(count)
+	return row
+
+
+func _open_onion_panel() -> void:
+	var at: Vector2 = _onion_button.get_screen_position() + Vector2(0, _onion_button.size.y + SFUiKit.px(4))
+	_onion_panel.popup(Rect2i(Vector2i(at), Vector2i(SFUiKit.px(260), 0)))
+
+
+## Turns onion skin on or off.
+func set_onion(on: bool) -> void:
+	_onion_on = on
+	if _onion_button != null:
+		_onion_button.set_pressed_no_signal(on)
+	_show_frame()
+
+
+## Frames onion skin shows before and after the playhead (0 to [constant MAX_ONION] each).
+func set_onion_frames(before: int, after: int) -> void:
+	_onion_before = clampi(before, 0, MAX_ONION)
+	_onion_after = clampi(after, 0, MAX_ONION)
+	for i in _onion_sliders.size():
+		_onion_sliders[i].set_value_no_signal(_onion_before if i == 0 else _onion_after)
+		_onion_counts[i].text = str(int(_onion_sliders[i].value))
+	if _onion_on:
+		_show_frame()
+
+
+## The onion skin figures now shown: {frame, lines, colour} each, nearest first on each side.
+func get_onion() -> Array[Dictionary]:
+	return _onion
+
+
+## Samples the frames around the playhead and keeps their bone lines. Leaves the rig in any pose:
+## the caller applies the frame's pose after. Off while playing.
+func _update_onion() -> void:
+	_onion = []
+	if not _onion_on or _playing or _clip == null or _rig == null or _clip.keys.is_empty():
+		return
+	var last: int = maxi(SFClipTiming.get_length_frames(_clip) - 1, 0)
+	var stepped: bool = _stepped_box.button_pressed
+	for side in 2:
+		var count: int = _onion_before if side == 0 else _onion_after
+		var base: Color = onion_before_colour if side == 0 else onion_after_colour
+		for k in range(1, count + 1):
+			var f: int = _timeline.frame + (k if side == 1 else -k)
+			if f < 0 or f > last:
+				break
+			var pose: SFPose = SFClipTiming.sample(_clip, f, stepped, _rig.skeleton, _flight_point(), _gravity(), _feet_of(), step_settings)
+			if pose == null:
+				continue
+			_rig.apply(pose)
+			var t: float = float(k - 1) / float(maxi(count - 1, 1))
+			_onion.append({&"frame": f, &"lines": _figure_lines(), &"colour": Color(base, lerpf(onion_near_alpha, onion_far_alpha, t))})
+
+
+## Every bone of the figure as a line from its parent joint, in skeleton space (the Root left out).
+func _figure_lines() -> PackedVector3Array:
+	var out := PackedVector3Array()
+	var skeleton: Skeleton3D = _rig.skeleton
+	var root: int = skeleton.find_bone(String(SFPoseRig.ROOT))
+	for i in skeleton.get_bone_count():
+		var parent: int = skeleton.get_bone_parent(i)
+		if parent < 0 or parent == root:
+			continue
+		out.append(skeleton.get_bone_global_pose(parent).origin)
+		out.append(skeleton.get_bone_global_pose(i).origin)
+	return out
 
 
 func _edit(change: Callable) -> void:

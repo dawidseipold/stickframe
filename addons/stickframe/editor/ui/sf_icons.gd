@@ -60,6 +60,9 @@ const _BODIES: Dictionary[StringName, String] = {
 	&"hold_grip": '<path d="M2 12h20"/><path d="M8 7a4 5 0 000 10h6a2 2 0 002-2V9a2 2 0 00-2-2z"/>',
 	&"hold_auto": '<path d="M4 12a8 8 0 0114-5M20 12a8 8 0 01-14 5"/><path d="M18 3v4h-4M6 21v-4h4"/>',
 	&"fold": '<path d="M9 6l6 6-6 6"/>',
+	&"copy": '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 00-1-1H5a1 1 0 00-1 1v10a1 1 0 001 1h3"/>',
+	&"paste": '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2h6v2M9 10h6M9 14h6M9 18h3"/>',
+	&"onion": '<circle cx="12" cy="12" r="4" fill="currentColor"/><circle cx="7" cy="12" r="4" opacity="0.6"/><circle cx="17" cy="12" r="4" opacity="0.6"/>',
 }
 
 static var _cache: Dictionary[String, Texture2D] = {}

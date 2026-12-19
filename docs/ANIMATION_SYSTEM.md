@@ -29,6 +29,8 @@ Every layer can be muted to compare (A/B), and every layer is deterministic.
 - A key stores the full pose: root transform, bone rotations, IK targets (hands, feet, weapon), gaze target, weapon grip state, support state (which feet are planted), per-bone exaggeration.
 - Key types: **key** (story pose), **breakdown** (shapes the arc), **inbetween override**.
 - Copy, paste, mirror (respecting the dominant hand; for symmetric poses only, the other facing is the same animation seen from the other side), pose library.
+  - Done in the Pose workspace (#13): Copy / Paste tiles and Ctrl+C / Ctrl+V (pasting on a key updates the key, undo restores it); Mirror swaps the body's left and right while weapons stay in the hand that holds them (red's sword stays in the right hand, that arm takes the left arm's mirrored pose).
+  - Onion skin (#13): the Onion switch in the timeline bar draws the bones of up to 12 frames before (red) and after (green) the playhead, fading with distance; counts in its pop-up. Off during playback. Colours and opacities are workspace settings.
 - A key can carry a **between-note**: what happens from this key to the next (see below).
 
 ## Spacing and inbetweens

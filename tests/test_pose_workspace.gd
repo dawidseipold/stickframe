@@ -25,6 +25,9 @@ func _initialize() -> void:
 	_check_reference_photo()
 	_check_timeline()
 	_check_stretch_keys()
+	_check_copy_paste()
+	_check_mirror_keeps_weapon()
+	_check_onion_skin()
 	_check_undo_on_keys()
 	_check_still_keys()
 	_check_lost_key_clip()
@@ -311,6 +314,97 @@ func _check_character_switch_keeps_pose() -> void:
 		if absf(carried.bone_rotations.get(bone, Quaternion.IDENTITY).dot(pose.bone_rotations[bone])) < 0.999:
 			same_rotations = false
 	expect(same_rotations or not carried.pins.is_empty(), "the pose carries over to the other character")
+
+
+## #13: Ctrl+C / Ctrl+V copy a pose to another key; undo brings the key's old pose back.
+func _check_copy_paste() -> void:
+	_ws.new_clip()
+	var rig: SFPoseRig = _ws.get_rig()
+	rig.reset_all()
+	rig.put_on_ground()
+	_ws.set_frame(0)
+	_ws._edit(func() -> void: rig.rotate_bone(&"RightUpperArm", Vector3(0, 0, 1), 1.0))
+	_ws.set_key()
+	var posed: SFPose = _ws._capture()
+	var ctrl_c := InputEventKey.new()
+	ctrl_c.keycode = KEY_C
+	ctrl_c.ctrl_pressed = true
+	ctrl_c.pressed = true
+	_ws._on_key(ctrl_c)
+	expect(_ws.has_copied_pose(), "Ctrl+C copies the pose")
+	_ws.set_frame(10)
+	_ws._edit(func() -> void: rig.reset_all())
+	var target: SFKey = _ws.set_key()
+	var rest: SFPose = _ws._capture()
+	var ctrl_v := ctrl_c.duplicate() as InputEventKey
+	ctrl_v.keycode = KEY_V
+	_ws._on_key(ctrl_v)
+	expect(_same(target.pose, posed), "Ctrl+V puts the copied pose on the key under the playhead")
+	expect(_same(_ws._capture(), posed), "and on the stage")
+	_ws._undo_step()
+	expect(_same(target.pose, rest), "undo brings the key's old pose back")
+	_ws.new_clip()
+
+
+## #13: mirror swaps left and right, but the sword stays in red's right hand.
+func _check_mirror_keeps_weapon() -> void:
+	var rig: SFPoseRig = _ws.get_rig()
+	expect(_ws._grips != null and Array(_ws._grips.get_hands()) == [&"RightHand"], "red holds his sword in the right hand")
+	rig.reset_all()
+	rig.put_on_ground()
+	_ws._edit(func() -> void: rig.rotate_bone(&"LeftUpperArm", Vector3(0, 0, 1), 1.1))
+	var before: SFPose = _ws._capture()
+	_ws.mirror_pose()
+	var after: SFPose = _ws._capture()
+	var left: Quaternion = before.bone_rotations.get(&"LeftUpperArm", Quaternion.IDENTITY)
+	var right: Quaternion = after.bone_rotations.get(&"RightUpperArm", Quaternion.IDENTITY)
+	expect(right.is_equal_approx(SFPoseRig._mirror_q(left)), "the right arm takes the left arm's mirrored turn")
+	expect(Array(_ws._grips.get_hands()) == [&"RightHand"] and not _ws._handles().has(&"LeftHandWeapon"), "the sword stays in the right hand")
+	var hand: Vector3 = rig.get_handle_position(&"RightHand")
+	expect(_ws._handle_pos(&"RightHandWeapon").distance_to(hand) < 2.0 and _ws._grips.get_rotation(&"RightHand").is_equal_approx(before.grip_rotations.get(&"RightHand", Quaternion.IDENTITY)), "and keeps its grip in that hand")
+	_ws.mirror_pose()
+	expect(_same(_ws._capture(), before), "mirroring twice gives the pose back")
+
+
+## #13: onion skin shows the frames before (red) and after (green), fading with distance.
+func _check_onion_skin() -> void:
+	_ws.new_clip()
+	var rig: SFPoseRig = _ws.get_rig()
+	rig.reset_all()
+	rig.put_on_ground()
+	_ws.set_frame(0)
+	var first: SFKey = _ws.set_key()
+	first.hold = 1
+	_ws.set_frame(12)
+	_ws._edit(func() -> void: rig.rotate_bone(&"RightUpperArm", Vector3(0, 0, 1), 1.4))
+	_ws.set_key()
+	_ws.set_frame(6)
+	var shown: SFPose = _ws._capture()
+	_ws.set_onion_frames(3, 2)
+	expect(_ws.get_onion().is_empty(), "onion skin is off until switched on")
+	_ws.set_onion(true)
+	var ghosts: Array[Dictionary] = _ws.get_onion()
+	var frames: Array = ghosts.map(func(g: Dictionary) -> int: return g[&"frame"])
+	expect(frames == [5, 4, 3, 7, 8], "three frames before and two after (%s)" % str(frames))
+	expect(_same(_ws._capture(), shown), "the stage still shows the playhead's pose")
+	var c0: Color = ghosts[0][&"colour"]
+	var c2: Color = ghosts[2][&"colour"]
+	var c3: Color = ghosts[3][&"colour"]
+	expect(c0.r > c0.g and c3.g > c3.r, "before is red, after is green")
+	expect(c0.a > c2.a, "farther frames are fainter")
+	var lines0: PackedVector3Array = ghosts[0][&"lines"]
+	var lines4: PackedVector3Array = ghosts[4][&"lines"]
+	expect(lines0.size() > 20 and lines0 != lines4, "each ghost has the figure's bones, posed at its own frame")
+	_ws.set_frame(1)
+	expect(_ws.get_onion().map(func(g: Dictionary) -> int: return g[&"frame"]) == [0, 2, 3], "no ghosts before the first frame")
+	_ws.set_onion_frames(MAX_ONION_TEST, 0)
+	expect(_ws._onion_before == SFPoseWorkspace.MAX_ONION, "onion skin goes up to 12 frames")
+	_ws.set_onion(false)
+	expect(_ws.get_onion().is_empty(), "switching it off clears the ghosts")
+	_ws.new_clip()
+
+
+const MAX_ONION_TEST: int = 40
 
 
 func _same(a: SFPose, b: SFPose) -> bool:
