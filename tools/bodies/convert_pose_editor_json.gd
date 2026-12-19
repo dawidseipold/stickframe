@@ -44,6 +44,19 @@ const BONES: Array = [
 ]
 ## Where UpperChest starts, as a share from the Chest joint to the neck.
 const UPPER_CHEST_SHARE: float = 0.5
+## Ball of the foot (where the toes bend) as a share of the way from the heel to the toe tip, and
+## its height as a share of the ankle's height.
+const BALL_SHARE: float = 0.72
+const BALL_HEIGHT_SHARE: float = 0.35
+## Half-width (metres) of the band where the skin turns from the foot to the toes.
+const TOE_BLEND: float = 0.02
+## Half-width (metres) of the band where the skin turns from the forearm to the hand, like an elbow.
+const WRIST_BLEND: float = 0.035
+## How far from the wrist joint (metres) the open end of the forearm is looked for.
+const WRIST_SEARCH: float = 0.1
+## Rings of the grown hand: along its straight part, and over its round end.
+const HAND_RINGS: int = 4
+const HAND_CAP_RINGS: int = 6
 
 
 func _initialize() -> void:
@@ -92,23 +105,8 @@ func build_body(data: Dictionary, name: String) -> Node3D:
 	heads["UpperChest"] = chest.lerp(neck, UPPER_CHEST_SHARE)
 	heads["Root"] = Vector3(heads["Hips"].x, 0.0, heads["Hips"].z)
 	var ends: Dictionary = data["ends"]
-	heads["LeftToes"] = vec(ends["foot.L"])
-	heads["RightToes"] = vec(ends["foot.R"])
 
-	var root := Node3D.new()
-	root.name = "Stickman"
-	var skeleton := Skeleton3D.new()
-	skeleton.name = "Skeleton"
-	root.add_child(skeleton)
-	for entry: Array in BONES:
-		var idx: int = skeleton.add_bone(entry[0])
-		var parent: int = skeleton.find_bone(entry[1]) if not String(entry[1]).is_empty() else -1
-		skeleton.set_bone_parent(idx, parent)
-		var local: Vector3 = heads[entry[0]] - (heads[entry[1]] if parent >= 0 else Vector3.ZERO)
-		skeleton.set_bone_rest(idx, Transform3D(Basis.IDENTITY, local))
-	skeleton.reset_bone_poses()
-
-	# Skinned body.
+	# Skin: vertices, triangles and one weight table per vertex (humanoid bone → weight).
 	var json_bones: Array = data["bones"]
 	var count: int = int(data["n"])
 	var pos: PackedFloat32Array = Marshalls.base64_to_raw(data["pos"]).to_float32_array()
@@ -119,8 +117,7 @@ func build_body(data: Dictionary, name: String) -> Node3D:
 	verts.resize(count)
 	for i in count:
 		verts[i] = to_plugin(Vector3(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]))
-	var bones := PackedInt32Array()
-	var weights := PackedFloat32Array()
+	var table: Array[Dictionary] = []
 	var chest_y: float = chest.y
 	var upper_y: float = heads["UpperChest"].y
 	for i in count:
@@ -135,9 +132,39 @@ func build_body(data: Dictionary, name: String) -> Node3D:
 				w["UpperChest"] = w.get("UpperChest", 0.0) + weight * up
 				weight *= 1.0 - up
 			w[bone] = w.get(bone, 0.0) + weight
+		table.append(w)
+	var mesh_data := {&"verts": verts, &"faces": faces, &"weights": table}
+	_drop_stumps(mesh_data)
+	for side: String in ["Left", "Right"]:
+		var hand: String = side + "Hand"
+		_grow_hand(mesh_data, heads[hand], vec(ends["wrist." + side.left(1)]), side)
+		var toes: Array = _split_toes(mesh_data, heads[side + "Foot"], vec(ends["foot." + side.left(1)]), side)
+		heads[side + "Toes"] = toes[0]
+		heads[side + "ToeTip"] = toes[1]
+	verts = mesh_data[&"verts"]
+	faces = mesh_data[&"faces"]
+	table = mesh_data[&"weights"]
+
+	var root := Node3D.new()
+	root.name = "Stickman"
+	var skeleton := Skeleton3D.new()
+	skeleton.name = "Skeleton"
+	root.add_child(skeleton)
+	for entry: Array in BONES:
+		var idx: int = skeleton.add_bone(entry[0])
+		var parent: int = skeleton.find_bone(entry[1]) if not String(entry[1]).is_empty() else -1
+		skeleton.set_bone_parent(idx, parent)
+		var local: Vector3 = heads[entry[0]] - (heads[entry[1]] if parent >= 0 else Vector3.ZERO)
+		skeleton.set_bone_rest(idx, Transform3D(Basis.IDENTITY, local))
+	skeleton.reset_bone_poses()
+
+	var bones := PackedInt32Array()
+	var weights := PackedFloat32Array()
+	for w: Dictionary in table:
 		var pairs: Array = []
 		for bone: String in w:
-			pairs.append([w[bone], skeleton.find_bone(bone)])
+			if w[bone] > 0.0:
+				pairs.append([w[bone], skeleton.find_bone(bone)])
 		pairs.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
 		pairs.resize(4)
 		var total: float = 0.0
@@ -218,11 +245,220 @@ func build_body(data: Dictionary, name: String) -> Node3D:
 		&"LeftHandTip": [&"LeftHand", vec(ends["wrist.L"]) - heads["LeftHand"]],
 		&"RightHandTip": [&"RightHand", vec(ends["wrist.R"]) - heads["RightHand"]],
 		&"HeadTop": [&"Head", vec(ends["head"]) - heads["Head"]],
+		&"LeftToeTip": [&"LeftToes", heads["LeftToeTip"] - heads["LeftToes"]],
+		&"RightToeTip": [&"RightToes", heads["RightToeTip"] - heads["RightToes"]],
 	})
 	root.set_meta(&"sole_height", heads["LeftFoot"].y)
 	root.set_meta(&"height", float(data["height"]))
 	root.set_meta(&"source", "MakeHuman level 2 via the pose sketch exporter (stickframe-preview/pose_editor_v3/%s.json)" % name)
 	return root
+
+
+## Removes the separate stump shells the exporter put over the open forearm ends: a shell whose
+## every vertex belongs mostly to a hand bone. The hand is grown from the forearm instead.
+static func _drop_stumps(skin: Dictionary) -> void:
+	var verts: PackedVector3Array = skin[&"verts"]
+	var faces: PackedInt32Array = skin[&"faces"]
+	var table: Array[Dictionary] = skin[&"weights"]
+	var parent: Array[int] = []  # an Array, not a packed one: the lambda below must share it
+	parent.resize(verts.size())
+	for i in verts.size():
+		parent[i] = i
+	var find := func(a: int) -> int:
+		while parent[a] != a:
+			parent[a] = parent[parent[a]]
+			a = parent[a]
+		return a
+	for f in range(0, faces.size(), 3):
+		for k in 2:
+			var ra: int = find.call(faces[f + k])
+			var rb: int = find.call(faces[f + k + 1])
+			if ra != rb:
+				parent[ra] = rb
+	var hand_only: Dictionary = {}  # shell root → true while every vertex is a hand vertex
+	for i in verts.size():
+		var r: int = find.call(i)
+		var top: String = _top_bone(table[i])
+		var is_hand: bool = top == "LeftHand" or top == "RightHand"
+		hand_only[r] = hand_only.get(r, true) and is_hand
+	var remap := PackedInt32Array()
+	remap.resize(verts.size())
+	var out_verts := PackedVector3Array()
+	var out_table: Array[Dictionary] = []
+	for i in verts.size():
+		if hand_only[find.call(i)]:
+			remap[i] = -1
+			continue
+		remap[i] = out_verts.size()
+		out_verts.append(verts[i])
+		out_table.append(table[i])
+	var out_faces := PackedInt32Array()
+	for f in range(0, faces.size(), 3):
+		if remap[faces[f]] < 0 or remap[faces[f + 1]] < 0 or remap[faces[f + 2]] < 0:
+			continue
+		out_faces.append_array([remap[faces[f]], remap[faces[f + 1]], remap[faces[f + 2]]])
+	skin[&"verts"] = out_verts
+	skin[&"faces"] = out_faces
+	skin[&"weights"] = out_table
+
+
+static func _top_bone(w: Dictionary) -> String:
+	var best: String = ""
+	for bone: String in w:
+		if best.is_empty() or w[bone] > w[best]:
+			best = bone
+	return best
+
+
+## Closes the open end of the forearm with a round stump hand of the forearm's own width, made of
+## rings that continue the forearm's skin, so arm and hand are one surface. The skin turns from the
+## forearm to the hand over [constant WRIST_BLEND] on both sides of the wrist, like an elbow, so the
+## hand bends at the wrist without leaving the arm's outline.
+static func _grow_hand(skin: Dictionary, wrist: Vector3, tip: Vector3, side: String) -> void:
+	var verts: PackedVector3Array = skin[&"verts"]
+	var faces: PackedInt32Array = skin[&"faces"]
+	var table: Array[Dictionary] = skin[&"weights"]
+	var hand: String = side + "Hand"
+	var lower: String = side + "LowerArm"
+	var axis: Vector3 = (tip - wrist).normalized()
+	var length: float = (tip - wrist).dot(axis)
+	# Open edges (used by one triangle) near the wrist: the forearm's end loop.
+	var uses: Dictionary = {}
+	for f in range(0, faces.size(), 3):
+		for k in 3:
+			var a: int = faces[f + k]
+			var b: int = faces[f + (k + 1) % 3]
+			var key := Vector2i(mini(a, b), maxi(a, b))
+			uses[key] = uses.get(key, 0) + 1
+	var next: Dictionary = {}  # loop vertex → its neighbours along the open edges
+	for key: Vector2i in uses:
+		if uses[key] == 1 and verts[key.x].distance_to(wrist) < WRIST_SEARCH and verts[key.y].distance_to(wrist) < WRIST_SEARCH:
+			next[key.x] = next.get(key.x, []) + [key.y]
+			next[key.y] = next.get(key.y, []) + [key.x]
+	if next.size() < 3:
+		printerr("no open forearm end near the ", side, " wrist; hand left as it is")
+		return
+	# Walk the loop along its edges.
+	var loop: Array = [next.keys()[0]]
+	var came: int = -1
+	while loop.size() < next.size():
+		var here: int = loop[loop.size() - 1]
+		var step: int = -1
+		for v: int in next[here]:
+			if v != came and not loop.has(v):
+				step = v
+				break
+		if step < 0:
+			break
+		came = here
+		loop.append(step)
+	if loop.size() != next.size():
+		printerr("the open end of the ", side, " forearm is not one simple loop; hand left as it is")
+		return
+	var n: int = loop.size()
+	var ts := PackedFloat32Array()
+	var dirs := PackedVector3Array()
+	var radii := PackedFloat32Array()
+	var mean_r: float = 0.0
+	var far_t: float = -INF
+	for i in loop:
+		var d: Vector3 = verts[i] - wrist
+		var t: float = d.dot(axis)
+		var radial: Vector3 = d - axis * t
+		ts.append(t)
+		dirs.append(radial.normalized())
+		radii.append(radial.length())
+		mean_r += radial.length() / n
+		far_t = maxf(far_t, t)
+	var cap: float = clampf(mean_r, 0.01, maxf(length - far_t, 0.01))
+	var cap_t: float = length - cap
+	var prev: Array = loop.duplicate()
+	var centre_of := func(t: float) -> Vector3: return wrist + axis * t
+	for k in range(1, HAND_RINGS + HAND_CAP_RINGS):
+		var ring: Array = []
+		for j in n:
+			var p: Vector3
+			if k <= HAND_RINGS:
+				var s: float = float(k) / HAND_RINGS
+				p = centre_of.call(lerpf(ts[j], cap_t, s)) + dirs[j] * lerpf(radii[j], mean_r, s)
+			else:
+				var angle: float = float(k - HAND_RINGS) / HAND_CAP_RINGS * PI * 0.5
+				p = centre_of.call(cap_t + cap * sin(angle)) + dirs[j] * mean_r * cos(angle)
+			ring.append(verts.size())
+			verts.append(p)
+			table.append({hand: 1.0})
+		_bridge(verts, faces, prev, ring, wrist, axis)
+		prev = ring
+	var apex: int = verts.size()
+	verts.append(centre_of.call(length))
+	table.append({hand: 1.0})
+	for j in n:
+		_add_outward(verts, faces, prev[j], prev[(j + 1) % n], apex, wrist, axis)
+	# Forearm → hand over the wrist band, for the forearm's skin and the new rings alike.
+	for i in verts.size():
+		var w: Dictionary = table[i]
+		var arm: float = w.get(lower, 0.0) + w.get(hand, 0.0)
+		if arm <= 0.0:
+			continue
+		var h: float = smoothstep(-WRIST_BLEND, WRIST_BLEND, (verts[i] - wrist).dot(axis))
+		w[hand] = arm * h
+		w[lower] = arm * (1.0 - h)
+	skin[&"verts"] = verts
+	skin[&"faces"] = faces
+	skin[&"weights"] = table
+
+
+## Triangles between two rings of the same size, facing away from the axis.
+static func _bridge(verts: PackedVector3Array, faces: PackedInt32Array, a: Array, b: Array, origin: Vector3, axis: Vector3) -> void:
+	var n: int = a.size()
+	for j in n:
+		var j2: int = (j + 1) % n
+		_add_outward(verts, faces, a[j], a[j2], b[j2], origin, axis)
+		_add_outward(verts, faces, a[j], b[j2], b[j], origin, axis)
+
+
+## One triangle, wound so its front faces away from the axis (three.js winding, flipped later).
+static func _add_outward(verts: PackedVector3Array, faces: PackedInt32Array, a: int, b: int, c: int, origin: Vector3, axis: Vector3) -> void:
+	var centre: Vector3 = (verts[a] + verts[b] + verts[c]) / 3.0
+	var t: float = (centre - origin).dot(axis)
+	var out: Vector3 = centre - (origin + axis * t)
+	if out.length() < 1e-6:
+		out = axis
+	var normal: Vector3 = (verts[b] - verts[a]).cross(verts[c] - verts[a])
+	if normal.dot(out) >= 0.0:
+		faces.append_array([a, b, c])
+	else:
+		faces.append_array([a, c, b])
+
+
+## Gives the foot a toe joint at the ball (#67): the skin in front of the ball goes to the Toes bone,
+## blended over [constant TOE_BLEND]. Returns [ball joint, toe tip] in plugin space.
+static func _split_toes(skin: Dictionary, ankle: Vector3, end: Vector3, side: String) -> Array:
+	var verts: PackedVector3Array = skin[&"verts"]
+	var table: Array[Dictionary] = skin[&"weights"]
+	var foot: String = side + "Foot"
+	var toes: String = side + "Toes"
+	var forward := Vector3(end.x - ankle.x, 0.0, end.z - ankle.z).normalized()
+	var heel_s: float = INF
+	var tip_s: float = -INF
+	for i in verts.size():
+		if table[i].get(foot, 0.0) > 0.5:
+			var s: float = (verts[i] - ankle).dot(forward)
+			heel_s = minf(heel_s, s)
+			tip_s = maxf(tip_s, s)
+	var ball_s: float = lerpf(heel_s, tip_s, BALL_SHARE)
+	var flat := Vector3(ankle.x, 0.0, ankle.z)
+	var ball: Vector3 = flat + forward * ball_s + Vector3(0, ankle.y * BALL_HEIGHT_SHARE, 0)
+	var toe_tip: Vector3 = flat + forward * tip_s + Vector3(0, end.y, 0)
+	for i in verts.size():
+		var w: Dictionary = table[i]
+		var f: float = w.get(foot, 0.0) + w.get(toes, 0.0)
+		if f <= 0.0:
+			continue
+		var h: float = smoothstep(ball_s - TOE_BLEND, ball_s + TOE_BLEND, (verts[i] - ankle).dot(forward))
+		w[toes] = f * h
+		w[foot] = f * (1.0 - h)
+	return [ball, toe_tip]
 
 
 ## The axis change (x, z) → (z, -x) is a rotation, so winding stays; three.js and Godot differ in

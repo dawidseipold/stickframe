@@ -52,6 +52,13 @@ var _density: SpinBox
 var _balance: CheckBox
 var _balance_slider: HSlider
 var _readout: Label
+var _stretch_list: ItemList
+var _stretch_name: LineEdit
+var _stretch_min: SpinBox
+var _stretch_max: SpinBox
+## Preview lengths of the stretch zones on the chosen character (#94): zone name → metres.
+var _lengths: Dictionary[StringName, float] = {}
+var _length_box: VBoxContainer
 var _character: OptionButton
 var _hand: OptionButton
 var _turn: HSlider
@@ -78,6 +85,7 @@ func _ready() -> void:
 	_canvas.about_to_edit.connect(_push_undo)
 	_canvas.edited.connect(_on_canvas_edited)
 	_canvas.part_selected.connect(func(_i: int) -> void: _sync_part())
+	_canvas.stretch_selected.connect(func(_i: int) -> void: _sync_stretch())
 	add_child(_canvas)
 	_build_panel()
 	_load_library()
@@ -185,6 +193,8 @@ func _on_canvas_edited(shape: bool) -> void:
 		_recompute()
 	_sync_readout()
 	_sync_part()
+	if _canvas.tool == SFWeaponCanvas.Tool.STRETCH:
+		_sync_stretch()
 	_refresh_preview()
 
 
@@ -347,6 +357,30 @@ func _build_panel() -> void:
 	_part_warning.add_theme_color_override(&"font_color", settings.part_invalid)
 	panel.add_child(_part_warning)
 
+	_section(panel, "Stretch zones")
+	_stretch_list = ItemList.new()
+	_stretch_list.custom_minimum_size = Vector2(0, 60)
+	_stretch_list.tooltip_text = "Stretches of the weapon whose length characters and keys may change (Stretch tool). Only the zone stretches; the rest moves with it, away from grip A."
+	_stretch_list.item_selected.connect(func(i: int) -> void: _canvas.stretch_index = i)
+	panel.add_child(_stretch_list)
+	_stretch_name = _line(panel, "Zone name", func(t: String) -> void:
+		var z: SFWeaponStretch = _stretch()
+		if z != null:
+			z.name = t
+			_stretch_list.set_item_text(_canvas.stretch_index, t)
+			_canvas.queue_redraw())
+	_stretch_min = _spin(panel, "Shortest (cm)", 0.0, 1000.0, 0.5, func(v: float) -> void:
+		var z: SFWeaponStretch = _stretch()
+		if z != null:
+			z.min_length = v / 100.0
+			_after_stretch_change())
+	_stretch_max = _spin(panel, "Longest (cm)", 0.0, 1000.0, 0.5, func(v: float) -> void:
+		var z: SFWeaponStretch = _stretch()
+		if z != null:
+			z.max_length = v / 100.0
+			_after_stretch_change())
+	_button(panel, "Delete zone", "Remove the selected stretch zone (the drawing stays).", delete_stretch)
+
 	_section(panel, "Weight")
 	_mass = _spin(panel, "Total weight (kg, 0 = from density)", 0.0, 200.0, 0.1, func(v: float) -> void:
 		_weapon.mass = v
@@ -412,12 +446,16 @@ func _build_panel() -> void:
 	_section(panel, "In the hand")
 	_character = OptionButton.new()
 	_character.tooltip_text = "Character to try the weapon on."
-	_character.item_selected.connect(func(_i: int) -> void: _refresh_preview())
+	_character.item_selected.connect(func(_i: int) -> void:
+		_load_character_lengths()
+		_refresh_preview())
 	panel.add_child(_character)
 	_hand = OptionButton.new()
 	for n in HAND_NAMES:
 		_hand.add_item(n)
-	_hand.item_selected.connect(func(_i: int) -> void: _refresh_preview())
+	_hand.item_selected.connect(func(_i: int) -> void:
+		_load_character_lengths()
+		_refresh_preview())
 	panel.add_child(_hand)
 	var container := SubViewportContainer.new()
 	container.stretch = true
@@ -451,6 +489,8 @@ func _build_panel() -> void:
 	_turn.tooltip_text = "Turn the character (0 = seen from the right side, like the drawing)."
 	_turn.value_changed.connect(func(_v: float) -> void: _place_preview_camera())
 	panel.add_child(_turn)
+	_length_box = VBoxContainer.new()
+	panel.add_child(_length_box)
 	_effort = Label.new()
 	_effort.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	panel.add_child(_effort)
@@ -458,7 +498,7 @@ func _build_panel() -> void:
 	_swing_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	panel.add_child(_swing_label)
 	_button(panel, "Test swing", "Swing the arm with the weapon from hanging down to straight up at full strength, in real time.", play_test_swing)
-	_button(panel, "Give to this character", "Put the saved weapon in the chosen hand(s) of the character preset and save the preset. The Pose workspace then poses with it.", give_to_character)
+	_button(panel, "Give to this character", "Put the saved weapon in the chosen hand(s) of the character preset, with the lengths set above, and save the preset. The Pose workspace then poses with it.", give_to_character)
 
 
 func _section(parent: Control, text: String) -> void:
@@ -637,7 +677,110 @@ func _sync_all() -> void:
 	set_tool(_canvas.tool)
 	_sync_grip_rules()
 	_sync_part()
+	_sync_stretch()
 	_sync_readout()
+
+
+## The stretch zone list, the selected zone's fields and the length sliders of the preview.
+func _sync_stretch() -> void:
+	if _stretch_list == null or _weapon == null:
+		return
+	_syncing = true
+	_stretch_list.clear()
+	for z in _weapon.stretches:
+		_stretch_list.add_item(z.name)
+	var z: SFWeaponStretch = _stretch()
+	if z != null:
+		_stretch_list.select(_canvas.stretch_index)
+	_stretch_name.text = z.name if z != null else ""
+	_stretch_name.editable = z != null
+	_stretch_min.value = z.min_length * 100.0 if z != null else 0.0
+	_stretch_max.value = z.max_length * 100.0 if z != null else 0.0
+	_stretch_min.editable = z != null
+	_stretch_max.editable = z != null
+	_syncing = false
+	_build_length_sliders()
+
+
+## One slider per zone in the preview column: its length on the chosen character.
+func _build_length_sliders() -> void:
+	for c in _length_box.get_children():
+		_length_box.remove_child(c)
+		c.queue_free()
+	if _weapon.stretches.is_empty():
+		return
+	var title := Label.new()
+	title.text = "Lengths on this character"
+	_length_box.add_child(title)
+	for z in _weapon.stretches:
+		var zone_name := StringName(z.name)
+		var label := Label.new()
+		_length_box.add_child(label)
+		var slider := HSlider.new()
+		slider.min_value = minf(z.min_length, z.max_length)
+		slider.max_value = maxf(maxf(z.min_length, z.max_length), slider.min_value + 0.001)
+		slider.step = 0.005
+		slider.value = get_length(zone_name)
+		slider.tooltip_text = "Length of \"%s\" on this character (drawn: %.2f m). \"Give to this character\" saves it." % [z.name, z.get_rest_length()]
+		var show := func(v: float) -> void: label.text = "%s: %.2f m" % [z.name, v]
+		show.call(slider.value)
+		slider.value_changed.connect(func(v: float) -> void:
+			show.call(v)
+			if not _syncing:
+				set_length(zone_name, v))
+		_length_box.add_child(slider)
+
+
+## Length of zone [param zone_name] the preview gives the weapon (the drawn one unless changed).
+func get_length(zone_name: StringName) -> float:
+	var z: SFWeaponStretch = _weapon.get_stretch(zone_name)
+	if z == null:
+		return 0.0
+	return z.clamp_length(_lengths.get(zone_name, z.get_rest_length()))
+
+
+## Sets the preview length of zone [param zone_name] on the chosen character.
+func set_length(zone_name: StringName, length: float) -> void:
+	var z: SFWeaponStretch = _weapon.get_stretch(zone_name)
+	if z == null:
+		return
+	_lengths[zone_name] = z.clamp_length(length)
+	_refresh_preview()
+
+
+## Starts the length sliders from the preset's lengths when it already holds this weapon.
+func _load_character_lengths() -> void:
+	_lengths.clear()
+	var preset: SFCharacter = ResourceLoader.load(_preset_path()) as SFCharacter if not _preset_path().is_empty() else null
+	if preset != null and _weapon != null:
+		var held: SFWeapon = preset.left_hand if _hand.selected == 1 else preset.right_hand
+		if held != null and held.id == _weapon.id:
+			_lengths.assign(preset.left_hand_lengths if _hand.selected == 1 else preset.right_hand_lengths)
+	if _length_box != null:
+		_build_length_sliders()
+
+
+func _stretch() -> SFWeaponStretch:
+	var i: int = _canvas.stretch_index
+	return _weapon.stretches[i] if i >= 0 and i < _weapon.stretches.size() else null
+
+
+func delete_stretch() -> void:
+	var i: int = _canvas.stretch_index
+	if i < 0 or i >= _weapon.stretches.size():
+		return
+	_push_undo()
+	var zones: Array[SFWeaponStretch] = _weapon.stretches.duplicate()
+	zones.remove_at(i)
+	_weapon.stretches = zones
+	_canvas.stretch_index = mini(i, zones.size() - 1)
+	_after_stretch_change()
+
+
+func _after_stretch_change() -> void:
+	_canvas.queue_redraw()
+	_sync_stretch()
+	_refresh_preview()
 
 
 func _sync_grip_rules() -> void:
@@ -751,6 +894,8 @@ func _refresh_preview() -> void:
 	var hand: int = _hand.selected
 	character.right_hand = preview if hand != 1 else null
 	character.left_hand = preview if hand != 0 else null
+	character.right_hand_lengths = _lengths.duplicate()
+	character.left_hand_lengths = _lengths.duplicate()
 	if hand == 1:
 		# Left hand only: the right hand keeps whatever the body holds.
 		character.right_hand = null
@@ -804,7 +949,9 @@ func _update_swing(character: SFCharacter) -> void:
 	var swing := SFWeaponSwing.new(physics_tuning, character.body)
 	var arm: Dictionary = swing.arm(w, PI)
 	var wrist: Dictionary = swing.wrist(w, PI / 2.0)
-	_swing_label.text = "Test swing, full strength:\nArm 180°: %.2f s, tip up to %.0f m/s\nWrist 90°: %.2f s, tip up to %.0f m/s" % [arm[&"time"], arm[&"peak_speed"], wrist[&"time"], wrist[&"peak_speed"]]
+	var size: Vector2 = w.get_length_range()
+	var held: String = "On this character: %.2f kg, %.2f m long\n" % [w.computed_mass, size.y - size.x] if not _lengths.is_empty() else ""
+	_swing_label.text = held + "Test swing, full strength:\nArm 180°: %.2f s, tip up to %.0f m/s\nWrist 90°: %.2f s, tip up to %.0f m/s" % [arm[&"time"], arm[&"peak_speed"], wrist[&"time"], wrist[&"peak_speed"]]
 
 
 ## The weapon as the preview holds it (with the current mass properties).
@@ -812,7 +959,8 @@ func _preview_weapon() -> SFWeapon:
 	var c: SFCharacter = _preview_stickman.character if _preview_stickman != null else null
 	if c == null:
 		return null
-	return c.right_hand if c.right_hand != null else c.left_hand
+	var w: SFWeapon = c.right_hand if c.right_hand != null else c.left_hand
+	return SFWeaponBuilder.stretched(w, c.right_hand_lengths if c.right_hand != null else c.left_hand_lengths)
 
 
 ## Plays the arm swing in the preview: straight arm from hanging to overhead, forward.
@@ -859,11 +1007,23 @@ func give_to_character() -> Error:
 	var hand: int = _hand.selected
 	if hand != 1:
 		preset.right_hand = saved
+		preset.right_hand_lengths = _saved_lengths(saved)
 	if hand != 0:
 		preset.left_hand = saved
+		preset.left_hand_lengths = _saved_lengths(saved)
 	var err: Error = SFData.save_resource(preset, path)
 	_status.text = ("%s now holds %s." % [preset.display_name, saved.display_name]) if err == OK else "Could not save %s (%s)." % [path, error_string(err)]
 	return err
+
+
+## The preview lengths that differ from the drawing, for zones [param weapon] has.
+func _saved_lengths(weapon: SFWeapon) -> Dictionary[StringName, float]:
+	var out: Dictionary[StringName, float] = {}
+	for zone_name: StringName in _lengths:
+		var z: SFWeaponStretch = weapon.get_stretch(zone_name)
+		if z != null and not is_equal_approx(z.clamp_length(_lengths[zone_name]), z.get_rest_length()):
+			out[zone_name] = z.clamp_length(_lengths[zone_name])
+	return out
 
 
 # --- Files ----------------------------------------------------------------------------------------

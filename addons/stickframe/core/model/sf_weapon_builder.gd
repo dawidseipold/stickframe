@@ -160,6 +160,124 @@ static func _signed_area(outline: PackedVector2Array) -> float:
 	return area * 0.5
 
 
+# --- Stretch zones (#94) --------------------------------------------------------------------------
+
+## A copy of [param weapon] with its stretch zones at [param lengths] (zone name → metres, kept in
+## the zone's limits; zones not listed keep their drawn length), baked. Returns [param weapon] itself
+## when nothing changes. Inside a zone the drawing is stretched along X; outside it, it moves with
+## the zone's ends, away from grip A, so grip A (the hand) stays put. Tips, edges, the grip zone,
+## grip B, the balance point and density paint move the same way. The material keeps its density,
+## so a longer weapon is heavier; a set total weight ([member SFWeapon.mass]) grows with the mass the
+## drawing would have.
+static func stretched(weapon: SFWeapon, lengths: Dictionary) -> SFWeapon:
+	if weapon == null or weapon.stretches.is_empty() or lengths.is_empty():
+		return weapon
+	var out: SFWeapon = _copy(weapon)
+	var changed: bool = false
+	for i in out.stretches.size():
+		var zone: SFWeaponStretch = out.stretches[i]
+		if zone == null or not lengths.has(zone.name) or zone.get_rest_length() < 1e-6:
+			continue
+		var length: float = zone.clamp_length(float(lengths[zone.name]))
+		if absf(length - zone.get_rest_length()) < 1e-6:
+			continue
+		_stretch_zone(out, zone, length)
+		changed = true
+	if not changed:
+		return weapon
+	if weapon.mass > 0.0:
+		var before: float = _material_mass(weapon)
+		if before > 0.0:
+			out.mass = weapon.mass * _material_mass(out) / before
+	bake(out)
+	return out
+
+
+## Where X lands when [param zone] takes [param length] (pivot: grip A, or the zone end nearer it).
+static func stretch_x(x: float, zone: SFWeaponStretch, length: float, grip_x: float) -> float:
+	var a: float = minf(zone.from, zone.to)
+	var b: float = maxf(zone.from, zone.to)
+	var s: float = length / (b - a)
+	var p: float = clampf(grip_x, a, b)
+	if x < a:
+		return x + (p + (a - p) * s - a)
+	if x > b:
+		return x + (p + (b - p) * s - b)
+	return p + (x - p) * s
+
+
+static func _stretch_zone(w: SFWeapon, zone: SFWeaponStretch, length: float) -> void:
+	var g: float = w.grip_a.x
+	var a: float = minf(zone.from, zone.to)
+	var b: float = maxf(zone.from, zone.to)
+	for part in w.parts:
+		if part == null:
+			continue
+		var outline: PackedVector2Array = _split_at(_split_at(part.outline, a), b)
+		for i in outline.size():
+			outline[i].x = stretch_x(outline[i].x, zone, length, g)
+		part.outline = outline
+	w.grip_b.x = stretch_x(w.grip_b.x, zone, length, g)
+	w.grip_zone = Vector2(stretch_x(w.grip_zone.x, zone, length, g), stretch_x(w.grip_zone.y, zone, length, g))
+	var tips: PackedVector3Array = w.tip_points.duplicate()
+	for i in tips.size():
+		tips[i].x = stretch_x(tips[i].x, zone, length, g)
+	w.tip_points = tips
+	var edges: PackedVector3Array = w.edge_points.duplicate()
+	for i in edges.size():
+		edges[i].x = stretch_x(edges[i].x, zone, length, g)
+	w.edge_points = edges
+	w.balance_point = stretch_x(w.balance_point, zone, length, g)
+	var paint: PackedVector4Array = w.density_paint.duplicate()
+	for i in paint.size():
+		paint[i].x = stretch_x(paint[i].x, zone, length, g)
+	w.density_paint = paint
+	# Every zone's ends (this one included) move too, so later zones stretch the new drawing.
+	var ends: Array[Vector2] = []
+	for z in w.stretches:
+		ends.append(Vector2(stretch_x(z.from, zone, length, g), stretch_x(z.to, zone, length, g)) if z != null else Vector2.ZERO)
+	for i in w.stretches.size():
+		if w.stretches[i] != null:
+			w.stretches[i].from = ends[i].x
+			w.stretches[i].to = ends[i].y
+
+
+## [param outline] with a corner added wherever an edge crosses X = [param x], so the stretch
+## bends slanted edges at the zone's ends instead of skewing them.
+static func _split_at(outline: PackedVector2Array, x: float) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for i in outline.size():
+		var u: Vector2 = outline[i]
+		var v: Vector2 = outline[(i + 1) % outline.size()]
+		out.append(u)
+		if (u.x - x) * (v.x - x) < 0.0:
+			out.append(u.lerp(v, (x - u.x) / (v.x - u.x)))
+	return out
+
+
+## Deep copy: parts and zones are copied, so stretching never touches the drawn weapon.
+static func _copy(weapon: SFWeapon) -> SFWeapon:
+	var out: SFWeapon = weapon.duplicate() as SFWeapon
+	var parts: Array[SFWeaponPart] = []
+	for part in weapon.parts:
+		parts.append(part.duplicate() as SFWeaponPart if part != null else null)
+	out.parts = parts
+	var zones: Array[SFWeaponStretch] = []
+	for z in weapon.stretches:
+		zones.append(z.duplicate() as SFWeaponStretch if z != null else null)
+	out.stretches = zones
+	return out
+
+
+## Mass the drawing has from its material density (ignores a set total weight).
+static func _material_mass(weapon: SFWeapon) -> float:
+	var set_mass: float = weapon.mass
+	weapon.mass = 0.0
+	var m: float = compute_mass(weapon)[&"mass"]
+	weapon.mass = set_mass
+	return m
+
+
 # --- Mass -----------------------------------------------------------------------------------------
 
 ## Mass properties of the drawn shape: {mass, volume, centre_of_mass, inertia (about the centre of

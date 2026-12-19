@@ -21,9 +21,18 @@ enum Attachment { HAND_A, HAND_B, DETACHED }
 @export var grip_supports: Dictionary[StringName, float] = {}
 ## Hand-over (#10): the hand the body gives a weapon to → the hand holding it in this pose.
 @export var weapon_hands: Dictionary[StringName, StringName] = {}
+## Stretch zones changed in this pose (#94): [method stretch_key] (hand the body gives the weapon
+## to + zone name) → metres added to the character's length for that zone. Missing = no change.
+## Blends between keys, so a special attack can grow a blade over a few frames.
+@export var weapon_stretch: Dictionary[StringName, float] = {}
 ## Contact pins: marker name (e.g. &"LeftFoot") → world position kept fixed. Re-solved by IK.
 @export var pins: Dictionary[StringName, Vector3] = {}
 
 
 func get_current_version() -> int:
 	return 1
+
+
+## Key of [member weapon_stretch] for zone [param zone_name] of the weapon the body gives [param hand].
+static func stretch_key(hand: StringName, zone_name: String) -> StringName:
+	return StringName("%s/%s" % [hand, zone_name])
