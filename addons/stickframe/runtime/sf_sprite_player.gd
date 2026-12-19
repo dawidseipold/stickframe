@@ -45,6 +45,10 @@ var elapsed_ticks: int:
 var current_frame: int:
 	get:
 		return _frame
+## Tick inside one pass of the animation (follows the loop; what the frame data counts).
+var local_tick: int:
+	get:
+		return _local_tick(_elapsed) if _animation != null else 0
 var is_playing: bool:
 	get:
 		return _animation != null and not _finished
