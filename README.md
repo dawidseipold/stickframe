@@ -1,6 +1,6 @@
 # Stickframe
 
-**Stickframe** is a Godot 4.8 plugin for authoring the animations, cinematics and gameplay events of stickman fighters. You pose a parametric **3D stickman** on keyframes, time it like hand-drawn anime, let curves, a balance/physics layer and an effects system fill in the rest, direct cameras like a film set, and **bake** the result into pixel-art sprites in a fixed 2D style together with a game animation whose timeline carries the move's gameplay events (damage, launch, hitboxes, custom events). At runtime the same rig can also be simulated live (ragdoll, hit reactions) and rendered in the same style.
+**Stickframe** is a Godot 4.8 plugin for authoring the animations, cinematics and gameplay events of stickman fighters. You pose a parametric **3D stickman** on keyframes, time it like hand-drawn anime, let curves, a balance/physics layer and an effects system fill in the rest, direct cameras like a film set, and **bake** the result into pixel-art sprites in a fixed 2D style together with a game animation whose timeline carries the move's timing markers (phases, cancel windows, sounds, effects, custom events; damage and hitboxes stay in the game). At runtime the same rig can also be simulated live (ragdoll, hit reactions) and rendered in the same style.
 
 The first (and for now only) game using it is *The Destroyers*, a local 1v1 2.5D fighter (repository `dawidseipold/the-destroyers`).
 
@@ -20,7 +20,7 @@ Open this folder in Godot 4.8 (`project.godot` at the root is a development proj
 | [Animation system](docs/ANIMATION_SYSTEM.md) | Keys, timing on 1s/2s/3s, spacing curves, inbetweens, exaggeration, layers. |
 | [Physics and balance](docs/PHYSICS.md) | Centre of mass, counterbalance, item weight, secondary motion, ragdoll, blend %. |
 | [Physics references](docs/PHYSICS_REFERENCES.md) | Real measured data for tuning: muscle strength, sword mass and balance, swing timing, open mocap with licences. |
-| [Gameplay events](docs/EVENTS.md) | The event framework: damage, launch, hitboxes, custom variables and functions. |
+| [Gameplay events](docs/EVENTS.md) | The event framework: timing markers (phases, cancel windows, effects, sounds), custom types and variables. |
 | [Camera director](docs/CAMERA_DIRECTOR.md) | Free-view set, cameras on the timeline, follow / look-at, FOV, fisheye, filters, shutter. |
 | [Effects](docs/FX.md) | Smears from motion, impact frames from hit force, fire, particles, shaders. |
 | [Rendering and baking](docs/RENDERING.md) | 3D to pixel art, per-camera pixelation, palettes, sprite baking, live rendering. |

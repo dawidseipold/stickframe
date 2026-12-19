@@ -19,9 +19,9 @@ func _check_custom_types() -> void:
 	types.load_dir(TYPES_DIR)
 	var ignite: SFEventType = types.get_type(&"ignite")
 	expect(ignite != null and ignite.params.size() == 1 and ignite.handler_name == &"on_ignite", "custom type loads from the project folder")
-	expect(types.get_type(&"hitbox") != null, "built-in types are there too")
+	expect(types.get_type(&"cancel_window") != null, "built-in types are there too")
 	var clash := SFEventType.new()
-	clash.name = &"hitbox"
+	clash.name = &"cancel_window"
 	expect(not types.add(clash) and types.errors[-1].contains("built in"), "a custom type can't replace a built-in one")
 	var bad := SFEventType.new()
 	bad.name = &"weird"

@@ -54,7 +54,7 @@ An impact is a **sequence** of several short frames that complement each other, 
 
 ![Impact frame: cross lines](style/img/impact_cross_lines.png) ![Impact frame: radial](style/img/impact_radial.png)
 
-- **Automatic**: on a hit the impact strength comes from the hit force in **N** (from the `hitbox` event or the physics contact). Force bands map to presets (light: none or 1 frame; medium: 2–3 frames; heavy: full sequence + hitstop + shake). Bands are tunable.
+- **Automatic**: on a hit the impact strength comes from the hit force in **N** (from the physics contact, or an `impact` event's strength). Force bands map to presets (light: none or 1 frame; medium: 2–3 frames; heavy: full sequence + hitstop + shake). Bands are tunable.
 - **Manual**: an `impact` event can force a preset or a hand-built sequence anywhere.
 - Each frame holds for a short editable time (about 2 frames at 24 fps ≈ 5 ticks).
 - Combined with hitstop (freeze before the sequence) and screen shake that decays after it.

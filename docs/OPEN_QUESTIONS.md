@@ -22,7 +22,7 @@ Undecided points. When Dawid decides one, move it to [DECISIONS.md](DECISIONS.md
 - **Double jump:** which characters have one and how each pushes off the air (blue with the spear, green with the legs, ...): explored later (Dawid, 2026-12-15).
 
 ## Game integration
-- Exact mapping of events to The Destroyers' `MoveData` / `HitboxData` and who owns frame data (Stickframe or the game's data files).
+- ~~Who owns frame data (Stickframe or the game's data files)?~~ Decided 2026-12-19 (#123): the game owns damage, hitboxes and hurtboxes; Stickframe gives timing (`phase`, `cancel_window`). The exact `MoveData` mapping is #31.
 - How the game pulls the plugin (git submodule vs copied addon) given the IP split (the plugin repo is not given to the university).
 
 ## Licences
