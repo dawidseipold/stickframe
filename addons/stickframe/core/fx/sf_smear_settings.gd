@@ -10,26 +10,47 @@ extends SFVersionedResource
 ## camera distance; lengths are in art pixels or ticks.
 
 @export_group("Body smear")
+## Elongated in-between (docs/FX.md §2): every fast part of the body and of the held item is
+## stretched back along its own path towards where it was on the previous drawing, so the smear
+## sits where the motion is (the sword tip and the hand), never on a foot that barely moved.
 @export var body_enabled: bool = true
-## Below this speed a body part leaves no smear (art px per tick).
-@export_range(0.0, 20.0, 0.05, "suffix:px/tick") var body_threshold: float = 1.0
-## Speed above the threshold at which the smear reaches its full length.
-@export_range(0.1, 40.0, 0.05, "suffix:px/tick") var body_full_speed: float = 3.0
-## Longest streak behind a trailing edge.
-@export_range(0, 48) var body_max_length: int = 16
-## How many pixels the smear may cut into the silhouette at the trailing edge.
-@export_range(0, 12) var body_max_cut: int = 3
-## Width of one streak across the motion (px). Streaks of different lengths, with gaps, make the
-## broken "wind" edge; 1 gives hair-thin lines (rejected look when they are all equal).
-@export_range(1, 6) var body_streak_width: int = 2
-## Share of streaks left out (gaps).
-@export_range(0.0, 0.9, 0.01) var body_gaps: float = 0.3
-## The streak pattern changes every this many ticks (2 = on twos, like hand-drawn smears).
+## Below this speed a point of the body leaves no smear (art px per tick, measured per vertex).
+@export_range(0.0, 40.0, 0.05, "suffix:px/tick") var body_threshold: float = 2.5
+## Speed above the threshold at which the stretch reaches its full length.
+@export_range(0.1, 80.0, 0.05, "suffix:px/tick") var body_full_speed: float = 6.0
+## How far back a fully stretched point reaches: share of the way to the previous drawing.
+@export_range(0.0, 1.5, 0.01) var body_length: float = 0.85
+## Longest pull back of any point (art px), so the part keeps a readable shape (Japanese smears are
+## subdued, docs/animation/RESOURCES.md).
+@export_range(1, 64) var body_max_pull: int = 12
+## How much each part may smear, by bone name (missing = [member body_default_weight]); held items
+## by their hand's name with the prefix "item:". Head and torso low, hands and feet high.
+@export var body_weights: Dictionary[StringName, float] = {
+	&"Hips": 0.25, &"Spine": 0.25, &"Chest": 0.3, &"UpperChest": 0.3, &"Neck": 0.25, &"Head": 0.2,
+	&"LeftShoulder": 0.4, &"RightShoulder": 0.4, &"LeftUpperArm": 0.7, &"RightUpperArm": 0.7,
+	&"LeftUpperLeg": 0.6, &"RightUpperLeg": 0.6,
+	&"item:LeftHand": 0.0, &"item:RightHand": 0.0,
+}
+@export_range(0.0, 1.0, 0.01) var body_default_weight: float = 1.0
+## Width of one jagged tooth across the motion (art px). Each tooth gets its own length.
+@export_range(1.0, 8.0, 0.1, "suffix:px") var body_tooth_width: float = 2.0
+## How uneven the teeth are (0 = one smooth stretch, 1 = from almost nothing to full length).
+@export_range(0.0, 1.0, 0.01) var body_jag: float = 0.8
+## Only the side facing away from the motion stretches; this sharpens that split.
+@export_range(0.5, 4.0, 0.05) var body_trailing_bias: float = 1.6
+## The tooth pattern changes every this many ticks (2 = on twos, like hand-drawn smears).
 @export_range(1, 12) var body_step_ticks: int = 2
-## A smear stays at most this long on a held drawing (ticks), then the drawing shows clean.
-@export_range(1, 30) var body_max_hold: int = 6
-## The last part of a streak (share of its length) takes the dark ramp colour.
-@export_range(0.0, 1.0, 0.01) var body_dark_tail: float = 0.25
+## A smear stays at most this long on a held drawing (ticks), then the drawing shows clean
+## (Japanese smears sit on drawings held 1-2 frames, docs/animation/RESOURCES.md).
+@export_range(1, 30) var body_max_hold: int = 5
+
+@export_group("Blade smear")
+## The blade's own smear: the area it swept since the previous drawing, filled with its colour.
+@export var blade_enabled: bool = true
+## How long a piece of the blade smear lives (ticks). Short: it belongs to the fast drawing only.
+@export_range(1, 30) var blade_life: int = 2
+## Below this tip speed the blade leaves no smear (art px per tick).
+@export_range(0.0, 60.0, 0.1, "suffix:px/tick") var blade_threshold: float = 5.0
 
 @export_group("Weapon trail")
 @export var trail_enabled: bool = true

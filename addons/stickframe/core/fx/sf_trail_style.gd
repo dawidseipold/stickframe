@@ -13,6 +13,8 @@ extends SFVersionedResource
 ## Built-in style shaders.
 const WIND: Shader = preload("res://addons/stickframe/core/fx/shaders/sf_trail_wind.gdshader")
 const FIRE: Shader = preload("res://addons/stickframe/core/fx/shaders/sf_trail_fire.gdshader")
+## The blade's own smear (always under the power trail's front, in the item's colour).
+const BLADE: Shader = preload("res://addons/stickframe/core/fx/shaders/sf_trail_blade.gdshader")
 
 @export var id: StringName
 @export var shader: Shader
@@ -34,7 +36,7 @@ static func make_wind() -> SFTrailStyle:
 	s.id = &"wind"
 	s.shader = WIND
 	s.colours = PackedColorArray([Color8(92, 96, 112), Color8(168, 174, 186), Color8(226, 230, 236), Color8(255, 255, 255)])
-	s.parameters = {&"streaks": 22.0, &"gaps": 0.25, &"jag": 0.35}
+	s.parameters = {&"teeth": 6.0, &"jag": 0.55, &"gaps": 0.35, &"streaks": 14.0, &"rim": 0.1}
 	return s
 
 
@@ -44,7 +46,17 @@ static func make_fire() -> SFTrailStyle:
 	s.id = &"fire"
 	s.shader = FIRE
 	s.colours = PackedColorArray([Color8(112, 22, 14), Color8(196, 36, 10), Color8(244, 84, 12), Color8(255, 150, 20), Color8(255, 214, 60), Color8(255, 248, 180)])
-	s.parameters = {&"tongues": 4.0, &"lick": 0.5, &"lift": 0.18, &"tear": 0.75, &"pieces": 5.0}
+	s.parameters = {&"tongues": 5.0, &"lick": 0.5, &"lift": 0.18, &"tear": 0.75, &"pieces": 5.0, &"rim": 0.08}
+	return s
+
+
+## The blade smear: the swept area in [param colour] with a toothed old end.
+static func make_blade(colour: Color) -> SFTrailStyle:
+	var s := SFTrailStyle.new()
+	s.id = &"blade"
+	s.shader = BLADE
+	s.colours = PackedColorArray([colour])
+	s.parameters = {&"teeth": 7.0, &"jag": 0.7, &"blade_colour": colour}
 	return s
 
 
