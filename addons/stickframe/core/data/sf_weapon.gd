@@ -41,6 +41,11 @@ enum Handling {
 ## 1 + strength with a smooth falloff to its edge (positive = heavier, negative = lighter).
 @export var density_paint: PackedVector4Array = PackedVector4Array()
 
+@export_group("Stretch")
+## Stretch zones (#94): stretches along X whose length characters and keys may change
+## ([method SFWeaponBuilder.stretched]). Names must be unique.
+@export var stretches: Array[SFWeaponStretch] = []
+
 @export_group("Grip rules")
 ## Limit how far the weapon can turn in the hand, in the drawing plane, from the rest grip (off =
 ## free grip, Dawid 2026-12-18). Rolls about the handle stay free.
@@ -101,6 +106,14 @@ func uses_second_hand() -> bool:
 ## Whether the second hand may hold it at all.
 func allows_second_hand() -> bool:
 	return handling == Handling.TWO_HANDED or handling == Handling.HAND_AND_A_HALF
+
+
+## The stretch zone called [param zone_name], or null.
+func get_stretch(zone_name: String) -> SFWeaponStretch:
+	for z in stretches:
+		if z != null and z.name == zone_name:
+			return z
+	return null
 
 
 ## Extent of the drawn shape along X: (back end, tip end), metres.

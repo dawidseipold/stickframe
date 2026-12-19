@@ -18,6 +18,12 @@ Owner: Dawid. Newest first. A newer line wins over an older one and over everyth
 - **Fire is simulated, not drawn as stripes:** real fire on the blade (flames born on the blade, mostly at the tip, rising, swirling, cooling), turned into pixel fire only at the end. A swing leaves a dense burning band hugging the blade's path that breaks into embers; at rest the blade only licks. A heated blade has a dark core and a red-orange rim. References: Dawid's Kling clips of red with the fire sword.
 - **Impact frames** follow [animation/IMPACT_FRAMES.md](animation/IMPACT_FRAMES.md). Automatic force bands get starting values from Claude, editable; hitstop and shake come with them.
 
+## 2026-12-19: stretchable weapon parts (#94)
+- **Weapons have stretch zones** (Dawid 2026-12-19, 03:18 Warsaw): the weapon creator marks the parts that may change length (e.g. a sword's handle). A similar weapon with a longer or shorter handle is the same weapon with another length, not a new drawing (blue's longer spear).
+- Only the zone stretches; the drawing outside it keeps its shape and moves with it, away from the hand (tips, edges, grip zone, sweet spot follow). Limits (shortest/longest) per zone, set in the creator.
+- Same material density: a longer weapon is heavier; mass, centre of mass, inertia and sweet spot are recomputed. A set total weight scales with the volume.
+- Lengths per character (loadout) and per key (special attacks stretch a blade for the visual effect), blended between keys. The game gets baked frames; nothing stretches at runtime in the game itself.
+
 ## 2026-12-18: anticipatory stance
 - **People set their feet before a load in front:** lifting with the right arm, the left foot goes forward first, the right shoulder turns back and the free left arm swings back as a counterweight. The stabiliser does this from the physics (extra ankle effort over a threshold, set per character through its strength), not as a fixed style rule: it starts the run from that stance and proposes the step to the animator ([PHYSICS.md §4](PHYSICS.md#4-automatic-stabilisation-dawid-2026-12-15)). A step taken mid-move waits for a better step planner.
 
