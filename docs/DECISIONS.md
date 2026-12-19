@@ -2,6 +2,17 @@
 
 Owner: Dawid. Newest first. A newer line wins over an older one and over everything in [legacy/](legacy/). Add a line whenever Dawid decides something; never rewrite history, strike it through instead.
 
+## 2026-12-19: automatic walk, run and jump (#105)
+- **Key the start and the goal, the editor fills the way:** a library of walk/run/jump cycles per character, picked and blended by the speed the keys ask for, steps fitted so the last one lands on the goal key ([ANIMATION_SYSTEM.md](ANIMATION_SYSTEM.md#locomotion-walk-run-jump-between-keys)).
+- **Presets for every character first**, hand-made cycles later if needed. Red and blue are real characters of The Destroyers; they are made here because testing is easier, and move to the game repo later.
+- **Walk/run thresholds automatic** from the leg (Froude number).
+- **Too much time for the distance: the animator chooses** (slower walk, walk then stand, stand then walk). **Too little: anime cheat** plus a warning.
+- **Arms depend on the character and the move:** a hand holding something doesn't swing.
+- **Jump vs step up is computed from the body** (height, leg length, strength, balance), not a fixed height.
+- **Editor only** for now; the game may take its physics from Stickframe later.
+- Left to tests (Claude's first choice): the result is a proposal that becomes ordinary keys; cadence from real gravity, game gravity only in flights.
+- Warnings (forces, balance, flight) should live in one readable place with links to frames and keys ([#106](https://github.com/dawidseipold/stickframe/issues/106)).
+
 ## 2026-12-19: editor layout (#6)
 - **Layout from the approved mockup:** top bar with Pose/Weapon and the tools, library on the left, inspector on the right, timeline under them across the full width ([EDITOR_UI.md](EDITOR_UI.md#layout-main-screen)). Panels are docked, not floating. Dark theme stays.
 - **Library = Clips and Poses as flat lists**, each item tagged with its character; no per-character folders, because characters will be made from scratch. A new clip or pose gets the character on the stage, and it can be changed later.

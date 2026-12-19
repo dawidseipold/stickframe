@@ -1,0 +1,71 @@
+[gd_resource type="Resource" script_class="SFLocomotionSet" format=3]
+
+[ext_resource type="Script" path="res://addons/stickframe/core/anim/sf_gait_cycle.gd" id="1_4lh6o"]
+[ext_resource type="Resource" path="res://addons/stickframe/core/model/locomotion/red_walk.tres" id="2_7lces"]
+[ext_resource type="Script" path="res://addons/stickframe/core/anim/sf_gait_params.gd" id="3_6cjc4"]
+[ext_resource type="Resource" path="res://addons/stickframe/core/model/locomotion/red_run.tres" id="4_vt2r6"]
+[ext_resource type="Script" path="res://addons/stickframe/core/anim/sf_locomotion_set.gd" id="5_7mo7f"]
+
+[sub_resource type="Resource" id="Resource_4lh6o"]
+script = ExtResource("3_6cjc4")
+foot_lift = 0.05
+lean = 2.0
+right_arm = 1
+format_version = 1
+
+[sub_resource type="Resource" id="Resource_7lces"]
+script = ExtResource("1_4lh6o")
+params = SubResource("Resource_4lh6o")
+clip = ExtResource("2_7lces")
+leg_length = 0.8118444
+speed = 1.378603699915814
+step_length = 0.6088833007961512
+cycle_ticks = 53.0
+travel = 1.2177666015923023
+duty = 0.6226415094339622
+foot_lift = 0.09626375
+hip_bob = 0.024276376
+format_version = 1
+
+[sub_resource type="Resource" id="Resource_6cjc4"]
+script = ExtResource("3_6cjc4")
+gait = &"run"
+froude = 1.4
+step_length = 1.45
+duty = 0.38
+front_share = 0.3
+heel_off = 35.0
+toe_up = 0.0
+foot_lift = 0.3
+lift_peak_at = 0.45
+hip_bob = 0.04
+low_at = 0.38
+crouch = 0.08
+lean = 14.0
+twist = 6.0
+width = 0.5
+arm_swing = 35.0
+elbow_bend = 75.0
+right_arm = 1
+format_version = 1
+
+[sub_resource type="Resource" id="Resource_vt2r6"]
+script = ExtResource("1_4lh6o")
+gait = &"run"
+params = SubResource("Resource_6cjc4")
+clip = ExtResource("4_vt2r6")
+leg_length = 0.8118444
+speed = 3.2851376917299837
+step_length = 1.1771743395365775
+cycle_ticks = 43.0
+travel = 2.354348679073155
+duty = 0.4069767441860465
+foot_lift = 0.29449505
+hip_bob = 0.033064365
+airborne = true
+format_version = 1
+
+[resource]
+script = ExtResource("5_7mo7f")
+cycles = Array[ExtResource("1_4lh6o")]([SubResource("Resource_7lces"), SubResource("Resource_vt2r6")])
+format_version = 1
