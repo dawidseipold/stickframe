@@ -44,3 +44,4 @@ extends Resource
 @export var balance: Color = Color(0.85, 0.5, 1.0)
 @export var paint_heavy: Color = Color(1.0, 0.35, 0.2)
 @export var paint_light: Color = Color(0.3, 0.6, 1.0)
+@export var stretch: Color = Color(0.3, 0.85, 0.95)
