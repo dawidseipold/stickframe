@@ -28,8 +28,7 @@ func _ready() -> void:
 	SFUiKit.center_row(header)
 	var hint: Label = SFUiKit.label("Click a problem to go to its frame.", &"SFDimLabel")
 	add_child(hint)
-	var scroll := ScrollContainer.new()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var scroll: ScrollContainer = SFUiKit.vscroll()
 	scroll.custom_minimum_size = Vector2(SFUiKit.px(380), SFUiKit.px(320))
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	add_child(scroll)
