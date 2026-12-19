@@ -23,6 +23,9 @@ func _initialize() -> void:
 	_check_move_hips()
 	_check_tilt_hips()
 	_check_side_view_keeps_plane()
+	_check_knee_bends_in_its_plane()
+	_check_dawid_air_pose()
+	_check_fixed_joints_still_move()
 	_model.free()
 	finish()
 
@@ -189,3 +192,126 @@ func _check_side_view_keeps_plane() -> void:
 				culprit = h
 	expect(worst < 0.002, "side-view drags keep every joint in its depth (worst %.4f m, dragging %s)" % [worst, culprit])
 	expect(_rig.get_joints_outside_limits().is_empty(), "and every joint inside its limits")
+
+
+## Puts [param bone] at [param bend], [param side], [param twist] (its own limit axes, degrees),
+## left bones mirrored like the limits read them.
+func _set_parts(bone: StringName, bend: float, side: float, twist: float) -> void:
+	var i: int = _rig.skeleton.find_bone(bone)
+	var d: Vector3 = _rig._bone_direction(i)
+	var left: bool = String(bone).begins_with("Left")
+	if left:
+		d = Vector3(d.x, d.y, -d.z)
+	var q: Quaternion = SFJointLimits.compose(bend, side, twist, d)
+	_rig.skeleton.set_bone_pose_rotation(i, SFJointLimits.mirror_rotation(q) if left else q)
+
+
+## Side-view drag of [param side]'s foot turning it [param degrees] about the knee.
+func _drag_foot(side: String, degrees: float) -> void:
+	var knee: Vector3 = _rig.get_handle_position(StringName(side + "LowerLeg"))
+	var foot: Vector3 = _rig.get_handle_position(StringName(side + "Foot"))
+	_rig.drag_handle(StringName(side + "Foot"), knee + Basis(SIDE, deg_to_rad(degrees)) * (foot - knee), SIDE)
+
+
+## #107: a leg turned out (thigh twisted, the knee's bend plane not the view plane), foot in the
+## air: dragging the foot down in the side view bends the knee about its own hinge, in the air and
+## with the other foot on the ground, left and right. It used to stop after a few degrees, when the
+## view-plane turn reached the knee's ±4° of side play, and then stay stuck there.
+func _check_knee_bends_in_its_plane() -> void:
+	for side in ["Left", "Right"]:
+		for grounded in [false, true]:
+			_fresh(false)
+			var other: StringName = &"RightFoot" if side == "Left" else &"LeftFoot"
+			if grounded:
+				_rig.pin(other)
+			else:
+				_rig.move_figure(Vector3(0, 0.6, 0))
+			_set_parts(StringName(side + "UpperLeg"), 70, 15, 40)
+			_set_parts(StringName(side + "LowerLeg"), -8, 0, 0)
+			_rig.solve_pins()
+			_rig.use_limits = true
+			var depth: float = _rig.get_handle_position(StringName(side + "Foot")).z
+			_drag_foot(side, -30.0)
+			var knee: Array = _parts(StringName(side + "LowerLeg"))
+			var where: String = "%s, %s" % [side, "other foot on the ground" if grounded else "in the air"]
+			expect(knee[0] < -30.0 and absf(knee[1]) < 1.0, "a turned-out knee bends down in its own plane (%s: %s)" % [where, knee])
+			expect(absf(_rig.get_handle_position(StringName(side + "Foot")).z - depth) < 0.002, "the foot stays in the view plane (%s)" % where)
+			_drag_foot(side, -30.0)
+			expect(_parts(StringName(side + "LowerLeg"))[0] < -55.0, "and keeps bending on the next drag (%s: %.1f°)" % [where, _parts(StringName(side + "LowerLeg"))[0]])
+			expect(_rig.get_joints_outside_limits().is_empty(), "every joint stays inside (%s)" % where)
+
+
+## #107, Dawid's case: the first key of his red-fall clip, lifted into the air. Each knee bends
+## further down and straightens, before and after Fix joints.
+func _check_dawid_air_pose() -> void:
+	var clip: SFAnimation = SFData.load_resource("res://tests/data/red_fall_v3.tres") as SFAnimation
+	var pose: SFPose = clip.keys[0].pose.duplicate(true) as SFPose
+	pose.pins.clear()
+	pose.root.origin.y += 0.5
+	for fixed in [false, true]:
+		for side in ["Left", "Right"]:
+			_fresh(false)
+			_rig.apply(pose)
+			if fixed:
+				_rig.limit_pose()
+			_rig.use_limits = true
+			var start: float = _parts(StringName(side + "LowerLeg"))[0]
+			_drag_foot(side, -20.0)
+			var down: float = _parts(StringName(side + "LowerLeg"))[0]
+			_drag_foot(side, 30.0)
+			var up: float = _parts(StringName(side + "LowerLeg"))[0]
+			var tag: String = "%s knee%s" % [side, " after Fix joints" if fixed else ""]
+			expect(down < start - 15.0, "%s bends further down (%.1f° → %.1f°)" % [tag, start, down])
+			expect(up > down + 15.0, "%s straightens again (%.1f° → %.1f°)" % [tag, down, up])
+
+
+## #107: after Fix joints a joint sits on its limit; it must still move back inside on every axis
+## (it used to count as outside from float noise and refuse every edit), and its neighbours move.
+func _check_fixed_joints_still_move() -> void:
+	var limits := SFJointLimits.make_default()
+	var stuck: PackedStringArray = []
+	var tried: int = 0
+	for right: StringName in limits.limits:
+		var limit: SFJointLimit = limits.limits[right]
+		for bone: StringName in [right, StringName(String(right).replace("Right", "Left"))]:
+			if _rig == null or _rig.skeleton.find_bone(bone) < 0:
+				continue
+			var ranges: Array[Vector2] = [limit.bend, limit.side, limit.twist]
+			for axis in 3:
+				if ranges[axis].y - ranges[axis].x >= 300.0:
+					continue  # turns freely on this axis
+				for end in 2:
+					_fresh(false)
+					var parts: Array[float] = [0.0, 0.0, 0.0]
+					parts[axis] = ranges[axis][end] + (10.0 if end == 1 else -10.0)
+					_set_parts(bone, parts[0], parts[1], parts[2])
+					_rig.limit_pose()
+					_rig.use_limits = true
+					tried += 1
+					var i: int = _rig.skeleton.find_bone(bone)
+					var d: Vector3 = _rig._bone_direction(i)
+					var axes: Array[Vector3] = SFJointLimits.swing_axes(d)
+					var local: Vector3 = [axes[0], axes[1], d][axis]
+					var before: float = _parts(bone)[axis]
+					var moved: bool = false
+					for sign_ in [1.0, -1.0]:
+						var snap: Quaternion = _rig.skeleton.get_bone_pose_rotation(i)
+						_rig.rotate_bone(bone, local, deg_to_rad(5.0) * sign_)
+						if absf(_parts(bone)[axis] - before) > 3.0 and _rig.get_joints_outside_limits().is_empty():
+							moved = true
+						_rig.skeleton.set_bone_pose_rotation(i, snap)
+					if not moved:
+						stuck.append("%s %s %s" % [bone, ["bend", "side", "twist"][axis], ["min", "max"][end]])
+	expect(tried > 40 and stuck.is_empty(), "every joint clamped onto each of its limits moves back inside (%d tried, stuck: %s)" % [tried, ", ".join(stuck)])
+	# A pointed foot fixed onto its limit still moves its toes.
+	for side in ["Left", "Right"]:
+		_fresh(false)
+		_set_parts(StringName(side + "Foot"), -80, 0, 0)
+		_rig.limit_pose()
+		_rig.use_limits = true
+		var toes: StringName = StringName(side + "Toes")
+		var t0: float = _parts(toes)[0]
+		_rig.rotate_bone(toes, Vector3(0, 0, 1), deg_to_rad(20.0))
+		var t1: float = _parts(toes)[0]
+		_rig.rotate_bone(toes, Vector3(0, 0, 1), deg_to_rad(-40.0))
+		expect(absf(t1 - t0) > 15.0 and absf(_parts(toes)[0] - t1) > 15.0, "%s toes move with the foot pointed on its limit (%.1f° → %.1f° → %.1f°)" % [side, t0, t1, _parts(toes)[0]])

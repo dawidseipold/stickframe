@@ -66,6 +66,18 @@ static func clamp_rotation(q: Quaternion, direction: Vector3, limit: SFJointLimi
 	return compose(b, s, t, direction)
 
 
+## How many degrees [param q] is past [param limit] on its worst axis (0 = inside). Compares the
+## decomposed angles, so [param q] and [code]-q[/code] (the same turn) give the same answer.
+static func excess(q: Quaternion, direction: Vector3, limit: SFJointLimit) -> float:
+	var parts: Array = decompose(q, direction)
+	var worst: float = 0.0
+	var ranges: Array[Vector2] = [limit.bend, limit.side, limit.twist]
+	for i in 3:
+		var v: float = parts[i]
+		worst = maxf(worst, maxf(ranges[i].x - v, v - ranges[i].y))
+	return worst
+
+
 ## [bend, side, twist] in degrees of [param q] for a bone pointing along [param direction].
 static func decompose(q: Quaternion, direction: Vector3) -> Array:
 	var d: Vector3 = direction.normalized()
