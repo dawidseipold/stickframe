@@ -8,7 +8,8 @@ extends RefCounted
 ## every third. The last key stays on screen for its hold, which ends the clip. Game time is ticks
 ## at 60/s; milliseconds are only shown, never typed.
 ##
-## Spacing between keys is even for now; the spacing charts (#15) will bend it.
+## Spacing between keys follows each key's inbetween modes ([SFEasing], #96); the spacing charts
+## (#15) will add custom curves.
 
 
 ## Game tick of authoring [param frame] at [param rate] drawings per second. Rounds the position,
@@ -76,8 +77,9 @@ static func sample(anim: SFAnimation, frame: float, stepped: bool = true, skelet
 		return first.pose.duplicate(true) as SFPose if first != null else null
 	if b == null:
 		return a.pose.duplicate(true) as SFPose
-	# TODO(#15): spacing presets and custom curves bend t here.
-	return SFPoseBlend.blend(a.pose, b.pose, seg[&"t"], skeleton)
+	# Inbetween modes per body part (#96). TODO(#15): custom spacing curves bend t here too.
+	var t: float = seg[&"t"]
+	return SFPoseBlend.blend(a.pose, b.pose, t, skeleton, SFEasing.part_times(a, t), a.release_at, a.catch_at)
 
 
 static func _first_key(anim: SFAnimation) -> SFKey:

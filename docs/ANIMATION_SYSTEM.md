@@ -34,9 +34,11 @@ Every layer can be muted to compare (A/B), and every layer is deterministic.
 ## Spacing and inbetweens
 - Per transition: preset chart or custom Bezier. Presets: even, slow-in/slow-out, favour A, favour B with halving (1/2, 1/4, 1/8 ...), snap (almost all motion in the last drawing).
 - Charts are shown the classic way (a line with ticks) next to the curve.
+- **Inbetween modes per body part (built, #96):** each key says how the pose moves to the next key: even, smooth (slow at both keys), ease in (starts slow) or ease out (ends slow), for the whole pose (`SFKey.spacing`) and, if wanted, per part (`SFKey.part_spacing`: torso, head, each arm, each leg, the figure's place, the weapon in the hand). One arm can move smoothly while a leg eases in (Dawid, 2026-12-18). Pose panel: "Inbetweens (this key → next)". The halving and snap presets and custom curves remain for #15.
 - Rotations interpolate along arcs (quaternion slerp with a chosen direction), never through the body; the weapon angle keeps its rotation direction unless the animator reverses it on purpose.
 - Each bone takes the shorter arc of its orientation in the body, not relative to its parent: when the upper arm swings far but the forearm and the weapon keep pointing the same way, they keep pointing that way through the inbetweens instead of spinning a full turn (`SFPoseBlend`, #14).
 - Contacts are preserved: a planted foot stays at its world position through inbetweens; hands on a two-handed grip stay on the weapon.
+- **Second hand letting go (built, #96):** when a key holds the weapon with both hands and the next key doesn't, the second hand stays on the handle until "lets go at" (share of the way, `SFKey.release_at`, default 30 %), then moves smoothly to its pose in the next key. The other way round it reaches the handle at "grabs at" (`SFKey.catch_at`, default 70 %) and holds on (Dawid, 2026-12-18). Inbetweens carry how far it is off the handle in `SFPose.grip_release`.
 - **Arc check:** the editor can draw the path of any joint or the weapon tip; spikes and zig-zags are flagged.
 
 ## Exaggeration (2D layer)
