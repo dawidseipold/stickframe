@@ -32,6 +32,8 @@ func _initialize() -> void:
 	_check_limit_view()
 	await _check_problems()
 	await _check_scrollbar_space()
+	_check_playback()
+	_check_compare()
 	_check_undo_on_keys()
 	_check_still_keys()
 	_check_lost_key_clip()
@@ -410,6 +412,102 @@ func _check_onion_skin() -> void:
 
 
 const MAX_ONION_TEST: int = 40
+
+
+## #16: playback shows the bake's ticks at game speed (or slower), loops a range or stops, and
+## steps by game tick.
+func _check_playback() -> void:
+	_ws.new_clip()
+	var rig: SFPoseRig = _ws.get_rig()
+	rig.reset_all()
+	rig.put_on_ground()
+	_ws.set_frame(0)
+	_ws.set_key().hold = 2
+	_ws.set_frame(12)
+	_ws._edit(func() -> void: rig.rotate_bone(&"RightUpperArm", Vector3(0, 0, 1), 1.2))
+	_ws.set_key()
+	var clip: SFAnimation = _ws.get_clip()
+	var ticks: int = SFClipTiming.get_length_ticks(clip)
+	_ws.set_frame(0)
+	_ws.set_loop(false)
+	_ws.set_play_speed(1.0)
+	_ws.play()
+	var same: bool = true
+	for t in range(1, ticks):
+		_ws._process(SFClock.FIXED_STEP)
+		var baked: int = floori(SFClipTiming.tick_to_frame(t, clip.authoring_rate) + 1e-6)
+		same = same and _ws.shown_tick() == t and _ws.get_timeline().frame == baked
+	expect(same, "every playback tick shows the frame the bake draws on that tick")
+	_ws._process(SFClock.FIXED_STEP * 5.0)
+	expect(not _ws.is_playing() and _ws.shown_tick() == ticks - 1, "with loop off it stops on the last tick")
+	_ws.set_frame(0)
+	_ws.set_play_speed(0.5)
+	_ws.play()
+	_ws._process(SFClock.FIXED_STEP)
+	var half: int = _ws.shown_tick()
+	_ws._process(SFClock.FIXED_STEP)
+	expect(half == 0 and _ws.shown_tick() == 1, "at half speed a tick takes two game ticks of time")
+	_ws.stop()
+	_ws.set_play_speed(1.0)
+	_ws.set_loop(true)
+	_ws.set_loop_range(4, 7)
+	_ws.set_frame(0)
+	_ws.play()
+	var first: int = SFClipTiming.frame_to_tick(4, clip.authoring_rate)
+	var end: int = SFClipTiming.frame_to_tick(8, clip.authoring_rate)
+	var inside: bool = true
+	for t in 40:
+		_ws._process(SFClock.FIXED_STEP)
+		inside = inside and _ws.shown_tick() >= first and _ws.shown_tick() < end
+	expect(inside and _ws.is_playing(), "a loop range plays only its frames, over and over")
+	expect(_ws.get_timeline().loop_range == Vector2i(4, 7), "the range is drawn on the timeline")
+	_ws.stop()
+	_ws.set_loop_range(-1, -1)
+	_ws.set_frame(3)
+	var alt := InputEventKey.new()
+	alt.keycode = KEY_RIGHT
+	alt.alt_pressed = true
+	alt.pressed = true
+	var before: int = _ws.shown_tick()
+	_ws._on_timeline_key(alt)
+	expect(_ws.shown_tick() == before + 1 and _ws._frame_info.text.contains("tick %d" % (before + 1)), "Alt+Right steps one game tick")
+	_ws._stepped_box.button_pressed = false
+	_ws.set_frame(5)
+	var a: SFPose = _ws._capture()
+	_ws.step_tick(1)
+	expect(not _same(_ws._capture(), a), "between frames the smooth motion moves on every tick")
+	_ws._stepped_box.button_pressed = true
+	_ws.new_clip()
+
+
+## #16: A/B compare draws the other version's figure and names the joints that differ.
+func _check_compare() -> void:
+	_ws.new_clip()
+	var rig: SFPoseRig = _ws.get_rig()
+	rig.reset_all()
+	rig.put_on_ground()
+	_ws.set_frame(0)
+	_ws.set_key()
+	var path: String = "user://sf_compare_test.tres"
+	expect(SFData.save_resource(_ws.get_clip(), path) == OK, "the clip saves")
+	_ws._clip_path = path
+	expect(_ws.compare_with_saved(), "compare with the saved version")
+	expect(_ws.get_compare_diff().is_empty() and not _ws._compare_lines.is_empty(), "unchanged: B's figure is drawn and nothing differs")
+	_ws._edit(func() -> void: rig.rotate_bone(&"RightUpperArm", Vector3(0, 0, 1), 1.0))
+	_ws.set_frame(0)
+	var diff: Array[Dictionary] = _ws.get_compare_diff()
+	expect(not diff.is_empty() and String(diff[0][&"joint"]).begins_with("RightHand") and diff.all(func(d: Dictionary) -> bool: return String(d[&"joint"]).begins_with("Right")), "after an edit the right arm's joints differ, the hand most (%s)" % (str(diff[0][&"joint"]) if not diff.is_empty() else "none"))
+	expect(_ws._compare_info.text.contains("%d joint" % diff.size()) and _ws._compare_info.text.contains(SFPoseWorkspace._nice(diff[0][&"joint"]).to_lower()), "and the readout says so (%s)" % _ws._compare_info.text)
+	var overlay_line: Vector3 = _ws._compare_lines[0]
+	_ws.set_compare_mode(SFPoseWorkspace.Compare.SIDE_BY_SIDE)
+	expect(absf(_ws._compare_lines[0].distance_to(overlay_line) - _ws.compare_side_offset) < 1e-3, "side by side moves B beside A")
+	_ws.set_compare_mode(SFPoseWorkspace.Compare.OFF)
+	expect(_ws._compare_lines.is_empty() and not _ws._compare_button.button_pressed, "the switch hides B")
+	expect(_ws.get_clip().keys[0].pose.bone_rotations.has(&"RightUpperArm"), "the open clip keeps its edits")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	_ws.set_compare_clip(null)
+	_ws._clip_path = ""
+	_ws.new_clip()
 
 
 ## #112: a scrollbar appearing never moves the panel's content sideways.

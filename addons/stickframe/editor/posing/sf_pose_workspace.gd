@@ -125,6 +125,12 @@ const AXIS_COLOURS: Array[Color] = [Color(0.95, 0.3, 0.3), Color(0.4, 0.85, 0.35
 @export var limit_near_degrees: float = 5.0
 @export var limit_fan_steps: int = 24
 @export var limit_fan_reach: float = 1.0
+## Playback (#16): speeds offered (1 = game speed) and the compare figure's colour, how far apart
+## the two figures stand side by side (metres) and from how far apart a joint counts as different.
+@export var play_speeds: PackedFloat32Array = PackedFloat32Array([0.25, 0.5, 1.0])
+@export var compare_colour: Color = Color(0.95, 0.5, 1.0, 0.85)
+@export var compare_side_offset: float = 1.0
+@export var compare_diff_metres: float = 0.02
 
 var _stage: Control
 var _viewport: SubViewport
@@ -224,6 +230,26 @@ const PROBLEM_GROUPS: Dictionary[StringName, String] = {
 	&"tip": "Balance and ground", &"pull": "Balance and ground", &"slip": "Balance and ground", &"air": "In the air",
 }
 var _limits_view_button: Button
+## Playback (#16): speed, loop on/off and range, the game tick shown between frames (-1 = the
+## frame itself), the clip compared against and how it is shown.
+var _play_speed: float = 1.0
+var _loop_on: bool = true
+var _loop_button: Button
+var _speed_strip: PanelContainer
+var _shown_tick: int = -1
+enum Compare { OFF, OVERLAY, SIDE_BY_SIDE }
+var _compare_clip: SFAnimation
+var _compare_name: String = ""
+var _compare_mode: Compare = Compare.OVERLAY
+var _compare_hidden: bool = false
+var _compare_lines := PackedVector3Array()
+var _compare_joints: Dictionary[StringName, Vector3] = {}
+var _compare_diff: Array[Dictionary] = []
+var _compare_button: Button
+var _compare_panel: PopupPanel
+var _compare_info: Label
+var _compare_strip: PanelContainer
+var _compare_dialog: FileDialog
 var _grips: SFGripRig
 var _statics: SFPoseStatics
 var _show_forces: bool = true
@@ -1768,6 +1794,7 @@ func _draw_overlay(overlay: Control) -> void:
 			overlay.draw_circle(_to_screen(_flight_arc[i]), 2.5, arc_colour)
 	for i in range(0, _flight_ghost.size() - 1, 2):
 		overlay.draw_dashed_line(_to_screen(_flight_ghost[i]), _to_screen(_flight_ghost[i + 1]), Color(0.45, 0.75, 1.0, 0.8), 2.0, 5.0)
+	_draw_compare(overlay)
 	for ghost: Dictionary in _onion:
 		var lines: PackedVector3Array = ghost[&"lines"]
 		for i in range(0, lines.size() - 1, 2):
@@ -2093,9 +2120,10 @@ func _build_timeline(parent: Control) -> void:
 	bar.add_child(SFUiKit.icon_button(&"next", "Next frame (Right).", func() -> void: set_frame(_timeline.frame + 1)))
 	bar.add_child(SFUiKit.icon_button(&"nk", "Next key (Shift+Right).", func() -> void: _jump_key(1)))
 	bar.add_child(SFUiKit.icon_button(&"last", "Last frame (End).", func() -> void: set_frame(maxi(SFClipTiming.get_length_frames(_clip) - 1, 0))))
+	bar.add_child(_build_playback_options())
 	var readout := HBoxContainer.new()
 	readout.add_theme_constant_override(&"separation", SFUiKit.px(6))
-	readout.custom_minimum_size.x = SFUiKit.px(230)
+	readout.custom_minimum_size.x = SFUiKit.px(200)
 	bar.add_child(readout)
 	_frame_label = SFUiKit.label("0", &"SFBigLabel")
 	_frame_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -2132,13 +2160,13 @@ func _build_timeline(parent: Control) -> void:
 	_hold_list.item_selected.connect(func(i: int) -> void: set_hold(_hold_list.get_item_id(i)))
 	bar.add_child(_hold_list)
 
-	var marker: MenuButton = SFUiKit.menu_button("Marker", &"flag", "Put a phase marker on this frame (the same one again removes it).")
+	var marker: MenuButton = SFUiKit.menu_button("", &"flag", "Put a phase marker on this frame (the same one again removes it).")
 	for i in MARKER_KINDS.size():
 		marker.get_popup().add_item(MARKER_KINDS[i], i)
 	marker.get_popup().id_pressed.connect(func(id: int) -> void: add_marker(StringName(MARKER_KINDS[id])))
 	bar.add_child(marker)
 
-	var frames: MenuButton = SFUiKit.menu_button("Frames", &"frames", "Insert or remove a frame at the playhead.")
+	var frames: MenuButton = SFUiKit.menu_button("", &"frames", "Insert or remove a frame at the playhead.")
 	frames.get_popup().add_item("Insert frame here", 0)
 	frames.get_popup().set_item_tooltip(0, "Everything after moves one frame later.")
 	frames.get_popup().add_item("Remove frame here", 1)
@@ -2146,6 +2174,7 @@ func _build_timeline(parent: Control) -> void:
 	frames.get_popup().id_pressed.connect(func(id: int) -> void: shift_frames(1 if id == 0 else -1))
 	bar.add_child(frames)
 	bar.add_child(_build_onion_control())
+	bar.add_child(_build_compare_control())
 
 	bar.add_child(SFUiKit.spacer())
 	bar.add_child(_icon_rect(&"search", st.text_dim))
@@ -2266,11 +2295,13 @@ func set_clip(clip: SFAnimation) -> void:
 
 ## Moves the playhead; the stage shows the clip's pose there (if the clip has keys).
 func set_frame(f: int) -> void:
+	_shown_tick = -1
 	_timeline.frame = maxi(f, 0)
 	_show_frame()
 
 
 func _on_timeline_frame(_f: int) -> void:
+	_shown_tick = -1
 	_show_frame()
 
 
@@ -2281,12 +2312,14 @@ func _show_frame() -> void:
 	if _rig != null and not _clip.keys.is_empty():
 		var seg: Dictionary = SFClipTiming.get_segment(_clip, _timeline.frame)
 		_step_plan = SFFootStep.plan(seg[&"a"], seg[&"b"], _clip.authoring_rate, _feet_of(), step_settings)
-		var pose: SFPose = SFClipTiming.sample(_clip, _timeline.frame, _stepped_box.button_pressed, _rig.skeleton, _flight_point(), _gravity(), _feet_of(), step_settings)
+		var pose: SFPose = SFClipTiming.sample(_clip, _sample_frame(), _stepped_box.button_pressed, _rig.skeleton, _flight_point(), _gravity(), _feet_of(), step_settings)
 		_update_flight()
 		_update_onion()
+		_update_compare_figure()
 		if pose != null:
 			_apply(pose)
 			_sync_pins()
+		_update_compare_diff()
 	_timeline.selected_key = key.id if key != null else SFTimeline.NO_KEY
 	_sync_hold()
 	_sync_inbetween_panel()
@@ -2304,7 +2337,7 @@ func _sync_hold() -> void:
 func _update_frame_label() -> void:
 	var f: int = _timeline.frame
 	var length: int = SFClipTiming.get_length_frames(_clip)
-	var tick: int = SFClipTiming.frame_to_tick(f, _clip.authoring_rate)
+	var tick: int = shown_tick()
 	var key: SFKey = _clip.key_at(f)
 	var where: String = "key" if key != null and key.kind == SFKey.Kind.KEY else ("breakdown" if key != null else "between keys")
 	_frame_label.text = str(f)
@@ -2410,6 +2443,10 @@ func _jump_key(direction: int) -> void:
 func _on_timeline_key(key: InputEventKey) -> bool:
 	if not key.pressed or key.ctrl_pressed:
 		return false
+	if key.alt_pressed and (key.keycode == KEY_LEFT or key.keycode == KEY_RIGHT):
+		step_tick(-1 if key.keycode == KEY_LEFT else 1)
+		get_viewport().set_input_as_handled()
+		return true
 	match key.keycode:
 		KEY_SPACE:
 			toggle_play()
@@ -2449,7 +2486,8 @@ func play() -> void:
 		return
 	_playing = true
 	_clock.reset()
-	_play_start_frame = _timeline.frame if _timeline.frame < SFClipTiming.get_length_frames(_clip) else 0
+	var span: Vector2i = _loop_frames()
+	_play_start_frame = _timeline.frame if _timeline.frame >= span.x and _timeline.frame <= span.y else span.x
 	_play_button.icon = SFUiKit.icon(&"pause")
 	_play_button.tooltip_text = "Pause (Space)."
 
@@ -2468,13 +2506,8 @@ func is_playing() -> bool:
 func _process(delta: float) -> void:
 	_process_fly(delta)
 	if _playing:
-		_clock.advance_seconds(delta)
-		var length: int = SFClipTiming.get_length_frames(_clip)
-		var start_tick: int = SFClipTiming.frame_to_tick(_play_start_frame, _clip.authoring_rate)
-		var tick: int = (start_tick + _clock.tick_index) % maxi(SFClipTiming.get_length_ticks(_clip), 1)
-		var f: int = mini(floori(SFClipTiming.tick_to_frame(tick, _clip.authoring_rate) + 1e-6), length - 1)
-		if f != _timeline.frame:
-			set_frame(f)
+		_clock.advance_seconds(delta * _play_speed)
+		_show_tick(playback_tick(_clock.tick_index))
 	if _analysis_dirty and not _playing:
 		_analysis_wait -= delta
 		if _analysis_wait <= 0.0:
@@ -3171,6 +3204,320 @@ func _draw_limit_gauge(overlay: Control, font: Font, joint: Vector2, readout: Di
 		var nx: float = to_x.call(v)
 		overlay.draw_line(Vector2(nx, mid - row_h * 0.35), Vector2(nx, mid + row_h * 0.35), colour, 3.0)
 		overlay.draw_string(font, Vector2(x1 + SFUiKit.px(4), y + row_h * 0.75), "%.0f°" % v, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, colour)
+
+
+# --- Playback (#16) --------------------------------------------------------------------------------
+
+## The playback options next to the play buttons: speed and loop.
+func _build_playback_options() -> Control:
+	var row := HBoxContainer.new()
+	row.name = "PlaybackOptions"
+	row.add_theme_constant_override(&"separation", SFUiKit.px(4))
+	var items: Array = []
+	for speed: float in play_speeds:
+		var label: String = "1×" if is_equal_approx(speed, 1.0) else ("½×" if is_equal_approx(speed, 0.5) else ("¼×" if is_equal_approx(speed, 0.25) else "%.2g×" % speed))
+		items.append([&"", label, "Play at %s game speed. The game runs at 60 ticks a second; slower playback shows the same ticks, only slower." % label])
+	_speed_strip = SFUiKit.segmented(items, func(i: int) -> void: set_play_speed(play_speeds[i]))
+	SFUiKit.select_segment(_speed_strip, play_speeds.find(_play_speed))
+	row.add_child(_speed_strip)
+	var loop_row := HBoxContainer.new()
+	loop_row.add_theme_constant_override(&"separation", 1)
+	row.add_child(loop_row)
+	_loop_button = SFUiKit.button("", &"loop", "Loop: play the clip (or the loop range) over and over. Off: stop at the end.", Callable(), &"SFChipButton")
+	_loop_button.toggle_mode = true
+	_loop_button.button_pressed = _loop_on
+	_loop_button.toggled.connect(set_loop)
+	loop_row.add_child(_loop_button)
+	var range_menu: MenuButton = SFUiKit.menu_button("", &"down", "Loop range: only part of the clip.")
+	range_menu.get_popup().add_item("Loop from this frame", 0)
+	range_menu.get_popup().add_item("Loop to this frame", 1)
+	range_menu.get_popup().add_item("Loop the whole clip", 2)
+	range_menu.get_popup().id_pressed.connect(_on_loop_menu)
+	loop_row.add_child(range_menu)
+	SFUiKit.center_row(loop_row)
+	SFUiKit.center_row(row)
+	return row
+
+
+## Loop range menu: 0 from this frame, 1 to this frame, 2 the whole clip.
+func _on_loop_menu(id: int) -> void:
+	var r: Vector2i = _timeline.loop_range
+	var last: int = maxi(SFClipTiming.get_length_frames(_clip) - 1, 0)
+	if id == 0:
+		set_loop_range(_timeline.frame, r.y if r.x >= 0 and r.y >= _timeline.frame else last)
+	elif id == 1:
+		set_loop_range(r.x if r.x >= 0 and r.x <= _timeline.frame else 0, _timeline.frame)
+	else:
+		set_loop_range(-1, -1)
+
+
+func set_play_speed(speed: float) -> void:
+	_play_speed = maxf(speed, 0.01)
+	if _speed_strip != null and play_speeds.find(_play_speed) >= 0:
+		SFUiKit.select_segment(_speed_strip, play_speeds.find(_play_speed))
+
+
+func get_play_speed() -> float:
+	return _play_speed
+
+
+func set_loop(on: bool) -> void:
+	_loop_on = on
+	if _loop_button != null:
+		_loop_button.set_pressed_no_signal(on)
+
+
+## Loops playback over frames [param first]..[param last] (inclusive); first < 0 = the whole clip.
+func set_loop_range(first: int, last: int) -> void:
+	_timeline.loop_range = Vector2i(first, last) if first >= 0 and last >= first else Vector2i(-1, -1)
+
+
+## First and last frame playback runs over: the loop range, or the whole clip.
+func _loop_frames() -> Vector2i:
+	var last: int = maxi(SFClipTiming.get_length_frames(_clip) - 1, 0) if _clip != null else 0
+	var r: Vector2i = _timeline.loop_range
+	if r.x >= 0 and r.y >= r.x:
+		return Vector2i(mini(r.x, last), mini(r.y, last))
+	return Vector2i(0, last)
+
+
+## The game tick playback shows [param ticks] after it started: from the playhead's tick, wrapping
+## inside the loop range, or held on the last tick with loop off. The same ticks the bake draws.
+func playback_tick(ticks: int) -> int:
+	var rate: int = _clip.authoring_rate
+	var span: Vector2i = _loop_frames()
+	var first: int = SFClipTiming.frame_to_tick(span.x, rate)
+	var end: int = maxi(SFClipTiming.frame_to_tick(span.y + 1, rate), first + 1)
+	var t: int = SFClipTiming.frame_to_tick(_play_start_frame, rate) + ticks
+	if t < end:
+		return t
+	if _loop_on:
+		return first + (t - first) % (end - first)
+	return end - 1
+
+
+## Shows game tick [param tick] (during playback or a tick step); with loop off, playback stops on
+## the last tick.
+func _show_tick(tick: int) -> void:
+	var f: int = floori(SFClipTiming.tick_to_frame(tick, _clip.authoring_rate) + 1e-6)
+	var changed: bool = tick != _shown_tick
+	var new_frame: bool = f != _timeline.frame
+	_shown_tick = tick
+	if new_frame:
+		_timeline.frame = f
+	# With held drawings the pose only changes with the frame (like the bake); smooth, every tick.
+	if new_frame or (changed and not _stepped_box.button_pressed):
+		_show_frame()
+	elif changed:
+		_update_frame_label()
+	if _playing and not _loop_on and tick >= SFClipTiming.frame_to_tick(_loop_frames().y + 1, _clip.authoring_rate) - 1:
+		stop()
+
+
+## Steps the playhead by one game tick (Alt+Left / Alt+Right): shows what the game shows between
+## authoring frames.
+func step_tick(direction: int) -> void:
+	if _clip == null:
+		return
+	var last: int = maxi(SFClipTiming.get_length_ticks(_clip) - 1, 0)
+	_show_tick(clampi(shown_tick() + direction, 0, last))
+
+
+## The game tick on the stage.
+func shown_tick() -> int:
+	if _clip == null:
+		return 0
+	return _shown_tick if _shown_tick >= 0 else SFClipTiming.frame_to_tick(_timeline.frame, _clip.authoring_rate)
+
+
+## The (fractional) authoring frame the stage samples: the shown tick's, like the bake.
+func _sample_frame() -> float:
+	if _shown_tick >= 0:
+		return SFClipTiming.tick_to_frame(_shown_tick, _clip.authoring_rate)
+	return _timeline.frame
+
+
+# --- A/B compare (#16) -----------------------------------------------------------------------------
+
+## The Compare switch in the timeline bar and its pop-up: what to compare with and how.
+func _build_compare_control() -> Control:
+	var row := HBoxContainer.new()
+	row.name = "CompareControl"
+	row.add_theme_constant_override(&"separation", 1)
+	_compare_button = SFUiKit.button("A/B", &"swap", "Compare this clip (A) with another version (B): its figure in pink, over this one or beside it; joints that differ are marked.", Callable(), &"SFChipButton")
+	_compare_button.toggle_mode = true
+	_compare_button.toggled.connect(func(on: bool) -> void:
+		if on and _compare_clip == null:
+			compare_with_saved()
+		set_compare_mode(_compare_mode if on else Compare.OFF))
+	row.add_child(_compare_button)
+	row.add_child(SFUiKit.icon_button(&"down", "What to compare with, and how.", _open_compare_panel))
+	SFUiKit.center_row(row)
+
+	_compare_panel = PopupPanel.new()
+	_compare_panel.name = "ComparePanel"
+	add_child(_compare_panel)
+	var margin := MarginContainer.new()
+	for side: StringName in [&"margin_left", &"margin_right", &"margin_top", &"margin_bottom"]:
+		margin.add_theme_constant_override(side, SFUiKit.px(10))
+	_compare_panel.add_child(margin)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override(&"separation", SFUiKit.px(8))
+	margin.add_child(column)
+	column.add_child(SFUiKit.label("Compare with (B)", &"SFDimLabel"))
+	var sources := HBoxContainer.new()
+	column.add_child(sources)
+	sources.add_child(SFUiKit.button("Saved version", &"save", "B = this clip as it is saved on disk: see what your edits changed.", compare_with_saved, &"SFChipButton"))
+	sources.add_child(SFUiKit.button("Other clip…", &"open", "B = another clip file.", _open_compare_dialog, &"SFChipButton"))
+	column.add_child(SFUiKit.label("Show B", &"SFDimLabel"))
+	_compare_strip = SFUiKit.segmented([
+		[&"layers", "Over A", "B drawn over this clip's figure; joints that differ get a line to where B has them."],
+		[&"swap", "Side by side", "B stands beside this clip's figure."],
+	], func(i: int) -> void: set_compare_mode(Compare.OVERLAY if i == 0 else Compare.SIDE_BY_SIDE))
+	column.add_child(_compare_strip)
+	var well := PanelContainer.new()
+	well.theme_type_variation = &"SFWell"
+	column.add_child(well)
+	_compare_info = SFUiKit.label("Nothing to compare yet.", &"SFDimLabel")
+	_compare_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_compare_info.custom_minimum_size.x = SFUiKit.px(240)
+	well.add_child(_compare_info)
+	return row
+
+
+func _open_compare_panel() -> void:
+	SFUiKit.select_segment(_compare_strip, 1 if _compare_mode == Compare.SIDE_BY_SIDE else 0)
+	var at: Vector2 = _compare_button.get_screen_position() + Vector2(0, _compare_button.size.y + SFUiKit.px(4))
+	_compare_panel.popup(Rect2i(Vector2i(at), Vector2i(SFUiKit.px(300), 0)))
+
+
+func _open_compare_dialog() -> void:
+	if _compare_dialog == null:
+		_compare_dialog = FileDialog.new()
+		_compare_dialog.access = FileDialog.ACCESS_RESOURCES
+		_compare_dialog.filters = PackedStringArray(["*.tres ; SFAnimation"])
+		_compare_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
+		_compare_dialog.title = "Compare with clip"
+		_compare_dialog.file_selected.connect(func(path: String) -> void: compare_with_file(path))
+		add_child(_compare_dialog)
+	_compare_panel.hide()
+	_compare_dialog.popup_centered_ratio(0.6)
+
+
+## Compares with this clip as saved on disk (a fresh copy: the open clip's edits stay).
+func compare_with_saved() -> bool:
+	if _clip_path.is_empty():
+		_status.text = "This clip isn't saved yet: nothing to compare with. Save it, or pick another clip."
+		return false
+	return compare_with_file(_clip_path, "saved version")
+
+
+## Compares with the clip at [param path] (a fresh copy, never the open clip itself).
+func compare_with_file(path: String, label: String = "") -> bool:
+	var clip: SFAnimation = ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE_DEEP) as SFAnimation
+	if clip == null or SFData.upgrade_tree(clip) != OK:
+		_status.text = "%s is not a clip." % path
+		return false
+	set_compare_clip(clip, label if not label.is_empty() else path.get_file().get_basename())
+	return true
+
+
+## Compares with [param clip] (null = stop comparing).
+func set_compare_clip(clip: SFAnimation, label: String = "B") -> void:
+	_compare_clip = clip
+	_compare_name = label
+	_compare_hidden = false
+	if _compare_button != null:
+		_compare_button.set_pressed_no_signal(_comparing())
+	_show_frame()
+
+
+## How B is shown: over A, beside it, or hidden (OFF keeps the clip and the last way to show it).
+func set_compare_mode(mode: Compare) -> void:
+	if mode == Compare.OFF:
+		_compare_hidden = true
+	else:
+		_compare_mode = mode
+		_compare_hidden = false
+	if _compare_button != null:
+		_compare_button.set_pressed_no_signal(_comparing())
+	if _compare_strip != null:
+		SFUiKit.select_segment(_compare_strip, 1 if _compare_mode == Compare.SIDE_BY_SIDE else 0)
+	_show_frame()
+
+
+func _comparing() -> bool:
+	return _compare_clip != null and not _compare_hidden
+
+
+## Joints that differ between A and B at the shown tick, biggest first: {joint, a, b, metres}.
+func get_compare_diff() -> Array[Dictionary]:
+	return _compare_diff
+
+
+## B's figure at the shown tick: its bone lines and joint positions. Leaves the rig in any pose:
+## the caller applies the frame's pose after.
+func _update_compare_figure() -> void:
+	_compare_lines = PackedVector3Array()
+	_compare_joints.clear()
+	if not _comparing() or _rig == null or _compare_clip.keys.is_empty():
+		return
+	var frame: float = SFClipTiming.tick_to_frame(shown_tick(), _compare_clip.authoring_rate)
+	var pose: SFPose = SFClipTiming.sample(_compare_clip, frame, _stepped_box.button_pressed, _rig.skeleton, _flight_point(), _gravity(), _feet_of(), step_settings)
+	if pose == null:
+		return
+	_rig.apply(pose)
+	var offset := Vector3.ZERO
+	if _compare_mode == Compare.SIDE_BY_SIDE:
+		offset = (_skeleton_xform().basis.inverse() * _camera.global_basis.x).normalized() * compare_side_offset
+	for p: Vector3 in _figure_lines():
+		_compare_lines.append(p + offset)
+	for h: StringName in _rig.get_handles():
+		_compare_joints[h] = _rig.get_handle_position(h)
+
+
+## After A's pose is on the stage: which joints differ from B, and the readout.
+func _update_compare_diff() -> void:
+	_compare_diff = []
+	if not _comparing() or _compare_joints.is_empty():
+		_sync_compare_info()
+		return
+	for h: StringName in _compare_joints:
+		var a: Vector3 = _rig.get_handle_position(h)
+		var b: Vector3 = _compare_joints[h]
+		var d: float = a.distance_to(b)
+		if d > compare_diff_metres:
+			_compare_diff.append({&"joint": h, &"a": a, &"b": b, &"metres": d})
+	_compare_diff.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return x[&"metres"] > y[&"metres"])
+	_sync_compare_info()
+
+
+func _sync_compare_info() -> void:
+	if _compare_info == null:
+		return
+	if _compare_clip == null:
+		_compare_info.text = "Nothing to compare yet."
+	elif not _comparing():
+		_compare_info.text = "B (%s) is hidden." % _compare_name
+	elif _compare_diff.is_empty():
+		_compare_info.text = "B (%s): the same pose at tick %d." % [_compare_name, shown_tick()]
+	else:
+		var top: Dictionary = _compare_diff[0]
+		_compare_info.text = "B (%s) at tick %d: %d joint%s differ, most %s by %.0f cm." % [_compare_name, shown_tick(), _compare_diff.size(),
+				"" if _compare_diff.size() == 1 else "s", _nice(top[&"joint"]).to_lower(), float(top[&"metres"]) * 100.0]
+
+
+func _draw_compare(overlay: Control) -> void:
+	if not _comparing():
+		return
+	for i in range(0, _compare_lines.size() - 1, 2):
+		overlay.draw_line(_to_screen(_compare_lines[i]), _to_screen(_compare_lines[i + 1]), compare_colour, 2.0, true)
+	if _compare_mode == Compare.OVERLAY:
+		for d: Dictionary in _compare_diff:
+			var a: Vector2 = _to_screen(d[&"a"])
+			var b: Vector2 = _to_screen(d[&"b"])
+			overlay.draw_dashed_line(a, b, Color(compare_colour, 0.9), 1.5, 4.0)
+			overlay.draw_circle(b, 3.0, compare_colour)
 
 
 ## Copies the pose on the stage (with the weapon grips) for [method paste_pose].
