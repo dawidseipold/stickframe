@@ -54,6 +54,17 @@ func analyse(anim: SFAnimation) -> Dictionary:
 	var g: float = tuning.get_gravity()
 	var gravity := Vector3(0, -g, 0)
 
+	# Flights (#89): the centre of mass flies; report where each one really lands.
+	var com_of: Callable = func(pose: SFPose) -> Vector3:
+		_apply(pose)
+		return statics.get_com()
+	var flights: Array[Dictionary] = []
+	for flight in SFFlight.find_flights(anim):
+		var solution: Dictionary = SFFlight.solve(anim, flight, com_of, g)
+		flights.append({&"first_frame": (flight[&"first"] as SFKey).frame, &"solution": solution,
+			&"fix": SFFlight.get_landing_fix(solution, flight)})
+	out[&"flights"] = flights
+
 	# Pass 1: positions.
 	var poses: Array[SFPose] = []
 	var com := PackedVector3Array()
@@ -68,7 +79,7 @@ func analyse(anim: SFAnimation) -> Dictionary:
 	for hand in hands:
 		tips[hand] = PackedVector3Array()
 	for t in n:
-		var pose: SFPose = SFClipTiming.sample(anim, SFClipTiming.tick_to_frame(t, anim.authoring_rate), false, rig.skeleton)
+		var pose: SFPose = SFClipTiming.sample(anim, SFClipTiming.tick_to_frame(t, anim.authoring_rate), false, rig.skeleton, com_of, g)
 		poses.append(pose)
 		_apply(pose)
 		com.append(statics.get_com())
@@ -197,9 +208,34 @@ static func summary(result: Dictionary) -> PackedStringArray:
 		lines.append("Takeoff at tick %d: %.1f m/s up, ~%.2f m high" % [e[&"tick"], e[&"speed"], e[&"height"]])
 	for e: Dictionary in result[&"landings"]:
 		lines.append("Landing at tick %d: %.1f m/s down, peak %.1f× body weight" % [e[&"tick"], e[&"speed"], e[&"peak_bw"]])
+	for e: Dictionary in result.get(&"flights", []):
+		lines.append(flight_line(e))
 	var warnings: Array = result[&"warnings"]
 	lines.append("No problems" if warnings.is_empty() else "%d problem%s on the timeline" % [warnings.size(), "" if warnings.size() == 1 else "s"])
 	return lines
+
+
+## One line about a flight from [member analyse]'s "flights": mode and where it lands.
+static func flight_line(e: Dictionary) -> String:
+	var sol: Dictionary = e[&"solution"]
+	var head: String = "Flight from frame %d" % e[&"first_frame"]
+	if not is_finite(float(sol[&"keyed_frame"])):
+		return head + ": no landing key (clip ends in the air)"
+	var fix: Dictionary = e[&"fix"]
+	match int(sol[&"mode"]):
+		SFKey.FlightMode.FIT_KEYS:
+			var ex: Dictionary = sol[&"exaggeration"]
+			var push: String = ", %.0f m/s² push in the air" % ex[&"side"] if float(ex[&"side"]) > 0.5 else ""
+			return head + "%s: fits your keys, %.1f× gravity, %.1f× take-off speed%s" % [
+				" (momentum can't land there)" if sol[&"fallback"] else "", ex[&"gravity"], sol[&"speed_scale"], push]
+		SFKey.FlightMode.LANDING_SPOT:
+			var where: String = "lands on your spot on frame %d" % fix[&"frame"] if not fix.is_empty() else "lands on your key"
+			return head + ": take-off %.0f%% of keyed speed, %s" % [float(sol[&"speed_scale"]) * 100.0, where]
+	if fix.is_empty():
+		return head + ": momentum lands on your key"
+	var off: Vector3 = fix[&"offset"]
+	return head + ": momentum lands on frame %d (key on %d), %.1f m %s" % [fix[&"frame"], int(sol[&"keyed_frame"]),
+		off.length(), "short of it" if off.dot(Vector3(sol[&"keyed_point"] - sol[&"p0"])) < 0.0 else "past it"]
 
 
 # --- Internals ------------------------------------------------------------------------------------
