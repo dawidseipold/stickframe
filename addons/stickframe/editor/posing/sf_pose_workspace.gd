@@ -538,9 +538,8 @@ func hide_top_bar() -> void:
 
 
 func _scroll_column(name_text: String) -> VBoxContainer:
-	var scroll := ScrollContainer.new()
+	var scroll: ScrollContainer = SFUiKit.vscroll()
 	scroll.name = name_text
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var margin := MarginContainer.new()
 	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -2161,11 +2160,10 @@ func _build_timeline(parent: Control) -> void:
 	SFUiKit.center_row(key_row)
 	_build_clip_settings()
 
-	var scroll := ScrollContainer.new()
+	var scroll: ScrollContainer = SFUiKit.vscroll()
 	scroll.name = "TimelineScroll"
 	_timeline_scroll = scroll
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	parent.add_child(scroll)
 	_timeline.name = "Timeline"
 	_timeline.size_flags_horizontal = Control.SIZE_EXPAND_FILL

@@ -345,6 +345,15 @@ static func slider_row(parent: Control, text: String, from: float, to: float, st
 	return s
 
 
+## A vertical scroll area (#112). The scrollbar's width is always kept free, and the bar only shows
+## when there is something to scroll, so the content never shifts sideways when it appears.
+static func vscroll() -> ScrollContainer:
+	var s := ScrollContainer.new()
+	s.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	s.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_RESERVE
+	return s
+
+
 ## Centres every child of a bar vertically instead of stretching it to the bar's height.
 static func center_row(row: Container) -> void:
 	for c in row.get_children():

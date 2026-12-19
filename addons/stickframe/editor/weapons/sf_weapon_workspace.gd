@@ -219,9 +219,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 # --- Panel ----------------------------------------------------------------------------------------
 
 func _build_panel() -> void:
-	var scroll := ScrollContainer.new()
+	var scroll: ScrollContainer = SFUiKit.vscroll()
 	scroll.custom_minimum_size = Vector2(250, 0)
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	add_child(scroll)
 	var panel := VBoxContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL

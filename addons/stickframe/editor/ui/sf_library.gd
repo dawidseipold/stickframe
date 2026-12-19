@@ -62,9 +62,8 @@ func _init() -> void:
 	var add: Button = SFUiKit.icon_button(&"plus", "New clip with the current character (on Poses: save the current pose).", func() -> void: new_pressed.emit(_tab))
 	add.theme_type_variation = &"SFAccentButton"
 	row.add_child(add)
-	var scroll := ScrollContainer.new()
+	var scroll: ScrollContainer = SFUiKit.vscroll()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	add_child(scroll)
 	_rows = VBoxContainer.new()
 	_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL

@@ -31,6 +31,7 @@ func _initialize() -> void:
 	_check_onion_skin()
 	_check_limit_view()
 	await _check_problems()
+	await _check_scrollbar_space()
 	_check_undo_on_keys()
 	_check_still_keys()
 	_check_lost_key_clip()
@@ -409,6 +410,33 @@ func _check_onion_skin() -> void:
 
 
 const MAX_ONION_TEST: int = 40
+
+
+## #112: a scrollbar appearing never moves the panel's content sideways.
+func _check_scrollbar_space() -> void:
+	# Godot's own menu pop-ups scroll on their own; only the editor's panels count.
+	var scrolls: Array[Node] = _ws.find_children("*", "ScrollContainer", true, false).filter(func(n: Node) -> bool: return not String(_ws.get_path_to(n)).contains("PopupMenu"))
+	expect(not scrolls.is_empty() and scrolls.all(func(n: ScrollContainer) -> bool: return n.vertical_scroll_mode == ScrollContainer.SCROLL_MODE_RESERVE),
+			"every scroll area keeps the scrollbar's width free (%d)" % scrolls.size())
+	var main: ScrollContainer = _ws.find_child("MainColumn", true, false) as ScrollContainer
+	if main == null:
+		expect(false, "the main column scrolls")
+		return
+	var content: Control = main.get_child(0) as Control
+	for i in 4:
+		await process_frame
+	var short: float = content.size.x
+	var column: Control = content.get_child(0) as Control
+	var filler := VBoxContainer.new()
+	for i in 80:
+		filler.add_child(Label.new())
+		(filler.get_child(i) as Label).text = "line %d" % i
+	column.add_child(filler)
+	for i in 4:
+		await process_frame
+	expect(main.get_v_scroll_bar().max_value > main.size.y, "long content scrolls")
+	expect(is_equal_approx(content.size.x, short), "and the content keeps its width (%.0f → %.0f)" % [short, content.size.x])
+	filler.free()
 
 
 ## #106/#113: every problem in one list with its frame; a click goes there.
