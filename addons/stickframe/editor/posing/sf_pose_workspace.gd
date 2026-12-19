@@ -96,6 +96,8 @@ const AXIS_COLOURS: Array[Color] = [Color(0.95, 0.3, 0.3), Color(0.4, 0.85, 0.35
 @export var effort_rows: int = 4
 ## How far each joint turns (#93).
 @export var joint_limits: SFJointLimits
+## How feet that change place between keys on the ground are lifted (#102).
+@export var step_settings: SFStepSettings
 
 var _stage: Control
 var _viewport: SubViewport
@@ -177,6 +179,12 @@ var _release_label: Label
 var _catch_slider: HSlider
 var _catch_label: Label
 var _inbetween_label: Label
+## Steps between keys (#102): mode strip, custom arc sliders, what the automatic step does.
+var _step_strip: PanelContainer
+var _step_sliders: Dictionary[StringName, HSlider] = {}
+var _step_label: Label
+## Steps from the key before the playhead to the next one, measured when the frame was shown.
+var _step_plan: Array[Dictionary] = []
 var _weapon_box: VBoxContainer
 var _reference: SFPoseReference
 var _reference_dialog: FileDialog
@@ -222,6 +230,8 @@ func _ready() -> void:
 		physics_tuning = SFPhysicsTuning.new()
 	if joint_limits == null:
 		joint_limits = SFJointLimits.make_default()
+	if step_settings == null:
+		step_settings = SFStepSettings.new()
 	if pixel_look == null:
 		pixel_look = SFPixelLook.new()
 	_focus = Vector3(0, focus_height, 0)
@@ -740,8 +750,31 @@ func _build_inbetween_pane() -> VBoxContainer:
 	_catch_slider.tooltip_text = "The next key has the second hand on the weapon and this one doesn't: where on the way the hand reaches the weapon and holds on."
 	_catch_slider.value_changed.connect(func(v: float) -> void: set_hand_timing(NAN, v))
 	hand.add_child(_catch_slider)
+	_build_step_section(pane)
 	_sync_inbetween_panel()
 	return pane
+
+
+## Steps (#102): a foot on the ground in this key and the next at another place lifts on the way.
+func _build_step_section(pane: VBoxContainer) -> void:
+	var steps: VBoxContainer = SFUiKit.section(pane, "Steps")
+	_step_strip = SFUiKit.segmented([
+		[&"", "Auto", "A foot that changes place lifts in an arc; height and timing come from the step's length and time."],
+		[&"", "Custom", "Set the arc yourself: height, when the foot leaves and lands, where it is highest."],
+		[&"", "Slide", "The feet glide along the ground (a shuffle or a slide)."],
+	], func(i: int) -> void: set_step_mode(i as SFKey.StepMode))
+	steps.add_child(_step_strip)
+	_step_label = SFUiKit.label("", &"SFDimLabel")
+	_step_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	steps.add_child(_step_label)
+	_step_sliders[&"step_height"] = SFUiKit.slider_row(steps, "Height", 0.0, 0.8, 0.005, 0.15, func(v: float) -> void: set_step_value(&"step_height", v), " m")
+	_step_sliders[&"step_lift_at"] = SFUiKit.slider_row(steps, "Lifts at", 0.0, 1.0, 0.01, 0.1, func(v: float) -> void: set_step_value(&"step_lift_at", v))
+	_step_sliders[&"step_land_at"] = SFUiKit.slider_row(steps, "Lands at", 0.0, 1.0, 0.01, 0.9, func(v: float) -> void: set_step_value(&"step_land_at", v))
+	_step_sliders[&"step_peak_at"] = SFUiKit.slider_row(steps, "Highest at", 0.05, 0.95, 0.01, 0.4, func(v: float) -> void: set_step_value(&"step_peak_at", v))
+	_step_sliders[&"step_height"].tooltip_text = "How far the ankle rises above its straight path at the top of the arc."
+	_step_sliders[&"step_lift_at"].tooltip_text = "Share of the way to the next key where the foot leaves the ground. When both feet change place, the rear one steps first and the other one after it."
+	_step_sliders[&"step_land_at"].tooltip_text = "Share of the way to the next key where the foot is down on its spot again."
+	_step_sliders[&"step_peak_at"].tooltip_text = "Share of the foot's path where it is highest. Lower: it rises quickly and comes down slowly onto its spot."
 
 
 ## The key whose section the playhead is in (its inbetween settings apply up to the next key).
@@ -763,6 +796,38 @@ func set_spacing(part: StringName, mode: StringName) -> void:
 		key.part_spacing.erase(part)
 	else:
 		key.part_spacing[part] = mode
+	_clip_changed()
+	_show_frame()
+
+
+## How feet that change place on the ground move from the playhead's key to the next (#102). Going
+## from Auto to Custom starts from what the automatic step does.
+func set_step_mode(mode: SFKey.StepMode) -> void:
+	var key: SFKey = _section_key()
+	if key == null:
+		return
+	if mode == SFKey.StepMode.CUSTOM and key.step_mode == SFKey.StepMode.AUTO:
+		key.step_lift_at = step_settings.lift_at
+		key.step_land_at = step_settings.land_at
+		key.step_peak_at = step_settings.peak_at
+		for step in _step_plan:
+			if not step[&"planted"]:
+				key.step_height = step[&"height"]
+				break
+	key.step_mode = mode
+	_clip_changed()
+	_show_frame()
+
+
+## One value of the custom step arc ([param field]: step_height, step_lift_at, step_land_at or
+## step_peak_at) of the playhead's key; switches the key to Custom.
+func set_step_value(field: StringName, value: float) -> void:
+	var key: SFKey = _section_key()
+	if key == null:
+		return
+	if key.step_mode != SFKey.StepMode.CUSTOM:
+		set_step_mode(SFKey.StepMode.CUSTOM)
+	key.set(field, value)
 	_clip_changed()
 	_show_frame()
 
@@ -804,6 +869,41 @@ func _sync_inbetween_panel() -> void:
 	_catch_slider.set_value_no_signal(key.catch_at)
 	_release_label.text = "Second hand lets go at %d %%" % roundi(key.release_at * 100.0)
 	_catch_label.text = "Second hand grabs at %d %%" % roundi(key.catch_at * 100.0)
+	_sync_step_panel(key)
+
+
+func _sync_step_panel(key: SFKey) -> void:
+	if _step_strip == null:
+		return
+	for b in SFUiKit.segment_buttons(_step_strip):
+		b.disabled = key == null
+	for field: StringName in _step_sliders:
+		_step_sliders[field].editable = key != null and key.step_mode != SFKey.StepMode.SLIDE
+		if key != null:
+			_step_sliders[field].set_value_no_signal(key.get(field))
+	if key == null:
+		_step_label.text = ""
+		return
+	SFUiKit.select_segment(_step_strip, key.step_mode)
+	if key.step_mode == SFKey.StepMode.AUTO:
+		_step_sliders[&"step_lift_at"].set_value_no_signal(step_settings.lift_at)
+		_step_sliders[&"step_land_at"].set_value_no_signal(step_settings.land_at)
+		_step_sliders[&"step_peak_at"].set_value_no_signal(step_settings.peak_at)
+	var lines: PackedStringArray = []
+	for step in _step_plan:
+		if step[&"planted"]:
+			continue
+		var name: String = "Left foot" if step[&"foot"] == &"LeftFoot" else "Right foot"
+		var length: float = Vector2(step[&"to"].x - step[&"from"].x, step[&"to"].z - step[&"from"].z).length()
+		lines.append("%s steps %.2f m, lifts %.2f m, %d-%d %%." % [name, length, step[&"height"], roundi(step[&"lift_at"] * 100.0), roundi(step[&"land_at"] * 100.0)])
+		if key.step_mode == SFKey.StepMode.AUTO and lines.size() == 1:
+			_step_sliders[&"step_height"].set_value_no_signal(step[&"height"])
+	if key.step_mode == SFKey.StepMode.SLIDE:
+		_step_label.text = "Feet glide along the ground to the next key."
+	elif lines.is_empty():
+		_step_label.text = "No foot changes place on the ground to the next key."
+	else:
+		_step_label.text = "\n".join(lines)
 
 
 
@@ -2041,7 +2141,9 @@ func _show_frame() -> void:
 		return
 	var key: SFKey = _clip.key_at(_timeline.frame)
 	if _rig != null and not _clip.keys.is_empty():
-		var pose: SFPose = SFClipTiming.sample(_clip, _timeline.frame, _stepped_box.button_pressed, _rig.skeleton, _flight_point(), _gravity())
+		var seg: Dictionary = SFClipTiming.get_segment(_clip, _timeline.frame)
+		_step_plan = SFFootStep.plan(seg[&"a"], seg[&"b"], _clip.authoring_rate, _feet_of(), step_settings)
+		var pose: SFPose = SFClipTiming.sample(_clip, _timeline.frame, _stepped_box.button_pressed, _rig.skeleton, _flight_point(), _gravity(), _feet_of(), step_settings)
 		_update_flight()
 		if pose != null:
 			_apply(pose)
@@ -2263,6 +2365,16 @@ func _flight_point() -> Callable:
 		return _statics.get_com()
 
 
+## Which feet of a pose are on the ground, measured on the rig (#102): (SFPose) -> {foot: ankle}.
+## Leaves the rig in that pose: the caller applies the frame's pose after.
+func _feet_of() -> Callable:
+	if _statics == null:
+		return Callable()
+	return func(pose: SFPose) -> Dictionary:
+		_rig.apply(pose)
+		return _statics.get_grounded_ankles()
+
+
 func _gravity() -> float:
 	return physics_tuning.get_gravity() if physics_tuning != null else SFFlight.default_gravity()
 
@@ -2408,7 +2520,9 @@ func analyse_motion() -> Dictionary:
 		_timeline.warnings = []
 		_set_clip_readout([], "Add two keys to see forces over time.")
 		return _analysis
-	_analysis = SFMotionAnalysis.new(_statics).analyse(_clip)
+	var analysis := SFMotionAnalysis.new(_statics)
+	analysis.step_settings = step_settings
+	_analysis = analysis.analyse(_clip)
 	_timeline.charts = _analysis[&"charts"]
 	_timeline.warnings = _analysis[&"warnings"]
 	_fill_clip_readout()
