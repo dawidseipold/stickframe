@@ -35,8 +35,8 @@ const JOINT_NAMES: Dictionary[StringName, String] = {
 	&"Hips": "Hips", &"Neck": "Neck (bends the spine)", &"Head": "Head (turns the neck)", &"HeadTop": "Top of the head",
 	&"LeftUpperArm": "Left shoulder", &"LeftLowerArm": "Left elbow", &"LeftHand": "Left hand", &"LeftHandTip": "Left stump end",
 	&"RightUpperArm": "Right shoulder", &"RightLowerArm": "Right elbow", &"RightHand": "Right hand", &"RightHandTip": "Right stump end",
-	&"LeftLowerLeg": "Left knee", &"LeftFoot": "Left foot", &"LeftToes": "Left toes",
-	&"RightLowerLeg": "Right knee", &"RightFoot": "Right foot", &"RightToes": "Right toes",
+	&"LeftLowerLeg": "Left knee", &"LeftFoot": "Left foot", &"LeftToes": "Left ball of the foot", &"LeftToeTip": "Left toe tip (bends the toes)",
+	&"RightLowerLeg": "Right knee", &"RightFoot": "Right foot", &"RightToes": "Right ball of the foot", &"RightToeTip": "Right toe tip (bends the toes)",
 }
 const AXIS_COLOURS: Array[Color] = [Color(0.95, 0.3, 0.3), Color(0.4, 0.85, 0.35), Color(0.35, 0.55, 1.0)]
 
