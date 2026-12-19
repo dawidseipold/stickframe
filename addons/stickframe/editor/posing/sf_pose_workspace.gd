@@ -153,6 +153,16 @@ var _analysis: Dictionary = {}
 var _analysis_dirty: bool = false
 var _analysis_wait: float = 0.0
 
+# Flights (#89).
+var _flight_label: Label
+var _flight_mode: OptionButton
+var _flight_fix_button: Button
+var _flight: Dictionary = {}
+var _flight_solution: Dictionary = {}
+var _flight_fix: Dictionary = {}
+var _flight_arc := PackedVector3Array()
+var _flight_ghost := PackedVector3Array()  # pairs of points: bone lines of the landing ghost
+
 
 func _ready() -> void:
 	if settings == null:
@@ -375,6 +385,21 @@ func _build_panel() -> void:
 	_motion_label.text = "Add two keys to see forces over time."
 	panel.add_child(_motion_label)
 
+	_section(panel, "Flight (jump)")
+	_flight_label = Label.new()
+	_flight_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_flight_label.text = "Not in the air here."
+	panel.add_child(_flight_label)
+	_flight_mode = OptionButton.new()
+	_flight_mode.add_item("Fit to keys", SFKey.FlightMode.FIT_KEYS)
+	_flight_mode.add_item("Momentum", SFKey.FlightMode.MOMENTUM)
+	_flight_mode.add_item("Landing spot", SFKey.FlightMode.LANDING_SPOT)
+	_flight_mode.tooltip_text = "Fit to keys: an arc in the take-off direction that lands on your landing key, on its frame; the frames between spread along it (gravity of the arc is cheated to fit).\nMomentum: keeps the take-off velocity, game gravity; the ghost shows where he really lands.\nLanding spot: hits your landing key's spot with game gravity; take-off speed and landing frame follow."
+	_flight_mode.item_selected.connect(func(index: int) -> void: set_flight_mode(_flight_mode.get_item_id(index)))
+	panel.add_child(_flight_mode)
+	_flight_fix_button = _button(panel, "Move landing key here", "Move the landing key (and every key after it) to where and when the arc lands.", move_landing_key)
+	_sync_flight_panel()
+
 	_section(panel, "Weapon")
 	_weapon_box = VBoxContainer.new()
 	panel.add_child(_weapon_box)
@@ -497,6 +522,8 @@ func _on_stickman_rebuilt() -> void:
 	_grips = SFGripRig.new(_rig, model)
 	_statics = SFPoseStatics.new(_rig, _grips, model, _stickman.character.body, physics_tuning)
 	_apply_clay()
+	if _clip != null:
+		detect_flights()  # contacts depend on the body
 	if pose != null:
 		_apply(pose)
 	_build_weapon_panel()
@@ -1074,6 +1101,14 @@ func _draw_overlay(overlay: Control) -> void:
 		var g0: Vector2 = _camera.unproject_position(_focus - _camera.global_basis.x * 50.0 - Vector3(0, _focus.y, 0))
 		var g1: Vector2 = _camera.unproject_position(_focus + _camera.global_basis.x * 50.0 - Vector3(0, _focus.y, 0))
 		overlay.draw_line(g0, g1, ground_colour.lightened(0.35), 2.0)
+	# Flight arc (centre of mass, one dot per frame) and the ghost of where he really lands.
+	if _flight_arc.size() > 1:
+		var arc_colour := Color(0.45, 0.75, 1.0, 0.9)
+		for i in _flight_arc.size() - 1:
+			overlay.draw_line(_to_screen(_flight_arc[i]), _to_screen(_flight_arc[i + 1]), Color(arc_colour, 0.4), 1.0, true)
+			overlay.draw_circle(_to_screen(_flight_arc[i]), 2.5, arc_colour)
+	for i in range(0, _flight_ghost.size() - 1, 2):
+		overlay.draw_dashed_line(_to_screen(_flight_ghost[i]), _to_screen(_flight_ghost[i + 1]), Color(0.45, 0.75, 1.0, 0.8), 2.0, 5.0)
 	# Bones as lines between handles, so the joints read on top of the clay.
 	for h: StringName in SFPoseRig.TURNS:
 		var bone: StringName = SFPoseRig.TURNS[h]
@@ -1413,6 +1448,7 @@ func set_clip(clip: SFAnimation) -> void:
 	_timeline.animation = clip
 	_rate_spin.set_value_no_signal(clip.authoring_rate)
 	_timeline.frame = 0
+	detect_flights()
 	_show_frame()
 	_clip_changed()
 
@@ -1432,7 +1468,8 @@ func _show_frame() -> void:
 		return
 	var key: SFKey = _clip.key_at(_timeline.frame)
 	if _rig != null and not _clip.keys.is_empty():
-		var pose: SFPose = SFClipTiming.sample(_clip, _timeline.frame, _stepped_box.button_pressed, _rig.skeleton)
+		var pose: SFPose = SFClipTiming.sample(_clip, _timeline.frame, _stepped_box.button_pressed, _rig.skeleton, _flight_point(), _gravity())
+		_update_flight()
 		if pose != null:
 			_apply(pose)
 			_sync_pins()
@@ -1466,6 +1503,7 @@ func set_key(kind: SFKey.Kind = SFKey.Kind.KEY) -> SFKey:
 		_clip.add_key(key)
 	key.kind = kind
 	key.pose = _capture()
+	_measure_airborne(key)
 	_timeline.selected_key = key.id
 	_hold_spin.set_value_no_signal(key.hold)
 	_clip_changed()
@@ -1619,9 +1657,139 @@ func _pose_edited() -> void:
 	var key: SFKey = _clip.key_at(_timeline.frame)
 	if key != null:
 		key.pose = _capture()
+		_measure_airborne(key)
 		_clip_changed()
 	elif not _clip.keys.is_empty():
 		_status.text = "Between keys: press Key (K) to keep this pose, or it is lost when the playhead moves."
+
+
+# --- Flights (#89) -------------------------------------------------------------------------------
+
+## The point that flies: the centre of mass (needs the statics), else the root.
+func _flight_point() -> Callable:
+	if _statics == null:
+		return Callable()
+	return func(pose: SFPose) -> Vector3:
+		_rig.apply(pose)
+		if _grips != null:
+			_grips.apply_from(pose)
+		return _statics.get_com()
+
+
+func _gravity() -> float:
+	return physics_tuning.get_gravity() if physics_tuning != null else SFFlight.default_gravity()
+
+
+## Marks [param key] airborne when no foot of the pose on the rig touches the ground.
+func _measure_airborne(key: SFKey) -> void:
+	if key != null and _statics != null:
+		key.airborne = _statics.get_grounded_feet().is_empty()
+
+
+## Measures every key's contacts again (airborne or on the ground); the rig shows the playhead after.
+func detect_flights() -> void:
+	if _clip == null or _rig == null or _statics == null:
+		return
+	for key in _clip.keys:
+		if key != null and key.pose != null:
+			_apply(key.pose)
+			_measure_airborne(key)
+
+
+## The flight the playhead is in, its first air key up to and including its landing key.
+func _flight_near(frame: float) -> Dictionary:
+	for flight in SFFlight.find_flights(_clip):
+		var landing: SFKey = flight[&"landing"]
+		if frame >= (flight[&"first"] as SFKey).frame and (landing == null or frame <= landing.frame):
+			return flight
+	return {}
+
+
+## Solves the flight under the playhead, its arc and the landing ghost. Leaves the rig in any pose:
+## the caller applies the frame's pose after.
+func _update_flight() -> void:
+	_flight = _flight_near(_timeline.frame) if _clip != null else {}
+	_flight_solution = {}
+	_flight_fix = {}
+	_flight_arc = PackedVector3Array()
+	_flight_ghost = PackedVector3Array()
+	if not _flight.is_empty() and _rig != null:
+		var point_of: Callable = _flight_point()
+		_flight_solution = SFFlight.solve(_clip, _flight, point_of, _gravity())
+		_flight_fix = SFFlight.get_landing_fix(_flight_solution, _flight)
+		var first: int = (_flight[&"first"] as SFKey).frame
+		var end: float = minf(float(_flight_solution[&"land_frame"]), first + 600.0)
+		if not is_finite(end):
+			end = first + 48.0
+		var f: float = first
+		while f <= end + 1e-3:
+			_flight_arc.append(SFFlight.point_at(_flight_solution, (f - first) / float(_clip.authoring_rate)))
+			f += 1.0
+		_flight_arc.append(SFFlight.point_at(_flight_solution, INF))
+		if not _flight_fix.is_empty():
+			var ghost: SFPose = (_flight[&"landing"] as SFKey).pose.duplicate(true) as SFPose
+			var offset: Vector3 = _flight_fix[&"offset"]
+			ghost.root.origin += offset
+			for end_name: StringName in ghost.pins:
+				ghost.pins[end_name] += offset
+			_rig.apply(ghost)
+			for h: StringName in SFPoseRig.TURNS:
+				var bone: StringName = SFPoseRig.TURNS[h]
+				if _rig.skeleton.find_bone(String(h)) >= 0 and _rig.skeleton.find_bone(String(bone)) >= 0:
+					_flight_ghost.append(_rig.get_handle_position(h))
+					_flight_ghost.append(_rig.get_bone_transform(bone).origin)
+			for leg: Array in [[&"LeftUpperLeg", &"LeftLowerLeg"], [&"LeftLowerLeg", &"LeftFoot"], [&"RightUpperLeg", &"RightLowerLeg"],
+					[&"RightLowerLeg", &"RightFoot"], [&"Hips", &"Neck"]]:
+				if _rig.skeleton.find_bone(String(leg[0])) >= 0 and _rig.skeleton.find_bone(String(leg[1])) >= 0:
+					_flight_ghost.append(_rig.get_bone_transform(leg[0]).origin)
+					_flight_ghost.append(_rig.get_bone_transform(leg[1]).origin)
+	_sync_flight_panel()
+
+
+func _sync_flight_panel() -> void:
+	if _flight_label == null:
+		return
+	var in_flight: bool = not _flight.is_empty()
+	_flight_mode.visible = in_flight
+	_flight_fix_button.visible = in_flight and not _flight_fix.is_empty()
+	if not in_flight:
+		_flight_label.text = "Not in the air here. A flight starts at a key with no foot on the ground."
+		return
+	var first: SFKey = _flight[&"first"]
+	_flight_mode.select(_flight_mode.get_item_index(first.flight_mode))
+	var line: String = SFMotionAnalysis.flight_line({&"first_frame": first.frame, &"solution": _flight_solution, &"fix": _flight_fix})
+	var v: Vector3 = _flight_solution.get(&"v0", Vector3.ZERO)
+	_flight_label.text = "%s.\nTake-off %.1f m/s (%.1f forward, %.1f up)." % [line, v.length(), Vector2(v.x, v.z).length(), v.y]
+	if not _flight_fix.is_empty():
+		_flight_fix_button.text = "Move landing key to frame %d" % _flight_fix[&"frame"]
+
+
+## Mode of the flight under the playhead ([enum SFKey.FlightMode]).
+func set_flight_mode(mode: int) -> void:
+	if _flight.is_empty():
+		return
+	(_flight[&"first"] as SFKey).flight_mode = mode as SFKey.FlightMode
+	_clip_changed()
+	_show_frame()
+
+
+## Moves the landing key of the flight under the playhead (and every key after it) to where the
+## arc lands. False when there is nothing to move or keys would collide.
+func move_landing_key() -> bool:
+	if _flight.is_empty() or _flight_fix.is_empty():
+		return false
+	var frames: int = _flight_fix[&"frames"]
+	if not SFFlight.apply_landing_fix(_clip, _flight, _flight_fix):
+		_status.text = "Can't move the landing key: another key is in the way."
+		return false
+	_status.text = "Landing key moved %+d frames and %.1f m (later keys with it)." % [frames, (_flight_fix[&"offset"] as Vector3).length()]
+	_clip_changed()
+	_show_frame()
+	return true
+
+
+func get_flight_solution() -> Dictionary:
+	return _flight_solution
 
 
 func _clip_changed() -> void:

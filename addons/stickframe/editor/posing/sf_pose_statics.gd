@@ -383,12 +383,17 @@ static func _volume_centroid(mesh: Mesh) -> Vector3:
 		var a: Vector3 = v[idx[i]]
 		var b: Vector3 = v[idx[i + 1]]
 		var d: Vector3 = v[idx[i + 2]]
+		if not (a.is_finite() and b.is_finite() and d.is_finite()):
+			continue  # broken vertices (blue's weapon mesh has some) must not poison the centre of mass
 		var tv: float = a.dot(b.cross(d)) / 6.0
 		vol += tv
 		c += (a + b + d) * (tv / 4.0)
 	if absf(vol) > 1e-9:
 		return c / vol
 	var avg := Vector3.ZERO
+	var count: int = 0
 	for p in v:
-		avg += p
-	return avg / maxf(v.size(), 1)
+		if p.is_finite():
+			avg += p
+			count += 1
+	return avg / maxf(count, 1)

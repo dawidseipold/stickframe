@@ -39,6 +39,16 @@ Every layer can be muted to compare (A/B), and every layer is deterministic.
 - Contacts are preserved: a planted foot stays at its world position through inbetweens; hands on a two-handed grip stay on the weapon.
 - **Arc check:** the editor can draw the path of any joint or the weapon tip; spikes and zig-zags are flagged.
 
+## Flight (momentum in the air)
+(Dawid, 2026-12-18, #89.) In the air the body keeps the momentum it took off with; it never slides towards the next key on a straight line (`SFFlight`).
+- **Detection.** Each key knows whether it is **airborne** (no foot on the ground, measured by the editor from the pose's contacts when a key is set, edited or a clip is loaded). A flight runs from the first airborne key to the next key on the ground (the **landing**). Air keys in between shape the body; the arc moves it.
+- **What flies.** The centre of mass (body and weapon); the root and the pins move with it, so limbs keep what the keys say relative to the body. Take-off velocity = the velocity of the centre of mass over the segment into the first air key. Gravity = game gravity (1.8 g).
+- **Mode per flight** (on the flight's first key, "Flight (jump)" panel):
+  - **Fit to keys** (default, Dawid 2026-12-19): the landing key stays where and when it is. The arc leaves in the take-off direction (same angle up), moves at a constant horizontal speed so the frames between spread evenly up to the landing spot, and its gravity is whatever brings it down there (anime cheat). The panel shows the gravity and the speed against the take-off. If the take-off direction can't come down there, a constant-acceleration arc leaving with the take-off velocity is used.
+  - **Momentum**: constant horizontal speed, game gravity. If the landing key is not where and when the arc lands, a **ghost** of the landing pose shows the real landing and **Move landing key** puts it there (later keys move by the same frames and distance).
+  - **Landing spot**: the arc keeps the take-off direction and hits the landing key's spot; take-off speed and landing frame follow.
+- The motion analysis lists every flight (mode, take-off, where it lands); a ballistic arc feels 0 g, so "moves in the air without support" only appears where an arc cheats gravity (Fit to keys).
+
 ## Exaggeration (2D layer)
 - Per frame and per bone: scale/stretch along the bone, squash/stretch of torso and head, temporary longer neck or limb, small offsets. Examples: neck stretch on an uppercut hit, squash on a heavy landing, arm stretch at the end of a fast punch.
 - Limits per character to keep the look consistent; defaults return to rest within a few frames.
