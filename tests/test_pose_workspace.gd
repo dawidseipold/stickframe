@@ -30,6 +30,7 @@ func _initialize() -> void:
 	_check_mirror_keeps_weapon()
 	_check_onion_skin()
 	_check_limit_view()
+	await _check_problems()
 	_check_undo_on_keys()
 	_check_still_keys()
 	_check_lost_key_clip()
@@ -408,6 +409,42 @@ func _check_onion_skin() -> void:
 
 
 const MAX_ONION_TEST: int = 40
+
+
+## #106/#113: every problem in one list with its frame; a click goes there.
+func _check_problems() -> void:
+	_ws.load_clip("res://tests/data/red_fall_v3.tres")
+	var rig: SFPoseRig = _ws.get_rig()
+	# A key with the knee bent forward past its limit, made with the limits off.
+	_ws.set_use_limits(false)
+	_ws.set_frame(6)
+	_ws._edit(func() -> void: rig.rotate_bone(&"RightLowerLeg", Vector3(0, 0, 1), deg_to_rad(40)))
+	_ws.set_key()
+	_ws.set_use_limits(true)
+	_ws.analyse_motion()
+	var problems: Array[Dictionary] = _ws.get_problems()
+	var lost: Array = problems.filter(func(p: Dictionary) -> bool: return p[&"group"] == "Keys")
+	var limit: Array = problems.filter(func(p: Dictionary) -> bool: return p[&"group"] == "Joint limits")
+	expect(lost.size() == 1 and lost[0][&"frame"] == 11, "the lost key is listed on frame 11 (%s)" % str(lost))
+	var at_six: Array = limit.filter(func(p: Dictionary) -> bool: return p[&"frame"] == 6)
+	expect(at_six.size() == 1 and String(at_six[0][&"text"]).begins_with("Right knee"), "the knee past its limit is listed once, on its key (%s)" % str(at_six))
+	expect(limit.size() == 3, "one limit problem per key, not one per joint (%d)" % limit.size())
+	expect(problems[0][&"group"] == "Keys" and problems.size() == _ws.get_timeline().warnings.size(), "grouped in a fixed order, the same problems as the timeline lane")
+	expect(_ws._problems_badge.visible and _ws._problems_badge.text == str(problems.size()), "the toolbar badge shows the count")
+	_ws.open_problems()
+	await process_frame
+	var rows: Array[Button] = _ws._problems_list.get_rows()
+	expect(rows.size() == problems.size(), "the list has a row per problem")
+	_ws.set_frame(0)
+	rows[problems.find(at_six[0])].pressed.emit()
+	expect(_ws.get_timeline().frame == 6 and _ws._selected == at_six[0][&"joint"], "clicking a row goes to its frame and selects its worst joint (%d, %s)" % [_ws.get_timeline().frame, _ws._selected])
+	expect(not _ws._problems_panel.visible, "and closes the list")
+	expect(_ws._status.text.contains("past their limits") and _ws._status.text.begins_with("Frame 6"), "the status line says what is wrong (%s)" % _ws._status.text)
+	var readout_link: Node = _ws.find_child("ShowProblems", true, false)
+	expect(readout_link != null, "the forces readout links to the list instead of saying 'see the timeline'")
+	_ws.new_clip()
+	_ws.analyse_motion()
+	expect(not _ws._problems_badge.visible, "no badge without problems")
 
 
 ## #110: Show limits gives the selected joint's bend, side and twist with its range and state.

@@ -156,7 +156,7 @@ func analyse(anim: SFAnimation) -> Dictionary:
 				best = effort
 				best_joint = joint
 			if effort > 1.0:
-				raw.append({&"tick": t, &"kind": KIND_EFFORT, &"key": StringName("effort:" + String(joint)), &"value": effort,
+				raw.append({&"tick": t, &"kind": KIND_EFFORT, &"key": StringName("effort:" + String(joint)), &"value": effort, &"joint": joint,
 					&"text": "%s needs %d%% of its strength (too fast or too heavy)." % [_nice(joint), roundi(effort * 100.0)]})
 		max_effort.append(best)
 		effort_joint.append(best_joint)
@@ -315,7 +315,7 @@ static func _merge(raw: Array[Dictionary]) -> Array[Dictionary]:
 				cur[&"text"] = w[&"text"]
 			continue
 		var fresh: Dictionary = {&"tick": w[&"tick"], &"end_tick": w[&"tick"], &"kind": w[&"kind"], &"value": w[&"value"], &"text": w[&"text"],
-			&"level": "caution" if w[&"kind"] == KIND_AIR or w[&"kind"] == KIND_SLIP else "warning"}
+			&"level": "caution" if w[&"kind"] == KIND_AIR or w[&"kind"] == KIND_SLIP else "warning", &"joint": w.get(&"joint", &"")}
 		open[key] = fresh
 		out.append(fresh)
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a[&"tick"]) < int(b[&"tick"]))
