@@ -10,6 +10,10 @@ extends SFVersionedResource
 ## flights (#89) work as for any pin.
 
 enum Kind { POINT, LINE, PLANE }
+## How a hand holds it (#124). AUTO: a plane gets a flat hand, a line or point a grip. FLAT: the
+## palm lies on it (a wall, a table). GRIP: the fist closes around it (a bar, a pipe, a handle).
+## Feet always stand on it.
+enum Hold { AUTO, FLAT, GRIP }
 
 @export var kind: Kind = Kind.PLANE
 ## Shown in the editor's list.
@@ -22,6 +26,7 @@ enum Kind { POINT, LINE, PLANE }
 @export var size: Vector2 = Vector2.ZERO
 ## Hands and feet it catches (&"LeftFoot", &"RightHand"...). Empty = all four.
 @export var catches: Array[StringName] = []
+@export var hold: Hold = Hold.AUTO
 
 
 static func make(p_kind: Kind, p_transform: Transform3D, p_label: String = "", p_size: Vector2 = Vector2.ZERO) -> SFContact:
@@ -69,5 +74,20 @@ func normal_at(p: Vector3) -> Vector3:
 	return away.normalized() if away.length() > 1e-6 else Vector3.ZERO
 
 
+## [member hold] with AUTO resolved for this kind: FLAT or GRIP.
+func get_hold() -> Hold:
+	if hold != Hold.AUTO:
+		return hold
+	return Hold.FLAT if kind == Kind.PLANE else Hold.GRIP
+
+
 func get_current_version() -> int:
-	return 1
+	return 2
+
+
+func _migrate_step(from: int) -> bool:
+	match from:
+		1:
+			# v2: hold (#124). Old contacts hold the AUTO way.
+			return true
+	return super(from)

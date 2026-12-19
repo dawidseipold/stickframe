@@ -61,6 +61,8 @@ const LIMIT_TOLERANCE: float = 0.25
 ## Hinges (#107): with limits on, dragging the joint at their end bends them about their own hinge
 ## axis, towards the cursor's projection on the limb's bend plane, instead of about the view axis.
 const HINGES: Array[StringName] = [&"LeftLowerLeg", &"RightLowerLeg", &"LeftLowerArm", &"RightLowerArm"]
+## Steps of a quarter turn each way tried when the forearm turns to help the wrist hold (#124).
+const FOREARM_TWIST_STEPS: int = 18
 ## Steps of half a turn tried when a pinned foot or hand must turn in the view plane to stay inside.
 const END_TURN_STEPS: int = 90
 var _in_edit: bool = false
@@ -78,6 +80,10 @@ var _pins: Dictionary[StringName, Transform3D] = {}
 var _follows: Dictionary[StringName, Callable] = {}
 ## Contacts hands and feet attach to (#118), usually the clip's [member SFAnimation.contacts].
 var contacts: Array[SFContact] = []
+## Hand → fist centre in the hand bone's frame ("fists" body metadata): where a grip holds a bar.
+var fists: Dictionary = {}
+## Hand → the axis through the fist in the hand bone's frame (a bar or handle runs along it).
+var grip_axes: Dictionary = {}
 ## Pinned end that is attached to a contact → that contact. Its pin slides along the contact.
 var _attached: Dictionary[StringName, SFContact] = {}
 
@@ -112,6 +118,13 @@ static func for_model(model: Node3D, body: SFBodyParams, p_settings: SFPosingSet
 	for handle: StringName in tips:
 		rig.add_tip(handle, tips[handle][0], tips[handle][1])
 	rig.sole_height = model.get_meta(&"sole_height", 0.0)
+	rig.fists = model.get_meta(&"fists", {})
+	# The weapon hand's handle axis, mirrored for the other hand (the bodies are symmetric).
+	var grips: Dictionary = model.get_meta(&"grips", {})
+	for hand: StringName in grips:
+		var axis: Vector3 = grips[hand][&"axis"]
+		rig.grip_axes[hand] = axis
+		rig.grip_axes[_swap_side(hand)] = _mirror_v(axis)
 	return rig
 
 
@@ -558,6 +571,48 @@ func _turn_end_inside(e: int, goal: Basis, carried: Quaternion) -> void:
 	_set_global_basis(e, Basis(want.slerp(carried, hi)))
 
 
+## Turns the forearm [param l] about its own length (pronation and supination, within its limit)
+## so the wrist [param e] needs the least turn past its own limit to hold [param goal] (#124): a
+## palm laid on a wall or a fist around a bar turns the forearm, not only the wrist. The wrist
+## stays where it is (the turn is about the line to it).
+func _twist_forearm_for(l: int, e: int, goal: Basis) -> void:
+	var axis: Vector3 = _global(e).origin - _global(l).origin
+	if axis.length() < EPSILON:
+		return
+	axis = axis.normalized()
+	var start: Quaternion = skeleton.get_bone_pose_rotation(l)
+	var lower_was_outside: bool = _is_outside(l)
+	var best_angle: float = 0.0
+	var best: float = INF
+	for k in range(-FOREARM_TWIST_STEPS, FOREARM_TWIST_STEPS + 1):
+		var angle: float = PI * 0.5 * float(k) / FOREARM_TWIST_STEPS
+		skeleton.set_bone_pose_rotation(l, start)
+		_rotate_global(l, Basis(axis, angle))
+		if not lower_was_outside and _is_outside(l):
+			continue
+		_set_global_basis(e, goal)
+		var score: float = _excess(e)
+		if score < best - 1e-4 or (absf(score - best) <= 1e-4 and absf(angle) < absf(best_angle)):
+			best = score
+			best_angle = angle
+	skeleton.set_bone_pose_rotation(l, start)
+	_rotate_global(l, Basis(axis, best_angle))
+	_set_global_basis(e, goal)
+
+
+## Degrees joint [param i] is past its limit (0 = inside or no limit).
+func _excess(i: int) -> float:
+	var found: Array = limits.get_limit(StringName(skeleton.get_bone_name(i))) if limits != null else [null, false]
+	if found[0] == null:
+		return 0.0
+	var q: Quaternion = skeleton.get_bone_pose_rotation(i)
+	var d: Vector3 = _bone_direction(i)
+	if found[1]:
+		q = SFJointLimits.mirror_rotation(q)
+		d = _mirror_v(d)
+	return SFJointLimits.excess(q, d, found[0])
+
+
 func _is_outside(i: int) -> bool:
 	var found: Array = limits.get_limit(StringName(skeleton.get_bone_name(i))) if limits != null else [null, false]
 	if found[0] == null:
@@ -685,12 +740,12 @@ func has_attached() -> bool:
 ## The contact catching [param end] nearest to it within [member SFPosingSettings.attach_distance],
 ## or null.
 func _nearest_contact(end: StringName) -> SFContact:
-	var at: Vector3 = _contact_point(end)
 	var best: SFContact = null
 	var best_d: float = settings.attach_distance
 	for c in contacts:
 		if c == null or not c.catches_end(end):
 			continue
+		var at: Vector3 = _contact_point(end, c)
 		var d: float = at.distance_to(c.closest_point(at))
 		if d <= best_d + EPSILON:
 			best = c
@@ -700,18 +755,52 @@ func _nearest_contact(end: StringName) -> SFContact:
 
 ## The point of [param end] that touches a contact: the sole under the ankle for a foot, the
 ## middle of the fist for a hand.
-func _contact_point(end: StringName) -> Vector3:
+func _contact_point(end: StringName, contact: SFContact = null) -> Vector3:
 	var t: Transform3D = _pins[end] if _pins.has(end) else _global(_idx(end))
-	return t.origin + _contact_offset(end, t.basis)
+	var hold: SFContact.Hold = contact.get_hold() if contact != null else SFContact.Hold.GRIP
+	return t.origin + _contact_offset(end, t.basis, hold)
 
 
-func _contact_offset(end: StringName, basis: Basis) -> Vector3:
+func _contact_offset(end: StringName, basis: Basis, hold: SFContact.Hold = SFContact.Hold.GRIP) -> Vector3:
+	var b: Basis = basis.orthonormalized()
 	if String(end).ends_with("Foot"):
-		return basis.orthonormalized() * Vector3(0, -sole_height, 0)
-	var tip := StringName(String(end) + "Tip")
-	if _tips.has(tip):
-		return basis.orthonormalized() * (_tips[tip][1] as Vector3) * 0.5
-	return Vector3.ZERO
+		return b * Vector3(0, -sole_height, 0)
+	var fist: Vector3 = _fist(end)
+	if hold == SFContact.Hold.FLAT:
+		return b * (fist + _palm_normal(end) * settings.palm_offset)
+	return b * fist
+
+
+## Fist centre of [param hand] in its bone's frame: from the body, else half way to the hand tip.
+func _fist(hand: StringName) -> Vector3:
+	if fists.has(hand):
+		return fists[hand]
+	var tip := StringName(String(hand) + "Tip")
+	return (_tips[tip][1] as Vector3) * 0.5 if _tips.has(tip) else Vector3.ZERO
+
+
+## The way the palm faces in the hand bone's frame: towards the body's middle for a hand hanging
+## at rest (-Z for the right hand, +Z for the left).
+func _palm_normal(hand: StringName) -> Vector3:
+	return Vector3(0, 0, -1) if String(hand).begins_with("Right") else Vector3(0, 0, 1)
+
+
+## The hand's turn that holds [param contact] the way its [member SFContact.hold] says, closest to
+## [param basis]: a flat palm faces the surface, a grip lines its fist axis up with a bar.
+func _hold_basis(hand: StringName, contact: SFContact, basis: Basis, at: Vector3) -> Basis:
+	var b: Basis = basis.orthonormalized()
+	if contact.get_hold() == SFContact.Hold.FLAT:
+		var n: Vector3 = contact.normal_at(at)
+		if n.length() < EPSILON:
+			return b
+		return (_arc(b * _palm_normal(hand), -n) * b).orthonormalized()
+	if contact.kind == SFContact.Kind.LINE:
+		var along: Vector3 = (contact.transform.basis * Vector3.RIGHT).normalized()
+		var axis: Vector3 = b * (grip_axes.get(hand, Vector3.RIGHT) as Vector3).normalized()
+		if axis.dot(along) < 0.0:
+			along = -along
+		return (_arc(axis, along) * b).orthonormalized()
+	return b
 
 
 ## Pins [param end] onto the nearest point of [param contact]. A foot on a plane stands flat on
@@ -719,14 +808,18 @@ func _contact_offset(end: StringName, basis: Basis) -> Vector3:
 func _attach(end: StringName, contact: SFContact) -> void:
 	var t: Transform3D = _pins[end] if _pins.has(end) else _global(_idx(end))
 	var basis: Basis = t.basis.orthonormalized()
-	if String(end).ends_with("Foot") and contact.kind == SFContact.Kind.PLANE:
-		var n: Vector3 = contact.normal_at(t.origin)
-		var up: Vector3 = basis * Vector3.UP
-		basis = (_arc(up, n) * basis).orthonormalized()
-	var at: Vector3 = t.origin + _contact_offset(end, basis)
+	var hold: SFContact.Hold = contact.get_hold()
+	if String(end).ends_with("Foot"):
+		if contact.kind == SFContact.Kind.PLANE:
+			var n: Vector3 = contact.normal_at(t.origin)
+			var up: Vector3 = basis * Vector3.UP
+			basis = (_arc(up, n) * basis).orthonormalized()
+	else:
+		basis = _hold_basis(end, contact, basis, t.origin + _contact_offset(end, basis, hold))
+	var at: Vector3 = t.origin + _contact_offset(end, basis, hold)
 	var on: Vector3 = contact.closest_point(at)
 	_follows.erase(end)
-	_pins[end] = Transform3D(basis, on - _contact_offset(end, basis))
+	_pins[end] = Transform3D(basis, on - _contact_offset(end, basis, hold))
 	_attached[end] = contact
 
 
@@ -736,7 +829,7 @@ func _keep_on_contact(end: StringName) -> void:
 	if not _attached.has(end) or not _pins.has(end):
 		return
 	var contact: SFContact = _attached[end]
-	var at: Vector3 = _contact_point(end)
+	var at: Vector3 = _contact_point(end, contact)
 	if at.distance_to(contact.closest_point(at)) > settings.attach_distance:
 		_attached.erase(end)  # stays pinned where it was dragged, free of the contact
 		return
@@ -747,8 +840,8 @@ func _keep_on_contact(end: StringName) -> void:
 func _match_attached() -> void:
 	_attached.clear()
 	for end: StringName in _pins:
-		var at: Vector3 = _contact_point(end)
 		for c in contacts:
+			var at: Vector3 = _contact_point(end, c) if c != null else Vector3.ZERO
 			if c != null and c.catches_end(end) and at.distance_to(c.closest_point(at)) < 1e-3:
 				_attached[end] = c
 				break
@@ -992,6 +1085,8 @@ func _solve_limb_to(end: StringName, goal: Transform3D, pole: Vector3 = Vector3.
 	_rotate_global(l, _arc(p - m, new_p - m))
 	var carried: Quaternion = _global(e).basis.orthonormalized().get_rotation_quaternion()
 	_set_global_basis(e, goal.basis)
+	if use_limits and _is_outside(e) and String(end).ends_with("Hand"):
+		_twist_forearm_for(l, e, goal.basis)
 	if use_limits and _is_outside(e):
 		_turn_end_inside(e, goal.basis, carried)
 
