@@ -223,10 +223,11 @@ static func flight_line(e: Dictionary) -> String:
 		return head + ": no landing key (clip ends in the air)"
 	var fix: Dictionary = e[&"fix"]
 	match int(sol[&"mode"]):
-		SFKey.FlightMode.EXAGGERATE:
+		SFKey.FlightMode.FIT_KEYS:
 			var ex: Dictionary = sol[&"exaggeration"]
-			return head + "%s: exaggerated, %.1f× gravity, %.0f m/s² push in the air" % [
-				" (no physical arc, so exaggerated)" if sol[&"fallback"] else "", ex[&"gravity"], ex[&"side"]]
+			var push: String = ", %.0f m/s² push in the air" % ex[&"side"] if float(ex[&"side"]) > 0.5 else ""
+			return head + "%s: fits your keys, %.1f× gravity, %.1f× take-off speed%s" % [
+				" (momentum can't land there)" if sol[&"fallback"] else "", ex[&"gravity"], sol[&"speed_scale"], push]
 		SFKey.FlightMode.LANDING_SPOT:
 			var where: String = "lands on your spot on frame %d" % fix[&"frame"] if not fix.is_empty() else "lands on your key"
 			return head + ": take-off %.0f%% of keyed speed, %s" % [float(sol[&"speed_scale"]) * 100.0, where]

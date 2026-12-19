@@ -1,7 +1,7 @@
 extends "res://tests/sf_test_suite.gd"
 ## Flights (#89): in the air the body keeps its momentum. Ballistic arc from the take-off velocity
 ## (Momentum), arc aimed at the landing spot (Landing spot), smooth arc through the keys
-## (Exaggerate), moving the landing key to where the arc lands, key format v2, and Dawid's blue jump
+## (Fit to keys, the default), moving the landing key to where the arc lands, key format v2, and Dawid's blue jump
 ## (tests/data/jump_blue_dawid.tres) in the pose workspace with the centre of mass flying.
 ## Run: godot --headless --path . --script res://tests/test_flight.gd
 
@@ -13,7 +13,7 @@ func _initialize() -> void:
 	_check_momentum()
 	_check_landing_fix()
 	_check_landing_spot()
-	_check_exaggerate()
+	_check_fit_keys()
 	_check_key_v1_migrates()
 	await _check_dawid_jump()
 	finish()
@@ -111,22 +111,35 @@ func _check_landing_spot() -> void:
 	expect(not fix.is_empty() and (fix[&"offset"] as Vector3).length() < EPS, "only the landing frame moves (to %d)" % fix.get(&"frame", -1))
 
 
-func _check_exaggerate() -> void:
-	var a: SFAnimation = _jump(SFKey.FlightMode.EXAGGERATE)
+func _check_fit_keys() -> void:
+	var a: SFAnimation = _jump(SFKey.FlightMode.FIT_KEYS)
 	var flight: Dictionary = SFFlight.find_flights(a)[0]
 	var s: Dictionary = SFFlight.solve(a, flight)
-	expect(SFFlight.get_landing_fix(s, flight).is_empty(), "Exaggerate keeps your landing key")
+	expect(SFFlight.get_landing_fix(s, flight).is_empty(), "Fit to keys keeps your landing key where and when it is")
 	var near: SFPose = SFClipTiming.sample(a, 16.999, false)
 	expect(near.root.origin.distance_to(Vector3(16, 0, 0)) < 0.01, "and arrives on it at its frame")
+	var steps: PackedFloat32Array = []
+	for f in range(5, 18):
+		steps.append(SFClipTiming.sample(a, f, false).root.origin.x - SFClipTiming.sample(a, f - 1, false).root.origin.x)
+	var even: bool = true
+	for st in steps:
+		even = even and absf(st - 15.0 / 13.0) < EPS
+	expect(even, "the frames between spread evenly along the arc, the last one too (no teleport): %s" % [steps])
 	var d: Vector3 = SFClipTiming.sample(a, 4.01, false).root.origin - Vector3(1, 1, 0)
-	expect(d.distance_to(Vector3(6, 6, 0) * (0.01 / 24.0)) < 1e-4, "it leaves with the take-off velocity (no jerk)")
+	expect(absf(atan2(d.y, d.x) - PI / 4.0) < 0.01, "it leaves in the take-off direction (45°)")
 	var ex: Dictionary = s[&"exaggeration"]
-	expect(float(ex[&"side"]) > 10.0, "and says how much it pushes in the air (%.0f m/s²)" % ex[&"side"])
-	# A landing above the arc's apex has no momentum solution: falls back to Exaggerate.
+	expect(float(ex[&"gravity"]) > 1.0 and float(ex[&"side"]) < EPS, "the arc's gravity is cheated (%.1f×), no push in the air" % ex[&"gravity"])
+	# Aimed below the landing: falls back to a constant-acceleration arc that still lands on the key.
+	var c: SFAnimation = _jump(SFKey.FlightMode.FIT_KEYS)
+	c.keys[0].pose.root.origin = Vector3(0, 2, 0)
+	c.keys[2].pose.root.origin = Vector3(16, 3, 0)
+	var nc: SFPose = SFClipTiming.sample(c, 16.999, false)
+	expect(nc.root.origin.distance_to(Vector3(16, 3, 0)) < 0.01, "a take-off aimed downwards still lands on the key")
+	# A landing above the arc's apex has no momentum solution: falls back to Fit to keys.
 	var b: SFAnimation = _jump()
 	b.keys[2].pose.root.origin.y = 50.0
 	var sb: Dictionary = SFFlight.solve(b, SFFlight.find_flights(b)[0])
-	expect(sb[&"fallback"] and sb[&"mode"] == SFKey.FlightMode.EXAGGERATE, "an unreachable landing falls back to Exaggerate")
+	expect(sb[&"fallback"] and sb[&"mode"] == SFKey.FlightMode.FIT_KEYS, "an unreachable momentum landing falls back to Fit to keys")
 
 
 func _check_key_v1_migrates() -> void:
@@ -152,9 +165,25 @@ func _check_dawid_jump() -> void:
 		if k.airborne:
 			air.append(k.frame)
 	expect(air == PackedInt32Array([7]), "in Dawid's jump only the key on frame 7 is in the air (%s)" % [air])
+	# Default: Fit to keys. Lands on Dawid's key on frame 17, evenly, no teleport.
+	ws.set_frame(10)
+	var fit: Dictionary = ws.get_flight_solution()
+	expect(not fit.is_empty() and fit[&"mode"] == SFKey.FlightMode.FIT_KEYS, "frame 10 is in a Fit to keys flight by default")
+	var fsteps: PackedFloat32Array = []
+	for f in range(8, 18):
+		var q0: Vector3 = SFClipTiming.sample(a, f - 1, false, null, ws._flight_point(), ws._gravity()).root.origin
+		var q1: Vector3 = SFClipTiming.sample(a, f, false, null, ws._flight_point(), ws._gravity()).root.origin
+		fsteps.append(q1.x - q0.x)
+	var fspread: float = 0.0
+	for st in fsteps:
+		fspread = maxf(fspread, absf(st - fsteps[0]))
+	print("     fit to keys: %.1f× gravity, %.1f× take-off speed, steps %s" % [fit[&"exaggeration"][&"gravity"], fit[&"speed_scale"], fsteps])
+	expect(fspread < 0.08, "Fit to keys: even steps up to the landing key, the last one too (spread %.3f m)" % fspread)
+	expect(ws.get_flight_solution().get(&"land_frame", 0.0) == 17.0, "and it lands on frame 17 where Dawid put it")
+	ws.set_flight_mode(SFKey.FlightMode.MOMENTUM)
 	ws.set_frame(10)
 	var s: Dictionary = ws.get_flight_solution()
-	expect(not s.is_empty() and s[&"mode"] == SFKey.FlightMode.MOMENTUM, "frame 10 is in a Momentum flight")
+	expect(not s.is_empty() and s[&"mode"] == SFKey.FlightMode.MOMENTUM, "switched to Momentum")
 	var v: Vector3 = s.get(&"v0", Vector3.ZERO)
 	print("     take-off %.1f m/s (forward %.1f, up %.1f), lands on frame %.1f at %s (key: frame 17 at %s)" % [v.length(), v.x, v.y, s[&"land_frame"], s[&"land_point"], s[&"keyed_point"]])
 	expect(v.x > 5.0 and v.y > 5.0, "he takes off forward and up")
@@ -172,8 +201,8 @@ func _check_dawid_jump() -> void:
 	expect(ws.move_landing_key(), "Move landing key works on Dawid's clip")
 	var landing: SFKey = a.find_key(5)
 	expect(absf(landing.frame - float(s[&"land_frame"])) <= 1.0, "the landing key is now on frame %d" % landing.frame)
-	ws.set_flight_mode(SFKey.FlightMode.EXAGGERATE)
 	ws.set_frame(10)
-	expect(ws.get_flight_solution()[&"mode"] == SFKey.FlightMode.EXAGGERATE, "the mode can be switched per flight")
+	ws.set_flight_mode(SFKey.FlightMode.LANDING_SPOT)
+	expect(ws.get_flight_solution()[&"mode"] == SFKey.FlightMode.LANDING_SPOT, "the mode can be switched per flight")
 	ws.queue_free()
 	await process_frame

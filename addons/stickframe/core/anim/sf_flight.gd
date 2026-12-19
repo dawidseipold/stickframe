@@ -13,8 +13,12 @@ extends RefCounted
 ##   the landing key's height; [method get_landing_fix] says how far the landing key is off.
 ## - LANDING_SPOT: same take-off direction, speed scaled so the arc hits the landing key's spot;
 ##   the landing frame follows.
-## - EXAGGERATE: constant acceleration chosen so the arc goes through the landing key at its frame,
-##   starting with the take-off velocity (no jerk at take-off). Reports how far it is from physics.
+## - FIT_KEYS (default): the landing key stays where and when it is. The arc leaves in the take-off
+##   direction (same angle up), moves at a constant horizontal speed so it reaches the landing spot
+##   on the landing frame, and its gravity is whatever makes it come down there (anime cheat).
+##   Reports the gravity and the speed change against the take-off. When the take-off direction
+##   can't come down there (e.g. aimed below the landing), a constant-acceleration arc that leaves
+##   with the take-off velocity is used instead.
 ##
 ## [param point_of] is a Callable (SFPose) -> Vector3 in the same space as [member SFPose.root]
 ## (the editor passes the centre of mass). The correction moves the root and the pins together, so
@@ -69,9 +73,9 @@ static func flight_at(anim: SFAnimation, frame: float) -> Dictionary:
 
 
 ## Solves [param flight]: {mode, p0, v0, acc, duration (s, INF without a landing), land_frame
-## (float), land_point, keyed_frame, keyed_point, takeoff_speed, speed_scale, exaggeration {side
-## (m/s², sideways push in the air), gravity (× game gravity)}, fallback (true when the chosen mode
-## had no solution and EXAGGERATE was used)}.
+## (float), land_point, keyed_frame, keyed_point, takeoff_speed, speed_scale (arc speed / take-off
+## speed), exaggeration {side (m/s², sideways push in the air), gravity (× game gravity)}, fallback
+## (true when the chosen mode had no solution and FIT_KEYS was used)}.
 static func solve(anim: SFAnimation, flight: Dictionary, point_of: Callable = Callable(), gravity: float = -1.0) -> Dictionary:
 	var g: float = gravity if gravity > 0.0 else default_gravity()
 	var rate: float = maxf(anim.authoring_rate, 1)
@@ -98,7 +102,7 @@ static func solve(anim: SFAnimation, flight: Dictionary, point_of: Callable = Ca
 			out[&"duration"] = t
 			out[&"land_point"] = p0 + v0 * t + 0.5 * gvec * t * t
 		else:
-			mode = SFKey.FlightMode.EXAGGERATE
+			mode = SFKey.FlightMode.FIT_KEYS
 	elif mode == SFKey.FlightMode.LANDING_SPOT:
 		var d := Vector2(p1.x - p0.x, p1.z - p0.z)
 		var h := Vector2(v0.x, v0.z)
@@ -110,7 +114,7 @@ static func solve(anim: SFAnimation, flight: Dictionary, point_of: Callable = Ca
 				out[&"duration"] = t2
 				out[&"land_point"] = p0 + Vector3(0, v0.y * t2 - 0.5 * g * t2 * t2, 0)
 			else:
-				mode = SFKey.FlightMode.EXAGGERATE
+				mode = SFKey.FlightMode.FIT_KEYS
 		else:
 			# Same elevation angle, aimed at the spot: x = s·c·t, y = s·sn·t − g t²/2.
 			var dist: float = d.length()
@@ -127,12 +131,26 @@ static func solve(anim: SFAnimation, flight: Dictionary, point_of: Callable = Ca
 				out[&"duration"] = t3
 				out[&"land_point"] = p1
 			else:
-				mode = SFKey.FlightMode.EXAGGERATE
-	if mode == SFKey.FlightMode.EXAGGERATE:
-		out[&"fallback"] = flight[&"mode"] != SFKey.FlightMode.EXAGGERATE
-		var tk: float = (landing.frame - first.frame) / rate
-		var acc: Vector3 = 2.0 * (p1 - p0 - v0 * tk) / (tk * tk) if tk > 0.0 else gvec
+				mode = SFKey.FlightMode.FIT_KEYS
+	if mode == SFKey.FlightMode.FIT_KEYS:
+		out[&"fallback"] = flight[&"mode"] != SFKey.FlightMode.FIT_KEYS
+		var tk: float = maxf((landing.frame - first.frame) / rate, 1e-3)
+		var dh := Vector2(p1.x - p0.x, p1.z - p0.z)
+		var h0 := Vector2(v0.x, v0.z)
+		# Take-off direction kept: same angle up; horizontal speed fixed by distance and time.
+		var vy: float = v0.y if h0.length() < MIN_HORIZONTAL_SPEED else dh.length() / tk * v0.y / h0.length()
+		var g_fit: float = 2.0 * (vy * tk - (p1.y - p0.y)) / (tk * tk)
+		var v: Vector3
+		var acc: Vector3
+		if g_fit > 0.0:
+			v = Vector3(dh.x / tk, vy, dh.y / tk)
+			acc = Vector3(0, -g_fit, 0)
+		else:
+			v = v0
+			acc = 2.0 * (p1 - p0 - v0 * tk) / (tk * tk)
+		out[&"v0"] = v
 		out[&"acc"] = acc
+		out[&"speed_scale"] = v.length() / maxf(v0.length(), 1e-6)
 		out[&"duration"] = tk
 		out[&"land_point"] = p1
 		out[&"exaggeration"] = {&"side": Vector2(acc.x, acc.z).length(), &"gravity": -acc.y / g}
@@ -162,10 +180,10 @@ static func place(pose: SFPose, anim: SFAnimation, frame: float, solution: Dicti
 
 ## How far the landing key is from where the arc lands: {frames (int, + = later), offset (Vector3,
 ## where the key's point must move), frame (int, the frame it should be on)}. Empty without a
-## landing, in EXAGGERATE, or when the key already matches.
+## landing, in FIT_KEYS, or when the key already matches.
 static func get_landing_fix(solution: Dictionary, flight: Dictionary) -> Dictionary:
 	var landing: SFKey = flight[&"landing"]
-	if landing == null or solution[&"mode"] == SFKey.FlightMode.EXAGGERATE:
+	if landing == null or solution[&"mode"] == SFKey.FlightMode.FIT_KEYS:
 		return {}
 	var last_air: SFKey = flight[&"last_air"]
 	var want: int = maxi(roundi(solution[&"land_frame"]), last_air.frame + 1)

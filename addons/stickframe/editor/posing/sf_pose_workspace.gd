@@ -365,10 +365,10 @@ func _build_panel() -> void:
 	_flight_label.text = "Not in the air here."
 	panel.add_child(_flight_label)
 	_flight_mode = OptionButton.new()
+	_flight_mode.add_item("Fit to keys", SFKey.FlightMode.FIT_KEYS)
 	_flight_mode.add_item("Momentum", SFKey.FlightMode.MOMENTUM)
 	_flight_mode.add_item("Landing spot", SFKey.FlightMode.LANDING_SPOT)
-	_flight_mode.add_item("Exaggerate", SFKey.FlightMode.EXAGGERATE)
-	_flight_mode.tooltip_text = "Momentum: keeps the take-off velocity, game gravity; the ghost shows where he lands.\nLanding spot: hits your landing key's spot, take-off speed and landing frame follow.\nExaggerate: a smooth arc through your keys at their frames; the panel says how far from physics it is."
+	_flight_mode.tooltip_text = "Fit to keys: an arc in the take-off direction that lands on your landing key, on its frame; the frames between spread along it (gravity of the arc is cheated to fit).\nMomentum: keeps the take-off velocity, game gravity; the ghost shows where he really lands.\nLanding spot: hits your landing key's spot with game gravity; take-off speed and landing frame follow."
 	_flight_mode.item_selected.connect(func(index: int) -> void: set_flight_mode(_flight_mode.get_item_id(index)))
 	panel.add_child(_flight_mode)
 	_flight_fix_button = _button(panel, "Move landing key here", "Move the landing key (and every key after it) to where and when the arc lands.", move_landing_key)
