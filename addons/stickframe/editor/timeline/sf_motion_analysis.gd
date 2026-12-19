@@ -215,6 +215,7 @@ func _apply(pose: SFPose) -> void:
 	rig.apply(pose)
 	if grips != null:
 		grips.apply_from(pose)
+		statics.reload_weapons()
 
 
 ## Second difference over [param k] ticks; outside the clip the pose is held.

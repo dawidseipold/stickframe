@@ -489,6 +489,8 @@ func _apply(pose: SFPose) -> void:
 	_rig.apply(pose)
 	if _grips != null:
 		_grips.apply_from(pose)
+		if _statics != null:
+			_statics.reload_weapons()
 	_sync_weapon_panel()
 
 
@@ -1124,13 +1126,19 @@ func _effort_colour(effort: float) -> Color:
 # --- Weapon panel ---------------------------------------------------------------------------------
 
 var _weapon_sliders: Dictionary = {}
+## [hand, zone name] → [length slider, its label, its title].
+var _stretch_sliders: Dictionary = {}
 
 
 func _build_weapon_panel() -> void:
 	for c in _weapon_box.get_children():
 		c.queue_free()
 	_weapon_sliders.clear()
-	if _grips == null or _grips.get_hands().is_empty():
+	_stretch_sliders.clear()
+	if _grips == null:
+		return
+	_build_stretch_panel()
+	if _grips.get_hands().is_empty():
 		var none := Label.new()
 		none.text = "No weapon grip on this character (fixed to the arm)."
 		none.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1190,11 +1198,39 @@ func _build_weapon_panel() -> void:
 	_sync_weapon_panel()
 
 
+## Length sliders for the weapons' stretch zones (#94): the change is kept in the pose, so a key can
+## grow a blade for a special attack; between keys it blends.
+func _build_stretch_panel() -> void:
+	for hand: StringName in _grips.get_stretch_hands():
+		for zone in _grips.get_stretch_zones(hand):
+			var zone_name: String = zone.name
+			var title: String = "%s %s length (m)" % [_nice(hand), zone_name]
+			var slider: HSlider = _slider(_weapon_box, title, minf(zone.min_length, zone.max_length), maxf(zone.min_length, zone.max_length), 0.005, _grips.get_length(hand, zone_name), func(v: float) -> void:
+				_grips.set_length(hand, zone_name, v)
+				_statics.reload_weapons()
+				_redraw())
+			slider.tooltip_text = "Length of the weapon's \"%s\" stretch zone in this pose (the character's own: %.2f m). Keys blend it." % [zone_name, _grips.get_base_length(hand, zone_name)]
+			slider.drag_started.connect(_push_undo)
+			slider.drag_ended.connect(func(_c: bool) -> void:
+				_sync_weapon_panel()
+				_pose_edited())
+			_stretch_sliders[[hand, zone_name]] = [slider, _weapon_box.get_child(slider.get_index() - 1), title]
+
+
 func _sync_weapon_panel() -> void:
 	if _grips == null:
 		return
+	for k: Array in _stretch_sliders:
+		var length: float = _grips.get_length(k[0], k[1])
+		(_stretch_sliders[k][0] as HSlider).set_value_no_signal(length)
+		(_stretch_sliders[k][1] as Label).text = "%s: %.2f" % [_stretch_sliders[k][2], length]
 	for hand: StringName in _weapon_sliders:
 		var controls: Array = _weapon_sliders[hand]
+		# A stretched handle has a longer grip zone (#94).
+		var zone: Vector2 = _grips.get_zone(hand)
+		for slider: HSlider in [controls[0], controls[2]]:
+			slider.min_value = zone.x
+			slider.max_value = zone.y
 		(controls[0] as HSlider).set_value_no_signal(_grips.get_slide(hand))
 		(controls[1] as CheckBox).set_pressed_no_signal(_grips.is_supported(hand))
 		(controls[2] as HSlider).set_value_no_signal(_grips.get_support(hand))

@@ -22,6 +22,7 @@ func _initialize() -> void:
 	_check_undo()
 	_check_reference_photo()
 	_check_timeline()
+	_check_stretch_keys()
 	await _check_character_switch_keeps_pose()
 	_ws.free()
 	finish()
@@ -140,6 +141,38 @@ func _check_reference_photo() -> void:
 	expect(not ref.visible, "it hides in the 3D view")
 	ref.mirrored = true
 	expect(ref.flip_h, "flip mirrors it")
+
+
+## A key can stretch a blade (#94); between keys the length blends.
+func _check_stretch_keys() -> void:
+	var red: SFCharacter = (SFData.load_resource("res://addons/stickframe/core/model/presets/red.tres") as SFCharacter).duplicate()
+	var sword: SFWeapon = (load("res://addons/stickframe/core/model/weapons/red_slab_sword.tres") as SFWeapon).duplicate()
+	var zone := SFWeaponStretch.new()
+	zone.name = "Blade"
+	zone.from = 0.3
+	zone.to = 0.8
+	zone.min_length = 0.3
+	zone.max_length = 1.5
+	sword.stretches = [zone]
+	red.right_hand = sword
+	_ws.set_character(red)
+	_ws.new_clip()
+	expect(_ws._stretch_sliders.has([&"RightHand", "Blade"]), "the weapon panel has a length slider for the blade")
+	_ws.set_frame(0)
+	_ws.set_key()
+	_ws.set_frame(12)
+	var slider: HSlider = _ws._stretch_sliders[[&"RightHand", "Blade"]][0]
+	slider.value = 1.1
+	_ws.set_key()
+	var model: Node3D = _ws._stickman.get_model()
+	expect(is_equal_approx(_ws._grips.get_length(&"RightHand", "Blade"), 1.1), "the slider stretches the blade on this key")
+	var heavy: float = model.get_meta(&"weapon_mass")[&"RightHand"]
+	_ws.set_frame(6)
+	expect(absf(_ws._grips.get_length(&"RightHand", "Blade") - 0.8) < 0.01, "halfway between the keys the blade is halfway (%.3f)" % _ws._grips.get_length(&"RightHand", "Blade"))
+	expect(absf(float(slider.value) - _ws._grips.get_length(&"RightHand", "Blade")) < 0.01, "the slider follows the frame")
+	_ws.set_frame(0)
+	expect(is_equal_approx(_ws._grips.get_length(&"RightHand", "Blade"), 0.5), "the first key keeps the drawn blade")
+	expect(float(model.get_meta(&"weapon_mass")[&"RightHand"]) < heavy - 0.5 and _ws._statics.weapon_mass[&"RightHand"] < heavy - 0.5, "and its lighter weight (statics too)")
 
 
 func _check_character_switch_keeps_pose() -> void:
