@@ -11,6 +11,11 @@ enum Kind { KEY, BREAKDOWN, INBETWEEN_OVERRIDE }
 ## should sit where and when that arc lands. LANDING_SPOT: the arc keeps the take-off direction
 ## and hits the landing key's spot under game gravity; take-off speed and landing frame follow.
 enum FlightMode { MOMENTUM, LANDING_SPOT, FIT_KEYS }
+## How a foot that changes place on the ground from this key to the next gets there ([SFFootStep],
+## #102). AUTO: it lifts in an arc whose height and timing come from the step's length and time
+## ([SFStepSettings]). CUSTOM: the arc of [member step_height], [member step_lift_at],
+## [member step_land_at] and [member step_peak_at]. SLIDE: the feet glide along the ground.
+enum StepMode { AUTO, CUSTOM, SLIDE }
 
 ## Identity inside its animation, given by [method SFAnimation.add_key]. Events bind to it, so
 ## they follow the key when it moves or keys are inserted before it. 0 = not assigned yet.
@@ -41,10 +46,19 @@ enum FlightMode { MOMENTUM, LANDING_SPOT, FIT_KEYS }
 @export var airborne: bool = false
 ## Mode of the flight that starts at this key (only read on a flight's first airborne key).
 @export var flight_mode: FlightMode = FlightMode.FIT_KEYS
+## Steps from this key to the next (#102). The values below are only read in CUSTOM mode.
+@export var step_mode: StepMode = StepMode.AUTO
+## How far the ankle rises above its straight path at the top of the arc (metres).
+@export_range(0.0, 2.0, 0.005, "suffix:m") var step_height: float = 0.15
+## Share of the way to the next key where the foot leaves the ground and where it lands.
+@export_range(0.0, 1.0, 0.01) var step_lift_at: float = 0.1
+@export_range(0.0, 1.0, 0.01) var step_land_at: float = 0.9
+## Share of the foot's path where it is highest.
+@export_range(0.05, 0.95, 0.01) var step_peak_at: float = 0.4
 
 
 func get_current_version() -> int:
-	return 2
+	return 3
 
 
 func _migrate_step(from: int) -> bool:
@@ -52,5 +66,8 @@ func _migrate_step(from: int) -> bool:
 		1:
 			# v2: airborne + flight_mode (#89). Old keys count as on the ground until the editor
 			# measures their contacts.
+			return true
+		2:
+			# v3: step_mode and the custom step arc (#102). Old keys step automatically.
 			return true
 	return super(from)
