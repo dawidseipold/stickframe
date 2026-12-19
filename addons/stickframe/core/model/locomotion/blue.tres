@@ -1,0 +1,69 @@
+[gd_resource type="Resource" script_class="SFLocomotionSet" format=3]
+
+[ext_resource type="Script" path="res://addons/stickframe/core/anim/sf_gait_cycle.gd" id="1_lr05n"]
+[ext_resource type="Resource" path="res://addons/stickframe/core/model/locomotion/blue_walk.tres" id="2_ax2gh"]
+[ext_resource type="Script" path="res://addons/stickframe/core/anim/sf_gait_params.gd" id="3_pa7wc"]
+[ext_resource type="Resource" path="res://addons/stickframe/core/model/locomotion/blue_run.tres" id="4_fgmd8"]
+[ext_resource type="Script" path="res://addons/stickframe/core/anim/sf_locomotion_set.gd" id="5_pjxp4"]
+
+[sub_resource type="Resource" id="Resource_lr05n"]
+script = ExtResource("3_pa7wc")
+right_arm = 1
+format_version = 1
+
+[sub_resource type="Resource" id="Resource_ax2gh"]
+script = ExtResource("1_lr05n")
+params = SubResource("Resource_lr05n")
+clip = ExtResource("2_ax2gh")
+leg_length = 1.0038296
+speed = 1.5576665846157969
+step_length = 0.7528721825643019
+cycle_ticks = 58.0
+travel = 1.5057443651286038
+duty = 0.6120689655172413
+foot_lift = 0.124513626
+hip_bob = 0.029999852
+format_version = 1
+
+[sub_resource type="Resource" id="Resource_pa7wc"]
+script = ExtResource("3_pa7wc")
+gait = &"run"
+froude = 1.4
+step_length = 1.45
+duty = 0.35
+front_share = 0.3
+heel_off = 35.0
+toe_up = 0.0
+foot_lift = 0.3
+lift_peak_at = 0.45
+hip_bob = 0.04
+low_at = 0.38
+crouch = 0.06
+lean = 12.0
+twist = 6.0
+width = 0.5
+arm_swing = 35.0
+elbow_bend = 75.0
+right_arm = 1
+format_version = 1
+
+[sub_resource type="Resource" id="Resource_fgmd8"]
+script = ExtResource("1_lr05n")
+gait = &"run"
+params = SubResource("Resource_pa7wc")
+clip = ExtResource("4_fgmd8")
+leg_length = 1.0038296
+speed = 3.63888230588701
+step_length = 1.455552922354804
+cycle_ticks = 48.0
+travel = 2.911105844709608
+duty = 0.375
+foot_lift = 0.35723704
+hip_bob = 0.040358484
+airborne = true
+format_version = 1
+
+[resource]
+script = ExtResource("5_pjxp4")
+cycles = Array[ExtResource("1_lr05n")]([SubResource("Resource_ax2gh"), SubResource("Resource_fgmd8")])
+format_version = 1

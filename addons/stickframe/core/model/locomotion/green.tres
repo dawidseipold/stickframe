@@ -1,0 +1,72 @@
+[gd_resource type="Resource" script_class="SFLocomotionSet" format=3]
+
+[ext_resource type="Script" path="res://addons/stickframe/core/anim/sf_gait_cycle.gd" id="1_dex58"]
+[ext_resource type="Resource" path="res://addons/stickframe/core/model/locomotion/green_walk.tres" id="2_oa6k2"]
+[ext_resource type="Script" path="res://addons/stickframe/core/anim/sf_gait_params.gd" id="3_gjpc3"]
+[ext_resource type="Resource" path="res://addons/stickframe/core/model/locomotion/green_run.tres" id="4_21t4s"]
+[ext_resource type="Script" path="res://addons/stickframe/core/anim/sf_locomotion_set.gd" id="5_sq5nt"]
+
+[sub_resource type="Resource" id="Resource_dex58"]
+script = ExtResource("3_gjpc3")
+froude = 0.3
+step_length = 0.65
+hip_bob = 0.035
+arm_swing = 8.0
+elbow_bend = 25.0
+format_version = 1
+
+[sub_resource type="Resource" id="Resource_oa6k2"]
+script = ExtResource("1_dex58")
+params = SubResource("Resource_dex58")
+clip = ExtResource("2_oa6k2")
+leg_length = 0.750815
+speed = 1.4640892028808594
+step_length = 0.4880297342936198
+cycle_ticks = 40.0
+travel = 0.9760594685872396
+duty = 0.625
+foot_lift = 0.085166276
+hip_bob = 0.025955021
+format_version = 1
+
+[sub_resource type="Resource" id="Resource_gjpc3"]
+script = ExtResource("3_gjpc3")
+gait = &"run"
+froude = 1.8
+step_length = 1.15
+duty = 0.38
+front_share = 0.3
+heel_off = 35.0
+toe_up = 0.0
+foot_lift = 0.3
+lift_peak_at = 0.45
+hip_bob = 0.04
+low_at = 0.38
+crouch = 0.1
+lean = 18.0
+twist = 6.0
+width = 0.5
+arm_swing = 15.0
+elbow_bend = 90.0
+format_version = 1
+
+[sub_resource type="Resource" id="Resource_21t4s"]
+script = ExtResource("1_dex58")
+gait = &"run"
+params = SubResource("Resource_gjpc3")
+clip = ExtResource("4_21t4s")
+leg_length = 0.750815
+speed = 3.7004452177456444
+step_length = 0.8634372174739837
+cycle_ticks = 28.0
+travel = 1.7268744349479674
+duty = 0.4107142857142857
+foot_lift = 0.26946113
+hip_bob = 0.02970314
+airborne = true
+format_version = 1
+
+[resource]
+script = ExtResource("5_sq5nt")
+cycles = Array[ExtResource("1_dex58")]([SubResource("Resource_oa6k2"), SubResource("Resource_21t4s")])
+format_version = 1

@@ -65,6 +65,12 @@ extends SFVersionedResource
 	set(value):
 		rest_pose = value
 		emit_changed()
+## Locomotion cycles (walk, run...) the editor fills the way between keys with (#105).
+## Empty = none yet; [SFGaitGenerator] makes presets.
+@export var locomotion: SFLocomotionSet:
+	set(value):
+		locomotion = value
+		emit_changed()
 ## Physics tunables remembered per character (docs/PHYSICS.md). Keys fixed by #19-#22.
 @export var physics: Dictionary[StringName, Variant] = {}
 ## Bake settings (angles, cell size, palette). Fixed by the sprite bake (#25).
