@@ -54,6 +54,13 @@ const _BODIES: Dictionary[StringName, String] = {
 	&"layers": '<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',
 	&"hips": '<path d="M5 8h14l-2 6H7z"/><path d="M8 14l-2 7M16 14l2 7M12 3v5"/>',
 	&"pause": '<path d="M7 4h3v16H7zM14 4h3v16h-3z" fill="currentColor"/>',
+	&"contact_point": '<circle cx="12" cy="12" r="3" fill="currentColor"/><circle cx="12" cy="12" r="7"/>',
+	&"contact_line": '<path d="M3 15h18"/><circle cx="3" cy="15" r="1.5" fill="currentColor"/><circle cx="21" cy="15" r="1.5" fill="currentColor"/><path d="M9 9v6M15 9v6"/>',
+	&"contact_plane": '<path d="M2 16l6-6h14l-6 6z"/><path d="M5 19h14"/>',
+	&"hold_flat": '<path d="M4 3v18"/><path d="M8 7h5v10H8zM13 8h4M13 11h5M13 14h4"/>',
+	&"hold_grip": '<path d="M2 12h20"/><path d="M8 7a4 5 0 000 10h6a2 2 0 002-2V9a2 2 0 00-2-2z"/>',
+	&"hold_auto": '<path d="M4 12a8 8 0 0114-5M20 12a8 8 0 01-14 5"/><path d="M18 3v4h-4M6 21v-4h4"/>',
+	&"fold": '<path d="M9 6l6 6-6 6"/>',
 }
 
 static var _cache: Dictionary[String, Texture2D] = {}
