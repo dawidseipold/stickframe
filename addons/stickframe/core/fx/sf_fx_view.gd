@@ -24,6 +24,11 @@ const COMPOSITE_SHADER: Shader = preload("res://addons/stickframe/core/fx/shader
 @export_range(1, 20) var fx_layer: int = 19
 ## Show the body smear and the trails (off = the clean character, for checking without effects).
 @export var effects_on: bool = true
+## Fire power in the held weapons (null = none): simulated flames and a heated blade.
+@export var fire: SFFireSettings
+
+## Heat cells per art pixel of the fire image.
+const FIRE_CELLS: int = 2
 
 var history := SFMotionHistory.new()
 ## The clip's resolved events ([SFEventResolver]); its `smear` ranges steer the smears by hand.
@@ -41,6 +46,9 @@ var _composite: ShaderMaterial
 var _trail_meshes: Dictionary[StringName, MeshInstance3D] = {}
 var _trail_material: ShaderMaterial
 var _style_in_use: SFTrailStyle
+var _fire_sims: Dictionary[StringName, SFFireSim] = {}
+var _fire_texture: ImageTexture
+var _fire_shown_at: int = -1
 
 
 func _init() -> void:
@@ -70,9 +78,15 @@ func record(tick: int, continuous: bool = true) -> void:
 	if stickman == null or stickman.get_skeleton() == null:
 		return
 	var skeleton: Skeleton3D = stickman.get_skeleton()
-	history.max_age = maxi(settings.trail_life + 2, settings.body_max_hold + 2) * 4
+	history.max_age = 90
 	history.record(tick, skeleton, _items(stickman), continuous)
+	_step_fire(tick, continuous)
 	update()
+
+
+## How hot the weapons are (0-1), for the game to read.
+func get_heat() -> float:
+	return fire.heat if fire != null and fire.enabled else 0.0
 
 
 ## Rebuilds the trail ribbons and the smear inputs from [member history] (after a camera move).
@@ -88,6 +102,7 @@ func update() -> void:
 		_active = settings
 	_update_trails(on and _active.trail_enabled)
 	_update_body(on and _active.body_enabled)
+	_update_fire(on and fire != null and fire.enabled)
 
 
 ## The `smear` events covering [param tick], merged in order (a later one wins).
@@ -125,7 +140,7 @@ func _activate(tick: int) -> void:
 		s.trail_full_speed = 0.05
 	s.body_tail = maxi(roundi(s.body_tail * size), 1)
 	s.trail_inner = clampf(1.0 - (1.0 - s.trail_inner) * size, 0.0, 1.0)
-	s.trail_life = maxi(roundi(s.trail_life * trail_size), 1)
+	s.trail_span = maxf(s.trail_span * trail_size, 0.1)
 	var style: SFTrailStyle = o.get(&"style") as SFTrailStyle
 	if style != null:
 		s.trail_style = style
@@ -378,3 +393,69 @@ func _part_weight(part: StringName) -> float:
 	if not _parts.is_empty():
 		return 1.0 if _parts.has(String(part)) else 0.0
 	return _active.body_weights.get(part, _active.body_default_weight)
+
+
+# --- Fire -----------------------------------------------------------------------------------------
+
+func _held_weapons() -> Dictionary[StringName, SFWeapon]:
+	var out: Dictionary[StringName, SFWeapon] = {}
+	var stickman := _subject()
+	if stickman == null or stickman.get_model() == null:
+		return out
+	for node: Node in stickman.get_model().find_children("Weapon", "MeshInstance3D", true, false):
+		var weapon: SFWeapon = node.get_meta(&"weapon") as SFWeapon if node.has_meta(&"weapon") else null
+		if weapon != null and weapon.edge_points.size() >= 2:
+			out[node.get_parent().get_parent().name] = weapon
+	return out
+
+
+func _step_fire(tick: int, continuous: bool) -> void:
+	if fire == null or not fire.enabled or pixel_view == null:
+		_fire_sims.clear()
+		return
+	var weapons := _held_weapons()
+	for hand: StringName in _fire_sims.keys():
+		if not weapons.has(hand):
+			_fire_sims.erase(hand)
+	for hand: StringName in weapons:
+		var sim: SFFireSim = _fire_sims.get(hand)
+		if sim == null:
+			sim = SFFireSim.new()
+			_fire_sims[hand] = sim
+		if not continuous:
+			sim.reset()
+		var e: PackedVector3Array = weapons[hand].edge_points
+		var blade := PackedVector3Array([e[0], e[1], e[2] if e.size() >= 4 else e[0], e[3] if e.size() >= 4 else e[1]])
+		sim.step(tick, history, hand, blade, fire, pixel_view.get_pixel_size())
+
+
+func _update_fire(on: bool) -> void:
+	_composite.set_shader_parameter(&"use_fire", on)
+	_composite.set_shader_parameter(&"blade_heat", fire.heat if on else 0.0)
+	var camera: Camera3D = pixel_view.get_camera()
+	if not on or camera == null:
+		return
+	var now: int = history.get_now()
+	var shown: int = now - posmod(now, maxi(fire.step_ticks, 1))
+	if shown == _fire_shown_at and _fire_texture != null:
+		return
+	_fire_shown_at = shown
+	var size: Vector2i = pixel_view.resolution * FIRE_CELLS
+	var heat := PackedFloat32Array()
+	heat.resize(size.x * size.y)
+	var viewport_size: Vector2 = camera.get_viewport().get_visible_rect().size
+	for sim: SFFireSim in _fire_sims.values():
+		sim.splat(heat, size, camera, viewport_size, FIRE_CELLS, fire, pixel_view.get_pixel_size())
+	SFFireSim.soften(heat, size, fire.soften_passes)
+	var image := Image.create_from_data(size.x, size.y, false, Image.FORMAT_RF, heat.to_byte_array())
+	if _fire_texture == null or Vector2i(_fire_texture.get_size()) != size:
+		_fire_texture = ImageTexture.create_from_image(image)
+	else:
+		_fire_texture.update(image)
+	_composite.set_shader_parameter(&"fire_tex", _fire_texture)
+	_composite.set_shader_parameter(&"fire_cells", FIRE_CELLS)
+	_composite.set_shader_parameter(&"fire_stops", fire.heat_stops)
+	_composite.set_shader_parameter(&"fire_colours", fire.colours)
+	_composite.set_shader_parameter(&"fire_colour_count", mini(fire.colours.size(), fire.heat_stops.size()))
+	_composite.set_shader_parameter(&"rim_colours", fire.rim_colours)
+

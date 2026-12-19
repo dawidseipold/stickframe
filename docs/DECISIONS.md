@@ -8,6 +8,14 @@ Owner: Dawid. Newest first. A newer line wins over an older one and over everyth
 - **Each power gets its own trail shader:** white wind streaks for plain steel, fire for a fire weapon, dripping poison (falls off the weapon like water), and more later. The look differs per power; the system is shared.
 - **Hand control over smears:** reference is Lez's smear rig (a thin mesh on bones following the weapon with growing influence, reshaped by hand): automatic trails must stay editable per frame.
 - **Weapon and body powers are a Stickframe feature, not a character rule:** any character can carry a power in its weapon and its body (e.g. a fire spell that makes the sword burn and glow hot). Red's fire is one use of it. Heat is a look in Stickframe with a `heat` value the game can read.
+- **Weapon smear shape (hard rules, Dawid 2026-12-19 after many wrong tries; follow his drawing, never guess):**
+  - At the blade the smear covers the **whole blade, hilt to tip, exactly at the blade's height**: nothing above the tip, nothing starting mid-blade.
+  - Each point of the blade trails **longer the nearer it is to the tip** (the tip moves fastest and carries the mass): the hilt side ends soon behind the blade, the tip side runs on and curves with the swing. Not a fan of equal width, not a narrow crescent at the tip only. References: Lez's smear rig, the knight `17-Sword_Attacks` smear frames, the Rigmatik sword trail asset.
+  - A smear **exists only on the drawings of a fast move**: it spans from the previous pose to the current one and disappears with that drawing. No lingering, drifting or fading-away animation.
+  - A weapon smear comes **only from the swing** (motion relative to the character). When the whole character travels with a still weapon, the weapon gets the same streaks as the body. No dust or smoke on the legs: nothing goofy or cartoony.
+  - Broken, brush-like ends (not one flat colour) are liked.
+- **Body smear = the v44 streaks** (short pixel streaks behind the trailing edge of the silhouette). The light-pass stretch ("lava") and nearest-segment streaks were rejected.
+- **Fire is simulated, not drawn as stripes:** real fire on the blade (flames born on the blade, mostly at the tip, rising, swirling, cooling), turned into pixel fire only at the end. A swing leaves a dense burning band hugging the blade's path that breaks into embers; at rest the blade only licks. A heated blade has a dark core and a red-orange rim. References: Dawid's Kling clips of red with the fire sword.
 - **Impact frames** follow [animation/IMPACT_FRAMES.md](animation/IMPACT_FRAMES.md). Automatic force bands get starting values from Claude, editable; hitstop and shake come with them.
 
 ## 2026-12-18: anticipatory stance

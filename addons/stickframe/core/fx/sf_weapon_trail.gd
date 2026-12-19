@@ -7,8 +7,8 @@ extends RefCounted
 ## a Catmull-Rom curve and its turn a slerp, so a fast swing drawn on twos still leaves a round arc
 ## (the way v44 interpolated in grip space). Pieces older than the trail's life are cut off; the
 ## ribbon thins out from its newest to its oldest end only in the style shader, never by blending.
-## The ribbon is a crescent: widest at the tip, reaching [member SFSmearSettings.trail_inner] of
-## the way to the hilt when new, narrowing with age ([member SFSmearSettings.trail_taper]).
+## The ribbon covers the whole blade at the blade; the nearer a point is to the tip, the longer its
+## trail, so the old end narrows to the tip's path ([member SFSmearSettings.trail_taper]).
 ## Vertex data the styles read: UV = (age 0-1, across 0-1), COLOR.r = strength from the edge
 ## speed, COLOR.g = sample tick / 1000. World space: show it with an identity transform.
 
@@ -21,7 +21,13 @@ static func build(history: SFMotionHistory, item: StringName, edge_a: Vector3, e
 	if frames.size() < 2:
 		return null
 	var now: float = float(history.get_now())
-	var life: float = float(maxi(settings.trail_life, 1))
+	var latest: float = float(frames[-1][&"tick"])
+	if now - latest >= float(settings.trail_hold):
+		return null
+	# The smear spans the last in-between (or more drawings with trail_span), measured from the
+	# drawing on screen: it belongs to that drawing and goes with it.
+	var gap: float = maxf(latest - float(frames[-2][&"tick"]), 1.0)
+	var life: float = gap * settings.trail_span
 	var outer: Vector3 = edge_a.lerp(edge_b, 1.0 + settings.trail_outer)
 	var tip: Vector3 = edge_b
 	var anchor: Vector3 = anchor_of(history.get_samples()[-1])
@@ -47,13 +53,13 @@ static func build(history: SFMotionHistory, item: StringName, edge_a: Vector3, e
 			var x1: Transform3D = path[1][1]
 			speed = (x1 * tip).distance_to(tip_now) / maxf(float(path[1][0]) - tick, 0.001) / maxf(pixel_size, 1e-6)
 		var strength: float = clampf((speed - settings.trail_threshold) / span, 0.0, 1.0)
-		var age: float = (now - tick) / life
+		var age: float = (latest - tick) / life
 		if age < 1.0:
 			strongest = maxf(strongest, strength)
-		# A crescent along the tip's path: the tip carries the mass, so the band is widest there
-		# and reaches only part way to the hilt; it narrows towards its old end and on slow parts.
-		var reach: float = (1.0 - settings.trail_inner) * pow(clampf(1.0 - age, 0.0, 1.0), settings.trail_taper) * lerpf(0.35, 1.0, strength)
-		var inner: Vector3 = edge_a.lerp(edge_b, 1.0 - reach)
+		# Point f of the blade (0 base, 1 tip) trails for f^(1/taper) of the life, so at this age
+		# the band runs from f = age^taper to the tip: whole blade at the blade, tip only at the end.
+		var from: float = lerpf(settings.trail_inner, 1.0, pow(clampf(age, 0.0, 1.0), settings.trail_taper))
+		var inner: Vector3 = edge_a.lerp(edge_b, from)
 		var row: Array = [x * inner + anchor, x * outer + anchor, age, strength, tick]
 		if i > 0 and age < 1.0:
 			var r0: Array = prev

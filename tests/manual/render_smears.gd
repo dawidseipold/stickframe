@@ -50,6 +50,10 @@ func _initialize() -> void:
 		fx.settings = SFSmearSettings.new()
 		fx.settings.trail_style = style if style != null else SFTrailStyle.make_wind()
 		fx.effects_on = style != null
+		if style != null and style.id == &"fire":
+			# Fire is simulated on the blade (SFFireSim), not drawn as a ribbon.
+			fx.fire = SFFireSettings.new()
+			fx.settings.trail_enabled = false
 		if manual and fxs.size() > 0:
 			var e := SFGameEvent.new()
 			e.type = &"smear"

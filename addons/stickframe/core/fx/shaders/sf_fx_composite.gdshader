@@ -28,6 +28,17 @@ uniform int now_tick = 0;
 // smear shows only the swing.
 uniform vec2 travel = vec2(0.0);
 
+// Fire power: simulated heat (fire_cells × fire_cells cells per art pixel) turned into pixel fire,
+// and the heated blade (dark core, red-orange rim).
+uniform bool use_fire = false;
+uniform sampler2D fire_tex : filter_nearest, repeat_disable;
+uniform int fire_cells = 2;
+uniform float fire_stops[8];
+uniform vec4 fire_colours[8] : source_color;
+uniform int fire_colour_count = 0;
+uniform vec4 rim_colours[2] : source_color;
+uniform float blade_heat = 0.0;
+
 const int MAX_TAIL = 32;
 const int MAX_RUN = 28;
 
@@ -116,6 +127,29 @@ vec2 streak(ivec2 q, out ivec2 motion, out float bend) {
 	return vec2(len, inner);
 }
 
+// Mean heat of the cells under art pixel p.
+float fire_heat(ivec2 p) {
+	float sum = 0.0;
+	for (int j = 0; j < 4; j++) {
+		if (j >= fire_cells) break;
+		for (int i = 0; i < 4; i++) {
+			if (i >= fire_cells) break;
+			sum += texelFetch(fire_tex, p * fire_cells + ivec2(i, j), 0).r;
+		}
+	}
+	return sum / float(fire_cells * fire_cells);
+}
+
+// Distance (1 or 2) from an item pixel to the item's outline, 0 when deeper inside.
+int rim_depth(ivec2 p) {
+	for (int r = 1; r <= 2; r++) {
+		if (!is_item(p + ivec2(r, 0)) || !is_item(p - ivec2(r, 0)) || !is_item(p + ivec2(0, r)) || !is_item(p - ivec2(0, r))) {
+			return r;
+		}
+	}
+	return 0;
+}
+
 void fragment() {
 	ivec2 size = tex_size();
 	ivec2 p = ivec2(floor(UV * vec2(size)));
@@ -163,6 +197,20 @@ void fragment() {
 				if (out_colour.a > 0.5) break;
 			}
 		}
+	}
+	if (use_fire && blade_heat > 0.3 && own.a > 0.5 && is_item(p)) {
+		int r = rim_depth(p);
+		if (r == 1) out_colour = vec4(rim_colours[0].rgb, 1.0);
+		else if (r == 2 && blade_heat > 0.6) out_colour = vec4(rim_colours[1].rgb, 1.0);
+	}
+	if (out_colour.a < 0.5 && use_fire) {
+		float h = fire_heat(p);
+		int level = -1;
+		for (int i = 0; i < 8; i++) {
+			if (i >= fire_colour_count) break;
+			if (h >= fire_stops[i]) level = i;
+		}
+		if (level >= 0) out_colour = vec4(fire_colours[level].rgb, 1.0);
 	}
 	if (out_colour.a < 0.5 && use_trail) {
 		vec4 tr = texelFetch(trail_tex, p, 0);

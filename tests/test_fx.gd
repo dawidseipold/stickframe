@@ -16,6 +16,7 @@ func _initialize() -> void:
 	_check_trail_is_deterministic()
 	_check_trail_strength_from_speed()
 	_check_travel_alone_leaves_no_trail()
+	_check_fire_sim()
 	_check_styles()
 	finish()
 
@@ -82,7 +83,7 @@ func _check_trail_arc_and_ages() -> void:
 	var s := SFSmearSettings.new()
 	s.trail_inner = 0.0
 	s.trail_outer = 0.0
-	s.trail_life = 30
+	s.trail_span = 1.0
 	h.record_transforms(0, _bones(0), _sword(0))
 	h.record_transforms(2, _bones(0), _sword(90))
 	var mesh: ArrayMesh = SFWeaponTrail.build(h, &"RightHand", EDGE_A, EDGE_B, s, 0.02)
@@ -155,6 +156,24 @@ func _check_travel_alone_leaves_no_trail() -> void:
 		var x: float = float(k)
 		h.record_transforms(k * 2, _bones(x), {&"RightHand": Transform3D(Basis.IDENTITY, Vector3(x, 0, 0))})
 	expect(SFWeaponTrail.build(h, &"RightHand", EDGE_A, EDGE_B, s, 0.02) == null, "travel with a still weapon leaves no weapon smear")
+
+
+func _check_fire_sim() -> void:
+	var blade := PackedVector3Array([EDGE_A, EDGE_B, EDGE_A, EDGE_B])
+	var counts: Array[int] = []
+	var places: Array[PackedVector3Array] = []
+	for swing: bool in [false, true, true]:
+		var h := SFMotionHistory.new()
+		var sim := SFFireSim.new()
+		var s := SFFireSettings.new()
+		for t in 8:
+			h.record_transforms(t, _bones(0), _sword(float(t / 2) * 40.0 if swing else 0.0))
+			sim.step(t, h, &"RightHand", blade, s, 0.02)
+		counts.append(sim.get_flame_count())
+		places.append(sim.positions.duplicate())
+	expect(counts[0] > 0, "a blade at rest still licks")
+	expect(counts[1] > counts[0] * 2, "a swing lays a band of flames")
+	expect(places[1] == places[2], "the same records give the same fire")
 
 
 func _check_styles() -> void:

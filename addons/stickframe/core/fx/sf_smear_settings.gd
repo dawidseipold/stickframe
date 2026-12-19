@@ -44,17 +44,22 @@ extends SFVersionedResource
 @export_range(0.0, 60.0, 0.1, "suffix:px/tick") var trail_threshold: float = 4.0
 ## Edge speed above the threshold at which the trail is at full strength.
 @export_range(0.1, 120.0, 0.1, "suffix:px/tick") var trail_full_speed: float = 12.0
-## How long a piece of trail lives (ticks).
-@export_range(1, 60) var trail_life: int = 9
+## How far back the smear reaches, in drawings: 1 = from the previous drawing to this one. A smear
+## exists only on the drawings of a fast move and never outlives them (no drifting, no fade).
+@export_range(0.1, 4.0, 0.05) var trail_span: float = 1.0
+## Ticks the smear stays on a held drawing; after that the drawing shows clean.
+@export_range(1, 30) var trail_hold: int = 4
 ## Arc pieces between two drawings (more = rounder arcs on fast swings).
 @export_range(1, 32) var trail_substeps: int = 10
-## Where the crescent starts along the edge when new (0 = blade base, 1 = tip): the band covers
-## the tip side only, since the tip moves fastest and carries the mass.
-@export_range(0.0, 1.0, 0.01) var trail_inner: float = 0.45
-## How fast the crescent narrows towards its old end (1 = linear, more = thinner tail).
-@export_range(0.1, 4.0, 0.05) var trail_taper: float = 1.4
+## Where the smear starts along the edge at the blade (0 = blade base, 1 = tip). Dawid
+## 2026-12-19: the smear covers the whole blade; each point's trail is longer the nearer it is to
+## the tip, so the hilt's trail is short and the tip's the longest.
+@export_range(0.0, 1.0, 0.01) var trail_inner: float = 0.0
+## How a point's trail length grows towards the tip: below 1 the hilt side ends soon after the
+## blade and the tip side runs on (Dawid's drawing, 2026-12-19); 1 = in proportion.
+@export_range(0.1, 4.0, 0.05) var trail_taper: float = 0.45
 ## The ribbon reaches this far past the tip (share of the edge length).
-@export_range(0.0, 1.0, 0.01) var trail_outer: float = 0.05
+@export_range(0.0, 1.0, 0.01) var trail_outer: float = 0.0
 ## Look of the trail.
 @export var trail_style: SFTrailStyle
 @export_group("")
