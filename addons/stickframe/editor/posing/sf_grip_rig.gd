@@ -32,6 +32,8 @@ var _slides: Dictionary[StringName, float] = {}
 var _supports: Dictionary[StringName, float] = {}
 ## Hand holding a weapon now → the hand the body gave it to (after a hand-over they differ).
 var _home: Dictionary[StringName, StringName] = {}
+## Stretch changes of this pose (#94): SFPose.stretch_key → metres added to the character's length.
+var _stretch: Dictionary[StringName, float] = {}
 var _model: Node3D
 
 
@@ -263,6 +265,96 @@ func _move_weapon(from: StringName, to: StringName) -> void:
 	_update(to)
 
 
+# --- Stretch zones (#94) --------------------------------------------------------------------------
+
+## Hands holding a weapon with stretch zones (fist-mounted ones too).
+func get_stretch_hands() -> Array[StringName]:
+	var out: Array[StringName] = []
+	for hand: StringName in [&"RightHand", &"LeftHand"]:
+		var w: SFWeapon = SFWeaponMount.get_weapon(_model, hand)
+		if w != null and not w.stretches.is_empty():
+			out.append(hand)
+	return out
+
+
+## Stretch zones of the weapon [param hand] holds.
+func get_stretch_zones(hand: StringName) -> Array[SFWeaponStretch]:
+	var out: Array[SFWeaponStretch] = []
+	var w: SFWeapon = SFWeaponMount.get_weapon(_model, hand)
+	if w != null:
+		for z in w.stretches:
+			if z != null:
+				out.append(z)
+	return out
+
+
+## The character's length of [param zone_name] on the weapon in [param hand] (before the pose's
+## change): the loadout's length, or the drawn one.
+func get_base_length(hand: StringName, zone_name: String) -> float:
+	var w: SFWeapon = SFWeaponMount.get_weapon(_model, hand)
+	var zone: SFWeaponStretch = w.get_stretch(zone_name) if w != null else null
+	if zone == null:
+		return 0.0
+	return zone.clamp_length(float(_base_lengths(hand).get(zone_name, zone.get_rest_length())))
+
+
+## Length of [param zone_name] on the weapon in [param hand] in this pose.
+func get_length(hand: StringName, zone_name: String) -> float:
+	var w: SFWeapon = SFWeaponMount.get_weapon(_model, hand)
+	var zone: SFWeaponStretch = w.get_stretch(zone_name) if w != null else null
+	if zone == null:
+		return 0.0
+	return zone.clamp_length(get_base_length(hand, zone_name) + _stretch.get(SFPose.stretch_key(get_home(hand), zone_name), 0.0))
+
+
+## Sets the length of [param zone_name] on the weapon in [param hand] (kept in the zone's limits) and
+## reshapes the weapon: the grip zone, the slide and the second hand follow.
+func set_length(hand: StringName, zone_name: String, length: float) -> void:
+	var w: SFWeapon = SFWeaponMount.get_weapon(_model, hand)
+	var zone: SFWeaponStretch = w.get_stretch(zone_name) if w != null else null
+	if zone == null:
+		return
+	var key: StringName = SFPose.stretch_key(get_home(hand), zone_name)
+	var offset: float = zone.clamp_length(length) - get_base_length(hand, zone_name)
+	if is_zero_approx(offset):
+		_stretch.erase(key)
+	else:
+		_stretch[key] = offset
+	_reshape(hand)
+
+
+## The weapon of [param hand] with the character's lengths plus this pose's changes.
+func _reshape(hand: StringName) -> void:
+	var lengths: Dictionary = _base_lengths(hand).duplicate()
+	for zone in get_stretch_zones(hand):
+		var key: StringName = SFPose.stretch_key(get_home(hand), zone.name)
+		if _stretch.has(key):
+			lengths[zone.name] = float(lengths.get(zone.name, zone.get_rest_length())) + _stretch[key]
+	if not SFWeaponMount.set_lengths(_model, hand, lengths):
+		return
+	if not _info.has(hand):
+		return
+	_info[hand] = (_model.get_meta(&"grips", {}) as Dictionary).get(hand, _info[hand])
+	var node: MeshInstance3D = SFWeaponMount.get_weapon_node(_model, hand)
+	var axis: Vector3 = _info[hand][&"axis"]
+	var far: float = 0.0
+	if node != null and node.mesh != null and node.mesh.get_surface_count() > 0:
+		for v: Vector3 in node.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			far = maxf(far, v.dot(axis))
+	_tips[hand] = far
+	var zone_range: Vector2 = get_zone(hand)
+	_slides[hand] = clampf(_slides[hand], zone_range.x, zone_range.y)
+	if _supports.has(hand):
+		set_support(hand, true, clampf(_supports[hand], zone_range.x, zone_range.y))
+	_update(hand)
+
+
+## The character's lengths for the weapon in [param hand] (kept on the node when it was mounted).
+func _base_lengths(hand: StringName) -> Dictionary:
+	var node: MeshInstance3D = SFWeaponMount.get_weapon_node(_model, hand)
+	return node.get_meta(&"base_lengths", {}) if node != null else {}
+
+
 # --- Pose ----------------------------------------------------------------------------------------
 
 ## Writes the grips into [param pose].
@@ -276,6 +368,8 @@ func capture_into(pose: SFPose) -> void:
 			pose.grip_supports[hand] = get_support(hand)
 		if get_home(hand) != hand:
 			pose.weapon_hands[get_home(hand)] = hand
+	for key: StringName in _stretch:
+		pose.weapon_stretch[key] = _stretch[key]
 
 
 ## Shows the grips stored in [param pose] (missing entries = rest grip, one hand).
@@ -287,6 +381,11 @@ func apply_from(pose: SFPose) -> void:
 		if want != hand and not _nodes.has(want):
 			set_support(hand, false)
 			_move_weapon(hand, want)
+	# Stretch first, so the slide and the second hand land on the zone as long as the pose had it.
+	if pose.weapon_stretch != _stretch:
+		_stretch = pose.weapon_stretch.duplicate()
+		for hand: StringName in get_stretch_hands():
+			_reshape(hand)
 	for hand: StringName in _info:
 		_rotations[hand] = pose.grip_rotations.get(hand, Quaternion.IDENTITY)
 		_slides[hand] = pose.grip_slides.get(hand, 0.0)

@@ -51,6 +51,7 @@ const _BODIES: Dictionary[StringName, String] = {
 	&"front": '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 12h18"/>',	&"down": '<path d="M6 9l6 6 6-6"/>',
 	&"pin": '<path d="M12 16v6M8 3h8l-1 6 3 4H6l3-4z"/>',
 	&"layers": '<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',
+	&"hips": '<path d="M5 8h14l-2 6H7z"/><path d="M8 14l-2 7M16 14l2 7M12 3v5"/>',
 	&"pause": '<path d="M7 4h3v16H7zM14 4h3v16h-3z" fill="currentColor"/>',
 }
 

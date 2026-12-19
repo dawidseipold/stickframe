@@ -10,8 +10,8 @@ extends Control
 ## to add a corner there, drag inside a part to move the whole part, Ctrl+click adds a corner at the
 ## end of the selected outline (a new part starts this way), click a part to select it.
 
-enum Tool { SHAPE, GRIP_ZONE, GRIP_A, GRIP_B, TIP, EDGE, BALANCE, PAINT }
-const TOOL_NAMES: PackedStringArray = ["Shape", "Grip zone", "Grip A", "Grip B", "Tip", "Edge", "Balance", "Density"]
+enum Tool { SHAPE, GRIP_ZONE, GRIP_A, GRIP_B, TIP, EDGE, BALANCE, PAINT, STRETCH }
+const TOOL_NAMES: PackedStringArray = ["Shape", "Grip zone", "Grip A", "Grip B", "Tip", "Edge", "Balance", "Density", "Stretch"]
 const TOOL_HINTS: PackedStringArray = [
 	"Drag corners or edges, drag inside to move the part, Ctrl+click adds a corner, right click deletes one.",
 	"Drag along the handle to mark where a hand may hold it.",
@@ -21,6 +21,7 @@ const TOOL_HINTS: PackedStringArray = [
 	"Drag from one end of a cutting edge to the other; right click deletes.",
 	"Drag where the centre of mass should be (density shifts along the weapon).",
 	"Paint density: drag = heavier (Shift = lighter), right click removes dabs under the cursor.",
+	"Drag along the weapon to mark a stretch that may change length (handle, blade); drag an end to resize, click to select, right click deletes.",
 ]
 
 ## About to change the weapon (the workspace takes an undo snapshot).
@@ -29,12 +30,15 @@ signal about_to_edit
 signal edited(shape: bool)
 ## The selected part changed.
 signal part_selected(index: int)
+## The selected stretch zone changed (#94).
+signal stretch_selected(index: int)
 
 var settings: SFWeaponCreatorSettings
 var weapon: SFWeapon:
 	set(value):
 		weapon = value
 		part_index = 0 if weapon != null and not weapon.parts.is_empty() else -1
+		stretch_index = 0 if weapon != null and not weapon.stretches.is_empty() else -1
 		queue_redraw()
 var tool: Tool = Tool.SHAPE:
 	set(value):
@@ -48,6 +52,12 @@ var part_index: int = -1:
 	set(value):
 		part_index = value
 		part_selected.emit(value)
+		queue_redraw()
+## Selected stretch zone (#94), -1 = none.
+var stretch_index: int = -1:
+	set(value):
+		stretch_index = value
+		stretch_selected.emit(value)
 		queue_redraw()
 ## Last mass properties (SFWeaponBuilder.compute_mass), drawn as markers.
 ## Density brush: radius (m) and strength per dab (+ heavier, − lighter).
@@ -218,7 +228,53 @@ func _press(at: Vector2, ctrl: bool, shift: bool = false) -> void:
 			about_to_edit.emit()
 			_drag = {&"kind": &"paint", &"sign": -1.0 if shift else 1.0}
 			_dab(to_weapon(at))
+		Tool.STRETCH:
+			_press_stretch(at, p)
 	queue_redraw()
+
+
+## Stretch tool: grab an end of a zone, select the zone under the cursor, or start a new one.
+func _press_stretch(at: Vector2, p: Vector2) -> void:
+	for i in weapon.stretches.size():
+		var z: SFWeaponStretch = weapon.stretches[i]
+		for end: StringName in [&"from", &"to"]:
+			if absf(to_screen(Vector2(z.get(end), 0.0)).x - at.x) < settings.pick_radius:
+				about_to_edit.emit()
+				stretch_index = i
+				_drag = {&"kind": &"stretch", &"index": i, &"end": end}
+				return
+	var inside: int = pick_stretch(at)
+	if inside >= 0:
+		stretch_index = inside
+		return
+	about_to_edit.emit()
+	var zone := SFWeaponStretch.new()
+	zone.name = _new_stretch_name()
+	zone.from = p.x
+	zone.to = p.x
+	var zones: Array[SFWeaponStretch] = weapon.stretches.duplicate()
+	zones.append(zone)
+	weapon.stretches = zones
+	stretch_index = zones.size() - 1
+	_drag = {&"kind": &"stretch", &"index": stretch_index, &"end": &"to", &"new": true}
+	edited.emit(false)
+
+
+## Index of the stretch zone under [param at] (screen), or -1.
+func pick_stretch(at: Vector2) -> int:
+	var x: float = to_weapon(at).x
+	for i in weapon.stretches.size():
+		var z: SFWeaponStretch = weapon.stretches[i]
+		if x >= minf(z.from, z.to) and x <= maxf(z.from, z.to):
+			return i
+	return -1
+
+
+func _new_stretch_name() -> String:
+	var n: int = weapon.stretches.size() + 1
+	while weapon.get_stretch("Stretch %d" % n) != null:
+		n += 1
+	return "Stretch %d" % n
 
 
 ## Adds one dab of the density brush (dabs closer than a third of the radius are skipped).
@@ -329,6 +385,9 @@ func _drag_to(at: Vector2) -> void:
 			edited.emit(true)
 		&"paint":
 			_dab(to_weapon(at))
+		&"stretch":
+			weapon.stretches[_drag[&"index"]].set(_drag[&"end"], p.x)
+			edited.emit(false)
 	queue_redraw()
 
 
@@ -346,8 +405,30 @@ func _release() -> void:
 		if zone.x > zone.y:
 			weapon.grip_zone = Vector2(zone.y, zone.x)
 			edited.emit(false)
+	if _drag.get(&"kind", &"") == &"stretch":
+		_release_stretch(_drag[&"index"], _drag.get(&"new", false))
 	_drag = {}
 	queue_redraw()
+
+
+## Keeps a zone's ends in order; a new zone starts with limits from half to twice its length, and a
+## click without a drag drops it.
+func _release_stretch(i: int, is_new: bool) -> void:
+	var z: SFWeaponStretch = weapon.stretches[i]
+	if z.from > z.to:
+		var a: float = z.to
+		z.to = z.from
+		z.from = a
+	var length: float = z.get_rest_length()
+	if length < 1e-4:
+		var zones: Array[SFWeaponStretch] = weapon.stretches.duplicate()
+		zones.remove_at(i)
+		weapon.stretches = zones
+		stretch_index = mini(i, zones.size() - 1)
+	elif is_new:
+		z.min_length = snappedf(length * 0.5, 0.001)
+		z.max_length = snappedf(length * 2.0, 0.001)
+	edited.emit(false)
 
 
 func _delete_at(at: Vector2) -> void:
@@ -383,6 +464,15 @@ func _delete_at(at: Vector2) -> void:
 			about_to_edit.emit()
 			weapon.balance_enabled = false
 			edited.emit(true)
+		Tool.STRETCH:
+			var i: int = pick_stretch(at)
+			if i >= 0:
+				about_to_edit.emit()
+				var zones: Array[SFWeaponStretch] = weapon.stretches.duplicate()
+				zones.remove_at(i)
+				weapon.stretches = zones
+				stretch_index = mini(stretch_index, zones.size() - 1)
+				edited.emit(false)
 		Tool.PAINT:
 			var w: Vector2 = to_weapon(at)
 			var kept := PackedVector4Array()
@@ -448,6 +538,7 @@ func _draw() -> void:
 	if weapon == null:
 		return
 	var font: Font = get_theme_default_font()
+	_draw_stretches(font)
 	for i in weapon.parts.size():
 		_draw_part(weapon.parts[i], i == part_index)
 	for dab in weapon.density_paint:
@@ -458,6 +549,20 @@ func _draw() -> void:
 	draw_string(font, Vector2(8, 18), TOOL_HINTS[tool], HORIZONTAL_ALIGNMENT_LEFT, size.x - 16.0, 12, Color(1, 1, 1, 0.6))
 	var r: Rect2 = _bounds()
 	draw_string(font, Vector2(8, size.y - 10), "Length %.2f m, width %.2f m, %s" % [r.size.x, r.size.y, "pixel snap %.1f cm" % (settings.snap_size * 100.0) if snap else "no snap"], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 1, 1, 0.6))
+
+
+## Stretch zones (#94): a band across the drawing between the zone's ends, with its name and limits.
+func _draw_stretches(font: Font) -> void:
+	for i in weapon.stretches.size():
+		var z: SFWeaponStretch = weapon.stretches[i]
+		var a: float = to_screen(Vector2(minf(z.from, z.to), 0.0)).x
+		var b: float = to_screen(Vector2(maxf(z.from, z.to), 0.0)).x
+		var selected: bool = i == stretch_index
+		draw_rect(Rect2(a, 0.0, b - a, size.y), Color(settings.stretch, 0.16 if selected else 0.08))
+		var line := Color(settings.stretch, 0.9 if selected else 0.5)
+		draw_dashed_line(Vector2(a, 0.0), Vector2(a, size.y), line, 2.0 if selected else 1.0, 6.0)
+		draw_dashed_line(Vector2(b, 0.0), Vector2(b, size.y), line, 2.0 if selected else 1.0, 6.0)
+		draw_string(font, Vector2(a + 4.0, 36.0), "%s %.0f cm (%.0f-%.0f)" % [z.name, z.get_rest_length() * 100.0, z.min_length * 100.0, z.max_length * 100.0], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, line)
 
 
 func _draw_grid() -> void:

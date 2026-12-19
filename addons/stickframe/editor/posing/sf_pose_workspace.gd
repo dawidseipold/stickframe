@@ -48,8 +48,8 @@ const JOINT_NAMES: Dictionary[StringName, String] = {
 	&"Hips": "Hips", &"Neck": "Neck (bends the spine)", &"Head": "Head (turns the neck)", &"HeadTop": "Top of the head",
 	&"LeftUpperArm": "Left shoulder", &"LeftLowerArm": "Left elbow", &"LeftHand": "Left hand", &"LeftHandTip": "Left stump end",
 	&"RightUpperArm": "Right shoulder", &"RightLowerArm": "Right elbow", &"RightHand": "Right hand", &"RightHandTip": "Right stump end",
-	&"LeftLowerLeg": "Left knee", &"LeftFoot": "Left foot", &"LeftToes": "Left toes",
-	&"RightLowerLeg": "Right knee", &"RightFoot": "Right foot", &"RightToes": "Right toes",
+	&"LeftLowerLeg": "Left knee", &"LeftFoot": "Left foot", &"LeftToes": "Left ball of the foot", &"LeftToeTip": "Left toe tip (bends the toes)",
+	&"RightLowerLeg": "Right knee", &"RightFoot": "Right foot", &"RightToes": "Right ball of the foot", &"RightToeTip": "Right toe tip (bends the toes)",
 }
 const AXIS_COLOURS: Array[Color] = [Color(0.95, 0.3, 0.3), Color(0.4, 0.85, 0.35), Color(0.35, 0.55, 1.0)]
 
@@ -94,6 +94,8 @@ const AXIS_COLOURS: Array[Color] = [Color(0.95, 0.3, 0.3), Color(0.4, 0.85, 0.35
 @export var physics_tuning: SFPhysicsTuning
 ## Joints listed under Joint effort, hardest first.
 @export var effort_rows: int = 4
+## How far each joint turns (#93).
+@export var joint_limits: SFJointLimits
 
 var _stage: Control
 var _viewport: SubViewport
@@ -161,6 +163,12 @@ var _carried_pose: SFPose
 var _grips: SFGripRig
 var _statics: SFPoseStatics
 var _show_forces: bool = true
+## Joint limits (#93): on by default; their ranges live in [member joint_limits].
+var _use_limits: bool = true
+## What a drag on the hips handle does; Shift does the other one.
+enum HipsMode { WHOLE_FIGURE, HIPS_ONLY }
+var _hips_mode: HipsMode = HipsMode.WHOLE_FIGURE
+var _shift_held: bool = false
 var _weapon_box: VBoxContainer
 var _reference: SFPoseReference
 var _reference_dialog: FileDialog
@@ -186,12 +194,26 @@ var _analysis: Dictionary = {}
 var _analysis_dirty: bool = false
 var _analysis_wait: float = 0.0
 
+# Flights (#89).
+var _flight_label: Label
+var _flight_mode: OptionButton
+var _flight_fix_button: Button
+var _flight_section: Control
+var _hips_strip: PanelContainer
+var _flight: Dictionary = {}
+var _flight_solution: Dictionary = {}
+var _flight_fix: Dictionary = {}
+var _flight_arc := PackedVector3Array()
+var _flight_ghost := PackedVector3Array()  # pairs of points: bone lines of the landing ghost
+
 
 func _ready() -> void:
 	if settings == null:
 		settings = SFPosingSettings.new()
 	if physics_tuning == null:
 		physics_tuning = SFPhysicsTuning.new()
+	if joint_limits == null:
+		joint_limits = SFJointLimits.make_default()
 	if pixel_look == null:
 		pixel_look = SFPixelLook.new()
 	_focus = Vector3(0, focus_height, 0)
@@ -544,10 +566,43 @@ func _build_pose_pane() -> VBoxContainer:
 	grid.add_child(SFUiKit.tile("Feet flat", &"feet", "Put every foot near the ground flat on it and pin it there.", _edit.bind(func() -> void: _rig.put_feet_flat(settings.contact_tolerance * 3.0))))
 	grid.add_child(SFUiKit.tile("Balance", &"balance", "Move the hips so the centre of mass is over the middle of the feet. Feet stay where they are.", _edit.bind(func() -> void: _statics.balance())))
 
+	var joints: VBoxContainer = SFUiKit.section(pane, "Joints and hips")
+	var joint_row := HBoxContainer.new()
+	joints.add_child(joint_row)
+	var limits: Button = SFUiKit.button("Joint limits", &"joint", "Joints only turn as far as a body can: no knee bending forward or sideways, no foot or knee twisted round. Pinned arms and legs bend at the elbow or knee.", Callable(), &"SFChipButton")
+	limits.toggle_mode = true
+	limits.button_pressed = _use_limits
+	limits.toggled.connect(set_use_limits)
+	joint_row.add_child(limits)
+	joint_row.add_child(SFUiKit.button("Fix joints", &"reset", "Bring every joint of this pose inside its limits (for poses made before the limits or with them off).", _edit.bind(func() -> void: _rig.limit_pose()), &"SFChipButton"))
+	_hips_strip = SFUiKit.segmented([
+		[&"person", "Whole figure", "The hips handle moves the whole figure (Shift: only the hips)."],
+		[&"hips", "Only hips", "Only the hips: the pelvis and legs move, the chest and head stay (the back bends), pinned hands and feet stay. In 3D the hips' rings then tilt the pelvis without turning the chest. Shift: the whole figure."],
+	], func(i: int) -> void: set_hips_mode(i as HipsMode))
+	SFUiKit.segment_buttons(_hips_strip)[_hips_mode].button_pressed = true
+	joints.add_child(_hips_strip)
+
+	var flight: VBoxContainer = SFUiKit.section(pane, "Flight (jump)")
+	_flight_section = flight.get_parent()
+	_flight_label = SFUiKit.label("", &"SFDimLabel")
+	_flight_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	flight.add_child(_flight_label)
+	_flight_mode = OptionButton.new()
+	_flight_mode.add_item("Fit to keys", SFKey.FlightMode.FIT_KEYS)
+	_flight_mode.add_item("Momentum", SFKey.FlightMode.MOMENTUM)
+	_flight_mode.add_item("Landing spot", SFKey.FlightMode.LANDING_SPOT)
+	_flight_mode.tooltip_text = "Fit to keys: an arc in the take-off direction that lands on your landing key, on its frame; the frames between spread along it (gravity of the arc is cheated to fit).\nMomentum: keeps the take-off velocity, game gravity; the ghost shows where he really lands.\nLanding spot: hits your landing key's spot with game gravity; take-off speed and landing frame follow."
+	_flight_mode.focus_mode = Control.FOCUS_NONE
+	_flight_mode.item_selected.connect(func(index: int) -> void: set_flight_mode(_flight_mode.get_item_id(index)))
+	flight.add_child(_flight_mode)
+	_flight_fix_button = SFUiKit.button("Move landing key here", &"ground", "Move the landing key (and every key after it) to where and when the arc lands.", move_landing_key)
+	flight.add_child(_flight_fix_button)
+
 	var balance: VBoxContainer = SFUiKit.section(pane, "Balance")
 	_pose_balance = balance.get_parent()
 	_feet_bar_small = SFBar.new()
 	balance.add_child(_feet_bar_small)
+	_sync_flight_panel()
 	return pane
 
 
@@ -771,9 +826,13 @@ func _on_stickman_rebuilt() -> void:
 	_rig = SFPoseRig.for_model(model, _stickman.character.body, settings) if model != null else null
 	if _rig == null:
 		return
+	_rig.limits = joint_limits
+	_rig.use_limits = _use_limits
 	_grips = SFGripRig.new(_rig, model)
 	_statics = SFPoseStatics.new(_rig, _grips, model, _stickman.character.body, physics_tuning)
 	_apply_clay()
+	if _clip != null:
+		detect_flights()  # contacts depend on the body
 	if pose != null:
 		_apply(pose)
 	_build_weapon_panel()
@@ -794,6 +853,8 @@ func _apply(pose: SFPose) -> void:
 	_rig.apply(pose)
 	if _grips != null:
 		_grips.apply_from(pose)
+		if _statics != null:
+			_statics.reload_weapons()
 	_sync_weapon_panel()
 
 
@@ -1128,6 +1189,7 @@ func _on_mouse_motion(mm: InputEventMouseMotion) -> void:
 		_redraw()
 		return
 	if not _dragging.is_empty():
+		_shift_held = mm.shift_pressed
 		var start: Vector3 = _handle_pos(_dragging)
 		_drag_to(_dragging, _mouse_on_plane(mm.position, start), (_skeleton_xform().basis.inverse() * _view_normal()).normalized())
 		_redraw()
@@ -1221,7 +1283,30 @@ func _drag_to(handle: StringName, target: Vector3, n: Vector3) -> void:
 		_grips.set_support(held, true, _grips.get_slide(held) + (target - grip.origin).dot(axis))
 		_sync_weapon_panel()
 		return
+	if handle == SFPoseRig.HIPS and _hips_only():
+		var from: Vector3 = _rig.get_handle_position(SFPoseRig.HIPS)
+		var delta: Vector3 = target - from
+		_rig.move_hips(delta - n * delta.dot(n))
+		return
 	_rig.drag_handle(handle, target, n)
+
+
+## Whether the hips handle moves only the hips now (the mode, flipped while Shift is held).
+func _hips_only() -> bool:
+	return (_hips_mode == HipsMode.HIPS_ONLY) != _shift_held
+
+
+## Joint limits on or off (#93); the pose isn't changed until the next edit or "Fix joints".
+func set_use_limits(on: bool) -> void:
+	_use_limits = on
+	if _rig != null:
+		_rig.use_limits = on
+
+
+func set_hips_mode(mode: HipsMode) -> void:
+	_hips_mode = mode
+	if _hips_strip != null:
+		SFUiKit.segment_buttons(_hips_strip)[mode].set_pressed_no_signal(true)
 
 
 # --- Rings (3D view) ------------------------------------------------------------------------------
@@ -1238,6 +1323,8 @@ func _ring_rotate(axis: int, angle: float) -> void:
 	var hand: StringName = _weapon_hand(_selected)
 	if not hand.is_empty():
 		_grips.rotate(hand, _axis_vector(axis), angle)
+	elif _selected == SFPoseRig.HIPS and _hips_mode == HipsMode.HIPS_ONLY:
+		_rig.tilt_hips(_rig.get_bone_transform(SFPoseRig.HIPS).basis.orthonormalized() * _axis_vector(axis), angle)
 	elif axis == 1 and _ring_bone() in [&"Spine", &"Chest", &"UpperChest"]:
 		_rig.twist_torso(angle)  # turning the chest spreads over the whole back
 	else:
@@ -1323,6 +1410,14 @@ func _draw_overlay(overlay: Control) -> void:
 		var g0: Vector2 = _camera.unproject_position(_focus - _camera.global_basis.x * 50.0 - Vector3(0, _focus.y, 0))
 		var g1: Vector2 = _camera.unproject_position(_focus + _camera.global_basis.x * 50.0 - Vector3(0, _focus.y, 0))
 		overlay.draw_line(g0, g1, ground_colour.lightened(0.35), 2.0)
+	# Flight arc (centre of mass, one dot per frame) and the ghost of where he really lands.
+	if _flight_arc.size() > 1:
+		var arc_colour := Color(0.45, 0.75, 1.0, 0.9)
+		for i in _flight_arc.size() - 1:
+			overlay.draw_line(_to_screen(_flight_arc[i]), _to_screen(_flight_arc[i + 1]), Color(arc_colour, 0.4), 1.0, true)
+			overlay.draw_circle(_to_screen(_flight_arc[i]), 2.5, arc_colour)
+	for i in range(0, _flight_ghost.size() - 1, 2):
+		overlay.draw_dashed_line(_to_screen(_flight_ghost[i]), _to_screen(_flight_ghost[i + 1]), Color(0.45, 0.75, 1.0, 0.8), 2.0, 5.0)
 	# Bones as lines between handles, so the joints read on top of the clay.
 	for h: StringName in SFPoseRig.TURNS:
 		var bone: StringName = SFPoseRig.TURNS[h]
@@ -1485,6 +1580,8 @@ func _effort_colour(effort: float) -> Color:
 # --- Weapon panel ---------------------------------------------------------------------------------
 
 var _weapon_sliders: Dictionary = {}
+## [hand, zone name] → [length slider, its label, its title].
+var _stretch_sliders: Dictionary = {}
 
 
 func _build_weapon_panel() -> void:
@@ -1492,7 +1589,11 @@ func _build_weapon_panel() -> void:
 		_weapon_box.remove_child(c)
 		c.queue_free()
 	_weapon_sliders.clear()
-	if _grips == null or _grips.get_hands().is_empty():
+	_stretch_sliders.clear()
+	if _grips == null:
+		return
+	_build_stretch_panel()
+	if _grips.get_hands().is_empty():
 		var none: Label = SFUiKit.label("No weapon grip on this character (fixed to the arm).", &"SFDimLabel")
 		none.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_weapon_box.add_child(none)
@@ -1553,11 +1654,42 @@ func _build_weapon_panel() -> void:
 	_sync_weapon_panel()
 
 
+## Length sliders for the weapons' stretch zones (#94): the change is kept in the pose, so a key can
+## grow a blade for a special attack; between keys it blends.
+func _build_stretch_panel() -> void:
+	var body: VBoxContainer = null
+	for hand: StringName in _grips.get_stretch_hands():
+		for zone in _grips.get_stretch_zones(hand):
+			if body == null:
+				body = SFUiKit.section(_weapon_box, "Weapon length")
+			var zone_name: String = zone.name
+			var title: String = "%s %s" % ["R" if String(hand).begins_with("Right") else "L", zone_name]
+			var slider: HSlider = SFUiKit.slider_row(body, title, minf(zone.min_length, zone.max_length), maxf(zone.min_length, zone.max_length), 0.005, _grips.get_length(hand, zone_name), func(v: float) -> void:
+				_grips.set_length(hand, zone_name, v)
+				_statics.reload_weapons()
+				_redraw(), " m")
+			slider.tooltip_text = "Length of the weapon's \"%s\" stretch zone in this pose (the character's own: %.2f m). Keys blend it." % [zone_name, _grips.get_base_length(hand, zone_name)]
+			slider.drag_started.connect(_push_undo)
+			slider.drag_ended.connect(func(_c: bool) -> void:
+				_sync_weapon_panel()
+				_pose_edited())
+			_stretch_sliders[[hand, zone_name]] = [slider, slider.get_parent().get_child(slider.get_index() + 1)]
+
+
 func _sync_weapon_panel() -> void:
 	if _grips == null:
 		return
+	for k: Array in _stretch_sliders:
+		var length: float = _grips.get_length(k[0], k[1])
+		(_stretch_sliders[k][0] as HSlider).set_value_no_signal(length)
+		(_stretch_sliders[k][1] as Label).text = "%.2f m" % length
 	for hand: StringName in _weapon_sliders:
 		var controls: Array = _weapon_sliders[hand]
+		# A stretched handle has a longer grip zone (#94).
+		var zone: Vector2 = _grips.get_zone(hand)
+		for slider: HSlider in [controls[0], controls[2]]:
+			slider.min_value = zone.x
+			slider.max_value = zone.y
 		(controls[0] as HSlider).set_value_no_signal(_grips.get_slide(hand))
 		(controls[1] as BaseButton).set_pressed_no_signal(_grips.is_supported(hand))
 		(controls[2] as HSlider).set_value_no_signal(_grips.get_support(hand))
@@ -1760,6 +1892,7 @@ func set_clip(clip: SFAnimation) -> void:
 	if not clip.character.is_empty():
 		_select_character(clip.character)
 	_update_clip_label()
+	detect_flights()
 	_show_frame()
 	_clip_changed()
 
@@ -1779,7 +1912,8 @@ func _show_frame() -> void:
 		return
 	var key: SFKey = _clip.key_at(_timeline.frame)
 	if _rig != null and not _clip.keys.is_empty():
-		var pose: SFPose = SFClipTiming.sample(_clip, _timeline.frame, _stepped_box.button_pressed, _rig.skeleton)
+		var pose: SFPose = SFClipTiming.sample(_clip, _timeline.frame, _stepped_box.button_pressed, _rig.skeleton, _flight_point(), _gravity())
+		_update_flight()
 		if pose != null:
 			_apply(pose)
 			_sync_pins()
@@ -1821,6 +1955,7 @@ func set_key(kind: SFKey.Kind = SFKey.Kind.KEY) -> SFKey:
 		_clip.add_key(key)
 	key.kind = kind
 	key.pose = _capture()
+	_measure_airborne(key)
 	_timeline.selected_key = key.id
 	_sync_hold()
 	_clip_changed()
@@ -1978,9 +2113,141 @@ func _pose_edited() -> void:
 	var key: SFKey = _clip.key_at(_timeline.frame)
 	if key != null:
 		key.pose = _capture()
+		_measure_airborne(key)
 		_clip_changed()
 	elif not _clip.keys.is_empty():
 		_status.text = "Between keys: press Key (K) to keep this pose, or it is lost when the playhead moves."
+
+
+# --- Flights (#89) -------------------------------------------------------------------------------
+
+## The point that flies: the centre of mass (needs the statics), else the root.
+func _flight_point() -> Callable:
+	if _statics == null:
+		return Callable()
+	return func(pose: SFPose) -> Vector3:
+		_rig.apply(pose)
+		if _grips != null:
+			_grips.apply_from(pose)
+		return _statics.get_com()
+
+
+func _gravity() -> float:
+	return physics_tuning.get_gravity() if physics_tuning != null else SFFlight.default_gravity()
+
+
+## Marks [param key] airborne when no foot of the pose on the rig touches the ground.
+func _measure_airborne(key: SFKey) -> void:
+	if key != null and _statics != null:
+		key.airborne = _statics.get_grounded_feet().is_empty()
+
+
+## Measures every key's contacts again (airborne or on the ground); the rig shows the playhead after.
+func detect_flights() -> void:
+	if _clip == null or _rig == null or _statics == null:
+		return
+	for key in _clip.keys:
+		if key != null and key.pose != null:
+			_apply(key.pose)
+			_measure_airborne(key)
+
+
+## The flight the playhead is in, its first air key up to and including its landing key.
+func _flight_near(frame: float) -> Dictionary:
+	for flight in SFFlight.find_flights(_clip):
+		var landing: SFKey = flight[&"landing"]
+		if frame >= (flight[&"first"] as SFKey).frame and (landing == null or frame <= landing.frame):
+			return flight
+	return {}
+
+
+## Solves the flight under the playhead, its arc and the landing ghost. Leaves the rig in any pose:
+## the caller applies the frame's pose after.
+func _update_flight() -> void:
+	_flight = _flight_near(_timeline.frame) if _clip != null else {}
+	_flight_solution = {}
+	_flight_fix = {}
+	_flight_arc = PackedVector3Array()
+	_flight_ghost = PackedVector3Array()
+	if not _flight.is_empty() and _rig != null:
+		var point_of: Callable = _flight_point()
+		_flight_solution = SFFlight.solve(_clip, _flight, point_of, _gravity())
+		_flight_fix = SFFlight.get_landing_fix(_flight_solution, _flight)
+		var first: int = (_flight[&"first"] as SFKey).frame
+		var end: float = minf(float(_flight_solution[&"land_frame"]), first + 600.0)
+		if not is_finite(end):
+			end = first + 48.0
+		var f: float = first
+		while f <= end + 1e-3:
+			_flight_arc.append(SFFlight.point_at(_flight_solution, (f - first) / float(_clip.authoring_rate)))
+			f += 1.0
+		_flight_arc.append(SFFlight.point_at(_flight_solution, INF))
+		if not _flight_fix.is_empty():
+			var ghost: SFPose = (_flight[&"landing"] as SFKey).pose.duplicate(true) as SFPose
+			var offset: Vector3 = _flight_fix[&"offset"]
+			ghost.root.origin += offset
+			for end_name: StringName in ghost.pins:
+				ghost.pins[end_name] += offset
+			_rig.apply(ghost)
+			for h: StringName in SFPoseRig.TURNS:
+				var bone: StringName = SFPoseRig.TURNS[h]
+				if _rig.skeleton.find_bone(String(h)) >= 0 and _rig.skeleton.find_bone(String(bone)) >= 0:
+					_flight_ghost.append(_rig.get_handle_position(h))
+					_flight_ghost.append(_rig.get_bone_transform(bone).origin)
+			for leg: Array in [[&"LeftUpperLeg", &"LeftLowerLeg"], [&"LeftLowerLeg", &"LeftFoot"], [&"RightUpperLeg", &"RightLowerLeg"],
+					[&"RightLowerLeg", &"RightFoot"], [&"Hips", &"Neck"]]:
+				if _rig.skeleton.find_bone(String(leg[0])) >= 0 and _rig.skeleton.find_bone(String(leg[1])) >= 0:
+					_flight_ghost.append(_rig.get_bone_transform(leg[0]).origin)
+					_flight_ghost.append(_rig.get_bone_transform(leg[1]).origin)
+	_sync_flight_panel()
+
+
+func _sync_flight_panel() -> void:
+	if _flight_label == null:
+		return
+	var in_flight: bool = not _flight.is_empty()
+	# Shown only while the playhead is in a flight, so the panel stays short.
+	_flight_section.visible = in_flight
+	_flight_mode.visible = in_flight
+	_flight_fix_button.visible = in_flight and not _flight_fix.is_empty()
+	if not in_flight:
+		_flight_label.text = "Not in the air here. A flight starts at a key with no foot on the ground."
+		return
+	var first: SFKey = _flight[&"first"]
+	_flight_mode.select(_flight_mode.get_item_index(first.flight_mode))
+	var line: String = SFMotionAnalysis.flight_line({&"first_frame": first.frame, &"solution": _flight_solution, &"fix": _flight_fix})
+	var v: Vector3 = _flight_solution.get(&"v0", Vector3.ZERO)
+	_flight_label.text = "%s.\nTake-off %.1f m/s (%.1f forward, %.1f up)." % [line, v.length(), Vector2(v.x, v.z).length(), v.y]
+	if not _flight_fix.is_empty():
+		_flight_fix_button.text = "Move landing key to frame %d" % _flight_fix[&"frame"]
+
+
+## Mode of the flight under the playhead ([enum SFKey.FlightMode]).
+func set_flight_mode(mode: int) -> void:
+	if _flight.is_empty():
+		return
+	(_flight[&"first"] as SFKey).flight_mode = mode as SFKey.FlightMode
+	_clip_changed()
+	_show_frame()
+
+
+## Moves the landing key of the flight under the playhead (and every key after it) to where the
+## arc lands. False when there is nothing to move or keys would collide.
+func move_landing_key() -> bool:
+	if _flight.is_empty() or _flight_fix.is_empty():
+		return false
+	var frames: int = _flight_fix[&"frames"]
+	if not SFFlight.apply_landing_fix(_clip, _flight, _flight_fix):
+		_status.text = "Can't move the landing key: another key is in the way."
+		return false
+	_status.text = "Landing key moved %+d frames and %.1f m (later keys with it)." % [frames, (_flight_fix[&"offset"] as Vector3).length()]
+	_clip_changed()
+	_show_frame()
+	return true
+
+
+func get_flight_solution() -> Dictionary:
+	return _flight_solution
 
 
 func _clip_changed() -> void:
