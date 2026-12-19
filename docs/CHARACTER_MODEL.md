@@ -49,6 +49,8 @@ Changing a parameter rebuilds the skeleton and meshes live; existing animations 
 - **3D rings** (#109): a click on a joint in 3D shows rings centred on that joint; they turn the bone that starts there (the knee's rings bend the shin), like Blender. The hip joints get handles in 3D only, for the thighs. The neck's rings turn the back, a tip's (stump end, top of the head, toe tip) its own bone, the weapon's turn it in the fist. The status line says what the rings turn. 2D drags still turn the bone that ends at the joint.
 - **Whole figure** (#108): in 3D, the hips rings turn the whole body about the hips (the Root bone, pins go along), so the figure can lie on its back, side or front; no joint changes and turning back restores the pose. In **Hips only** mode the rings tilt the pelvis within the back's limits.
 
+**Limit view (#110).** *Show limits* (Pose tab, next to Joint limits) draws, for the selected joint, its bend range (green) and side range (blue) as fans of where the bone's end can go, with the other angles as they are, and a gauge of bend, side and twist: the allowed range, a needle at the angle, green inside, amber in the last few degrees, red at the end. Joints outside their limits get a red ring. The numbers are `SFPoseRig.get_joint_angles()`, the same decomposition the limits use, read live from the limits resource. When a drag or a ring stops at a limit, the stopping joint gets a red ring while dragging and the status line names it, the axis and the range (`SFPoseRig.last_stop`).
+
 ## Weapons (current roster)
 Shapes chosen by Dawid on 2026-12-18 from three variants each (previews in the project files, `stickframe-preview/weapons/`).
 

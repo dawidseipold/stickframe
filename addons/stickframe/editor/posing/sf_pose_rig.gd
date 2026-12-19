@@ -58,6 +58,8 @@ const LIMIT_STEPS: int = 10
 ## its limit (Fix joints, a stopped drag) sits on the boundary; float noise from the next edit
 ## must not read as "it left its limits" and freeze every later edit that touches it.
 const LIMIT_TOLERANCE: float = 0.25
+## Length used for a bone with no child and no tip (limit fans only), metres.
+const DEFAULT_BONE_LENGTH: float = 0.1
 ## Hinges (#107): with limits on, dragging the joint at their end bends them about their own hinge
 ## axis, towards the cursor's projection on the limb's bend plane, instead of about the view axis.
 const HINGES: Array[StringName] = [&"LeftLowerLeg", &"RightLowerLeg", &"LeftLowerArm", &"RightLowerArm"]
@@ -66,6 +68,10 @@ const FOREARM_TWIST_STEPS: int = 18
 ## Steps of half a turn tried when a pinned foot or hand must turn in the view plane to stay inside.
 const END_TURN_STEPS: int = 90
 var _in_edit: bool = false
+## The joint that stopped (or was clamped in) the last edit made with joint limits on (#110):
+## {bone, axis (&"bend", &"side" or &"twist"), value (where it stops), range (Vector2, degrees)}; empty when the
+## edit went through freely.
+var last_stop: Dictionary = {}
 ## While a drag runs: the view axis. Limbs solved onto their pins keep their elbow or knee at the
 ## same depth along it, so a 2D drag never moves anything out of the view plane.
 var _lock_normal: Vector3 = Vector3.ZERO
@@ -435,6 +441,7 @@ func _within_limits(op: Callable, driven: Array = []) -> void:
 		op.call(1.0)
 		return
 	_in_edit = true
+	last_stop = {}
 	var outside: Dictionary = get_joints_outside_limits()
 	var snap: Array = _snapshot()
 	var run := func(f: float) -> void:
@@ -444,6 +451,9 @@ func _within_limits(op: Callable, driven: Array = []) -> void:
 	if not _left_limits(outside):
 		_in_edit = false
 		return
+	for bone: StringName in get_joints_outside_limits():
+		if not outside.has(bone):
+			_note_stop(_idx(bone))
 	var lo: float = 0.0
 	var hi: float = 1.0
 	for _i in LIMIT_STEPS:
@@ -471,6 +481,7 @@ func _clamp_driven(driven: Array, before: Dictionary) -> void:
 		var i: int = _idx(bone)
 		if i < 0 or before.has(bone) or not _is_outside(i):
 			continue
+		_note_stop(i)
 		_clamp_bone(i)
 		_refresh_pin(bone)
 		clamped = true
@@ -598,6 +609,84 @@ func _twist_forearm_for(l: int, e: int, goal: Basis) -> void:
 	skeleton.set_bone_pose_rotation(l, start)
 	_rotate_global(l, Basis(axis, best_angle))
 	_set_global_basis(e, goal)
+
+
+## Bend, side and twist of [param bone] in degrees with its limit (#110), measured the way the limits
+## are (a left bone mirrored onto its right twin): {bend, side, twist, limit (SFJointLimit),
+## mirrored}. Empty for a bone without a limit.
+func get_joint_angles(bone: StringName) -> Dictionary:
+	var i: int = _idx(bone)
+	var found: Array = limits.get_limit(bone) if limits != null and i >= 0 else [null, false]
+	if found[0] == null:
+		return {}
+	var q: Quaternion = skeleton.get_bone_pose_rotation(i)
+	var d: Vector3 = _bone_direction(i)
+	if found[1]:
+		q = SFJointLimits.mirror_rotation(q)
+		d = _mirror_v(d)
+	var parts: Array = SFJointLimits.decompose(q, d)
+	return {&"bend": parts[0], &"side": parts[1], &"twist": parts[2], &"limit": found[0], &"mirrored": found[1]}
+
+
+## Where [param bone]'s end would be (skeleton space) across its whole range on one swing axis
+## ([param axis] 0 = bend, 1 = side), the other angles as they are now: [param steps] + 1 points
+## from the range's low end to its high end, at [param reach] of the bone's length from its joint
+## (#110: the limit fan). Empty for a bone without a limit.
+func get_limit_fan(bone: StringName, axis: int, steps: int, reach: float = 1.0) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	var angles: Dictionary = get_joint_angles(bone)
+	if angles.is_empty() or axis < 0 or axis > 1:
+		return out
+	var i: int = _idx(bone)
+	var limit: SFJointLimit = angles[&"limit"]
+	var mirrored: bool = angles[&"mirrored"]
+	var d0: Vector3 = _bone_direction(i)
+	var d: Vector3 = _mirror_v(d0) if mirrored else d0
+	var range: Vector2 = limit.bend if axis == 0 else limit.side
+	var parent: int = skeleton.get_bone_parent(i)
+	var parent_basis: Basis = _global(parent).basis if parent >= 0 else Basis.IDENTITY
+	var origin: Vector3 = _global(i).origin
+	var length: float = _bone_length(i) * reach
+	for k in steps + 1:
+		var v: float = lerpf(range.x, range.y, float(k) / float(maxi(steps, 1)))
+		var q: Quaternion = SFJointLimits.compose(v if axis == 0 else angles[&"bend"], v if axis == 1 else angles[&"side"], angles[&"twist"], d)
+		if mirrored:
+			q = SFJointLimits.mirror_rotation(q)
+		out.append(origin + parent_basis * (Basis(q) * d0) * length)
+	return out
+
+
+## Length of bone [param idx]: to its main child joint or its tip handle.
+func _bone_length(idx: int) -> float:
+	var name := StringName(skeleton.get_bone_name(idx))
+	for h: StringName in _tips:
+		if _tips[h][0] == name and (_tips[h][1] as Vector3).length() > EPSILON:
+			return (_tips[h][1] as Vector3).length()
+	var preferred: StringName = MAIN_CHILD.get(name, &"")
+	var pick: int = -1
+	for c in skeleton.get_bone_children(idx):
+		if pick < 0 or StringName(skeleton.get_bone_name(c)) == preferred:
+			pick = c
+	return skeleton.get_bone_rest(pick).origin.length() if pick >= 0 else DEFAULT_BONE_LENGTH
+
+
+## Records joint [param i] as the one that stopped the edit, on its worst axis.
+func _note_stop(i: int) -> void:
+	if i < 0:
+		return
+	var bone := StringName(skeleton.get_bone_name(i))
+	var angles: Dictionary = get_joint_angles(bone)
+	if angles.is_empty():
+		return
+	var limit: SFJointLimit = angles[&"limit"]
+	var worst: float = -INF
+	for axis: StringName in [&"bend", &"side", &"twist"]:
+		var range: Vector2 = limit.get(axis)
+		var v: float = angles[axis]
+		var over: float = maxf(range.x - v, v - range.y)
+		if over > worst:
+			worst = over
+			last_stop = {&"bone": bone, &"axis": axis, &"value": clampf(v, range.x, range.y), &"range": range}
 
 
 ## Degrees joint [param i] is past its limit (0 = inside or no limit).

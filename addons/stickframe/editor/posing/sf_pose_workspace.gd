@@ -115,6 +115,16 @@ const AXIS_COLOURS: Array[Color] = [Color(0.95, 0.3, 0.3), Color(0.4, 0.85, 0.35
 @export var onion_after_colour: Color = Color(0.45, 0.9, 0.5)
 @export var onion_near_alpha: float = 0.6
 @export var onion_far_alpha: float = 0.12
+## Limit view (#110): colours of an angle inside its range, within [member limit_near_degrees] of
+## its end, and at or past it; how finely the range fans are drawn and how long they are (share of
+## the bone's length).
+@export var limit_ok_colour: Color = Color(0.4, 0.85, 0.45)
+@export var limit_near_colour: Color = Color(1.0, 0.75, 0.25)
+@export var limit_over_colour: Color = Color(1.0, 0.3, 0.3)
+@export var limit_side_colour: Color = Color(0.45, 0.7, 1.0)
+@export var limit_near_degrees: float = 5.0
+@export var limit_fan_steps: int = 24
+@export var limit_fan_reach: float = 1.0
 
 var _stage: Control
 var _viewport: SubViewport
@@ -200,6 +210,9 @@ var _onion_button: Button
 var _onion_panel: PopupPanel
 var _onion_sliders: Array[HSlider] = []
 var _onion_counts: Array[Label] = []
+## Limit view (#110) on/off.
+var _show_limits: bool = false
+var _limits_view_button: Button
 var _grips: SFGripRig
 var _statics: SFPoseStatics
 var _show_forces: bool = true
@@ -641,6 +654,10 @@ func _build_pose_pane() -> VBoxContainer:
 	limits.button_pressed = _use_limits
 	limits.toggled.connect(set_use_limits)
 	joint_row.add_child(limits)
+	_limits_view_button = SFUiKit.button("Show limits", &"eye", "Show how far the selected joint can turn: its bend (green) and side (blue) range as fans on the figure and a gauge of bend, side and twist with the current angle. Joints outside their limits get a red ring.", Callable(), &"SFChipButton")
+	_limits_view_button.toggle_mode = true
+	_limits_view_button.toggled.connect(set_show_limits)
+	joint_row.add_child(_limits_view_button)
 	joint_row.add_child(SFUiKit.button("Fix joints", &"reset", "Bring every joint of this pose inside its limits (for poses made before the limits or with them off).", _edit.bind(func() -> void: _rig.limit_pose()), &"SFChipButton"))
 	_hips_strip = SFUiKit.segmented([
 		[&"person", "Whole figure", "The hips handle moves the whole figure (Shift: only the hips)."],
@@ -1451,6 +1468,7 @@ func _on_mouse_button(mb: InputEventMouseButton) -> void:
 		var changed: bool = not _dragging.is_empty() or _drag_ring >= 0
 		_dragging = &""
 		_drag_ring = -1
+		_rig.last_stop = {}
 		if changed:
 			_pose_edited()
 		_redraw()
@@ -1477,6 +1495,7 @@ func _on_mouse_motion(mm: InputEventMouseMotion) -> void:
 		var want: float = _rig.snap_angle(_drag_ring_total) if mm.ctrl_pressed else _drag_ring_total
 		_ring_rotate(_drag_ring, want - _drag_ring_applied)
 		_drag_ring_applied = want
+		_report_stop()
 		_redraw()
 		return
 	if not _dragging.is_empty():
@@ -1484,6 +1503,7 @@ func _on_mouse_motion(mm: InputEventMouseMotion) -> void:
 		var start: Vector3 = _handle_pos(_dragging)
 		_drag_to(_dragging, _mouse_on_plane(mm.position, start), (_skeleton_xform().basis.inverse() * _view_normal()).normalized())
 		_attach_contacts()
+		_report_stop()
 		_redraw()
 		return
 	var h: StringName = _pick_handle(mm.position)
@@ -1743,6 +1763,7 @@ func _draw_overlay(overlay: Control) -> void:
 		var skeleton: Skeleton3D = _stickman.get_skeleton()
 		if skeleton.find_bone(String(h)) >= 0 and skeleton.find_bone(String(bone)) >= 0:
 			overlay.draw_line(_to_screen(_rig.get_handle_position(h)), _to_screen(_rig.get_bone_transform(bone).origin), Color(1, 1, 1, 0.25), 1.0, true)
+	_draw_limits(overlay)
 	var efforts: Dictionary = _draw_forces(overlay, font) if _show_forces and _statics != null else {}
 	if _statics != null:
 		_update_forces_panel()
@@ -1774,6 +1795,11 @@ func _draw_overlay(overlay: Control) -> void:
 		for axis in 3:
 			var width: float = 3.0 if axis == _hover_ring or axis == _drag_ring else 1.6
 			overlay.draw_polyline(_ring_points(axis), AXIS_COLOURS[axis], width, true)
+	# On top of the handles and rings, so it always reads.
+	if _show_limits:
+		var readout: Dictionary = get_limit_readout()
+		if not readout.is_empty():
+			_draw_limit_gauge(overlay, font, _to_screen(_rig.get_bone_transform(readout[&"bone"]).origin), readout)
 
 
 # --- Balance and forces ---------------------------------------------------------------------------
@@ -2872,6 +2898,137 @@ func _on_pin_toggled(on: bool, end: StringName) -> void:
 func _sync_pins() -> void:
 	for end: StringName in SFPoseRig.LIMBS:
 		_pin_figure.set_pinned(end, _rig != null and _rig.is_pinned(end))
+
+
+## Turns the limit view on or off (#110).
+func set_show_limits(on: bool) -> void:
+	_show_limits = on
+	if _limits_view_button != null:
+		_limits_view_button.set_pressed_no_signal(on)
+	_redraw()
+
+
+func is_showing_limits() -> bool:
+	return _show_limits
+
+
+## Puts the joint that stopped the drag in the status line (#110).
+func _report_stop() -> void:
+	var stop: Dictionary = _rig.last_stop
+	if stop.is_empty():
+		return
+	var range: Vector2 = stop[&"range"]
+	_status.text = "Stopped by %s %s at %.0f° (it turns %.0f° to %.0f°)." % [_joint_label(stop[&"bone"]), stop[&"axis"], stop[&"value"], range.x, range.y]
+
+
+func _joint_label(bone: StringName) -> String:
+	return JOINT_NAMES.get(bone, String(bone).capitalize())
+
+
+## 0 inside the range, 1 within [member limit_near_degrees] of an end (or the last fifth of a small
+## range), 2 at or past it.
+func limit_state(value: float, range: Vector2) -> int:
+	var margin: float = minf(value - range.x, range.y - value)
+	if margin <= SFPoseRig.LIMIT_TOLERANCE:
+		return 2
+	# Near: the last few degrees, or the last fifth of a small range (a knee's few degrees of side play).
+	return 1 if margin <= minf(limit_near_degrees, (range.y - range.x) * 0.2) else 0
+
+
+func _state_colour(state: int) -> Color:
+	return [limit_ok_colour, limit_near_colour, limit_over_colour][clampi(state, 0, 2)]
+
+
+## The joint whose limits the view shows: the bone the selected joint's rings turn, if it has a limit.
+func _limit_bone() -> StringName:
+	if _rig == null or _selected.is_empty() or not _weapon_hand(_selected).is_empty():
+		return &""
+	var bone: StringName = _ring_bone()
+	return bone if not _rig.get_joint_angles(bone).is_empty() else &""
+
+
+## What the limit gauge shows: {bone, rows: [{axis, value, range, state}]} for bend, side, twist;
+## empty when nothing with a limit is selected.
+func get_limit_readout() -> Dictionary:
+	var bone: StringName = _limit_bone()
+	if bone.is_empty():
+		return {}
+	var angles: Dictionary = _rig.get_joint_angles(bone)
+	var limit: SFJointLimit = angles[&"limit"]
+	var rows: Array[Dictionary] = []
+	for axis: StringName in [&"bend", &"side", &"twist"]:
+		var range: Vector2 = limit.get(axis)
+		var v: float = angles[axis]
+		rows.append({&"axis": axis, &"value": v, &"range": range, &"state": limit_state(v, range)})
+	return {&"bone": bone, &"rows": rows}
+
+
+## Limit view: red rings on joints outside their limits, the selected joint's bend and side fans and
+## its gauge; and, during a drag, a ring on the joint that stopped it.
+func _draw_limits(overlay: Control) -> void:
+	var dragging: bool = not _dragging.is_empty() or _drag_ring >= 0
+	if dragging and not _rig.last_stop.is_empty():
+		var at: Vector2 = _to_screen(_rig.get_bone_transform(_rig.last_stop[&"bone"]).origin)
+		overlay.draw_arc(at, handle_radius + 6.0, 0.0, TAU, 32, limit_over_colour, 3.0, true)
+	if not _show_limits:
+		return
+	for bone: StringName in _rig.get_joints_outside_limits():
+		overlay.draw_arc(_to_screen(_rig.get_bone_transform(bone).origin), handle_radius + 4.0, 0.0, TAU, 24, limit_over_colour, 2.0, true)
+	var readout: Dictionary = get_limit_readout()
+	if readout.is_empty():
+		return
+	var bone: StringName = readout[&"bone"]
+	var origin: Vector2 = _to_screen(_rig.get_bone_transform(bone).origin)
+	for axis in 2:
+		var fan: PackedVector3Array = _rig.get_limit_fan(bone, axis, limit_fan_steps, limit_fan_reach)
+		var colour: Color = limit_ok_colour if axis == 0 else limit_side_colour
+		var arc := PackedVector2Array()
+		for p: Vector3 in fan:
+			var q: Vector2 = _to_screen(p)
+			arc.append(q)
+			overlay.draw_line(origin, q, Color(colour, 0.12), 1.0, true)
+		if arc.size() > 1:
+			overlay.draw_polyline(arc, Color(colour, 0.85), 2.0, true)
+			overlay.draw_line(origin, arc[0], Color(colour, 0.6), 1.5, true)
+			overlay.draw_line(origin, arc[arc.size() - 1], Color(colour, 0.6), 1.5, true)
+
+
+## A small card beside the joint: one bar per axis with the allowed range and a needle at the angle.
+func _draw_limit_gauge(overlay: Control, font: Font, joint: Vector2, readout: Dictionary) -> void:
+	var st: SFUiStyle = SFUiKit.style
+	var row_h: float = SFUiKit.px(18)
+	var w: float = SFUiKit.px(200)
+	var label_w: float = SFUiKit.px(40)
+	var value_w: float = SFUiKit.px(40)
+	var pad: float = SFUiKit.px(8)
+	var rows: Array = readout[&"rows"]
+	var size := Vector2(w, pad * 2.0 + row_h * (rows.size() + 1))
+	var at: Vector2 = joint + Vector2(ring_pixels + SFUiKit.px(16), -size.y * 0.5)
+	at.x = clampf(at.x, 0.0, maxf(overlay.size.x - size.x, 0.0))
+	at.y = clampf(at.y, 0.0, maxf(overlay.size.y - size.y, 0.0))
+	overlay.draw_rect(Rect2(at, size), Color(st.panel, 0.92))
+	overlay.draw_rect(Rect2(at, size), Color(st.text_dim, 0.4), false, 1.0)
+	var font_size: int = SFUiKit.px(12)
+	overlay.draw_string(font, at + Vector2(pad, pad + row_h * 0.75), _joint_label(readout[&"bone"]), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, st.text)
+	for r in rows.size():
+		var row: Dictionary = rows[r]
+		var y: float = at.y + pad + row_h * (r + 1)
+		var range: Vector2 = row[&"range"]
+		var v: float = row[&"value"]
+		var colour: Color = _state_colour(row[&"state"])
+		overlay.draw_string(font, Vector2(at.x + pad, y + row_h * 0.75), String(row[&"axis"]).capitalize(), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, st.text_dim)
+		var x0: float = at.x + pad + label_w
+		var x1: float = at.x + w - pad - value_w
+		var span: float = maxf(range.y - range.x, 1.0)
+		var lo: float = range.x - span * 0.2
+		var hi: float = range.y + span * 0.2
+		var to_x := func(deg: float) -> float: return lerpf(x0, x1, clampf(inverse_lerp(lo, hi, deg), 0.0, 1.0))
+		var mid: float = y + row_h * 0.5
+		overlay.draw_line(Vector2(x0, mid), Vector2(x1, mid), Color(st.text_dim, 0.35), 2.0)
+		overlay.draw_line(Vector2(to_x.call(range.x), mid), Vector2(to_x.call(range.y), mid), Color(limit_ok_colour, 0.55), 4.0)
+		var nx: float = to_x.call(v)
+		overlay.draw_line(Vector2(nx, mid - row_h * 0.35), Vector2(nx, mid + row_h * 0.35), colour, 3.0)
+		overlay.draw_string(font, Vector2(x1 + SFUiKit.px(4), y + row_h * 0.75), "%.0f°" % v, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, colour)
 
 
 ## Copies the pose on the stage (with the weapon grips) for [method paste_pose].

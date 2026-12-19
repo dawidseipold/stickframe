@@ -29,8 +29,39 @@ func _initialize() -> void:
 	_check_lay_down()
 	_check_hips_twist_never_wraps()
 	_check_hips_drag_follows()
+	_check_limit_readout()
 	_model.free()
 	finish()
+
+
+## #110: the limit view's numbers are the limits' own decomposition, the fan spans the range, and an
+## edit stopped by a limit names the joint and axis.
+func _check_limit_readout() -> void:
+	_fresh()
+	_rig.rotate_bone(&"RightUpperLeg", Vector3(0, 0, 1), deg_to_rad(40))
+	_rig.rotate_bone(&"LeftLowerArm", Vector3(0, 0, 1), deg_to_rad(-60))
+	_rig.rotate_bone(&"LeftUpperLeg", Vector3(1, 0, 0), deg_to_rad(25))
+	for bone: StringName in [&"RightUpperLeg", &"LeftLowerArm", &"LeftUpperLeg", &"RightLowerLeg"]:
+		var a: Dictionary = _rig.get_joint_angles(bone)
+		var p: Array = _parts(bone)
+		expect(absf(a[&"bend"] - p[0]) < 1e-3 and absf(a[&"side"] - p[1]) < 1e-3 and absf(a[&"twist"] - p[2]) < 1e-3,
+				"%s: the angles shown are the limits' own (%.1f / %.1f / %.1f)" % [bone, a[&"bend"], a[&"side"], a[&"twist"]])
+		expect(a[&"limit"] == _rig.limits.get_limit(bone)[0], "%s: with its own limit" % bone)
+	expect(_rig.get_joint_angles(&"Root").is_empty(), "a bone without a limit has no readout")
+	var fan: PackedVector3Array = _rig.get_limit_fan(&"RightLowerLeg", 0, 10)
+	var knee: Vector3 = _rig.get_bone_transform(&"RightLowerLeg").origin
+	var ankle: Vector3 = _rig.get_bone_transform(&"RightFoot").origin
+	expect(fan.size() == 11, "the fan has one point per step")
+	expect(absf(fan[0].distance_to(knee) - ankle.distance_to(knee)) < 1e-3, "the fan is as long as the shin")
+	var limit: SFJointLimit = _rig.limits.get_limit(&"RightLowerLeg")[0]
+	var span: float = rad_to_deg((fan[0] - knee).angle_to(fan[10] - knee))
+	expect(absf(span - minf(limit.bend.y - limit.bend.x, 360.0 - (limit.bend.y - limit.bend.x))) < 1.0, "the bend fan spans the knee's bend range (%.1f°)" % span)
+	_rig.rotate_bone(&"RightLowerLeg", Vector3(0, 0, 1), deg_to_rad(50))
+	var stop: Dictionary = _rig.last_stop
+	expect(stop.get(&"bone") == &"RightLowerLeg" and stop.get(&"axis") == &"bend", "a knee turned forward says the knee's bend stopped it (%s)" % str(stop))
+	expect(is_equal_approx(stop.get(&"value", INF), limit.bend.y), "at the end of its range")
+	_rig.rotate_bone(&"RightLowerLeg", Vector3(0, 0, 1), deg_to_rad(-20))
+	expect(_rig.last_stop.is_empty(), "a turn inside the range reports no stop")
 
 
 func _fresh(limits: bool = true) -> void:
