@@ -26,6 +26,9 @@ func _initialize() -> void:
 	_check_knee_bends_in_its_plane()
 	_check_dawid_air_pose()
 	_check_fixed_joints_still_move()
+	_check_lay_down()
+	_check_hips_twist_never_wraps()
+	_check_hips_drag_follows()
 	_model.free()
 	finish()
 
@@ -315,3 +318,73 @@ func _check_fixed_joints_still_move() -> void:
 		var t1: float = _parts(toes)[0]
 		_rig.rotate_bone(toes, Vector3(0, 0, 1), deg_to_rad(-40.0))
 		expect(absf(t1 - t0) > 15.0 and absf(_parts(toes)[0] - t1) > 15.0, "%s toes move with the foot pointed on its limit (%.1f° → %.1f° → %.1f°)" % [side, t0, t1, _parts(toes)[0]])
+
+
+## #108: the whole figure turns about the hips (Root bone, pins along) and lies on its back, side
+## and front with limits on and both feet pinned; no joint changes, and turning back restores it.
+func _check_lay_down() -> void:
+	var cases: Array = [["back", SIDE, 90.0, Vector3(-1, 0, 0)], ["front", SIDE, -90.0, Vector3(1, 0, 0)], ["side", FRONT, 90.0, Vector3(0, 0, 1)]]
+	for c in cases:
+		_fresh()
+		_rig.pin(&"LeftFoot")
+		_rig.pin(&"RightFoot")
+		var start: SFPose = _rig.capture()
+		for _i in 9:
+			_rig.rotate_figure(c[1], deg_to_rad(float(c[2]) / 9.0))  # a ring drag comes in small steps
+		var up: Vector3 = (_pos(&"Neck") - _pos(&"Hips")).normalized()
+		expect(up.dot(c[3]) > 0.98, "red lies on his %s (spine along %s)" % [c[0], up])
+		var after: SFPose = _rig.capture()
+		var same: bool = after.bone_rotations.size() == start.bone_rotations.size()
+		for bone in start.bone_rotations:
+			if absf(start.bone_rotations[bone].dot(after.bone_rotations.get(bone, Quaternion.IDENTITY))) < 0.9999:
+				same = false
+		expect(same and _rig.get_joints_outside_limits().is_empty(), "lying on his %s changes no joint" % c[0])
+		expect(_rig.get_handle_position(&"LeftFoot").distance_to(_rig.get_pin_position(&"LeftFoot")) < 0.002, "the pinned feet go along (%s)" % c[0])
+		_rig.rotate_figure(c[1], deg_to_rad(-float(c[2])))
+		var back: SFPose = _rig.capture()
+		expect(back.root.is_equal_approx(start.root) and back.pins[&"LeftFoot"].is_equal_approx(start.pins[&"LeftFoot"]), "turning back stands him up as before (%s)" % c[0])
+
+
+## #108: twisting the pelvis on its own (Hips only) many times round never takes the back past its
+## limits or round a full turn.
+func _check_hips_twist_never_wraps() -> void:
+	_fresh()
+	for _i in 24:
+		_rig.tilt_hips(Vector3.UP, deg_to_rad(30.0))
+	var worst: float = 0.0
+	for bone: StringName in [&"Spine", &"Chest", &"UpperChest"]:
+		worst = maxf(worst, absf(_parts(bone)[2]))
+	expect(worst <= 25.0 + SFPoseRig.LIMIT_TOLERANCE, "the back's twist stays inside its limit (worst %.1f°)" % worst)
+	expect(_rig.get_joints_outside_limits().is_empty(), "and no joint ends up outside")
+
+
+## #108: with limits on and both feet pinned, dragging the hips around in small steps (like the
+## mouse) follows the cursor instead of sticking until it jumps.
+func _check_hips_drag_follows() -> void:
+	_fresh()
+	_rig.pin(&"LeftFoot")
+	_rig.pin(&"RightFoot")
+	var h0: Vector3 = _rig.get_handle_position(&"Hips")
+	var off: int = 0
+	for i in 120:
+		var a: float = TAU * i / 60.0
+		var target: Vector3 = h0 + Vector3(0.2 * sin(a), -0.15 - 0.12 * cos(a), 0)
+		_rig.drag_handle(&"Hips", target, SIDE)
+		if _rig.get_handle_position(&"Hips").distance_to(target) > 0.02:
+			off += 1
+	expect(off == 0, "the hips follow the cursor with pinned feet and limits on (%d of 120 steps off)" % off)
+	# Dawid's kneeling pose (made with limits off: knees bent sideways too), feet pinned: the hips
+	# rise 30 cm and come back. It used to not move at all: the first solve lined the knees up with
+	# their hinges, which turned the pinned feet past the ankle's limits.
+	var clip: SFAnimation = SFData.load_resource("res://tests/data/red_fall_v3.tres") as SFAnimation
+	_fresh(false)
+	_rig.apply(clip.keys[0].pose)
+	_rig.use_limits = true
+	var k0: Vector3 = _rig.get_handle_position(&"Hips")
+	var worst: float = 0.0
+	for i in 61:
+		var target: Vector3 = k0 + Vector3(0, 0.3 - absf(0.01 * (i - 30)), 0)
+		_rig.drag_handle(&"Hips", target, SIDE)
+		worst = maxf(worst, _rig.get_handle_position(&"Hips").distance_to(target))
+	expect(worst < 0.01, "from Dawid's kneeling pose the hips rise and come back down with the cursor (worst %.3f m)" % worst)
+	expect(_rig.get_handle_position(&"LeftFoot").distance_to(_rig.get_pin_position(&"LeftFoot")) < 0.005, "and the pinned feet stay")
