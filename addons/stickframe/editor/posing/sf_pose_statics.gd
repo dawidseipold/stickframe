@@ -127,6 +127,15 @@ func get_grounded_feet() -> Array[StringName]:
 	return out
 
 
+## Ankle positions of the feet that touch the ground: foot → position (rig space), as
+## [SFFootStep] wants them (#102).
+func get_grounded_ankles() -> Dictionary:
+	var out: Dictionary = {}
+	for foot in get_grounded_feet():
+		out[foot] = rig.get_bone_transform(foot).origin
+	return out
+
+
 ## Ground contact corners of one foot (on y = 0), or none when it is in the air.
 func _contact_points(foot: StringName) -> PackedVector2Array:
 	var ankle: Transform3D = rig.get_bone_transform(foot)

@@ -12,5 +12,8 @@ Evaluation: keys, spacing, inbetweens, layers, final pose.
 - `sf_flight.gd` (SFFlight): flights between airborne keys keep their momentum (ballistic arc of
   the centre of mass, or aimed at the landing spot, or exaggerated through the keys), and moving
   the landing key to where the arc lands (#89).
+- `sf_foot_step.gd` (SFFootStep) + `sf_step_settings.gd` (SFStepSettings): a foot on the ground in
+  two keys at different places lifts and steps on an arc instead of sliding; both feet step one
+  after the other; per-key Auto / Custom / Slide (#102).
 
 Layout and rules: [docs/ARCHITECTURE.md](../../../../docs/ARCHITECTURE.md).
