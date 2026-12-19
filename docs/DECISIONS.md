@@ -2,6 +2,12 @@
 
 Owner: Dawid. Newest first. A newer line wins over an older one and over everything in [legacy/](legacy/). Add a line whenever Dawid decides something; never rewrite history, strike it through instead.
 
+## 2026-12-19: editor layout (#6)
+- **Layout from the approved mockup:** top bar with Pose/Weapon and the tools, library on the left, inspector on the right, timeline under them across the full width ([EDITOR_UI.md](EDITOR_UI.md#layout-main-screen)). Panels are docked, not floating. Dark theme stays.
+- **Library = Clips and Poses as flat lists**, each item tagged with its character; no per-character folders, because characters will be made from scratch. A new clip or pose gets the character on the stage, and it can be changed later.
+- **Less text, more icons**, tooltips kept for every control; bigger padding and spacing; rare timeline actions in dropdowns.
+- **Ultrawide uses the space:** wider panels, and Forces becomes a column of its own next to the inspector.
+
 ## 2026-12-18: anticipatory stance
 - **People set their feet before a load in front:** lifting with the right arm, the left foot goes forward first, the right shoulder turns back and the free left arm swings back as a counterweight. The stabiliser does this from the physics (extra ankle effort over a threshold, set per character through its strength), not as a fixed style rule: it starts the run from that stance and proposes the step to the animator ([PHYSICS.md §4](PHYSICS.md#4-automatic-stabilisation-dawid-2026-12-15)). A step taken mid-move waits for a better step planner.
 

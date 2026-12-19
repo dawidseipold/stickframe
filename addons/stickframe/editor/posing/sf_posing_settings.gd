@@ -22,6 +22,13 @@ extends Resource
 ## length (metres) its angle in the view plane is undefined.
 @export_range(0.0, 0.05, 0.0001, "suffix:m") var min_projected_length: float = 0.002
 
+@export_group("Library (#6)")
+## Folder the library searches for clips and poses (any depth).
+@export_dir var library_root: String = "res://stickframe"
+## Where a new clip / pose is saved the first time.
+@export_dir var new_clip_dir: String = "res://stickframe/clips"
+@export_dir var new_pose_dir: String = "res://stickframe/poses"
+
 @export_group("Statics (#19, #20)")
 ## Share of the shin+foot mass that sits in the foot.
 @export_range(0.0, 1.0, 0.01) var foot_mass_share: float = 0.15

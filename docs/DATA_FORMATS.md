@@ -14,7 +14,8 @@ How versioning works (code in `addons/stickframe/core/data/`):
 stickframe/                        # authoring data (not needed at runtime)
   characters/<id>/
     character.tres                 # SFCharacter: model parameters, palette, weapons, bake profile
-    animations/<anim_id>.tres      # SFAnimation: keys, timing, curves, layers, events
+  clips/<anim_id>.tres             # SFAnimation: keys, timing, curves, layers, events; names its character
+  poses/<pose_id>.tres             # SFPose saved from the editor; names its character
     scenes/<scene_id>.tres         # SFScene: cinematic (ult/skill) with cameras and actors
   event_types/<type>.tres          # SFEventType (custom events, see EVENTS.md)
   fx/<fx_id>.tres                  # SFEffect presets (simulated, seeded)
@@ -30,8 +31,8 @@ Baked output is regenerated from authoring data; it is committed so the game bui
 | Resource | Key fields |
 |---|---|
 | `SFCharacter` | id, display name, model params (`SFBodyParams`: height, limb lengths, thickness, weight), palette (colour, shadow colour, eye colour), weapons: `right_hand` / `left_hand` slots plus a `weapons` library (`SFWeapon`: id, handling, colour, `SFWeaponPart`s (outline, thickness, density factor), weight, material density, balance point, grip zone, grip A/B, tips, edges; baked mesh, mass, CoM, inertia, sweet spot), physics tunables, bake profile, variables |
-| `SFAnimation` | id, authoring rate, keys (`SFKey`: stable id, frame, kind key/breakdown/override, `SFPose`, hold, spacing to next), curves (root, item angles, physics blend, exaggeration), layers, event tracks (`event_lanes`: `SFEventTrack` → `SFEvent` with key-bound `SFEventAnchor`s), phase markers (IN/OUT, air cut, return, loop), notes |
-| `SFPose` | bone rotations (quaternions), root transform, item attachments (hand A/B), pins (foot/hand contacts) |
+| `SFAnimation` | id, character (id of its `SFCharacter`, shown in the library), authoring rate, keys (`SFKey`: stable id, frame, kind key/breakdown/override, `SFPose`, hold, spacing to next), curves (root, item angles, physics blend, exaggeration), layers, event tracks (`event_lanes`: `SFEventTrack` → `SFEvent` with key-bound `SFEventAnchor`s), phase markers (IN/OUT, air cut, return, loop), notes |
+| `SFPose` | character (id it was made for; still applies to others), bone rotations (quaternions), root transform, item attachments (hand A/B), pins (foot/hand contacts) |
 | `SFScene` | actors (`SFActor`: character + animation + transform), cameras (`SFCamera` data), shot track, time track, FX, audio cues |
 | `SFEventType` | name, colour, icon, params (`SFEventParam`, typed), range flag, handler name |
 | `SFEffect` | simulation type, seed, parameters, palette ramp |

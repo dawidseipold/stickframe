@@ -7,6 +7,9 @@ extends SFVersionedResource
 ## Where an item is attached.
 enum Attachment { HAND_A, HAND_B, DETACHED }
 
+## Id of the character this pose was made for ([member SFCharacter.id]); shown in the editor's
+## library. A pose stores rotations, so it still applies to other characters. Empty = not assigned.
+@export var character: StringName
 @export var root: Transform3D = Transform3D.IDENTITY
 @export var bone_rotations: Dictionary[StringName, Quaternion] = {}
 ## Item id → where it is attached.
@@ -26,4 +29,12 @@ enum Attachment { HAND_A, HAND_B, DETACHED }
 
 
 func get_current_version() -> int:
-	return 1
+	return 2
+
+
+func _migrate_step(from: int) -> bool:
+	match from:
+		1:
+			# v2: optional [member character]; older poses stay unassigned.
+			return true
+	return super(from)
