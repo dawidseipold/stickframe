@@ -297,6 +297,28 @@ func _move_figure(delta: Vector3) -> void:
 	solve_pins()
 
 
+## Turns the whole figure by [param angle] (radians) about [param axis] (skeleton space) through
+## the hips joint (#108): the Root bone turns and moves, pins and followed targets go along, so no
+## joint changes and no limit is involved. Lays the figure down on its back, side or front, and
+## turning it back gives the same pose.
+func rotate_figure(axis: Vector3, angle: float) -> void:
+	var root: int = _idx(ROOT)
+	var hips: int = _idx(HIPS)
+	if root < 0 or axis.length() < EPSILON:
+		return
+	var turn := Basis(axis.normalized(), angle)
+	var pivot: Vector3 = _global(hips).origin if hips >= 0 else skeleton.get_bone_pose_position(root)
+	var at: Vector3 = skeleton.get_bone_pose_position(root)
+	skeleton.set_bone_pose_position(root, pivot + turn * (at - pivot))
+	var q: Quaternion = (turn * Basis(skeleton.get_bone_pose_rotation(root))).orthonormalized().get_rotation_quaternion()
+	skeleton.set_bone_pose_rotation(root, q)
+	for end: StringName in _pins:
+		var t: Transform3D = _pins[end]
+		_pins[end] = Transform3D(turn * t.basis, pivot + turn * (t.origin - pivot))
+	# The body turned as one piece, so every pinned end is still on its pin: no solve needed (a
+	# solve could only bend a limb a little differently).
+
+
 ## Moves only the hips by [param delta] (#93): the pelvis and the legs go, the chest and the head
 ## stay where they are (the back bends to reach them), pinned hands and feet stay on their pins.
 func move_hips(delta: Vector3) -> void:
@@ -810,8 +832,12 @@ func _solve_limb_to(end: StringName, goal: Transform3D, pole: Vector3 = Vector3.
 		bend = _bend_at_depth(s, dir, bend, a * cos_a, a * sqrt(1.0 - cos_a * cos_a), m.dot(_lock_normal))
 	var new_m: Vector3 = s + dir * (a * cos_a) + bend * (a * sqrt(1.0 - cos_a * cos_a))
 	var new_p: Vector3 = s + dir * d
+	# A knee or elbow already outside its limit (a pose made with limits off) keeps bending the way
+	# it does: lining it up with its hinge here would snap the limb round and turn the foot or hand
+	# past its own limit, which froze every drag of such a pose (#108). Fix joints lines it up.
+	var hinge: bool = use_limits and not _is_outside(l)
 	_rotate_global(u, _arc(m - s, new_m - s))
-	if use_limits:
+	if hinge:
 		_bend_at_hinge(u, l, s, new_m, new_p, String(end).ends_with("Foot"))
 	m = _global(l).origin
 	p = _global(e).origin

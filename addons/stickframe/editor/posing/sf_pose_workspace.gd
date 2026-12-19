@@ -1554,6 +1554,9 @@ func _ring_rotate(axis: int, angle: float) -> void:
 		_grips.rotate(hand, _axis_vector(axis), angle)
 	elif _selected == SFPoseRig.HIPS and _hips_mode == HipsMode.HIPS_ONLY:
 		_rig.tilt_hips(_rig.get_bone_transform(SFPoseRig.HIPS).basis.orthonormalized() * _axis_vector(axis), angle)
+	elif _selected == SFPoseRig.HIPS:
+		# Whole figure (#108): the hips rings turn the whole body, so it can lie down.
+		_rig.rotate_figure(_rig.get_bone_transform(SFPoseRig.HIPS).basis.orthonormalized() * _axis_vector(axis), angle)
 	elif axis == 1 and _ring_bone() in [&"Spine", &"Chest", &"UpperChest"]:
 		_rig.twist_torso(angle)  # turning the chest spreads over the whole back
 	else:

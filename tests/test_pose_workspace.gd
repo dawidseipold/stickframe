@@ -21,6 +21,7 @@ func _initialize() -> void:
 	_check_ring_priority()
 	_check_undo()
 	_check_hips_only()
+	_check_hips_rings()
 	_check_reference_photo()
 	_check_timeline()
 	_check_stretch_keys()
@@ -140,6 +141,31 @@ func _check_undo() -> void:
 	expect(_same(rig.capture(), pose), "undo restores the pose")
 	_ws._redo_step()
 	expect(not _same(rig.capture(), pose), "redo applies it again")
+
+
+## #108: in Whole figure mode the hips rings turn the whole figure (no joint changes); in Hips only
+## mode they tilt the pelvis.
+func _check_hips_rings() -> void:
+	var rig: SFPoseRig = _ws.get_rig()
+	rig.reset_all()
+	rig.put_on_ground()
+	_ws._selected = SFPoseRig.HIPS
+	_ws.set_hips_mode(SFPoseWorkspace.HipsMode.WHOLE_FIGURE)
+	var before: SFPose = rig.capture()
+	_ws._ring_rotate(2, PI * 0.5)
+	var after: SFPose = rig.capture()
+	expect(after.bone_rotations.size() == before.bone_rotations.size() and not after.root.basis.is_equal_approx(before.root.basis), "the hips ring turns the whole figure in Whole figure mode")
+	var spine: Vector3 = (rig.get_handle_position(&"Neck") - rig.get_handle_position(&"Hips")).normalized()
+	expect(absf(spine.y) < 0.2, "a quarter turn lays the figure down (spine %s)" % spine)
+	_ws._ring_rotate(2, -PI * 0.5)
+	_ws.set_hips_mode(SFPoseWorkspace.HipsMode.HIPS_ONLY)
+	var root: Transform3D = rig.capture().root
+	_ws._ring_rotate(2, 0.2)
+	expect(rig.capture().root.is_equal_approx(root) and rig.capture().bone_rotations.has(&"Hips"), "in Hips only mode the ring tilts the pelvis, the figure stays")
+	_ws.set_hips_mode(SFPoseWorkspace.HipsMode.WHOLE_FIGURE)
+	_ws._selected = &""
+	rig.reset_all()
+	rig.put_on_ground()
 
 
 func _check_reference_photo() -> void:
