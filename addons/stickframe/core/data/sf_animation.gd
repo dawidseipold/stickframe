@@ -29,7 +29,7 @@ const DEFAULT_AUTHORING_RATE: int = 24
 
 
 func get_current_version() -> int:
-	return 3
+	return 4
 
 
 ## Adds [param key] with a fresh [member SFKey.id] and keeps [member keys] sorted by frame.
@@ -149,4 +149,33 @@ func _migrate_step(from: int) -> bool:
 		2:
 			# v3: optional [member character]; older clips stay unassigned.
 			return true
+		3:
+			# v4 (#111): undo could write a pose from another frame into a key, often the empty
+			# rest pose kept before the figure was posed. A key without any bone rotation in an
+			# older clip is taken as lost: it gets the pose of the key before it (else the next
+			# one), so playback doesn't snap to the rest pose, and is flagged for the editor.
+			_recover_lost_poses()
+			return true
 	return super(from)
+
+
+## Gives every key whose pose has no bone rotation the nearest posed key's pose and flags it
+## ([member SFKey.pose_lost]). Only for clips older than format v4: from v4 on an empty pose is
+## a rest pose the user keyed on purpose.
+func _recover_lost_poses() -> void:
+	var posed: Array[SFKey] = []
+	for key in keys:
+		if key != null and key.pose != null and not key.pose.bone_rotations.is_empty():
+			posed.append(key)
+	if posed.is_empty():
+		return
+	for key in keys:
+		if key == null or key.pose == null or not key.pose.bone_rotations.is_empty():
+			continue
+		var source: SFKey = posed[0]
+		for other in posed:
+			if other.frame < key.frame:
+				source = other
+		key.pose = source.pose.duplicate(true) as SFPose
+		key.pose_lost = true
+		push_warning("SFAnimation %s: key at frame %d had no pose stored (#111); it now shows the key at frame %d." % [id, key.frame, source.frame])

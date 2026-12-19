@@ -158,8 +158,9 @@ var _pixel_rect: TextureRect
 var _preview: Preview = Preview.OFF
 var _preview_list: OptionButton
 
-var _undo: Array[SFPose] = []
-var _redo: Array[SFPose] = []
+## Undo history: {pose, frame} entries ([method _undo_entry]).
+var _undo: Array[Dictionary] = []
+var _redo: Array[Dictionary] = []
 var _file_dialog: FileDialog
 var _carried_pose: SFPose
 var _grips: SFGripRig
@@ -2114,6 +2115,9 @@ func new_clip() -> void:
 ## Edits [param clip] on the timeline; the stage shows its first frame.
 func set_clip(clip: SFAnimation) -> void:
 	stop()
+	# Undo belongs to the clip it was made in: its frames mean nothing in another clip (#111).
+	_undo.clear()
+	_redo.clear()
 	_clip = clip
 	_timeline.animation = clip
 	_rate_spin.set_value_no_signal(clip.authoring_rate)
@@ -2187,6 +2191,7 @@ func set_key(kind: SFKey.Kind = SFKey.Kind.KEY) -> SFKey:
 		_clip.add_key(key)
 	key.kind = kind
 	key.pose = _capture()
+	key.pose_lost = false
 	_measure_airborne(key)
 	_timeline.selected_key = key.id
 	_sync_hold()
@@ -2346,6 +2351,7 @@ func _pose_edited() -> void:
 	var key: SFKey = _clip.key_at(_timeline.frame)
 	if key != null:
 		key.pose = _capture()
+		key.pose_lost = false
 		_measure_airborne(key)
 		_clip_changed()
 	elif not _clip.keys.is_empty():
@@ -2517,17 +2523,33 @@ func analyse_motion() -> Dictionary:
 	if keyed < 2:
 		_analysis = {}
 		_timeline.charts = []
-		_timeline.warnings = []
+		_timeline.warnings = _lost_key_warnings()
 		_set_clip_readout([], "Add two keys to see forces over time.")
 		return _analysis
 	var analysis := SFMotionAnalysis.new(_statics)
 	analysis.step_settings = step_settings
 	_analysis = analysis.analyse(_clip)
 	_timeline.charts = _analysis[&"charts"]
-	_timeline.warnings = _analysis[&"warnings"]
+	var warnings: Array[Dictionary] = _lost_key_warnings()
+	warnings.append_array(_analysis[&"warnings"])
+	_analysis[&"warnings"] = warnings
+	_timeline.warnings = warnings
 	_fill_clip_readout()
 	_redraw()
 	return _analysis
+
+
+## A warning on every key whose pose was lost in an old file and replaced on load (#111).
+func _lost_key_warnings() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for key in _clip.keys:
+		if key != null and key.pose_lost:
+			out.append({
+				&"tick": SFClipTiming.frame_to_tick(key.frame, _clip.authoring_rate),
+				&"level": "warning",
+				&"text": "Key at frame %d had no pose saved (old bug, #111). It shows the key before it; pose it and press Key, or Reset pose + Key for the rest pose." % key.frame,
+			})
+	return out
 
 
 static func _peak_of(values: Variant) -> float:
@@ -2654,6 +2676,12 @@ func load_clip(path: String) -> bool:
 	set_clip(clip)
 	_library.set_selected(path)
 	_status.text = "Loaded %s." % path
+	var lost: PackedStringArray = []
+	for key in clip.keys:
+		if key != null and key.pose_lost:
+			lost.append(str(key.frame))
+	if not lost.is_empty():
+		_status.text += " Keys at frames %s had no pose saved (#111) and show the key before them: check them on the timeline." % ", ".join(lost)
 	return true
 
 
@@ -2727,26 +2755,34 @@ func _reset_selected() -> void:
 		_edit(func() -> void: _rig.reset_bone(bone))
 
 
+## A pose to go back to and the frame it was shown on. Undo goes back to that frame before it
+## restores the pose, so it changes the key it was edited on and never a key elsewhere (#111).
+func _undo_entry() -> Dictionary:
+	return {&"pose": _capture(), &"frame": _timeline.frame}
+
+
 func _push_undo() -> void:
-	_undo.append(_capture())
+	_undo.append(_undo_entry())
 	_redo.clear()
 
 
 func _undo_step() -> void:
-	if _undo.is_empty() or _rig == null:
-		return
-	_redo.append(_capture())
-	_apply(_undo.pop_back())
-	_sync_pins()
-	_pose_edited()
-	_redraw()
+	_step_history(_undo, _redo)
 
 
 func _redo_step() -> void:
-	if _redo.is_empty() or _rig == null:
+	_step_history(_redo, _undo)
+
+
+func _step_history(from: Array[Dictionary], to: Array[Dictionary]) -> void:
+	if from.is_empty() or _rig == null:
 		return
-	_undo.append(_capture())
-	_apply(_redo.pop_back())
+	var entry: Dictionary = from.pop_back()
+	if _clip != null and int(entry[&"frame"]) != _timeline.frame:
+		stop()
+		set_frame(int(entry[&"frame"]))
+	to.append(_undo_entry())
+	_apply(entry[&"pose"])
 	_sync_pins()
 	_pose_edited()
 	_redraw()
