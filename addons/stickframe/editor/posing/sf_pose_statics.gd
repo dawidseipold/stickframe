@@ -100,6 +100,15 @@ func get_weapon_com(hand: StringName) -> Vector3:
 	return rig.get_bone_transform(hand) * offset * local
 
 
+## Moment of inertia of [param hand]'s weapon about the wrist (kg·m²), the weapon taken as a point
+## mass at its centre of mass. 0 when the hand holds nothing.
+func get_weapon_inertia(hand: StringName) -> float:
+	if not weapon_mass.has(hand):
+		return 0.0
+	var lever: float = get_weapon_com(hand).distance_to(rig.get_bone_transform(hand).origin)
+	return float(weapon_mass[hand]) * lever * lever
+
+
 func get_total_mass() -> float:
 	var m: float = 0.0
 	for e in get_masses():

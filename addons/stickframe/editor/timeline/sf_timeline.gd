@@ -73,6 +73,8 @@ var loop_range: Vector2i = Vector2i(-1, -1):
 		queue_redraw()
 ## Colour of the ragdoll band (#22) on the markers lane.
 @export var ragdoll_colour: Color = Color(1.0, 0.55, 0.2)
+## Colour of the anime cheat ranges (#53, strength not checked) on the markers lane.
+@export var cheat_colour: Color = Color(0.95, 0.4, 0.85)
 ## Colour of the physics blend curve (#21) on the markers lane.
 @export var physics_colour: Color = Color(0.35, 0.85, 0.75)
 ## Colour of exaggeration marks (#17) on the markers lane.
@@ -382,6 +384,11 @@ func _draw_markers(font: Font) -> void:
 		var x0: float = frame_to_x(rd.start_frame)
 		draw_rect(Rect2(Vector2(x0, top + lane_height - 8), Vector2(rd.length_frames * get_frame_width(), 5)), Color(ragdoll_colour, 0.6))
 		draw_line(Vector2(x0, top + 2), Vector2(x0, top + lane_height - 2), ragdoll_colour, 2.0)
+	# Anime cheats (#53): a thin band on top where strength is allowed to go over on purpose.
+	if animation.physics != null:
+		for r in animation.physics.strength_cheats:
+			var cx: float = frame_to_x(r.x)
+			draw_rect(Rect2(Vector2(cx, top + 2), Vector2((r.y + 1.0 - r.x) * get_frame_width(), 3)), Color(cheat_colour, 0.8))
 	# Exaggeration marks (#17): a diamond on the mark, a fading bar while it settles.
 	if not animation.use_exaggeration:
 		return

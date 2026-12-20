@@ -560,6 +560,13 @@ func _check_physics_layer() -> void:
 	_ws.set_frame(0)
 	_ws.remove_physics_point()
 	expect(clip.physics.blend_points.is_empty(), "the point can be removed")
+	# #53: the weapon arm row and the anime cheat between the keys around the playhead.
+	expect(card.share_sliders.has(SFPhysicsLayer.PART_WEAPON), "the card has a Weapon row")
+	_ws.set_frame(6)
+	var range_frames: Vector2 = _ws.add_strength_cheat()
+	expect(range_frames == Vector2(4, 16) and card.cheat_button.disabled, "Allow here covers the keys around the playhead (%s)" % range_frames)
+	_ws.remove_strength_cheat()
+	expect(clip.physics.strength_cheats.is_empty() and not card.cheat_button.disabled, "and can be removed")
 	# The pelvis's measure: on one foot with the other leg raised, the centre of mass is outside.
 	rig.reset_all()
 	rig.put_on_ground()

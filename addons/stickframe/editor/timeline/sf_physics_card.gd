@@ -12,6 +12,8 @@ signal assist_suggested
 signal assist_applied
 signal assist_removed
 signal assist_amount_changed(value: float)
+signal cheat_added
+signal cheat_removed
 
 const MAX_FREQUENCY: float = 8.0
 const MIN_FREQUENCY: float = 0.5
@@ -29,16 +31,21 @@ var apply_button: Button
 var assist_slider: HSlider
 var _assist_remove: Button
 var _assist_note: Label
+var cheat_button: Button
+var _cheat_remove: Button
+var _cheat_note: Label
 
 const PART_NAMES: Dictionary[StringName, String] = {
 	SFPhysicsLayer.PART_SPINE: "Spine",
 	SFPhysicsLayer.PART_ARMS: "Arms",
 	SFPhysicsLayer.PART_PELVIS: "Pelvis",
+	SFPhysicsLayer.PART_WEAPON: "Weapon",
 }
 const PART_TIPS: Dictionary[StringName, String] = {
 	SFPhysicsLayer.PART_SPINE: "Spine, neck and head trail behind fast moves and swing on after a stop.",
 	SFPhysicsLayer.PART_ARMS: "Shoulders and arms lag behind the body and overshoot when it brakes.",
 	SFPhysicsLayer.PART_PELVIS: "The pelvis moves the centre of mass back over the feet; the feet stay where they are.",
+	SFPhysicsLayer.PART_WEAPON: "The forearm and hand that hold a weapon: a heavy blade keeps swinging past the key and settles. Its speed is for red's sword; heavier weapons follow slower on their own.",
 }
 
 
@@ -86,6 +93,43 @@ func _ready() -> void:
 		speed_sliders[part] = _part_slider(grid, part, MIN_FREQUENCY, MAX_FREQUENCY, 0.1, "How fast it follows: left = heavy, trails more; right = quick.")
 		bounce_sliders[part] = _part_slider(grid, part, 0.1, 1.2, 0.05, "How it stops: left = swings on, right = settles without overshoot.")
 	_build_assist(box)
+	_build_cheat(box)
+
+
+## Strength cheat (#53): allow a joint to go over its strength in one stretch of the clip on purpose,
+## so motion analysis stops warning there.
+func _build_cheat(box: VBoxContainer) -> void:
+	var well := PanelContainer.new()
+	well.theme_type_variation = &"SFWell"
+	box.add_child(well)
+	var inner := VBoxContainer.new()
+	inner.add_theme_constant_override(&"separation", SFUiKit.px(4))
+	well.add_child(inner)
+	inner.add_child(SFUiKit.label("Anime cheat", &"SFDimLabel"))
+	var row := HBoxContainer.new()
+	inner.add_child(row)
+	cheat_button = SFUiKit.button("Allow here", &"bolt", "Allow going over strength between the keys around the playhead (a strike faster than the body could really swing). Motion analysis stops warning about strength there; nothing else changes.", func() -> void: cheat_added.emit(), &"SFChipButton")
+	row.add_child(cheat_button)
+	row.add_child(SFUiKit.spacer())
+	_cheat_remove = SFUiKit.icon_button(&"trash", "Warn about strength here again.", func() -> void: cheat_removed.emit())
+	row.add_child(_cheat_remove)
+	SFUiKit.center_row(row)
+	_cheat_note = SFUiKit.label("", &"SFDimLabel")
+	_cheat_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	inner.add_child(_cheat_note)
+
+
+## Shows whether the playhead is in a strength cheat range ((-1, -1) = no).
+func show_cheat(range_frames: Vector2) -> void:
+	if cheat_button == null:
+		return
+	var inside: bool = range_frames.x >= 0.0
+	cheat_button.disabled = inside
+	_cheat_remove.disabled = not inside
+	if inside:
+		_cheat_note.text = "Frames %d-%d may go over strength on purpose." % [roundi(range_frames.x), roundi(range_frames.y)]
+	else:
+		_cheat_note.text = "Strength is checked here."
 
 
 ## Balance assist (#20): suggest a balanced pose (a ghost), apply it to the layer, dial or remove it.
@@ -195,6 +239,8 @@ static func _frequency(layer: SFPhysicsLayer, part: StringName) -> float:
 			return l.spine_frequency
 		SFPhysicsLayer.PART_ARMS:
 			return l.arm_frequency
+		SFPhysicsLayer.PART_WEAPON:
+			return l.weapon_frequency
 	return l.pelvis_frequency
 
 
@@ -205,4 +251,6 @@ static func _damping(layer: SFPhysicsLayer, part: StringName) -> float:
 			return l.spine_damping
 		SFPhysicsLayer.PART_ARMS:
 			return l.arm_damping
+		SFPhysicsLayer.PART_WEAPON:
+			return l.weapon_damping
 	return l.pelvis_damping
