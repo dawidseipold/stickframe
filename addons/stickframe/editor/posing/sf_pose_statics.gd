@@ -350,6 +350,58 @@ func balance() -> bool:
 	return true
 
 
+## What the physics layer's pelvis needs (#21): how far the hips must move (feet kept where they
+## are) to bring the centre of mass at least [param margin] inside the support area, by the
+## smallest move, and where the grounded feet are. Measured on the rig's current pose, which is
+## left as it was. Empty when no foot touches the ground.
+func balance_shift(margin: float) -> Dictionary:
+	var feet: Array[StringName] = get_grounded_feet()
+	if feet.is_empty():
+		return {}
+	var pins: Dictionary = {}
+	for foot in feet:
+		pins[foot] = rig.get_bone_transform(foot).origin
+	var snap: Array = rig._snapshot()
+	var start: Vector3 = rig.skeleton.get_bone_pose_position(rig._idx(SFPoseRig.ROOT))
+	for foot in feet:
+		if not rig.is_pinned(foot):
+			rig.pin(foot)
+	for _i in settings.balance_iterations:
+		var miss: Vector2 = _miss_inside(margin)
+		if miss.length() < settings.balance_tolerance:
+			break
+		rig.move_figure(Vector3(miss.x, 0.0, miss.y))
+	var shift: Vector3 = rig.skeleton.get_bone_pose_position(rig._idx(SFPoseRig.ROOT)) - start
+	rig._restore(snap)
+	return {&"shift": Vector3(shift.x, 0.0, shift.z), &"pins": pins}
+
+
+## Ground move that brings the centre of mass [param margin] inside the support area (zero when it
+## already is, or when there is no area).
+func _miss_inside(margin: float) -> Vector2:
+	var poly: PackedVector2Array = get_support_polygon()
+	if poly.size() < 3:
+		return Vector2.ZERO
+	var c3: Vector3 = get_com()
+	var c := Vector2(c3.x, c3.z)
+	var centre := Vector2.ZERO
+	for p in poly:
+		centre += p
+	centre /= poly.size()
+	var inside: bool = Geometry2D.is_point_in_polygon(c, poly)
+	var edge := c
+	var d: float = INF
+	for i in poly.size():
+		var q: Vector2 = Geometry2D.get_closest_point_to_segment(c, poly[i], poly[(i + 1) % poly.size()])
+		if q.distance_to(c) < d:
+			d = q.distance_to(c)
+			edge = q
+	if inside and d >= margin:
+		return Vector2.ZERO
+	var inward: Vector2 = (centre - edge).normalized() if centre.distance_to(edge) > 1e-6 else Vector2.ZERO
+	return edge + inward * minf(margin, centre.distance_to(edge)) - c
+
+
 # --- Jump estimate -------------------------------------------------------------------------------
 
 ## How high the character could jump straight up from this crouch (m), if the legs pushed with all

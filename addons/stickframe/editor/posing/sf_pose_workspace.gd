@@ -175,6 +175,11 @@ var _zoom: float = 1.0
 var _hover: StringName = &""
 var _hover_ring: int = -1
 var _selected: StringName = &""
+var _physics_card: SFPhysicsCard
+var _physics_pass: SFPhysicsPass
+var _physics_dirty: bool = true
+## The figure shows the physics layer on top of the keys (edits put the keys back first).
+var _physics_shown: bool = false
 var _dragging: StringName = &""
 var _drag_ring: int = -1
 var _drag_ring_tangent: Vector2 = Vector2.ZERO
@@ -759,6 +764,12 @@ func _build_forces_pane() -> VBoxContainer:
 	_body_grid = GridContainer.new()
 	_body_grid.columns = 2
 	body.add_child(_body_grid)
+	_physics_card = SFPhysicsCard.new()
+	_physics_card.name = "PhysicsCard"
+	_physics_card.blend_changed.connect(set_physics_blend)
+	_physics_card.point_removed.connect(remove_physics_point)
+	_physics_card.part_changed.connect(set_physics_part)
+	_forces_pane.add_child(_physics_card)
 	var clip: VBoxContainer = SFUiKit.section(_forces_pane, "Whole clip")
 	_clip_stats = GridContainer.new()
 	_clip_stats.columns = 3
@@ -2448,14 +2459,17 @@ func _show_frame() -> void:
 		_update_flight()
 		_update_onion()
 		_update_compare_figure()
-		if pose != null:
-			_apply(pose)
+		var physical: SFPose = _with_physics(pose)
+		_physics_shown = physical != pose
+		if physical != null:
+			_apply(physical)
 			_sync_pins()
 		_update_compare_diff()
 		_apply_exaggeration()
 	_timeline.selected_key = key.id if key != null else SFTimeline.NO_KEY
 	_sync_hold()
 	_sync_inbetween_panel()
+	_sync_physics_card()
 	_update_frame_label()
 	_redraw()
 
@@ -2483,6 +2497,7 @@ func _update_frame_label() -> void:
 func set_key(kind: SFKey.Kind = SFKey.Kind.KEY) -> SFKey:
 	if _rig == null or _clip == null:
 		return null
+	_show_keys_only()  # a key holds the keyed pose, never the physics on top (#21)
 	var key: SFKey = _clip.key_at(_timeline.frame)
 	if key == null:
 		key = SFKey.new()
@@ -2662,6 +2677,91 @@ func _pose_edited() -> void:
 		_status.text = "Between keys: press Key (K) to keep this pose, or it is lost when the playhead moves."
 
 
+# --- Physics layer (#21) -------------------------------------------------------------------------
+
+## [param pose] (the keyed pose on the playhead) with the clip's physics layer mixed in; the same
+## object when the layer is off there.
+func _with_physics(pose: SFPose) -> SFPose:
+	if pose == null or _clip == null or _clip.physics == null or not _clip.physics.is_active():
+		return pose
+	if _physics_dirty or _physics_pass == null or _physics_pass.layer != _clip.physics:
+		run_physics()
+	var f: float = _sample_frame()
+	var at: float = float(SFClipTiming.get_drawn_frame(_clip, floori(f))) if _stepped_box.button_pressed else f
+	return _physics_pass.apply(pose, at)
+
+
+## Simulates the physics layer over the whole clip again (after a change). The rig is left in some
+## pose of the clip: show a frame after.
+func run_physics() -> void:
+	_physics_dirty = false
+	if _clip == null or _clip.physics == null or _rig == null:
+		_physics_pass = null
+		return
+	_physics_pass = SFPhysicsPass.new(_clip.physics)
+	var point_of: Callable = _flight_point()
+	var feet_of: Callable = _feet_of()
+	var sample := func(frame: float) -> SFPose:
+		return SFClipTiming.sample(_clip, frame, false, _rig.skeleton, point_of, _gravity(), feet_of, step_settings)
+	var balance_of := Callable()
+	if _statics != null:
+		var margin: float = _clip.physics.balance_margin
+		balance_of = func(pose: SFPose) -> Dictionary:
+			_rig.apply(pose)
+			if _grips != null:
+				_grips.apply_from(pose)
+			return _statics.balance_shift(margin)
+	_physics_pass.run(_clip, sample, balance_of)
+
+
+## When the figure shows the physics layer, puts the keyed pose back (edits and Key work on keys).
+func _show_keys_only() -> void:
+	if not _physics_shown or _rig == null or _clip == null:
+		return
+	_physics_shown = false
+	var pose: SFPose = SFClipTiming.sample(_clip, _sample_frame(), _stepped_box.button_pressed, _rig.skeleton, _flight_point(), _gravity(), _feet_of(), step_settings)
+	if pose != null:
+		_apply(pose)
+		_sync_pins()
+
+
+## The clip's physics layer, made when first needed.
+func _physics_layer() -> SFPhysicsLayer:
+	if _clip.physics == null:
+		_clip.physics = SFPhysicsLayer.new()
+	return _clip.physics
+
+
+## Sets the blend of the physics layer on the playhead's frame (a point on the blend curve).
+func set_physics_blend(value: float) -> void:
+	if _clip == null:
+		return
+	_physics_layer().set_point(_timeline.frame, value)
+	_clip_changed()
+	_show_frame()
+
+
+func remove_physics_point() -> void:
+	if _clip == null or _clip.physics == null:
+		return
+	if _clip.physics.remove_point(_timeline.frame):
+		_clip_changed()
+		_show_frame()
+
+
+func set_physics_part(part: StringName, share: float, frequency: float, damping: float) -> void:
+	if _clip == null:
+		return
+	_physics_layer().set_part(part, share, frequency, damping)
+	_clip_changed()
+	_show_frame()
+
+
+func _sync_physics_card() -> void:
+	if _physics_card != null and _physics_card.is_node_ready() and _clip != null:
+		_physics_card.show_layer(_clip.physics, _timeline.frame)
+
+
 # --- Flights (#89) -------------------------------------------------------------------------------
 
 ## The point that flies: the centre of mass (needs the statics), else the root.
@@ -2804,6 +2904,7 @@ func get_flight_solution() -> Dictionary:
 
 
 func _clip_changed() -> void:
+	_physics_dirty = true
 	_timeline.queue_redraw()
 	_update_frame_label()
 	_mark_motion_dirty()
@@ -3846,7 +3947,9 @@ func _undo_entry() -> Dictionary:
 
 
 func _push_undo() -> void:
-	# Edits work on the keys' own pose: the 2D cheats come back when the frame is shown (#17).
+	# Edits work on the keys' own pose: the physics layer (#21) and the 2D cheats (#17) come back
+	# when the frame is shown again.
+	_show_keys_only()
 	if _rig != null:
 		SFDeform.clear(_rig.skeleton)
 	_undo.append(_undo_entry())

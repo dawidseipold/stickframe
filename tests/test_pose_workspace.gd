@@ -36,6 +36,7 @@ func _initialize() -> void:
 	_check_compare()
 	_check_spacing_card()
 	_check_exaggeration()
+	_check_physics_layer()
 	_check_undo_on_keys()
 	_check_still_keys()
 	_check_lost_key_clip()
@@ -508,6 +509,70 @@ func _check_spacing_card() -> void:
 	expect(card.chart_line.chart.size() == 3 and card.chart_line.chart[0] < 0.2, "a mode shows its own chart (smooth starts slow)")
 	_ws.set_frame(8)
 	expect(not card.chart_line.editable, "the last key has no transition to chart")
+	_ws.new_clip()
+
+
+## #21: the physics layer on the stage: off it shows the keys exactly, on it the arm trails and the
+## pelvis balances; Key and edits work on the keyed pose, never on the physics on top.
+func _check_physics_layer() -> void:
+	_ws.new_clip()
+	var rig: SFPoseRig = _ws.get_rig()
+	rig.reset_all()
+	rig.put_on_ground()
+	_ws.set_frame(0)
+	_ws.set_key()
+	_ws.set_frame(4)
+	_ws._edit(func() -> void:
+		rig.rotate_bone(&"RightUpperArm", Vector3(0, 0, 1), 1.6)
+		rig.rotate_bone(&"Spine", Vector3(0, 0, 1), -0.5))
+	_ws.set_key()
+	_ws.set_frame(16)
+	_ws.set_key()
+	var clip: SFAnimation = _ws.get_clip()
+	_ws.set_frame(6)
+	var keyed: Quaternion = rig.capture().bone_rotations.get(&"RightUpperArm", Quaternion.IDENTITY)
+	var card: SFPhysicsCard = _ws._physics_card
+	expect(clip.physics == null and is_zero_approx(card.blend_slider.value) and not card.share_sliders[SFPhysicsLayer.PART_ARMS].editable, "a new clip has no physics: the card shows 0 % and its parts are off")
+	_ws.set_frame(0)
+	card.blend_slider.value = 1.0
+	expect(clip.physics != null and clip.physics.has_point(0) and is_equal_approx(clip.physics.blend_at(10), 1.0), "the blend slider puts a 100 % point on the playhead's frame")
+	_ws.set_frame(6)
+	var shown: Quaternion = rig.capture().bone_rotations.get(&"RightUpperArm", Quaternion.IDENTITY)
+	var lag: float = rad_to_deg(shown.angle_to(keyed))
+	expect(lag > 3.0 and _ws._physics_shown, "two frames after the arm stops it still trails the key (%.1f deg)" % lag)
+	var tail: StringName = &"RightUpperArm"
+	var key: SFKey = _ws.set_key()
+	expect(key.pose.bone_rotations.get(tail, Quaternion.IDENTITY).angle_to(keyed) < 1e-3, "Key between keys keeps the keyed pose, not the physics on top")
+	_ws.delete_key()
+	_ws.set_frame(6)
+	_ws._edit(func() -> void: pass)
+	expect(rig.capture().bone_rotations.get(tail, Quaternion.IDENTITY).angle_to(keyed) < 1e-3 and not _ws._physics_shown, "an edit starts from the keyed pose")
+	_ws.set_frame(6)
+	_ws.set_physics_part(SFPhysicsLayer.PART_ARMS, 0.0, 3.0, 0.35)
+	_ws.set_physics_part(SFPhysicsLayer.PART_SPINE, 0.0, 2.5, 0.45)
+	expect(rig.capture().bone_rotations.get(tail, Quaternion.IDENTITY).angle_to(keyed) < 1e-3, "arms share 0: the arm is on its key")
+	_ws.set_frame(0)
+	card.blend_slider.value = 0.0
+	_ws.set_frame(6)
+	expect(not _ws._physics_shown, "blend 0 %: the figure shows the keys")
+	_ws.set_frame(0)
+	_ws.remove_physics_point()
+	expect(clip.physics.blend_points.is_empty(), "the point can be removed")
+	# The pelvis's measure: on one foot with the other leg raised, the centre of mass is outside.
+	rig.reset_all()
+	rig.put_on_ground()
+	rig.rotate_bone(&"RightUpperLeg", Vector3(0, 0, 1), 1.2)
+	var statics: SFPoseStatics = _ws._statics
+	var before: Vector3 = statics.get_com()
+	var hips: Vector3 = rig.get_bone_transform(SFPoseRig.HIPS).origin
+	var off: float = statics.get_balance_margin()
+	var measured: Dictionary = statics.balance_shift(0.02)
+	var shift: Vector3 = measured.get(&"shift", Vector3.ZERO)
+	expect(statics.get_balance_margin() < 0.0 and shift.length() > 0.05 and measured[&"pins"].size() == 1, "balance asks the hips over the standing foot (%.3f m, margin %.3f)" % [shift.length(), statics.get_balance_margin()])
+	expect(statics.get_com().is_equal_approx(before) and rig.get_bone_transform(SFPoseRig.HIPS).origin.is_equal_approx(hips), "measuring leaves the pose as it was")
+	rig.pin(&"LeftFoot")
+	rig.move_figure(shift)
+	expect(statics.get_balance_margin() > off + 0.07, "and moving them by it brings the centre of mass towards the foot, as far as the hip limits allow (%.3f -> %.3f)" % [off, statics.get_balance_margin()])
 	_ws.new_clip()
 
 

@@ -1,0 +1,131 @@
+@tool
+class_name SFPhysicsPass
+extends RefCounted
+## Runs a clip's physics layer (#21, docs/PHYSICS.md §6) and puts it on sampled poses.
+##
+## [method run] steps the clip at game ticks (60/s, fixed step, so it is deterministic) from its
+## first frame: spine and arm bones follow the keyed rotations through damped springs (heavy parts
+## trail and settle after a stop), and the pelvis moves the centre of mass back over the feet with
+## the feet kept where they are. It stores, per tick, how far physics is from the keys.
+## [method apply] then mixes that difference in by the blend curve and the part weights, so 0 %
+## returns the keyed pose untouched.
+
+const TICK_RATE: int = 60
+const SPINE: Array[StringName] = [&"Spine", &"Chest", &"UpperChest", &"Neck", &"Head"]
+const ARMS: Array[StringName] = [&"LeftShoulder", &"LeftUpperArm", &"LeftLowerArm", &"LeftHand",
+		&"RightShoulder", &"RightUpperArm", &"RightLowerArm", &"RightHand"]
+
+var layer: SFPhysicsLayer
+var authoring_rate: int = SFAnimation.DEFAULT_AUTHORING_RATE
+## Per tick: {&"rot": {bone: Quaternion (keys → physics, local)}, &"root": Vector3, &"pins": {foot: Vector3}}.
+var _ticks: Array[Dictionary] = []
+
+
+func _init(p_layer: SFPhysicsLayer = null) -> void:
+	layer = p_layer
+
+
+## Ticks computed by the last [method run].
+func get_tick_count() -> int:
+	return _ticks.size()
+
+
+## Simulates [param anim]. [param sample] gives the keyed pose at a fractional frame:
+## (float) -> SFPose. [param balance_of] (optional) measures a pose: (SFPose) -> {&"shift":
+## Vector3 the hips must move to bring the centre of mass over the feet, &"pins": {foot: position
+## of each grounded foot}}; empty when no foot is on the ground.
+func run(anim: SFAnimation, sample: Callable, balance_of: Callable = Callable()) -> void:
+	_ticks.clear()
+	if anim == null or layer == null or anim.keys.is_empty():
+		return
+	authoring_rate = anim.authoring_rate
+	var length: int = SFClipTiming.get_length_frames(anim)
+	var n: int = maxi(1, ceili(float(length) * TICK_RATE / authoring_rate) + 1)
+	var dt: float = 1.0 / TICK_RATE
+	var bones: Array[StringName] = []
+	bones.append_array(SPINE)
+	bones.append_array(ARMS)
+	var q: Dictionary = {}
+	var w: Dictionary = {}
+	var offset := Vector3.ZERO
+	var offset_v := Vector3.ZERO
+	for t in n:
+		var frame: float = float(t) * authoring_rate / TICK_RATE
+		var keyed: SFPose = sample.call(frame)
+		if keyed == null:
+			_ticks.append({})
+			continue
+		var rot: Dictionary = {}
+		for bone in bones:
+			var target: Quaternion = keyed.bone_rotations.get(bone, Quaternion.IDENTITY)
+			if not q.has(bone):
+				q[bone] = target
+				w[bone] = Vector3.ZERO
+			var spine: bool = SPINE.has(bone)
+			var f: float = (layer.spine_frequency if spine else layer.arm_frequency) * TAU
+			var zeta: float = layer.spine_damping if spine else layer.arm_damping
+			var cur: Quaternion = q[bone]
+			var err: Quaternion = (target * cur.inverse()).normalized()
+			if err.w < 0.0:
+				err = -err
+			var e: Vector3 = err.get_axis() * err.get_angle() if err.get_angle() > 1e-7 else Vector3.ZERO
+			var vel: Vector3 = w[bone]
+			vel += (e * f * f - vel * 2.0 * zeta * f) * dt
+			w[bone] = vel
+			var step: Vector3 = vel * dt
+			if step.length() > 1e-9:
+				cur = (Quaternion(step.normalized(), step.length()) * cur).normalized()
+			q[bone] = cur
+			rot[bone] = (target.inverse() * cur).normalized()
+		var pins: Dictionary = {}
+		if balance_of.is_valid():
+			var lagged: SFPose = keyed.duplicate(true) as SFPose
+			for bone: StringName in rot:
+				lagged.bone_rotations[bone] = keyed.bone_rotations.get(bone, Quaternion.IDENTITY) * rot[bone]
+			var measured: Dictionary = balance_of.call(lagged)
+			var goal := Vector3.ZERO
+			if not measured.is_empty():
+				goal = measured.get(&"shift", Vector3.ZERO)
+				pins = measured.get(&"pins", {})
+			var pf: float = layer.pelvis_frequency * TAU
+			offset_v += ((goal - offset) * pf * pf - offset_v * 2.0 * layer.pelvis_damping * pf) * dt
+			offset += offset_v * dt
+			offset.y = 0.0
+			if measured.is_empty():
+				# In the air the pelvis can't push against anything: let the offset fade.
+				offset = offset.lerp(Vector3.ZERO, 0.1)
+		_ticks.append({&"rot": rot, &"root": offset, &"pins": pins})
+
+
+## [param pose] (the keyed pose at [param frame]) with the physics mixed in. The same object when
+## the blend there is 0 % or nothing was run.
+func apply(pose: SFPose, frame: float) -> SFPose:
+	if pose == null or layer == null or _ticks.is_empty():
+		return pose
+	var blend: float = layer.blend_at(frame)
+	if blend <= 0.0:
+		return pose
+	var t: int = clampi(roundi(frame * TICK_RATE / authoring_rate), 0, _ticks.size() - 1)
+	var data: Dictionary = _ticks[t]
+	if data.is_empty():
+		return pose
+	var out: SFPose = pose.duplicate(true) as SFPose
+	var spine_w: float = blend * layer.weight_of(SFPhysicsLayer.PART_SPINE)
+	var arm_w: float = blend * layer.weight_of(SFPhysicsLayer.PART_ARMS)
+	var rot: Dictionary = data[&"rot"]
+	for bone: StringName in rot:
+		var k: float = spine_w if SPINE.has(bone) else arm_w
+		if k <= 0.0:
+			continue
+		var keyed: Quaternion = pose.bone_rotations.get(bone, Quaternion.IDENTITY)
+		out.bone_rotations[bone] = keyed * Quaternion.IDENTITY.slerp(rot[bone], k)
+	var pelvis_w: float = blend * layer.weight_of(SFPhysicsLayer.PART_PELVIS)
+	var shift: Vector3 = data[&"root"] * pelvis_w
+	if pelvis_w > 0.0 and shift.length() > 1e-6:
+		out.root.origin += shift
+		# Feet on the ground stay where they are: pin them so the legs bend to follow the pelvis.
+		var pins: Dictionary = data[&"pins"]
+		for foot: StringName in pins:
+			if not out.pins.has(foot):
+				out.pins[foot] = pins[foot]
+	return out

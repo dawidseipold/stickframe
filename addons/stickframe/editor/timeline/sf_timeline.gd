@@ -71,6 +71,8 @@ var loop_range: Vector2i = Vector2i(-1, -1):
 	set(value):
 		loop_range = value
 		queue_redraw()
+## Colour of the physics blend curve (#21) on the markers lane.
+@export var physics_colour: Color = Color(0.35, 0.85, 0.75)
 ## Colour of exaggeration marks (#17) on the markers lane.
 @export var exaggeration_colour: Color = Color(0.85, 0.5, 1.0)
 ## Colour of the loop band on the ruler.
@@ -371,6 +373,7 @@ func _draw_markers(font: Font) -> void:
 			draw_rect(Rect2(Vector2(x, top + 5), Vector2(maxf(x1 - x, 2.0), lane_height - 10)), Color(marker_colour, 0.35))
 		draw_line(Vector2(x, top + 2), Vector2(x, top + lane_height - 2), marker_colour, 2.0)
 		draw_string(font, Vector2(x + 3, top + lane_height * 0.5 + 4), String(marker.kind), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, marker_colour)
+	_draw_physics_blend(top)
 	# Exaggeration marks (#17): a diamond on the mark, a fading bar while it settles.
 	if not animation.use_exaggeration:
 		return
@@ -382,6 +385,25 @@ func _draw_markers(font: Font) -> void:
 			draw_rect(Rect2(c + Vector2(0, -2), Vector2(mark.settle * get_frame_width(), 4)), Color(exaggeration_colour, 0.35))
 		var r: float = 5.0
 		draw_colored_polygon(PackedVector2Array([c + Vector2(0, -r), c + Vector2(r, 0), c + Vector2(0, r), c + Vector2(-r, 0)]), exaggeration_colour)
+
+
+## The physics layer's blend curve (#21) across the markers lane: 0 % at the bottom, 100 % at
+## the top, a dot on each point.
+func _draw_physics_blend(top: float) -> void:
+	var layer: SFPhysicsLayer = animation.physics
+	if layer == null or layer.blend_points.is_empty():
+		return
+	var lo: float = top + lane_height - 3.0
+	var span: float = lane_height - 6.0
+	var half: float = get_frame_width() * 0.5
+	var pts := PackedVector2Array()
+	pts.append(Vector2(frame_to_x(0) , lo - layer.blend_points[0].y * span))
+	for p in layer.blend_points:
+		pts.append(Vector2(frame_to_x(p.x) + half, lo - p.y * span))
+	pts.append(Vector2(size.x, lo - layer.blend_points[layer.blend_points.size() - 1].y * span))
+	draw_polyline(pts, Color(physics_colour, 0.8), 1.5)
+	for p in layer.blend_points:
+		draw_circle(Vector2(frame_to_x(p.x) + half, lo - p.y * span), 3.0, physics_colour)
 
 
 func _draw_events(font: Font) -> void:
