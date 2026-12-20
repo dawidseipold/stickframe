@@ -1,10 +1,11 @@
 extends SceneTree
-## Renders the development of a simulated explosion (#34) as a sheet: selected ticks side by side,
-## with a baked drawing of the character for scale when a renderer is there.
-##   godot --headless --path . --script res://tools/fx/explosion_preview.gd -- [settings.tres|-] [out.png] [seed]
+## Renders the development of a simulated explosion (#34, #174) as a sheet: selected ticks side by
+## side, with a baked drawing of the character for scale. Needs a GPU; "draft" uses the cheap
+## preview grid.
+##   godot --path . --script res://tools/fx/explosion_preview.gd -- [settings.tres|-] [out.png] [seed] [draft]
 ##   xvfb-run -a godot --path . --rendering-driver vulkan --script res://tools/fx/explosion_preview.gd
 
-const TICKS: Array[int] = [0, 2, 4, 8, 12, 18, 26, 36, 50, 66, 86, 110]
+const TICKS: Array[int] = [10, 20, 30, 45, 60, 90, 120, 180, 240, 300, 390, 480]
 const SIDE := Vector3(0, 0, 1)
 
 
@@ -18,7 +19,12 @@ func _initialize() -> void:
 	var out_path: String = args[1] if args.size() > 1 else "user://explosion_preview.png"
 	if args.size() > 2:
 		settings.rng_seed = args[2].to_int()
+	var draft: bool = args.size() > 3 and args[3] == "draft"
 	await process_frame
+	if not SFExplosionSim.is_supported():
+		printerr("explosion preview needs a GPU (Forward+ or Mobile renderer)")
+		quit(1)
+		return
 	var pixel: float = 1.0 / SFPixelLook.new().pixels_per_metre
 	var bounds: Rect2 = SFExplosionSim.get_bounds(settings, pixel)
 	var cell := Vector2i(ceili(bounds.size.x) + 16, ceili(bounds.size.y) + 12)
@@ -26,7 +32,7 @@ func _initialize() -> void:
 	var figure: Dictionary = {}
 	if DisplayServer.get_name() != "headless":
 		figure = await _bake_figure(load("res://addons/stickframe/core/model/presets/red.tres") as SFCharacter)
-	var sim := SFExplosionSim.new(settings)
+	var sim := SFExplosionSim.new(settings, draft)
 	var cols: int = 6
 	var gap: int = 6
 	var rows: int = ceili(float(TICKS.size()) / cols)
@@ -44,6 +50,7 @@ func _initialize() -> void:
 		frame.blend_rect(boom, Rect2i(Vector2i.ZERO, cell), Vector2i.ZERO)
 		sheet.blit_rect(frame, Rect2i(Vector2i.ZERO, cell), Vector2i(gap + (n % cols) * (cell.x + gap), gap + (n / cols) * (cell.y + gap)))
 	sheet.resize(sheet.get_width() * 2, sheet.get_height() * 2, Image.INTERPOLATE_NEAREST)
+	sim.free_gpu()
 	sheet.save_png(out_path)
 	print("ticks ", TICKS, ", cell ", cell, ", wrote ", ProjectSettings.globalize_path(out_path))
 	quit()

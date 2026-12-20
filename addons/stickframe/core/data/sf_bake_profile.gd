@@ -46,6 +46,8 @@ const CLIP_TAG: String = "{clip}"
 @export var smears: SFSmearSettings
 ## Fire power in the held weapons (null = none).
 @export var fire: SFFireSettings
+## Simulated effects (explosions) on their cheap preview grid: quick to check, rougher (#174).
+@export var draft_effects: bool = false
 
 @export_group("Smooth frames")
 ## Also bake smooth inbetween frames (#138): the motion without held drawings, this many frames per

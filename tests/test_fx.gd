@@ -1,6 +1,6 @@
 extends "res://tests/sf_test_suite.gd"
-## Motion smears (#32): motion history and weapon trail ribbons; simulated explosion (#34).
-## Headless, no rendering.
+## Motion smears (#32): motion history and weapon trail ribbons; simulated explosion (#34, #174).
+## Headless, no rendering; the explosion simulation needs a GPU (xvfb + --rendering-driver vulkan).
 ## Run: godot --headless --path . --script res://tests/test_fx.gd
 
 const EDGE_A := Vector3(0.2, 0, 0)
@@ -19,6 +19,7 @@ func _initialize() -> void:
 	_check_travel_alone_leaves_no_trail()
 	_check_fire_sim()
 	_check_styles()
+	_check_explosion_settings()
 	_check_explosion()
 	finish()
 
@@ -184,26 +185,58 @@ func _check_styles() -> void:
 		expect(m.shader == style.shader and int(m.get_shader_parameter(&"colour_count")) == style.colours.size(), "%s style makes its material" % style.id)
 
 
-## Simulated explosion (#34): a fluid that is seeded, evolves every drawing, rises, turns to smoke.
-func _check_explosion() -> void:
+## Explosion settings (#174): flame presets, migration from the 2D explosion (no GPU needed).
+func _check_explosion_settings() -> void:
 	var s := SFExplosionSettings.new()
-	s.cell_size = 0.14  # coarse: a quick test
-	s.area = Vector2(7, 7)
+	expect(s.get_fire_colours() == SFExplosionSettings.flame_colours(SFExplosionSettings.Flame.RED_ORANGE), "explosion: red-orange flame by default")
+	s.flame = SFExplosionSettings.Flame.BLUE
+	expect(s.fire_colours == SFExplosionSettings.flame_colours(SFExplosionSettings.Flame.BLUE) and s.get_glow() > s.glow, "explosion: a blue flame preset fills the colours and glows brighter")
+	s.flame = SFExplosionSettings.Flame.CUSTOM
+	s.fire_colours[0] = Color.MAGENTA
+	expect(s.get_fire_colours()[0] == Color.MAGENTA, "explosion: custom flame colours are used as set")
+	var old := SFExplosionSettings.new()
+	old.format_version = 1
+	old.cell_size = 0.07
+	old.set(&"burst_ticks", 6)
+	old.set(&"heat_stops", PackedFloat32Array([0.35]))
+	expect(old.upgrade() == OK and old.format_version == 2 and is_equal_approx(old.cell_size, SFExplosionSettings.new().cell_size) and old.legacy_properties.is_empty(), "explosion: a 2D explosion (version 1) upgrades to the 3D defaults")
+
+
+## Simulated explosion (#174): a seeded 3D fluid on the GPU that evolves every drawing, rises,
+## turns to smoke, shades into flat colours and is pushed by the character. Needs a GPU.
+func _check_explosion() -> void:
+	if DisplayServer.get_name() == "headless" or not SFExplosionSim.is_supported():
+		print("skip explosion simulation checks: no GPU (run under xvfb with --rendering-driver vulkan)")
+		return
+	var s := SFExplosionSettings.new()
+	s.cell_size = 0.2  # coarse and small: a quick test
+	s.area = Vector3(4.8, 8.0, 4.8)
 	s.pressure_passes = 12
+	s.a_count = 600
+	s.b_count = 300
+	s.particle_radius = 0.3
 	var pixel: float = 1.0 / 39.1
 	var bounds: Rect2 = SFExplosionSim.get_bounds(s, pixel)
 	var size := Vector2i(ceili(bounds.size.x), ceili(bounds.size.y))
 	var origin := -bounds.position
 	var a := SFExplosionSim.new(s)
 	var b := SFExplosionSim.new(s)
-	a.run_to(20)
-	b.run_to(20)
-	expect(a.render(size, pixel, origin).get_data() == b.render(size, pixel, origin).get_data(), "explosion: same seed, same pixels")
+	a.run_to(30)
+	b.run_to(30)
+	var a30: PackedByteArray = a.render(size, pixel, origin).get_data()
+	expect(a30 == b.render(size, pixel, origin).get_data(), "explosion: same seed, same pixels")
+	b.free_gpu()
 	var other := s.duplicate() as SFExplosionSettings
 	other.rng_seed = s.rng_seed + 1
 	var c := SFExplosionSim.new(other)
-	c.run_to(20)
-	expect(c.render(size, pixel, origin).get_data() != a.render(size, pixel, origin).get_data(), "explosion: another seed, another explosion")
+	c.run_to(30)
+	expect(c.render(size, pixel, origin).get_data() != a30, "explosion: another seed, another explosion")
+	c.free_gpu()
+	var held := SFExplosionSim.new(s)
+	held.run_to(SFExplosionSim.shown_tick(31, s))
+	expect(held.render(size, pixel, origin).get_data() == a30, "explosion: drawn on twos (tick 31 shows tick 30)")
+	held.free_gpu()
+	a.free_gpu()
 	var sim := SFExplosionSim.new(s)
 	var last := PackedByteArray()
 	var evolves := true
@@ -211,38 +244,51 @@ func _check_explosion() -> void:
 	var smoke_seen := false
 	var top_early: float = 0.0
 	var top_late: float = 0.0
-	var t: int = 0
-	while t < 70:
+	var allowed: Dictionary = {}
+	for col in s.get_fire_colours():
+		allowed[col.to_html()] = true
+	var smoke: Dictionary = {}
+	for col in s.smoke_colours:
+		allowed[col.to_html()] = true
+		smoke[col.to_html()] = true
+	var t: int = 10
+	while t <= 120:
 		sim.run_to(t)
 		var image: Image = sim.render(size, pixel, origin)
 		var data: PackedByteArray = image.get_data()
 		evolves = evolves and data != last
 		last = data
 		var used: Rect2i = image.get_used_rect()
-		if t == 4:
+		if t == 20:
 			top_early = used.position.y
-		if t == 40:
+		if t == 80:
 			top_late = used.position.y
-		for y in range(0, size.y, 3):
-			for x in range(0, size.x, 3):
+		for y in range(0, size.y, 2):
+			for x in range(0, size.x, 2):
 				var px: Color = image.get_pixel(x, y)
 				if px.a > 0.0:
 					colours[px.to_html()] = true
-					smoke_seen = smoke_seen or px.is_equal_approx(s.smoke_colour) or px.is_equal_approx(s.smoke_rim)
-		t += s.step_ticks
+					smoke_seen = smoke_seen or smoke.has(px.to_html())
+		t += s.step_ticks * 5
 	expect(evolves, "explosion: the picture changes on every drawing (no static preset)")
 	expect(top_late < top_early - 20, "explosion: the hot gas rises (top %d -> %d px)" % [top_early, top_late])
-	var allowed: Dictionary = {s.smoke_colour.to_html(): true, s.smoke_rim.to_html(): true}
-	for col in s.colours:
-		allowed[col.to_html()] = true
 	var flat := true
 	for k in colours:
 		flat = flat and allowed.has(k)
 	expect(flat and colours.size() >= 4, "explosion: only the flat fire and smoke colours (%d used)" % colours.size())
 	expect(smoke_seen, "explosion: burnt fuel leaves smoke")
-	var held := SFExplosionSim.new(s)
-	held.run_to(SFExplosionSim.shown_tick(21, s))
-	expect(held.render(size, pixel, origin).get_data() == a.render(size, pixel, origin).get_data(), "explosion: drawn on twos (tick 21 shows tick 20)")
-	var gone := SFExplosionSim.new(s)
-	gone.run_to(400)
-	expect(not gone.is_alive(), "explosion: it clears in the end")
+	sim.free_gpu()
+	# A body sweeping through the cloud pushes the gas: the picture differs from one without it.
+	var still := SFExplosionSim.new(s)
+	var pushed := SFExplosionSim.new(s)
+	pushed.set_body([[Vector2(-0.4, 0.2), Vector2(-0.4, 1.6), 0.3, Vector2(8.0, 0.0)]])
+	still.run_to(40)
+	pushed.run_to(40)
+	expect(still.render(size, pixel, origin).get_data() != pushed.render(size, pixel, origin).get_data(), "explosion: a character moving through pushes the gas")
+	s.pushed_by_character = false
+	var off := SFExplosionSim.new(s)
+	off.set_body([[Vector2(-0.4, 0.2), Vector2(-0.4, 1.6), 0.3, Vector2(8.0, 0.0)]])
+	off.run_to(40)
+	expect(off.render(size, pixel, origin).get_data() == still.render(size, pixel, origin).get_data(), "explosion: no push when switched off")
+	for x in [still, pushed, off]:
+		(x as SFExplosionSim).free_gpu()

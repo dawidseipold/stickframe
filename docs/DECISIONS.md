@@ -2,6 +2,17 @@
 
 Owner: Dawid. Newest first. A newer line wins over an older one and over everything in [legacy/](legacy/). Add a line whenever Dawid decides something; never rewrite history, strike it through instead.
 
+## 2026-12-20: 3D explosion (#174)
+- **The explosion is a 3D fluid simulation on the GPU**, the look Dawid picked after five rounds of prototypes (round R4): two bursts of fast particles from an emitter carry velocity, heat and fuel into the gas (which gives the mushroom), the fuel burns for about 6 s, soot wraps the fire and stays as smoke. The 2D grid explosion of #34 is removed ("it was terrible").
+- **Not every explosion goes up:** the emitter's shape (disc or sphere), tilt and offset are settings, so a blast can go sideways or all around.
+- **Fire colour is free:** natural flame presets (red-orange, yellow, white, blue, green, violet; hotter ones glow brighter) or fully custom colours. The same freedom will apply to lightning and the other effects.
+- **Flat bands:** the volume is shaded into 8 fire colours and 3 smoke colours, no dithering, drawn on twos (docs/STYLE.md).
+- **The character pushes the gas:** its side silhouette pushes with its own speed over the whole depth, on by default with a strength setting.
+- **Cheap preview, full bake:** a coarse grid for checking (`SFBakeProfile.draft_effects`), the full grid in the bake (about 20 s for an 8 s explosion on an RX 9070 XT).
+- **GPU only:** the simulation needs the Forward+ or Mobile renderer; there is no CPU fallback. Only the editor needs it; the game gets sprites.
+- **Sparks are a separate optional module** (later): they fit e.g. two swords clashing, but not an explosion in large numbers.
+- **Live flames in the game (reacting to the other player) are postponed**; Stickframe first. Idea for later: an extra layer under the main animation.
+
 ## 2026-12-20: other model kinds (#170), later
 - **Later, other models than the stickman:** Dawid wants to animate other kinds of models too, e.g. stylised drawn characters ([reference turnaround](references/models/stylized_turnaround_02.png)), baked in their own look instead of the pixelated bake, with the editor UI rebuilt for several models. Planned as epic [#170](https://github.com/dawidseipold/stickframe/issues/170) (Stage 10), not started; the model kind is decided first (#165). The stickman's pixel look stays as it is.
 

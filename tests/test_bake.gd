@@ -303,15 +303,21 @@ func _check_smooth_bake() -> void:
 	baker.queue_free()
 
 
-## An `fx` event with a simulated explosion (#34) is baked behind the character.
+## An `fx` event with a simulated explosion (#34, #174) is baked behind the character.
 func _check_explosion_bake() -> void:
+	if not SFExplosionSim.is_supported():
+		print("skip explosion bake: no GPU")
+		return
 	var red := load("res://addons/stickframe/core/model/presets/red.tres") as SFCharacter
 	var clip: SFAnimation = _make_clip(red)
 	var boom := SFExplosionSettings.new()
-	boom.cell_size = 0.14  # coarse and short: a quick test
-	boom.area = Vector2(6, 6)
+	boom.cell_size = 0.2  # coarse, small and short: a quick test
+	boom.area = Vector3(4.8, 6.4, 4.8)
 	boom.length_ticks = 30
 	boom.pressure_passes = 10
+	boom.a_count = 600
+	boom.b_count = 300
+	boom.particle_radius = 0.3
 	var lane := SFEventTrack.new()
 	var e := SFEvent.new()
 	e.type = &"fx"
@@ -341,7 +347,7 @@ func _check_explosion_bake() -> void:
 		for y in range(0, img.get_height(), 2):
 			for x in range(0, img.get_width(), 2):
 				var px: Color = img.get_pixel(x, y)
-				for c in boom.colours:
+				for c in boom.get_fire_colours():
 					hot = hot or px.is_equal_approx(c)
 		if hot:
 			fire_frames += 1
@@ -349,7 +355,7 @@ func _check_explosion_bake() -> void:
 			# The pixel just above the feet is the character's, not the fire's.
 			var feet: Vector2 = anim.pivots[i]
 			var px: Color = img.get_pixel(clampi(int(feet.x), 0, img.get_width() - 1), clampi(int(feet.y) - 6, 0, img.get_height() - 1))
-			for c in boom.colours:
+			for c in boom.get_fire_colours():
 				on_top = on_top and not px.is_equal_approx(c)
 	expect(fire_frames >= 5, "the explosion's fire is in the frames after its event (%d frames)" % fire_frames)
 	expect(bigger, "frames with the explosion grow to hold it")
