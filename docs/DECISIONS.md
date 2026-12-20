@@ -2,6 +2,11 @@
 
 Owner: Dawid. Newest first. A newer line wins over an older one and over everything in [legacy/](legacy/). Add a line whenever Dawid decides something; never rewrite history, strike it through instead.
 
+## 2026-12-20: ice redone (#208)
+- From Dawid's answers and 18 prototype rounds: everything real 3D, then shading, then the bake; flat bands (6 shades + glint + outline), no dither. Crystals are faceted anime-like blades, bigger than the character, irregular, leaning forward. Breaking is physical: 3D models split into pieces, a small scratch first then a sudden spread, starting from the bottom; pieces fall or are shoved sideways; melt stays as an option. Cold surroundings (mist, frost, powder, glints); the ground clears soon. Cyan is the default palette, with presets and custom colours. Rhythm continuous or stepped.
+- Six attacks: wave, crown, wall, ice rain, charged lance, barrage. The lance: charges high above the head (5 s in the test, a setting), assembles from pieces in two layers round a core while spinning up, frost gathers in front and flows back in a spiral narrowing behind (variant 4 "for now, to be improved later"), then a boom, a far fast flight and a shattering impact with big momentum; it spawns no new crystals.
+- Left to Claude: CPU rasteriser (deterministic, no GPU, same baker interface as the other effects) instead of the prototype's GPU renderer; camera shake on the lance's impact is left to the game.
+
 ## 2026-12-20: effects queue
 - **Order:** sparks, ice, then lightning, plasma, other magic, weapon coatings; also water and air (wind, whirlwinds). Claude makes basic variants on its own first; Dawid gives feedback and sends references when something is off. A list of ability ideas for the characters is wanted too.
 
@@ -19,7 +24,7 @@ Owner: Dawid. Newest first. A newer line wins over an older one and over everyth
 - Left to Claude: water is seeded 3D drops (gravity, drag, splash on the ground) drawn as one smooth metaball surface at art resolution in flat colours (shade, body, light, highlight, foam, outline), CPU and deterministic. Shapes: stream, geyser, wave, splash, orb; colour presets water, sea, clear, poison, or custom. Behind the character by default. Dawid gives feedback on the variants later.
 
 ## 2026-12-20: ice (#182)
-- Left to Claude: ice is real 3D geometry (seeded pointed prisms) rasterised on the CPU into flat facet colours with a glint and an outline, so it is deterministic and needs no GPU. Layouts: spike wave, cluster, ring (prison); endings: shatter or melt; colour presets ice, frost, deep, dark ice, or custom. Behind the character by default.
+- ~~Left to Claude: ice is real 3D geometry (seeded pointed prisms) rasterised on the CPU into flat facet colours with a glint and an outline, so it is deterministic and needs no GPU. Layouts: spike wave, cluster, ring (prison); endings: shatter or melt; colour presets ice, frost, deep, dark ice, or custom. Behind the character by default.~~ Replaced by #208.
 
 ## 2026-12-20: 3D explosion (#174)
 - **The explosion is a 3D fluid simulation on the GPU**, the look Dawid picked after five rounds of prototypes (round R4): two bursts of fast particles from an emitter carry velocity, heat and fuel into the gas (which gives the mushroom), the fuel burns for about 6 s, soot wraps the fire and stays as smoke. The 2D grid explosion of #34 is removed ("it was terrible").

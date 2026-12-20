@@ -1,125 +1,184 @@
 @tool
 class_name SFIceSettings
 extends SFVersionedResource
-## Controls of an ice effect (docs/FX.md §4, issue #182): real 3D crystals first, then shading,
-## then the bake (Dawid 2026-12-20). Pointed prisms of random length, thickness and lean are laid
-## out as a spike wave along the ground, a cluster or a ring around the anchor; they grow one after
-## another, hold, then shatter into falling shards or melt away. Each facet is one flat colour from
-## the fixed light. Lengths in metres, times in gameplay ticks (60/s); the same settings and seed
-## always give the same ice.
+## Controls of an ice attack (docs/FX.md §4, issue #208, redone with Dawid 2026-12-20): real 3D
+## crystals first (sharp faceted blades fanning out of clusters, or flying icicles), then shading
+## in flat bands, then the bake. Crystals grow bigger than the character, irregular and leaning
+## forward; when they break, a crack starts small at the bottom and suddenly spreads, the pieces
+## (real 3D Voronoi cells) fall and a hard landing shatters them into tiny shards and powder. Cold
+## mist, frost, drifting powder and glints make it feel cold; the ground clears soon after the
+## break. Lengths in metres, times in gameplay ticks (60/s); the same settings and seed always give
+## the same ice.
 
-## Layouts of the crystals.
-enum Layout {
-	SPIKES,  ## A wave of spikes bursting out of the ground forward, one after another.
-	CLUSTER, ## A bunch of crystals bursting out of one point.
-	RING,    ## A ring of crystals around the anchor, leaning in (an ice prison).
+## The attacks (Dawid 2026-12-20: many kinds, as options).
+enum Attack {
+	WAVE,    ## Ever bigger clusters bursting out of the ground, heading forward and spreading sideways.
+	CROWN,   ## Rings of huge blades around the caster, biggest nearest, leaning out.
+	WALL,    ## One huge fan of blades bursting up in front, like a wall.
+	RAIN,    ## A dense, fast rain of icicles falling ahead of the caster and sticking in.
+	LANCE,   ## One big icicle charges high above the head, then shoots far and shatters on impact.
+	BARRAGE, ## Many small icicles form around the caster and fire one after another at great speed.
+}
+
+## The rhythm of a wave, rain or barrage (Dawid: "tick tick tick" or "tick, pause, tick, pause").
+enum Rhythm {
+	CONTINUOUS, ## One step right after the other.
+	STEPPED,    ## Steps in pairs or volleys with a pause between.
 }
 
 ## How the ice ends.
 enum Ending {
-	SHATTER, ## The crystals break into shards that fly and fall.
-	MELT,    ## The crystals shrink and sink.
+	SHATTER, ## Cracks from the bottom, breaks into real pieces that fall and shatter.
+	MELT,    ## Sinks into the ground and shrinks.
 }
 
-## Ice colours, dark to light, then the glint.
-enum Colour {
-	ICE,      ## Cyan-blue ice.
-	FROST,    ## White frost with pale blue shade.
-	DEEP,     ## Deep blue glacier ice.
-	DARK_ICE, ## Purple, cursed-looking ice.
-	CUSTOM,   ## Your own [member colours].
+## Where shattered pieces go.
+enum Push {
+	FALL, ## They come down where they are.
+	SIDE, ## A shock front runs out from the caster and shoves them sideways (more hit feel).
+}
+
+## Ice colours, dark to light, then the glint (Dawid 2026-12-20: cyan by default).
+enum Palette {
+	CYAN,      ## Bright cyan ice.
+	NATURAL,   ## Pale grey-teal, realistic.
+	GLACIER,   ## Deep glacier blue.
+	DARK_TEAL, ## Dark teal.
+	FROST,     ## Grey-blue frost.
+	CURSED,    ## Purple, cursed-looking ice.
+	CUSTOM,    ## Your own [member colours].
 }
 
 const _PRESETS: Dictionary = {
-	Colour.ICE: [[18, 44, 92], [34, 92, 160], [64, 150, 214], [120, 206, 240], [190, 240, 252], [255, 255, 255]],
-	Colour.FROST: [[70, 96, 130], [120, 150, 186], [170, 200, 226], [210, 232, 246], [236, 248, 255], [255, 255, 255]],
-	Colour.DEEP: [[8, 20, 64], [16, 46, 120], [28, 86, 176], [58, 132, 222], [130, 190, 246], [236, 250, 255]],
-	Colour.DARK_ICE: [[28, 12, 54], [58, 26, 104], [96, 52, 160], [140, 100, 210], [200, 170, 246], [250, 240, 255]],
+	Palette.CYAN: [[10, 40, 70], [18, 82, 128], [30, 132, 180], [70, 184, 222], [140, 226, 246], [210, 248, 255], [255, 255, 255]],
+	Palette.NATURAL: [[12, 26, 38], [24, 48, 64], [40, 76, 96], [66, 110, 132], [110, 156, 176], [170, 206, 220], [240, 250, 255]],
+	Palette.GLACIER: [[8, 18, 48], [16, 40, 92], [30, 72, 140], [56, 112, 186], [104, 162, 222], [176, 214, 244], [245, 252, 255]],
+	Palette.DARK_TEAL: [[6, 20, 24], [14, 40, 46], [26, 66, 74], [44, 98, 106], [80, 138, 146], [140, 186, 192], [230, 248, 250]],
+	Palette.FROST: [[20, 38, 50], [38, 68, 84], [62, 102, 120], [100, 142, 158], [150, 186, 198], [206, 228, 236], [250, 253, 255]],
+	Palette.CURSED: [[20, 10, 40], [44, 22, 84], [76, 44, 136], [112, 82, 186], [160, 132, 226], [214, 196, 250], [250, 245, 255]],
 }
 
-@export_group("Layout")
-@export var layout: Layout = Layout.SPIKES
-## Number of crystals.
-@export_range(1, 200) var count: int = 9
-## Where the ice starts, forward of the anchor (metres), and how far the spike wave reaches.
-@export_range(-5.0, 10.0, 0.01, "suffix:m") var start_distance: float = 0.6
-@export_range(0.1, 20.0, 0.01, "suffix:m") var reach: float = 3.0
-## Radius of a cluster or a ring, metres; height of a cluster's point above the ground.
-@export_range(0.0, 5.0, 0.01, "suffix:m") var radius: float = 0.9
-@export_range(0.0, 5.0, 0.01, "suffix:m") var cluster_height: float = 0.0
-## Sideways scatter of the spike wave across the depth, metres.
-@export_range(0.0, 3.0, 0.01, "suffix:m") var depth_scatter: float = 0.4
-
-@export_group("Crystals")
-## Length of the shortest and the longest crystal, metres (the wave grows towards its end).
-@export var length_range: Vector2 = Vector2(0.5, 1.6)
-## Thickness: radius as a share of length.
-@export_range(0.02, 0.5, 0.005) var thickness: float = 0.13
-## Faces around a crystal.
-@export_range(3, 10) var sides: int = 6
-## Share of the length that is the pointed tip.
-@export_range(0.05, 0.9, 0.01) var tip: float = 0.3
-## Lean forward (spikes), outward (cluster) or inward (ring), degrees, and its random spread.
-@export_range(-80.0, 80.0, 0.5, "suffix:°") var lean_degrees: float = 25.0
-@export_range(0.0, 60.0, 0.5, "suffix:°") var lean_spread: float = 18.0
+@export_group("Attack")
+@export var attack: Attack = Attack.WAVE
+## Rhythm of a wave, rain or barrage.
+@export var rhythm: Rhythm = Rhythm.CONTINUOUS
+## Size of the crystals and icicles (1 = as designed).
+@export_range(0.1, 4.0, 0.01) var size: float = 1.0
+## How far the attack reaches forward (1 = as designed, a wave about 13 m).
+@export_range(0.1, 4.0, 0.01) var reach: float = 1.0
+## How many clusters or icicles (1 = as designed).
+@export_range(0.1, 4.0, 0.01) var density: float = 1.0
+## Scale of the whole effect against the character: the attacks are designed round a 2.86 m
+## figure; 0.6 fits the stickman (about 1.7 m), so the ice keeps the size Dawid approved (the biggest crystals two to three times the figure).
+@export_range(0.1, 4.0, 0.01) var world_scale: float = 0.6
+## Steps of a wave.
+@export_range(1, 20) var steps: int = 6
+## Forward lean of the wave's clusters (outward for the crown), degrees.
+@export_range(0.0, 80.0, 0.5, "suffix:°") var lean_degrees: float = 38.0
 
 @export_group("Timing")
-## Ticks one crystal takes to grow, and the delay between one crystal and the next.
-@export_range(1, 60) var grow_ticks: int = 5
-@export_range(0, 20) var stagger_ticks: int = 2
-## Ticks the full ice stays before it ends.
-@export_range(0, 600) var hold_ticks: int = 40
-@export var ending: Ending = Ending.SHATTER
-## Ticks the ending takes.
-@export_range(1, 240) var end_ticks: int = 36
+## Ticks a cluster takes to burst out.
+@export_range(1, 60) var grow_ticks: int = 7
+## Ticks the full ice stands after the last cluster before it breaks.
+@export_range(0, 600) var hold_ticks: int = 50
+## Ticks from the first scratch to the pieces coming loose.
+@export_range(2, 240) var crack_ticks: int = 45
+## Ticks the lance charges before it fires.
+@export_range(10, 900) var charge_ticks: int = 300
 
-@export_group("Shatter")
-## Pieces per crystal, their launch speed (m/s) and gravity (m/s²).
-@export_range(1, 8) var pieces: int = 3
-@export_range(0.0, 20.0, 0.1, "suffix:m/s") var shatter_speed: float = 3.0
-@export_range(0.0, 40.0, 0.1, "suffix:m/s²") var shatter_gravity: float = 14.0
+@export_group("Break")
+@export var ending: Ending = Ending.SHATTER
+@export var push: Push = Push.FALL
+## Speed of the shock front with [constant Push.SIDE], m/s.
+@export_range(1.0, 60.0, 0.1, "suffix:m/s") var front_speed: float = 14.0
+## Ticks the frost and rubble take to clear after the break.
+@export_range(1, 240) var clear_ticks: int = 30
+
+@export_group("Lance")
+## Length of the lance, its height above the ground while charging, and where it hits.
+@export_range(0.5, 10.0, 0.01, "suffix:m") var lance_length: float = 3.6
+@export_range(0.5, 20.0, 0.01, "suffix:m") var lance_height: float = 5.6
+@export_range(1.0, 40.0, 0.01, "suffix:m") var lance_distance: float = 11.8
+## Strength of the impact: how hard the pieces are thrown and how much powder and mist it raises.
+@export_range(0.0, 3.0, 0.01) var impact_strength: float = 1.0
+
+@export_group("Surroundings")
+## Frost patches on the ground under the ice.
+@export var frost: bool = true
+## Dark crack lines in the ground around the big clusters.
+@export var ground_cracks: bool = true
+## Rubble chunks round the roots and chips thrown up while it grows.
+@export var rubble: bool = true
+## Cold mist rolling along the ground (0 = none).
+@export_range(0.0, 3.0, 0.01) var mist: float = 1.0
+## Ice dust drifting in the cold air.
+@export var powder: bool = true
+## Twinkling glints on and around the ice.
+@export var glints: bool = true
 
 @export_group("Look")
-@export var colour: Colour = Colour.ICE:
+@export var palette: Palette = Palette.CYAN:
 	set(value):
-		colour = value
-		if value != Colour.CUSTOM:
+		palette = value
+		if value != Palette.CUSTOM:
 			colours = preset_colours(value)
-## Facet colours dark to light, then the glint (used as they are with [constant Colour.CUSTOM]).
+## Seven colours dark to light, the last is the glint (used as they are with [constant Palette.CUSTOM]).
 @export var colours: PackedColorArray = [
-	Color8(18, 44, 92), Color8(34, 92, 160), Color8(64, 150, 214), Color8(120, 206, 240),
-	Color8(190, 240, 252), Color8(255, 255, 255),
+	Color8(10, 40, 70), Color8(18, 82, 128), Color8(30, 132, 180), Color8(70, 184, 222),
+	Color8(140, 226, 246), Color8(210, 248, 255), Color8(255, 255, 255),
 ]
-## Direction towards the light (fixed to the character, docs/STYLE.md).
-@export var light_direction: Vector3 = Vector3(-0.45, 0.8, 0.4)
-## How close to the light's mirror direction a facet must be to show the glint (0 = never).
-@export_range(0.0, 1.0, 0.01) var glint: float = 0.9
-## A one-pixel outline in the darkest colour around the ice.
+## Direction towards the light in the camera's frame (x right, y up, z towards the viewer).
+@export var light_direction: Vector3 = Vector3(-0.5, 0.7, 0.5)
+## A one-pixel outline in the darkest colour around the big pieces of ice.
 @export var outline: bool = true
 ## Drawn in front of the character or behind it (behind keeps the fighter readable).
 @export var in_front: bool = false
 ## The pixels change every this many ticks.
 @export_range(1, 6) var step_ticks: int = 2
-@export var rng_seed: int = 7
+@export var rng_seed: int = 11
 
 ## Ticks until the ice is gone (the effect's length in the bake).
 var length_ticks: int:
 	get:
-		return (count - 1) * stagger_ticks + grow_ticks + hold_ticks + end_ticks + 1
+		return int(SFIceSim.plan(self)[&"total"])
 
 
-## The colours of a preset, dark to light then the glint (ICE for CUSTOM).
-static func preset_colours(preset: Colour) -> PackedColorArray:
+## The colours of a preset, dark to light then the glint (cyan for CUSTOM).
+static func preset_colours(preset: Palette) -> PackedColorArray:
 	var out := PackedColorArray()
-	for c: Array in _PRESETS.get(preset, _PRESETS[Colour.ICE]):
+	for c: Array in _PRESETS.get(preset, _PRESETS[Palette.CYAN]):
 		out.append(Color8(c[0], c[1], c[2]))
 	return out
 
 
-## Colours in use: the preset's, or [member colours] for CUSTOM.
+## Colours in use: the preset's, or [member colours] for CUSTOM (padded to seven).
 func get_colours() -> PackedColorArray:
-	return colours if colour == Colour.CUSTOM else preset_colours(colour)
+	var out: PackedColorArray = colours.duplicate() if palette == Palette.CUSTOM else preset_colours(palette)
+	if out.is_empty():
+		out = preset_colours(Palette.CYAN)
+	while out.size() < 7:
+		out.append(out[out.size() - 1])
+	return out
 
 
 func get_current_version() -> int:
-	return 1
+	return 2
+
+
+## v1 (the first take, #182) to v2 (#208): the layouts become attacks, the old crystal controls go.
+func _migrate_step(from: int) -> bool:
+	if from == 1:
+		var layout: int = int(take_legacy(&"layout", 0))
+		attack = [Attack.WAVE, Attack.WALL, Attack.CROWN][clampi(layout, 0, 2)]
+		var old_palette: int = int(take_legacy(&"colour", 0))
+		palette = [Palette.CYAN, Palette.FROST, Palette.GLACIER, Palette.CURSED, Palette.CUSTOM][clampi(old_palette, 0, 4)]
+		if colours.size() == 6:
+			colours.append(Color.WHITE)
+		light_direction = Vector3(-0.5, 0.7, 0.5)
+		reach = 1.0  # was metres in v1, a multiplier now
+		for gone: StringName in [&"count", &"start_distance", &"radius", &"cluster_height", &"depth_scatter",
+				&"length_range", &"thickness", &"sides", &"tip", &"lean_spread", &"stagger_ticks", &"end_ticks",
+				&"pieces", &"shatter_speed", &"shatter_gravity", &"glint"]:
+			take_legacy(gone)
+		return true
+	return super._migrate_step(from)

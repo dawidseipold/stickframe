@@ -420,13 +420,14 @@ func _check_spark_bake() -> void:
 	baker.queue_free()
 
 
-## An `fx` event with ice (#182) is baked behind the character, in front of it.
+## An `fx` event with ice (#182, #208) is baked behind the character, in front of it.
 func _check_ice_bake() -> void:
 	var red := load("res://addons/stickframe/core/model/presets/red.tres") as SFCharacter
 	var clip: SFAnimation = _make_clip(red)
 	var ice := SFIceSettings.new()
 	ice.hold_ticks = 6
-	ice.end_ticks = 10
+	ice.steps = 2
+	ice.density = 0.4
 	var lane := SFEventTrack.new()
 	var e := SFEvent.new()
 	e.type = &"fx"
