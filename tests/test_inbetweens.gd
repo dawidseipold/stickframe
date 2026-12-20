@@ -341,6 +341,24 @@ func _check_weapon_momentum() -> void:
 	for f in range(1, 24):
 		trunk_peak = maxf(trunk_peak, absf(trunk_turn.call(armed, float(f))))
 	expect(absf(trunk_turn.call(armed, 40.0)) < trunk_peak * 0.3, "and the trunk swings back towards its key as the blade settles (%.3f of %.3f rad)" % [trunk_turn.call(armed, 40.0), trunk_peak])
+	# The wrist's strength: a weaker wrist can't stop the blade as fast, so it runs further past.
+	var weak := SFPhysicsPass.new(clip.physics)
+	weak.weapons[&"RightHand"] = 1.2
+	weak.weapon_strength[&"Hand"] = 20.0
+	weak.weapon_strength[&"LowerArm"] = 20.0
+	weak.run(clip, sample)
+	var weak_peak: float = 0.0
+	for f in range(4, 40):
+		weak_peak = maxf(weak_peak, angle_at.call(weak, float(f)) - 1.2)
+	expect(weak_peak > peak + 0.05, "a weak wrist lets the blade run further past the key (%.2f vs %.2f rad)" % [weak_peak, peak])
+	clip.physics.weapon_strength_limit = false
+	var free := SFPhysicsPass.new(clip.physics)
+	free.weapons[&"RightHand"] = 1.2
+	free.weapon_strength[&"Hand"] = 20.0
+	free.weapon_strength[&"LowerArm"] = 20.0
+	free.run(clip, sample)
+	expect(is_equal_approx(angle_at.call(free, 6.0), angle_at.call(armed, 6.0)), "limit off: strength doesn't matter")
+	clip.physics.weapon_strength_limit = true
 	clip.physics.weapon_pull = 0.0
 	var still := SFPhysicsPass.new(clip.physics)
 	still.weapons[&"RightHand"] = 1.2

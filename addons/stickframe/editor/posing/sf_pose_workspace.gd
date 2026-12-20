@@ -784,6 +784,7 @@ func _build_forces_pane() -> VBoxContainer:
 	_physics_card.assist_removed.connect(remove_balance_assist)
 	_physics_card.assist_amount_changed.connect(set_balance_assist_amount)
 	_physics_card.weapon_pull_changed.connect(set_weapon_pull)
+	_physics_card.strength_limit_toggled.connect(set_weapon_strength_limit)
 	_physics_card.cheat_added.connect(add_strength_cheat)
 	_physics_card.cheat_removed.connect(remove_strength_cheat)
 	_forces_pane.add_child(_physics_card)
@@ -2734,6 +2735,9 @@ func run_physics() -> void:
 	if _statics != null:
 		for hand: StringName in _statics.weapon_mass:
 			_physics_pass.weapons[hand] = _statics.get_weapon_inertia(hand)
+		# The wrist's weaker (radial) side and the elbow, with the character's strength multiplier.
+		_physics_pass.weapon_strength[&"Hand"] = _statics.tuning.get_strength(&"wrist")
+		_physics_pass.weapon_strength[&"LowerArm"] = _statics.tuning.get_strength(&"elbow")
 	var point_of: Callable = _flight_point()
 	var feet_of: Callable = _feet_of()
 	var sample := func(frame: float) -> SFPose:
@@ -2807,6 +2811,15 @@ func set_weapon_pull(value: float) -> void:
 	if _clip == null:
 		return
 	_physics_layer().weapon_pull = clampf(value, 0.0, 2.0)
+	_clip_changed()
+	_show_frame()
+
+
+## Whether the wrist's and elbow's strength limits how fast the weapon turns (#53).
+func set_weapon_strength_limit(on: bool) -> void:
+	if _clip == null:
+		return
+	_physics_layer().weapon_strength_limit = on
 	_clip_changed()
 	_show_frame()
 
