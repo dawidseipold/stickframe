@@ -15,6 +15,8 @@ Keys, holds, spacing curves, tracks, markers, event lanes.
   strength, feet that slip or would pull the floor, moving in the air without support.
   Tunables: `SFPosingSettings` group "Motion".
 
+- `sf_travel_card.gd` (SFTravelCard): the Key tab card for walks and runs between keys (#105).
+
 The Pose workspace wires both in: Key / Breakdown keep the stage's pose on the playhead's frame,
 editing the pose on a key updates the key, Space plays on the holds, arrows step frames
 (Shift = keys), K = key, Delete = delete key. Clips save as `SFAnimation` (.tres).

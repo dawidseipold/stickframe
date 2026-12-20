@@ -286,6 +286,7 @@ var _ease_whole: OptionButton
 var _spacing_card: SFSpacingCard
 ## Exaggeration layer for the selected joint on this frame (#17).
 var _exaggeration_card: SFExaggerationCard
+var _travel_card: SFTravelCard
 ## Events of the clip (#27): add, lanes, the selected event.
 var _events_panel: SFEventsPanel
 var _ease_parts: Dictionary[StringName, OptionButton] = {}
@@ -931,6 +932,15 @@ func _build_inbetween_pane() -> VBoxContainer:
 		list.item_selected.connect(func(i: int) -> void: set_spacing(part, &"" if i == 0 else SFEasing.MODES[i - 1]))
 		grid.add_child(list)
 		_ease_parts[part] = list
+	_travel_card = SFTravelCard.new()
+	_travel_card.name = "TravelCard"
+	_travel_card.fill_requested.connect(fill_travel)
+	_travel_card.keep_requested.connect(keep_travel)
+	_travel_card.remove_requested.connect(remove_travel)
+	_travel_card.gait_changed.connect(set_travel_gait)
+	_travel_card.slack_changed.connect(set_travel_slack)
+	_travel_card.arm_changed.connect(set_travel_arm)
+	pane.add_child(_travel_card)
 	_exaggeration_card = SFExaggerationCard.new()
 	_exaggeration_card.name = "ExaggerationCard"
 	_exaggeration_card.layer_toggled.connect(set_exaggeration_layer)
@@ -1170,6 +1180,7 @@ func _sync_inbetween_panel() -> void:
 		elif c is Range:
 			(c as Range).editable = key != null
 	_inbetween_label.text = "Frames %d → next key." % key.frame if key != null else "Put a key first."
+	_sync_travel_card(key)
 	if key == null:
 		_sync_spacing_card(null)
 		return
@@ -1184,6 +1195,99 @@ func _sync_inbetween_panel() -> void:
 	_release_label.text = "Second hand lets go at %d %%" % roundi(key.release_at * 100.0)
 	_catch_label.text = "Second hand grabs at %d %%" % roundi(key.catch_at * 100.0)
 	_sync_step_panel(key)
+
+
+# --- Walk / run between keys (#105) ---------------------------------------------------------------
+
+func _sync_travel_card(key: SFKey) -> void:
+	if _travel_card == null or not _travel_card.is_node_ready():
+		return
+	var b: SFKey = SFClipTiming.get_segment(_clip, key.frame)[&"b"] if key != null and _clip != null else null
+	var travel: SFTravel = _clip.find_travel(key.id) if key != null and _clip != null else null
+	_travel_card.show_travel(b != null and b.frame - key.frame >= 2, travel, travel != null and travel.is_current(key, b))
+
+
+## The travel from the playhead's key, made when [param create] and there is none.
+func _travel_here(create: bool) -> SFTravel:
+	var key: SFKey = _section_key()
+	if key == null:
+		return null
+	var travel: SFTravel = _clip.find_travel(key.id)
+	if travel == null and create:
+		travel = SFTravel.new()
+		travel.from_key = key.id
+		_clip.travels.append(travel)
+	return travel
+
+
+## Fills the way from the playhead's key to the next with a walk or run (#105): proposed drawings
+## that play in place of the inbetweens. Returns whether it made any.
+func fill_travel() -> bool:
+	var travel: SFTravel = _travel_here(true)
+	if travel == null or _rig == null:
+		return false
+	_show_keys_only()
+	var ok: bool = SFTravelSolver.solve(_clip, travel, _stickman.character, _rig, _feet_of())
+	_status.text = ("Filled the way: %s, %d steps." % [travel.used_gait, travel.steps]) if ok else (travel.warnings[0] if not travel.warnings.is_empty() else "Couldn't fill the way.")
+	_clip_changed()
+	_show_frame()
+	return ok
+
+
+## Keeps the proposed drawings from the playhead's key as breakdown keys.
+func keep_travel() -> int:
+	var key: SFKey = _section_key()
+	var travel: SFTravel = _travel_here(false)
+	if travel == null:
+		return 0
+	var b: SFKey = SFClipTiming.get_segment(_clip, key.frame)[&"b"]
+	if not travel.is_current(key, b):
+		return 0
+	var kept: Array[SFKey] = SFTravelSolver.accepted_keys(travel)
+	_clip.travels.erase(travel)
+	for k in kept:
+		_clip.add_key(k)
+	_status.text = "Kept %d drawings as breakdowns." % kept.size()
+	_clip_changed()
+	_show_frame()
+	return kept.size()
+
+
+func remove_travel() -> void:
+	var travel: SFTravel = _travel_here(false)
+	if travel == null:
+		return
+	_clip.travels.erase(travel)
+	_clip_changed()
+	_show_frame()
+
+
+## Gait of the travel from the playhead's key (&"" = by speed); solves it again.
+func set_travel_gait(gait: StringName) -> void:
+	var travel: SFTravel = _travel_here(true)
+	if travel == null:
+		return
+	travel.gait = gait
+	fill_travel()
+
+
+func set_travel_slack(slack: SFTravel.Slack) -> void:
+	var travel: SFTravel = _travel_here(false)
+	if travel == null:
+		return
+	travel.slack = slack
+	fill_travel()
+
+
+func set_travel_arm(left: bool, mode: SFTravel.Arm) -> void:
+	var travel: SFTravel = _travel_here(false)
+	if travel == null:
+		return
+	if left:
+		travel.left_arm = mode
+	else:
+		travel.right_arm = mode
+	fill_travel()
 
 
 func _sync_step_panel(key: SFKey) -> void:
