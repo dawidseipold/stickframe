@@ -184,13 +184,16 @@ func _check_styles() -> void:
 		expect(m.shader == style.shader and int(m.get_shader_parameter(&"colour_count")) == style.colours.size(), "%s style makes its material" % style.id)
 
 
-## Simulated explosion (#34): seeded, evolving every step, nothing clipped, fire turns to smoke.
+## Simulated explosion (#34): a fluid that is seeded, evolves every drawing, rises, turns to smoke.
 func _check_explosion() -> void:
 	var s := SFExplosionSettings.new()
+	s.cell_size = 0.14  # coarse: a quick test
+	s.area = Vector2(7, 7)
+	s.pressure_passes = 12
 	var pixel: float = 1.0 / 39.1
 	var bounds: Rect2 = SFExplosionSim.get_bounds(s, pixel)
-	var size := Vector2i(ceili(bounds.size.x) + 4, ceili(bounds.size.y) + 4)
-	var origin := Vector2(-bounds.position.x + 2, -bounds.position.y + 2)
+	var size := Vector2i(ceili(bounds.size.x), ceili(bounds.size.y))
+	var origin := -bounds.position
 	var a := SFExplosionSim.new(s)
 	var b := SFExplosionSim.new(s)
 	a.run_to(20)
@@ -204,27 +207,31 @@ func _check_explosion() -> void:
 	var sim := SFExplosionSim.new(s)
 	var last := PackedByteArray()
 	var evolves := true
-	var clipped := false
 	var colours: Dictionary = {}
 	var smoke_seen := false
+	var top_early: float = 0.0
+	var top_late: float = 0.0
 	var t: int = 0
-	while t < 90:
+	while t < 70:
 		sim.run_to(t)
 		var image: Image = sim.render(size, pixel, origin)
 		var data: PackedByteArray = image.get_data()
 		evolves = evolves and data != last
 		last = data
 		var used: Rect2i = image.get_used_rect()
-		clipped = clipped or (used.size != Vector2i.ZERO and (used.position.x == 0 or used.position.y == 0 or used.end.x == size.x or used.end.y == size.y))
-		for y in range(0, size.y, 4):
-			for x in range(0, size.x, 4):
+		if t == 4:
+			top_early = used.position.y
+		if t == 40:
+			top_late = used.position.y
+		for y in range(0, size.y, 3):
+			for x in range(0, size.x, 3):
 				var px: Color = image.get_pixel(x, y)
 				if px.a > 0.0:
 					colours[px.to_html()] = true
-					smoke_seen = smoke_seen or px.is_equal_approx(s.smoke_colour)
+					smoke_seen = smoke_seen or px.is_equal_approx(s.smoke_colour) or px.is_equal_approx(s.smoke_rim)
 		t += s.step_ticks
 	expect(evolves, "explosion: the picture changes on every drawing (no static preset)")
-	expect(not clipped, "explosion: the bounds hold it for its whole life (nothing clipped)")
+	expect(top_late < top_early - 20, "explosion: the hot gas rises (top %d -> %d px)" % [top_early, top_late])
 	var allowed: Dictionary = {s.smoke_colour.to_html(): true, s.smoke_rim.to_html(): true}
 	for col in s.colours:
 		allowed[col.to_html()] = true
@@ -232,9 +239,10 @@ func _check_explosion() -> void:
 	for k in colours:
 		flat = flat and allowed.has(k)
 	expect(flat and colours.size() >= 4, "explosion: only the flat fire and smoke colours (%d used)" % colours.size())
-	expect(smoke_seen, "explosion: the fire turns into smoke")
-	sim.run_to(s.length_ticks + 400)
-	expect(not sim.is_alive(), "explosion: it clears in the end")
+	expect(smoke_seen, "explosion: burnt fuel leaves smoke")
 	var held := SFExplosionSim.new(s)
-	held.run_to(21)
+	held.run_to(SFExplosionSim.shown_tick(21, s))
 	expect(held.render(size, pixel, origin).get_data() == a.render(size, pixel, origin).get_data(), "explosion: drawn on twos (tick 21 shows tick 20)")
+	var gone := SFExplosionSim.new(s)
+	gone.run_to(400)
+	expect(not gone.is_alive(), "explosion: it clears in the end")

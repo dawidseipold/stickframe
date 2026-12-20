@@ -4,7 +4,7 @@ extends SceneTree
 ##   godot --headless --path . --script res://tools/fx/explosion_preview.gd -- [settings.tres|-] [out.png] [seed]
 ##   xvfb-run -a godot --path . --rendering-driver vulkan --script res://tools/fx/explosion_preview.gd
 
-const TICKS: Array[int] = [0, 2, 4, 6, 10, 14, 20, 28, 38, 52, 70, 95]
+const TICKS: Array[int] = [0, 2, 4, 8, 12, 18, 26, 36, 50, 66, 86, 110]
 const SIDE := Vector3(0, 0, 1)
 
 
