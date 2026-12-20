@@ -33,12 +33,14 @@ const DEFAULT_AUTHORING_RATE: int = 24
 ## Physics layer (#21): lag chains and pelvis balance on top of the keys, mixed in by a blend
 ## curve. Null = none.
 @export var physics: SFPhysicsLayer
+## Ragdoll (#22): from a frame on, physics takes the body over (simulated in the editor). Null = none.
+@export var ragdoll: SFRagdollSettings
 ## Id the next key added with [method add_key] gets.
 @export var next_key_id: int = 1
 
 
 func get_current_version() -> int:
-	return 7
+	return 8
 
 
 ## Adds [param key] with a fresh [member SFKey.id] and keeps [member keys] sorted by frame.
@@ -173,6 +175,9 @@ func _migrate_step(from: int) -> bool:
 			return true
 		6:
 			# v7: physics layer (#21). Older clips have none (keys exactly as authored).
+			return true
+		7:
+			# v8: ragdoll (#22). Older clips have none.
 			return true
 	return super(from)
 

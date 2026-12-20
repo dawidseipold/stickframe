@@ -1,0 +1,303 @@
+class_name SFRagdoll
+extends RefCounted
+## Ragdoll simulation for authoring (#22, docs/PHYSICS.md §8), editor only (MuJoCo).
+##
+## The physical body is built from the rig's own skeleton: one MuJoCo body per bone at its rest
+## place, a capsule to its child, the segment masses of [SFPoseStatics], knees and elbows as hinges
+## about their bend axis within their bend range, every other joint a ball within a cone. Its
+## joint angles are the poses' bone rotations, so a simulated frame turns back into an [SFPose]
+## exactly. Only the floor collides with the body. Fixed step (60 ticks/s with substeps), a seeded
+## spin at the handover: the same input gives the same frames.
+
+const TICK_RATE: int = 60
+## Bones that are hinges (bend only).
+const HINGES: Array[StringName] = [&"LeftLowerArm", &"RightLowerArm", &"LeftLowerLeg", &"RightLowerLeg"]
+## Bones left out (folded into their parent).
+const SKIP: Array[StringName] = [&"Root", &"LeftToes", &"RightToes"]
+const LIMB_RADIUS: float = 0.045
+const TRUNK_RADIUS: float = 0.09
+const HEAD_RADIUS: float = 0.1
+const MIN_MASS: float = 0.2
+const MAX_CONE: float = 170.0
+## Smallest radius of gyration used for the hit's turn (m).
+const MIN_GYRATION: float = 0.15
+
+var settings: SFRagdollSettings
+var substeps: int = 8
+var _world: Object
+## Bone order of the MuJoCo bodies (index + 1 = MuJoCo body id; 0 is the world).
+var _bones: Array[StringName] = []
+## Bone → {&"type": "free"|"ball"|"hinge", &"axis": Vector3 (Godot, hinge)}.
+var _joints: Dictionary = {}
+var _hips_rest := Vector3.ZERO
+var _error: String = ""
+
+
+func _init(p_settings: SFRagdollSettings = null) -> void:
+	settings = p_settings if p_settings != null else SFRagdollSettings.new()
+
+
+static func is_available() -> bool:
+	return ClassDB.class_exists(&"SFMujocoWorld")
+
+
+func get_last_error() -> String:
+	return _error
+
+
+## Builds the body from [param rig] (its skeleton, joint limits) and [param statics] (masses).
+func build(rig: SFPoseRig, statics: SFPoseStatics) -> bool:
+	_error = ""
+	if not is_available():
+		_error = "MuJoCo is not available (build native/stickframe_mujoco)."
+		return false
+	var xml: String = build_xml(rig, statics)
+	map_parents(rig.skeleton)
+	_world = ClassDB.instantiate(&"SFMujocoWorld")
+	if _world.load_xml(xml) != OK:
+		_error = _world.get_last_error()
+		return false
+	_world.set_frame_rate(TICK_RATE)
+	_world.set_substeps(substeps)
+	return true
+
+
+## The MJCF document of the body (MuJoCo is z-up: Godot x, y, z = MuJoCo x, z, -y).
+func build_xml(rig: SFPoseRig, statics: SFPoseStatics) -> String:
+	var sk: Skeleton3D = rig.skeleton
+	_bones.clear()
+	_joints.clear()
+	var masses: Dictionary = {}
+	for e in statics.get_masses():
+		var n := String(e[&"name"])
+		if n == "head":
+			n = "Head"
+		if n.ends_with("Weapon"):
+			if settings.keep_weapon:
+				n = n.trim_suffix("Weapon")
+			else:
+				continue
+		masses[StringName(n)] = float(masses.get(StringName(n), 0.0)) + float(e[&"mass"])
+	var hips: int = sk.find_bone("Hips")
+	_hips_rest = sk.get_bone_rest(hips).origin
+	var body: String = _body_xml(rig, hips, masses, 2)
+	return """<mujoco model="stickframe_ragdoll">
+  <compiler angle="degree" inertiafromgeom="true" autolimits="true"/>
+  <option timestep="%s" gravity="0 0 %s" integrator="implicitfast"/>
+  <default>
+    <joint damping="%s" armature="0.02"/>
+    <geom contype="1" conaffinity="2" friction="0.9 0.02 0.01" condim="3"/>
+  </default>
+  <worldbody>
+    <geom name="floor" type="plane" size="40 40 0.1" contype="2" conaffinity="1"/>
+%s  </worldbody>
+</mujoco>
+""" % [_f(1.0 / float(TICK_RATE * substeps), 8), _f(-statics.tuning.get_gravity()), _f(settings.damping), body]
+
+
+func _body_xml(rig: SFPoseRig, i: int, masses: Dictionary, depth: int) -> String:
+	var sk: Skeleton3D = rig.skeleton
+	var bone := StringName(sk.get_bone_name(i))
+	_bones.append(bone)
+	var pad: String = "  ".repeat(depth)
+	var pos: Vector3 = Vector3.ZERO if bone == &"Hips" else sk.get_bone_rest(i).origin
+	var out: String = '%s<body name="%s" pos="%s">\n' % [pad, bone, _v(pos)]
+	if bone == &"Hips":
+		out += '%s  <freejoint name="root"/>\n' % pad
+		_joints[bone] = {&"type": "free"}
+	else:
+		out += pad + "  " + _joint_xml(rig, i, bone) + "\n"
+	# Rounded: the masses are measured on the posed figure and carry float noise; the body must be
+	# the same whatever pose the rig is in, or runs would differ.
+	var mass: float = snappedf(maxf(float(masses.get(bone, 0.0)), MIN_MASS), 0.001)
+	out += pad + "  " + _geom_xml(sk, i, bone, mass) + "\n"
+	for c in sk.get_bone_children(i):
+		if SKIP.has(StringName(sk.get_bone_name(c))):
+			continue
+		out += _body_xml(rig, c, masses, depth + 1)
+	return out + pad + "</body>\n"
+
+
+func _joint_xml(rig: SFPoseRig, i: int, bone: StringName) -> String:
+	var found: Array = rig.limits.get_limit(bone) if rig.limits != null else [null, false]
+	var limit: SFJointLimit = found[0]
+	if HINGES.has(bone) and limit != null:
+		var axis: Vector3 = _bend_axis(rig.skeleton, i, found[1])
+		_joints[bone] = {&"type": "hinge", &"axis": axis}
+		return '<joint name="%s" type="hinge" axis="%s" range="%s %s"/>' % [bone, _v(axis), _f(limit.bend.x), _f(limit.bend.y)]
+	var cone: float = MAX_CONE
+	if limit != null:
+		cone = minf(MAX_CONE, maxf(maxf(absf(limit.bend.x), absf(limit.bend.y)), maxf(absf(limit.side.x), absf(limit.side.y))))
+	_joints[bone] = {&"type": "ball"}
+	return '<joint name="%s" type="ball" range="0 %s"/>' % [bone, _f(maxf(cone, 1.0))]
+
+
+## Bend axis of a hinge bone in its own (rest) frame, as the rig's joint limits measure bend.
+static func _bend_axis(sk: Skeleton3D, i: int, mirrored: bool) -> Vector3:
+	var children: PackedInt32Array = sk.get_bone_children(i)
+	var d: Vector3 = sk.get_bone_rest(children[0]).origin.normalized() if not children.is_empty() else Vector3.DOWN
+	if mirrored:
+		d = Vector3(d.x, d.y, -d.z)
+	var a: Vector3 = SFJointLimits.swing_axes(d)[0]
+	return Vector3(-a.x, -a.y, a.z) if mirrored else a
+
+
+func _geom_xml(sk: Skeleton3D, i: int, bone: StringName, mass: float) -> String:
+	var children: PackedInt32Array = sk.get_bone_children(i)
+	if bone == &"Head" or children.is_empty() and not String(bone).ends_with("Hand"):
+		return '<geom type="sphere" pos="%s" size="%s" mass="%s"/>' % [_v(Vector3(0, HEAD_RADIUS * 1.1, 0)), _f(HEAD_RADIUS), _f(mass)]
+	var to: Vector3
+	if String(bone).ends_with("Hand"):
+		var parent_dir: Vector3 = sk.get_bone_rest(i).origin.normalized()
+		to = parent_dir * 0.09
+	else:
+		to = sk.get_bone_rest(children[0]).origin
+		if bone == &"UpperChest":
+			to = sk.get_bone_rest(sk.find_bone("Neck")).origin
+	var trunk: bool = [&"Hips", &"Spine", &"Chest", &"UpperChest"].has(bone)
+	var r: float = TRUNK_RADIUS if trunk else LIMB_RADIUS
+	if to.length() < 1e-3:
+		to = Vector3(0, 0.05, 0)
+	return '<geom type="capsule" fromto="%s %s" size="%s" mass="%s"/>' % [_v(Vector3.ZERO), _v(to), _f(r), _f(mass)]
+
+
+## Simulates from [param start] (the pose at the handover) moving like it moved from
+## [param before] one tick earlier, for [param ticks] ticks. Returns one pose per tick, the first
+## being [param start] itself as the body takes it.
+func simulate(start: SFPose, before: SFPose, ticks: int) -> Array[SFPose]:
+	var out: Array[SFPose] = []
+	if _world == null:
+		return out
+	var q1: PackedFloat64Array = pose_to_qpos(start)
+	var q0: PackedFloat64Array = pose_to_qpos(before) if before != null else q1
+	var qvel: PackedFloat64Array = _world.differentiate_qpos(q0, q1, 1.0 / TICK_RATE)
+	_add_hit(qvel, start)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = settings.seed
+	for k in range(3, qvel.size()):
+		qvel[k] += rng.randf_range(-settings.jitter, settings.jitter)
+	_world.reset()
+	_world.set_state(q1, qvel)
+	out.append(read_pose(start))
+	for t in ticks:
+		_world.step_frame()
+		out.append(read_pose(start))
+	return out
+
+
+## The hit as a change of the body's speed: the impulse over the whole mass, and its turn about
+## the centre of mass over a rough body inertia.
+func _add_hit(qvel: PackedFloat64Array, start: SFPose) -> void:
+	var j: Vector3 = settings.get_impulse()
+	if j.length() < 1e-9:
+		return
+	var mass: float = _world.get_total_mass()
+	var dv: Vector3 = j / mass
+	var mj := _to_mj(dv)
+	qvel[0] += mj.x
+	qvel[1] += mj.y
+	qvel[2] += mj.z
+	var body: int = _bones.find(settings.hit_bone) + 1
+	if body <= 0:
+		return
+	var c: Vector3 = _world.get_center_of_mass()
+	var r: Vector3 = _world.get_body_transform(body).origin - c
+	var torque: Vector3 = r.cross(j)
+	if torque.length() < 1e-9:
+		return
+	# The body's inertia about the turn's axis through the centre of mass, segment by segment
+	# (as if it were stiff for the instant of the hit).
+	var n: Vector3 = torque.normalized()
+	var inertia: float = 0.0
+	for k in _bones.size():
+		var d: Vector3 = _world.get_body_center_of_mass(k + 1) - c
+		inertia += _world.get_body_mass(k + 1) * (d - n * d.dot(n)).length_squared()
+	inertia = maxf(inertia, mass * MIN_GYRATION * MIN_GYRATION)
+	var w_world: Vector3 = torque / inertia
+	var hips: Transform3D = _world.get_body_transform(1)
+	var w_local: Vector3 = _to_mj(hips.basis.inverse() * w_world)
+	qvel[3] += w_local.x
+	qvel[4] += w_local.y
+	qvel[5] += w_local.z
+
+
+## The body's joint positions for [param pose].
+func pose_to_qpos(pose: SFPose) -> PackedFloat64Array:
+	var q := PackedFloat64Array()
+	for bone in _bones:
+		var j: Dictionary = _joints[bone]
+		match j[&"type"]:
+			"free":
+				var hips_rot: Quaternion = pose.root.basis.get_rotation_quaternion() * pose.bone_rotations.get(&"Hips", Quaternion.IDENTITY)
+				var hips_pos: Vector3 = pose.root * _hips_rest
+				var p := _to_mj(hips_pos)
+				var r := _quat_to_mj(hips_rot)
+				q.append_array([p.x, p.y, p.z, r.w, r.x, r.y, r.z])
+			"ball":
+				var r := _quat_to_mj(pose.bone_rotations.get(bone, Quaternion.IDENTITY))
+				q.append_array([r.w, r.x, r.y, r.z])
+			"hinge":
+				var rot: Quaternion = pose.bone_rotations.get(bone, Quaternion.IDENTITY)
+				var a: Vector3 = j[&"axis"]
+				q.append(wrapf(2.0 * atan2(Vector3(rot.x, rot.y, rot.z).dot(a), rot.w), -PI, PI))
+	return q
+
+
+## The simulated body now, as a pose ([param template] gives the parts physics doesn't move:
+## weapon grips, items).
+func read_pose(template: SFPose) -> SFPose:
+	var pose: SFPose = template.duplicate(true) as SFPose
+	pose.pins.clear()
+	var globals: Dictionary = {}
+	for k in _bones.size():
+		globals[_bones[k]] = _world.get_body_transform(k + 1)
+	var hips: Transform3D = globals[&"Hips"]
+	pose.root = Transform3D(hips.basis.orthonormalized(), hips.origin - hips.basis.orthonormalized() * _hips_rest)
+	pose.bone_rotations[&"Hips"] = Quaternion.IDENTITY
+	for k in range(1, _bones.size()):
+		var bone: StringName = _bones[k]
+		var parent: StringName = _parent_of(bone)
+		var local: Basis = (globals[parent] as Transform3D).basis.orthonormalized().inverse() * (globals[bone] as Transform3D).basis.orthonormalized()
+		pose.bone_rotations[bone] = local.get_rotation_quaternion()
+	return pose
+
+
+var _parents: Dictionary = {}
+
+
+func _parent_of(bone: StringName) -> StringName:
+	return _parents.get(bone, &"Hips")
+
+
+## Remembers each body's parent (from the rig's skeleton) for [method read_pose].
+func map_parents(sk: Skeleton3D) -> void:
+	_parents.clear()
+	for bone in _bones:
+		var p: int = sk.get_bone_parent(sk.find_bone(String(bone)))
+		while p >= 0 and not _bones.has(StringName(sk.get_bone_name(p))):
+			p = sk.get_bone_parent(p)
+		if p >= 0:
+			_parents[bone] = StringName(sk.get_bone_name(p))
+
+
+## Hash of the simulation state (determinism checks).
+func get_state_hash() -> String:
+	return _world.get_state_hash() if _world != null else ""
+
+
+static func _to_mj(v: Vector3) -> Vector3:
+	return Vector3(v.x, -v.z, v.y)
+
+
+static func _quat_to_mj(q: Quaternion) -> Quaternion:
+	var a := _to_mj(Vector3(q.x, q.y, q.z))
+	return Quaternion(a.x, a.y, a.z, q.w)
+
+
+static func _v(v: Vector3) -> String:
+	var m := _to_mj(v)
+	return "%s %s %s" % [_f(m.x), _f(m.y), _f(m.z)]
+
+
+static func _f(x: float, digits: int = 6) -> String:
+	return String.num(x, digits)
