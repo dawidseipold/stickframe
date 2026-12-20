@@ -24,7 +24,7 @@ enum View { SIDE, OTHER_SIDE, FRONT, BACK, FREE_3D, TOP }
 ## How the styled pixel result shows on the stage.
 enum Preview { OFF, PIXELS, OVERLAY, CORNER }
 ## Inspector tabs.
-enum Tab { POSE, WEAPON, FORCES, PHOTO, KEY, EVENTS }
+enum Tab { POSE, WEAPON, FORCES, PHOTO, KEY, EVENTS, CHAIN }
 
 const VIEW_NAMES: PackedStringArray = ["Side", "Other side", "Front", "Back", "3D", "Top"]
 const VIEW_TOOLTIPS: PackedStringArray = [
@@ -289,6 +289,11 @@ var _exaggeration_card: SFExaggerationCard
 var _travel_card: SFTravelCard
 ## Events of the clip (#27): add, lanes, the selected event.
 var _events_panel: SFEventsPanel
+## Transitions tester (#18): clips in a row, played on the stage while its tab is open.
+var _transitions_panel: SFTransitionsPanel
+var _transitions_active: bool = false
+## Camera centre before the tester took the stage; put back when it leaves.
+var _focus_before_chain: Vector3
 var _ease_parts: Dictionary[StringName, OptionButton] = {}
 var _release_slider: HSlider
 var _release_label: Label
@@ -639,13 +644,14 @@ func _build_inspector() -> void:
 		[&"img", "Photo", "Reference photo under the character"],
 		[&"key", "Key", "Inbetweens from this key to the next, second hand timing"],
 		[&"flag", "Events", "Phases, cancel windows, sounds, effects and custom events on the timeline"],
+		[&"swap", "Chain", "Transitions tester: clips one after another with repeats and transitions, saved as a recipe"],
 	], func(i: int) -> void: _show_tab(i))
 	main.add_child(_tab_strip)
 	var panes := VBoxContainer.new()
 	panes.name = "Panes"
 	panes.add_theme_constant_override(&"separation", SFUiKit.px(st.section_gap))
 	main.add_child(panes)
-	_panes = [_build_pose_pane(), _build_weapon_pane(), _build_forces_pane(), _build_photo_pane(), _build_inbetween_pane(), _build_events_pane()]
+	_panes = [_build_pose_pane(), _build_weapon_pane(), _build_forces_pane(), _build_photo_pane(), _build_inbetween_pane(), _build_events_pane(), _build_transitions_pane()]
 	for p in _panes:
 		panes.add_child(p)
 
@@ -862,6 +868,104 @@ func _show_tab(index: int) -> void:
 	for i in _panes.size():
 		if _panes[i] != _forces_pane or not _wide:
 			_panes[i].visible = i == index
+	_set_transitions_active(index == Tab.CHAIN)
+
+
+## Transitions tester (#18): the whole tab is an [SFTransitionsPanel]. While it is open the stage
+## shows the result (clips with repeats and transitions), and posing is off so no key gets its pose.
+func _build_transitions_pane() -> VBoxContainer:
+	var pane: VBoxContainer = _pane("ChainPane")
+	_transitions_panel = SFTransitionsPanel.new()
+	_transitions_panel.name = "TransitionsPanel"
+	_transitions_panel.recipes_dir = settings.library_root.path_join("recipes")
+	_transitions_panel.clip_list = func() -> Array:
+		var out: Array = []
+		if _library != null:
+			for path in _library.get_all(SFLibrary.Tab.CLIPS):
+				out.append([path, path.get_file().get_basename()])
+		return out
+	# The clip open here, with its unsaved edits, plays as it is now.
+	_transitions_panel.resolve = func(path: String) -> SFAnimation:
+		if path == _clip_path and _clip != null:
+			return _clip
+		return SFData.load_resource(path) as SFAnimation
+	_transitions_panel.sampler = func(anim: SFAnimation, frame: float, stepped: bool) -> SFPose:
+		return SFClipTiming.sample(anim, frame, stepped, _rig.skeleton if _rig != null else null, _flight_point(), _gravity(), _feet_of(), step_settings)
+	_transitions_panel.character = get_character_id
+	_transitions_panel.frame_changed.connect(func(_f: int) -> void: _show_transition_frame())
+	_transitions_panel.rebuilt.connect(func() -> void: _show_transition_frame())
+	pane.add_child(_transitions_panel)
+	return pane
+
+
+func get_transitions_panel() -> SFTransitionsPanel:
+	return _transitions_panel
+
+
+## The tester takes the stage (or gives it back to the clip).
+func _set_transitions_active(on: bool) -> void:
+	if on == _transitions_active:
+		return
+	_transitions_active = on
+	if on:
+		stop()
+		_focus_before_chain = _focus
+		_selected = &""
+		_dragging = &""
+		_transitions_panel.refresh()
+		_show_transition_frame()
+	else:
+		_transitions_panel.stop()
+		_focus = _focus_before_chain
+		_update_camera()
+		_show_frame()
+
+
+## True while the stage shows the transitions tester's result.
+func is_showing_transitions() -> bool:
+	return _transitions_active
+
+
+func _show_transition_frame() -> void:
+	if not _transitions_active or _rig == null:
+		return
+	var pose: SFPose = _transitions_panel.current_pose(_stepped_box.button_pressed)
+	if pose == null:
+		_redraw()
+		return
+	_apply(pose)
+	_sync_pins()
+	if _transitions_panel.follow and _view != View.FREE_3D:
+		var hips: Vector3 = _to_world(_rig.get_handle_position(&"Hips"))
+		_focus = Vector3(hips.x, _focus.y, hips.z)
+		_update_camera()
+	_redraw()
+
+
+## Input on the stage while the tester shows its result: the camera works, posing does not.
+## True when [param event] was used up here.
+func _transition_input(event: InputEvent) -> bool:
+	var mb := event as InputEventMouseButton
+	if mb != null and mb.pressed and (mb.button_index == MOUSE_BUTTON_LEFT or (mb.button_index == MOUSE_BUTTON_RIGHT and not _pick_handle(mb.position).is_empty())):
+		_status.text = "The stage shows the transitions tester. Open another tab to pose the clip."
+		return true
+	var key := event as InputEventKey
+	if key == null:
+		return false
+	if key.pressed and not key.echo and key.keycode == KEY_SPACE:
+		_transitions_panel.toggle_play()
+		get_viewport().set_input_as_handled()
+		return true
+	if key.pressed and (key.keycode == KEY_LEFT or key.keycode == KEY_RIGHT):
+		var direction: int = 1 if key.keycode == KEY_RIGHT else -1
+		if key.shift_pressed:
+			_transitions_panel.jump_join(direction)
+		else:
+			_transitions_panel.set_frame(_transitions_panel.frame + direction)
+		get_viewport().set_input_as_handled()
+		return true
+	# Timeline keys (set key, delete, holds...) and Ctrl shortcuts (undo, paste) would change the clip.
+	return key.ctrl_pressed or key.keycode in [KEY_K, KEY_D, KEY_DELETE, KEY_BACKSPACE, KEY_HOME, KEY_END]
 
 
 ## Events (#27): the whole tab is an [SFEventsPanel]; the timeline shows and drags the same events.
@@ -1713,6 +1817,8 @@ func _mouse_on_plane(mouse: Vector2, through: Vector3) -> Vector3:
 func _on_stage_input(event: InputEvent) -> void:
 	if _rig == null:
 		return
+	if _transitions_active and _transition_input(event):
+		return
 	var mb := event as InputEventMouseButton
 	if mb != null:
 		_on_mouse_button(mb)
@@ -2099,21 +2205,23 @@ func _draw_overlay(overlay: Control) -> void:
 		var g1: Vector2 = _camera.unproject_position(_focus + _camera.global_basis.x * 50.0 - Vector3(0, _focus.y, 0))
 		overlay.draw_line(g0, g1, ground_colour.lightened(0.35), 2.0)
 	_draw_contacts(overlay)
-	# Flight arc (centre of mass, one dot per frame) and the ghost of where he really lands.
-	if _flight_arc.size() > 1:
-		var arc_colour := Color(0.45, 0.75, 1.0, 0.9)
-		for i in _flight_arc.size() - 1:
-			overlay.draw_line(_to_screen(_flight_arc[i]), _to_screen(_flight_arc[i + 1]), Color(arc_colour, 0.4), 1.0, true)
-			overlay.draw_circle(_to_screen(_flight_arc[i]), 2.5, arc_colour)
-	for i in range(0, _flight_ghost.size() - 1, 2):
-		overlay.draw_dashed_line(_to_screen(_flight_ghost[i]), _to_screen(_flight_ghost[i + 1]), Color(0.45, 0.75, 1.0, 0.8), 2.0, 5.0)
-	_draw_compare(overlay)
-	_draw_assist(overlay)
-	_draw_steps(overlay)
-	for ghost: Dictionary in _onion:
-		var lines: PackedVector3Array = ghost[&"lines"]
-		for i in range(0, lines.size() - 1, 2):
-			overlay.draw_line(_to_screen(lines[i]), _to_screen(lines[i + 1]), ghost[&"colour"], 2.0, true)
+	# The clip's own overlays; the transitions tester (#18) shows another figure.
+	if not _transitions_active:
+		# Flight arc (centre of mass, one dot per frame) and the ghost of where he really lands.
+		if _flight_arc.size() > 1:
+			var arc_colour := Color(0.45, 0.75, 1.0, 0.9)
+			for i in _flight_arc.size() - 1:
+				overlay.draw_line(_to_screen(_flight_arc[i]), _to_screen(_flight_arc[i + 1]), Color(arc_colour, 0.4), 1.0, true)
+				overlay.draw_circle(_to_screen(_flight_arc[i]), 2.5, arc_colour)
+		for i in range(0, _flight_ghost.size() - 1, 2):
+			overlay.draw_dashed_line(_to_screen(_flight_ghost[i]), _to_screen(_flight_ghost[i + 1]), Color(0.45, 0.75, 1.0, 0.8), 2.0, 5.0)
+		_draw_compare(overlay)
+		_draw_assist(overlay)
+		_draw_steps(overlay)
+		for ghost: Dictionary in _onion:
+			var lines: PackedVector3Array = ghost[&"lines"]
+			for i in range(0, lines.size() - 1, 2):
+				overlay.draw_line(_to_screen(lines[i]), _to_screen(lines[i + 1]), ghost[&"colour"], 2.0, true)
 	# Bones as lines between handles, so the joints read on top of the clay.
 	for h: StringName in SFPoseRig.TURNS:
 		var bone: StringName = SFPoseRig.TURNS[h]
@@ -2628,6 +2736,9 @@ func _on_timeline_frame(_f: int) -> void:
 func _show_frame() -> void:
 	if _clip == null:
 		return
+	if _transitions_active:
+		_show_transition_frame()
+		return
 	var key: SFKey = _clip.key_at(_timeline.frame)
 	if _rig != null and not _clip.keys.is_empty():
 		var seg: Dictionary = SFClipTiming.get_segment(_clip, _timeline.frame)
@@ -2674,6 +2785,9 @@ func _update_frame_label() -> void:
 ## key already there.
 func set_key(kind: SFKey.Kind = SFKey.Kind.KEY) -> SFKey:
 	if _rig == null or _clip == null:
+		return null
+	if _transitions_active:
+		_status.text = "The stage shows the transitions tester. Open another tab to key the clip."
 		return null
 	_show_keys_only()  # a key holds the keyed pose, never the physics on top (#21)
 	var key: SFKey = _clip.key_at(_timeline.frame)
@@ -2842,7 +2956,7 @@ func _process(delta: float) -> void:
 
 ## The pose changed by hand: on a key, the key takes the new pose.
 func _pose_edited() -> void:
-	if _clip == null or _rig == null:
+	if _clip == null or _rig == null or _transitions_active:
 		return
 	_attach_contacts()
 	var key: SFKey = _clip.key_at(_timeline.frame)

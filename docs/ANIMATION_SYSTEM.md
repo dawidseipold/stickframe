@@ -115,6 +115,12 @@ Every layer can be muted to compare (A/B), and every layer is deterministic.
 ## Clips, sequences and recipes
 - A clip is one move or state. Sequences (combos, transitions, ult scenes) are **recipes** that reference clips with repeats, blend lengths and markers; editing a clip updates every recipe that uses it.
 - Clips have markers: in, out, air cut, return, cancel windows, apex, contacts (see [EDITOR_UI.md](EDITOR_UI.md)).
+- **Built (#18): recipes and how they play.** An `SFRecipe` is a list of steps (`SFRecipeStep`: clip path, repeats, transition frames into the next step); `core/anim/sf_recipe_timing.gd` (`SFRecipeTiming`) plays it:
+  - A clip plays from its IN marker to its OUT marker (both included), else whole. OUT lets a loop leave out the drawing that repeats its first one.
+  - Each clip starts where the one before left the figure: its root is moved along the ground and turned about the vertical onto the previous end, plus the way the root travels in the frames between them at the speed it had (the mean of the old and new speed). A run ×3 keeps running at an even speed; a stance stays put. Height stays the clip's own.
+  - A transition of N drawings blends the last drawing of one step into the first of the next (slow in and out); between repeats of one clip there is none.
+  - Frames are at the first clip's rate; other rates are sampled at the same time.
+  - Nothing is copied, so the result is rebuilt from the clips as they are now. Editor: the Chain tab ([EDITOR_UI.md](EDITOR_UI.md#transitions-tester-from-v45)).
 
 ## Storyboard keys and motion between keys
 (Dawid, 2026-12-15.) A storyboard in Stickframe is a row of keys, each with a **between-note**: what happens from this key to the next ("jumps up and back", "steps in and swings", "falls and rolls"). The note is the hint for the user or the AI.

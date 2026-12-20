@@ -8,7 +8,7 @@ GODOT="${GODOT:-godot}"
 echo "== import"
 "$GODOT" --headless --path . --import >/dev/null 2>&1 || true
 
-for suite in test_plugin test_data test_time test_runtime test_events test_event_editor test_custom_events test_model test_posing test_pose_workspace test_joint_limits test_bodies test_grips test_balance test_timeline test_inbetweens test_locomotion test_travel test_render test_stage test_weapons test_weapon_workspace test_rest test_flight test_steps test_contacts test_fx test_editor_ui test_bake test_debug_view test_impact test_cameras test_shots test_film; do
+for suite in test_plugin test_data test_time test_runtime test_events test_event_editor test_transitions test_custom_events test_model test_posing test_pose_workspace test_joint_limits test_bodies test_grips test_balance test_timeline test_inbetweens test_locomotion test_travel test_render test_stage test_weapons test_weapon_workspace test_rest test_flight test_steps test_contacts test_fx test_editor_ui test_bake test_debug_view test_impact test_cameras test_shots test_film; do
   echo "== $suite"
   "$GODOT" --headless --path . --script "res://tests/$suite.gd"
 done

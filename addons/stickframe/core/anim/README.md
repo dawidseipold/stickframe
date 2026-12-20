@@ -19,5 +19,7 @@ Evaluation: keys, spacing, inbetweens, layers, final pose.
 - `sf_foot_step.gd` (SFFootStep) + `sf_step_settings.gd` (SFStepSettings): a foot on the ground in
   two keys at different places lifts and steps on an arc instead of sliding; both feet step one
   after the other; per-key Auto / Custom / Slide (#102).
+- `sf_recipe_timing.gd` (SFRecipeTiming): plays a recipe ([SFRecipe], #18): clips between IN and
+  OUT, repeats, transitions, each clip placed where the one before left the figure.
 
 Layout and rules: [docs/ARCHITECTURE.md](../../../../docs/ARCHITECTURE.md).
