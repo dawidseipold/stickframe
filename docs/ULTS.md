@@ -2,14 +2,19 @@
 
 An ult is a short film: its own cameras, perspective, close-ups of faces, its own FX. Ults are kept separate from skills: a skill is gameplay with an optional camera nudge; an ult is a directed scene.
 
-## 1. Working approach (owner, 2026-12-15, not final)
-- **Probably pre-rendered per character**: playing the ult live in the engine with full camera work is hard; rendering it in the editor gives full control.
-- **Open problem: the background.** A pre-rendered ult cannot know which map it is played on. Options:
-  1. one generic ult background (an abstract "ult space"),
-  2. per map, a pre-chosen background plate rendered for each ult,
-  3. **hybrid**: shots that touch the opponent and the map play live in the engine; face close-ups and big FX shots are pre-rendered and overlaid.
-  The choice is tracked in [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md). Until it is made, build the director so the same scene can be rendered either way.
-- The opponent: a pre-rendered ult needs a stand-in opponent. For the hybrid option, the live part uses the real opponent with anchor points (hit point, distance) defined in the ult.
+## 1. Strategy: hybrid (Dawid, 2026-12-20)
+The action happens on the stage, in the game. A cutscene is cut into it, and after the cutscene the game simply goes on.
+
+Dawid's example for red:
+1. **In game:** red hits the opponent with a powerful attack; the opponent flies up into the air.
+2. **Cutscene:** red jumping up, seen close; then from above, over the opponent, red charges the sword and strikes down.
+3. **In game again:** the cutscene ends and we see red falling down in the game and hitting the ground.
+
+So an ult is three parts: a gameplay lead-in (an ordinary animation with events: the launch), the cutscene (a directed scene with its own cameras), and a gameplay follow-up (an ordinary animation: the fall and the landing impact). The cutscene starts from where the lead-in left both fighters and ends where the follow-up picks them up (end positions and facing are stored with the cutscene, see `SFCinematic`).
+
+Still open ([OPEN_QUESTIONS.md](OPEN_QUESTIONS.md#ults)): whether the cutscene part is pre-rendered frames (then: a generic background or per-map backgrounds, and a stand-in opponent) or played live in the engine on the real map with the real opponent.
+
+~~Working approach (owner, 2026-12-15, not final): probably pre-rendered per character; open problem: the background (generic ult space, per-map plates, or hybrid).~~ Replaced by the hybrid strategy above.
 
 ## 2. How to make an ult
 1. **One sentence** saying what the scene is about.
@@ -23,7 +28,7 @@ A close-up is a storytelling tool; a zoom alone is not an ending. The fighter ma
 
 ## 3. Gameplay side
 - The ult's animation carries `phase`/`impact`/`camera` events like any animation; the game decides damage and the opponent's state.
-- Ult timing in game: the opponent is frozen or in a scripted state for the duration; the game resumes from the end pose and positions stored in the ult resource.
+- Ult timing in game: during the cutscene the opponent is frozen or in a scripted state; the game resumes from the end poses and positions stored with the cutscene and plays the follow-up part live.
 
 ## 4. Inspiration
 Japanese action animation, sakuga, camera work in Genshin Impact and Wuthering Waves, the limited explosion palette remembered from Little Fighter 2: tempo, perspective, gesture reading and the growth of fire shapes. Stickframe has its own characters and scenes; nothing is recreated from those works.

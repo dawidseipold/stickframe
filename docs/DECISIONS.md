@@ -2,6 +2,12 @@
 
 Owner: Dawid. Newest first. A newer line wins over an older one and over everything in [legacy/](legacy/). Add a line whenever Dawid decides something; never rewrite history, strike it through instead.
 
+## 2026-12-20: ult strategy, hip abduction, test characters (#39, #75, #165)
+- **Ults are hybrid: the fight stays on the stage, a cutscene is cut into the action** (Dawid 2026-12-20 20:23, #39). Example: red hits the opponent with a powerful attack and the opponent flies up in game; then a cutscene: red jumping up seen close, then from above over the opponent while he charges the sword and strikes down; the cutscene ends and the game shows red falling and hitting the ground. Gameplay before and after the cutscene is the real game (real map, real opponent); the cutscene hands back to play at its end positions ([ULTS.md](ULTS.md#1-strategy-hybrid-dawid-2026-12-20)).
+- **Hip abduction limit raised from 100° to 120°** (Dawid 2026-12-20: not tested yet; lower it again if it looks wrong).
+- **Red, blue, purple and green are only test characters for Stickframe.** They belong to The Destroyers; Stickframe's default is a single grey stickman. So no rest poses or idles for blue, purple and green in Stickframe (#75 rescoped to red, the test character that already has one).
+- **Other model kinds (#165-#170) wait until the very end.**
+
 ## 2026-12-20: ice redone (#208)
 - From Dawid's answers and 18 prototype rounds: everything real 3D, then shading, then the bake; flat bands (6 shades + glint + outline), no dither. Crystals are faceted anime-like blades, bigger than the character, irregular, leaning forward. Breaking is physical: 3D models split into pieces, a small scratch first then a sudden spread, starting from the bottom; pieces fall or are shoved sideways; melt stays as an option. Cold surroundings (mist, frost, powder, glints); the ground clears soon. Cyan is the default palette, with presets and custom colours. Rhythm continuous or stepped.
 - Six attacks: wave, crown, wall, ice rain, charged lance, barrage. The lance: charges high above the head (5 s in the test, a setting), assembles from pieces in two layers round a core while spinning up, frost gathers in front and flows back in a spiral narrowing behind (variant 4 "for now, to be improved later"), then a boom, a far fast flight and a shattering impact with big momentum; it spawns no new crystals.
@@ -117,7 +123,7 @@ Owner: Dawid. Newest first. A newer line wins over an older one and over everyth
 - **Every character has a rest pose** the balance controller returns to (after a get-up, after a hit) and can hold indefinitely ([PHYSICS.md §4.1](PHYSICS.md#41-rest-pose-tone-and-endurance-75)). Relaxed: knees slightly bent, never locked or deeply bent; arms and wrists slightly bent and loose, never hyperextended or tense.
 - **Per-body-part stiffness and endurance:** the neck holds the head 24/7 (strong, stiff); arms can't hold a load like that. Endurance is measured, not guessed: joint-specific muscle fatigue (Frey-Law et al. 2012).
 - Red's rest pose is his idle hold: the sword lies on his right shoulder, so the shoulder carries it, not the wrist.
-- **Blue, purple and green** (Dawid 2026-12-18 19:03): their rest pose is a relaxed version of the idle Dawid picks for them, like red's.
+- ~~**Blue, purple and green** (Dawid 2026-12-18 19:03): their rest pose is a relaxed version of the idle Dawid picks for them, like red's.~~ Dropped 2026-12-20: they are only test characters; Stickframe's default is a grey stickman.
 
 ## 2026-12-18: asymmetric wrist
 - **The wrist is stronger towards the little finger:** lifting the blade's tip (radial, towards the thumb) 15 N·m, pushing it down (ulnar) 27 N·m, real-human base before the strength multiplier ([PHYSICS_REFERENCES.md §5](PHYSICS_REFERENCES.md#5-suggested-tuningjson-values)). Holding the blade up stays as hard as before; chops and braking a swing get stronger. Sideways stays 15.

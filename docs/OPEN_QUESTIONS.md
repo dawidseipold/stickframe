@@ -3,8 +3,9 @@
 Undecided points. When Dawid decides one, move it to [DECISIONS.md](DECISIONS.md) with the date and update the affected docs.
 
 ## Ults
-- **Strategy and backgrounds** (to be discussed later, Dawid 2026-12-15). Pre-rendered per character (likely), live, or hybrid (shots that touch the opponent/map live in engine, face close-ups and big FX pre-rendered). If pre-rendered: one generic ult background, or per-map pre-chosen backgrounds? ([ULTS.md](ULTS.md))
-- How the opponent appears in a pre-rendered ult (stand-in model in the opponent's colours? per matchup renders are too many).
+- ~~**Strategy and backgrounds** (to be discussed later, Dawid 2026-12-15). Pre-rendered per character (likely), live, or hybrid.~~ Decided 2026-12-20 (#39): hybrid, a cutscene cut into live play ([DECISIONS.md](DECISIONS.md)).
+- **How the cutscene part is made:** pre-rendered frames (then: one generic background or per-map backgrounds?) or played live in the engine on the real map ([ULTS.md](ULTS.md)).
+- How the opponent appears in a pre-rendered cutscene (stand-in model in the opponent's colours? per matchup renders are too many).
 
 ## Rendering
 - ~~Sprite cell size and pixel scale in game (reference sheets use 128×64 cells): final value per character body size?~~ Decided 2026-12-19 (#25): no fixed cell, each drawing is cropped tight with its own pivot; the pixel scale is the approved 39.1 px/m for every character.
