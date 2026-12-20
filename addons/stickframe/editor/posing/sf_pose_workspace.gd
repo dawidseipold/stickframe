@@ -294,8 +294,10 @@ var _transitions_panel: SFTransitionsPanel
 var _transitions_active: bool = false
 ## Camera centre before the tester took the stage; put back when it leaves.
 var _focus_before_chain: Vector3
-var _ease_parts: Dictionary[StringName, OptionButton] = {}
 var _parts_card: SFFoldCard
+var _part_figure: SFPartFigure
+var _part_strip: PanelContainer
+var _part_label: Label
 var _release_slider: HSlider
 var _release_label: Label
 var _catch_slider: HSlider
@@ -1009,21 +1011,26 @@ func _build_timing_pane() -> VBoxContainer:
 	SFUiKit.center_row(whole_row)
 	var parts: VBoxContainer = SFUiKit.fold(pane, "Per body part", false, [], "Own inbetween mode for a body part, e.g. one arm smooth while a leg eases in.")
 	_parts_card = parts.get_parent() as SFFoldCard
-	var grid := GridContainer.new()
-	grid.columns = 2
-	parts.add_child(grid)
-	for part: StringName in SFEasing.PARTS:
-		grid.add_child(SFUiKit.label(SFEasing.PART_NAMES[part], &"SFDimLabel"))
-		var list := OptionButton.new()
-		list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		list.focus_mode = Control.FOCUS_NONE
-		list.add_item("Like the whole pose")
-		for mode: StringName in SFEasing.MODES:
-			list.add_item(SFEasing.MODE_NAMES[mode])
-		list.tooltip_text = "Own inbetween mode for the %s, e.g. one arm smooth while a leg eases in." % SFEasing.PART_NAMES[part].to_lower()
-		list.item_selected.connect(func(i: int) -> void: set_spacing(part, &"" if i == 0 else SFEasing.MODES[i - 1]))
-		grid.add_child(list)
-		_ease_parts[part] = list
+	# Pick a part on the figure, then its mode (#196): parts with their own mode are blue.
+	var well := PanelContainer.new()
+	well.theme_type_variation = &"SFWell"
+	parts.add_child(well)
+	_part_figure = SFPartFigure.new()
+	_part_figure.name = "PartFigure"
+	_part_figure.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_part_figure.part_picked.connect(func(_part: StringName) -> void: _sync_inbetween_panel())
+	well.add_child(_part_figure)
+	_part_label = SFUiKit.label("", &"SFDimLabel")
+	_part_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	parts.add_child(_part_label)
+	var items: Array = [[&"", "Like pose", "Like the whole pose: no own mode."]]
+	for mode: StringName in SFEasing.MODES:
+		items.append([&"", SFEasing.MODE_NAMES[mode].get_slice(" (", 0), SFEasing.MODE_NAMES[mode]])
+	_part_strip = SFUiKit.segmented(items, func(i: int) -> void:
+		if not _part_figure.picked.is_empty():
+			set_spacing(_part_figure.picked, &"" if i == 0 else SFEasing.MODES[i - 1]))
+	parts.add_child(_part_strip)
+	_part_figure.picked = &"right_arm"
 	return pane
 
 
@@ -1286,7 +1293,7 @@ func _sync_inbetween_panel() -> void:
 		return
 	var key: SFKey = _section_key()
 	var controls: Array[Control] = [_ease_whole, _release_slider, _catch_slider]
-	controls.append_array(_ease_parts.values())
+	controls.append_array(SFUiKit.segment_buttons(_part_strip))
 	for c in controls:
 		if c is BaseButton:
 			(c as BaseButton).disabled = key == null
@@ -1300,11 +1307,13 @@ func _sync_inbetween_panel() -> void:
 	var whole: StringName = SFEasing.mode_of(key, &"")
 	_ease_whole.select(SFEasing.MODES.size() if whole == SFEasing.CHART else maxi(SFEasing.MODES.find(whole), 0))
 	_sync_spacing_card(key)
-	for part: StringName in _ease_parts:
-		var own: StringName = key.part_spacing.get(part, &"")
-		_ease_parts[part].select(SFEasing.MODES.find(own) + 1 if SFEasing.MODES.has(own) else 0)
-	var owned: int = _ease_parts.keys().filter(func(part: StringName) -> bool: return SFEasing.MODES.has(key.part_spacing.get(part, &""))).size()
-	_parts_card.set_summary("all like the whole pose" if owned == 0 else "%d with their own" % owned)
+	var owned: Array = SFEasing.PARTS.keys().filter(func(part: StringName) -> bool: return SFEasing.MODES.has(key.part_spacing.get(part, &"")))
+	_part_figure.set_marked(owned)
+	_parts_card.set_summary("all like the whole pose" if owned.is_empty() else "%d with their own" % owned.size())
+	var picked: StringName = _part_figure.picked
+	var own: StringName = key.part_spacing.get(picked, &"")
+	SFUiKit.select_segment(_part_strip, SFEasing.MODES.find(own) + 1 if SFEasing.MODES.has(own) else 0)
+	_part_label.text = "%s: %s" % [SFEasing.PART_NAMES[picked], SFEasing.MODE_NAMES[own].to_lower() if SFEasing.MODES.has(own) else "like the whole pose"]
 	_release_slider.set_value_no_signal(key.release_at)
 	_catch_slider.set_value_no_signal(key.catch_at)
 	_release_label.text = "Second hand lets go at %d %%" % roundi(key.release_at * 100.0)
