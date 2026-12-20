@@ -1,5 +1,7 @@
 # Effects
 
+> **Effects are made by ChatGPT from 2026-12-20.** Rules, process and one brief per effect: [fx/README.md](fx/README.md). This file describes what is in the plugin today.
+
 Effects in Stickframe are **smart and simulated**. They react to what the body and the weapon actually do (speed, acceleration, hit force) instead of being pasted presets, and every automatic result can be overridden by hand.
 
 ## 1. Who owns an effect

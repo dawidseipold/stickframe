@@ -21,6 +21,9 @@ Claude Code skills in [.claude/skills/](.claude/skills/) turn the docs above int
 - [plan-cinematic](.claude/skills/plan-cinematic/SKILL.md): script, storyboard and shot list; never adds shots Dawid didn't ask for.
 - [make-doc-image](.claude/skills/make-doc-image/SKILL.md): doc illustrations from real frames of red with measured overlays.
 
+## Effects
+- Visual effects are made by ChatGPT (Dawid 2026-12-20). Claude does not design effect looks: it keeps [docs/fx/](docs/fx/README.md) and the effect issues complete (every requirement Dawid states) and gives Dawid short prompts per issue.
+
 ## Workflow
 - Code, comments, commits and docs in English. Talk to Dawid in Polish if he writes in Polish.
 - Work on GitHub issues. Before starting one, check it is not assigned to someone else, assign `dawidseipold` and add `status:in-progress`.
