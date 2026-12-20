@@ -61,6 +61,9 @@ extends Resource
 ## Stabilise clip (#54): frames where the centre of mass moves faster than this (m/s) count as an
 ## intended move (a lunge, a run) and are left alone; slower ones must stand balanced.
 @export_range(0.0, 3.0, 0.05, "suffix:m/s") var stabilise_speed: float = 0.35
+## Stabilise clip: a moving frame whose capture point is this far (m) outside the feet is a fall
+## that needs a step.
+@export_range(0.0, 0.3, 0.005, "suffix:m") var capture_tolerance: float = 0.03
 ## Stabilise clip: one correction every this many frames over an unbalanced stretch; they blend
 ## into each other in between.
 @export_range(1, 12) var stabilise_spacing: int = 2

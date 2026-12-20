@@ -131,6 +131,8 @@ const AXIS_COLOURS: Array[Color] = [Color(0.95, 0.3, 0.3), Color(0.4, 0.85, 0.35
 @export var compare_colour: Color = Color(0.95, 0.5, 1.0, 0.85)
 ## Colour of the balance assist's suggested pose (#20), drawn as a ghost.
 @export var assist_colour: Color = Color(0.35, 0.85, 0.75, 0.9)
+## Where a proposed step should land (#54).
+@export var step_colour: Color = Color(1.0, 0.75, 0.3, 0.95)
 @export var compare_side_offset: float = 1.0
 @export var compare_diff_metres: float = 0.02
 
@@ -1974,6 +1976,7 @@ func _draw_overlay(overlay: Control) -> void:
 		overlay.draw_dashed_line(_to_screen(_flight_ghost[i]), _to_screen(_flight_ghost[i + 1]), Color(0.45, 0.75, 1.0, 0.8), 2.0, 5.0)
 	_draw_compare(overlay)
 	_draw_assist(overlay)
+	_draw_steps(overlay)
 	for ghost: Dictionary in _onion:
 		var lines: PackedVector3Array = ghost[&"lines"]
 		for i in range(0, lines.size() - 1, 2):
@@ -2973,6 +2976,26 @@ func stabilise_clip() -> Dictionary:
 		v.y = 0.0
 		if v.length() <= limit:
 			wanted.append(f)
+	# Moving frames (#54): the capture point, where the centre of mass would come to rest if a foot
+	# were put there now (com + speed × √(height / g)). Outside the feet = a fall in progress: a step.
+	var spots: Dictionary = {}
+	var falling: Array[int] = []
+	var g: float = _statics.tuning.get_gravity()
+	for f in length + 1:
+		var a: int = maxi(f - 1, 0)
+		var b: int = mini(f + 1, length)
+		var v: Vector3 = (coms[b] - coms[a]) * fps / float(maxi(b - a, 1))
+		v.y = 0.0
+		if v.length() <= limit:
+			continue
+		_apply(poses[f])
+		if _statics.get_grounded_feet().is_empty():
+			continue
+		var cp: Vector3 = coms[f] + v * sqrt(maxf(coms[f].y, 0.01) / maxf(g, 0.01))
+		cp.y = 0.0
+		if _statics.get_support_margin(Vector2(cp.x, cp.z)) < -settings.capture_tolerance:
+			falling.append(f)
+			spots[f] = cp
 	# One correction every `spacing` frames over each stretch, always on its first and last frame.
 	# A hand-made correction on a frame counts as one of them.
 	var chosen: Array[int] = []
@@ -3012,7 +3035,18 @@ func stabilise_clip() -> Dictionary:
 			(out[&"steps"] as Array[int]).append(f)
 		if float(result.get(&"max_effort", 0.0)) > settings.assist_effort_limit and _second_hand_free():
 			(out[&"second_hand"] as Array[int]).append(f)
-	_mark_steps(out[&"steps"], poses, spacing)
+	# Static frames that can't be balanced step under the centre of mass.
+	for f: int in out[&"steps"]:
+		spots[f] = Vector3(coms[f].x, 0.0, coms[f].z)
+	var all_steps: Array[int] = []
+	all_steps.assign(out[&"steps"])
+	for f in falling:
+		if not all_steps.has(f):
+			all_steps.append(f)
+	all_steps.sort()
+	out[&"steps"] = all_steps
+	out[&"falling"] = falling
+	_mark_steps(all_steps, poses, spacing, spots)
 	_apply(kept)
 	_stabilise_note = _stabilise_text(out, wanted.size())
 	layer.emit_changed()
@@ -3023,8 +3057,10 @@ func stabilise_clip() -> Dictionary:
 
 ## Step proposals as markers on the timeline (#54): one range per stretch of [param frames] (gaps up
 ## to [param spacing]), named after the foot that should step: the one farther from the centre of
-## mass, which carries less weight and can move towards it. Earlier step markers are replaced.
-func _mark_steps(frames: Array, poses: Array[SFPose], spacing: int) -> void:
+## mass, which carries less weight and can move towards it. The marker's position is where the
+## foot should land ([param spots]: frame → ground point, else under the centre of mass). Earlier
+## step markers are replaced.
+func _mark_steps(frames: Array, poses: Array[SFPose], spacing: int, spots: Dictionary = {}) -> void:
 	var kept: Array[SFMarker] = []
 	for m in _clip.markers:
 		if m != null and not STEP_MARKERS.has(m.kind):
@@ -3054,6 +3090,7 @@ func _mark_steps(frames: Array, poses: Array[SFPose], spacing: int) -> void:
 		marker.kind = STEP_MARKERS[0] if foot == &"LeftFoot" else STEP_MARKERS[1]
 		marker.frame = first
 		marker.end_frame = int(frames[j]) if j > i else -1
+		marker.position = spots.get(first, Vector3(com.x, 0.0, com.z))
 		_clip.markers.append(marker)
 		i = j + 1
 
@@ -4286,6 +4323,23 @@ func _sync_compare_info() -> void:
 func _draw_assist(overlay: Control) -> void:
 	for i in range(0, _assist_lines.size() - 1, 2):
 		overlay.draw_line(_to_screen(_assist_lines[i]), _to_screen(_assist_lines[i + 1]), assist_colour, 2.0, true)
+
+
+## Step proposals (#54) around the playhead: a ring on the ground where the foot should land.
+func _draw_steps(overlay: Control) -> void:
+	if _clip == null:
+		return
+	var f: int = _timeline.frame
+	for m in _clip.markers:
+		if m == null or not STEP_MARKERS.has(m.kind):
+			continue
+		var end: int = m.end_frame if m.end_frame >= 0 else m.frame
+		if f < m.frame - 2 or f > end + 2:
+			continue
+		var at: Vector2 = _to_screen(m.position)
+		overlay.draw_arc(at, 9.0, 0.0, TAU, 24, step_colour, 2.0, true)
+		overlay.draw_line(at + Vector2(-4, 0), at + Vector2(4, 0), step_colour, 2.0)
+		overlay.draw_string(get_theme_default_font(), at + Vector2(12, 4), "L" if m.kind == STEP_MARKERS[0] else "R", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, step_colour)
 
 
 func _draw_compare(overlay: Control) -> void:

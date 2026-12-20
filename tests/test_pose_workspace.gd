@@ -693,7 +693,41 @@ func _check_stabilise_clip() -> void:
 			steps.append(m)
 	expect(steps.size() == 2 and steps[0].frame == 2 and steps[0].end_frame == 4 and steps[1].frame == 9 and steps[1].end_frame == -1 and clip.markers.has(other), "step proposals: one marker per stretch, other markers stay")
 	expect(steps[1].kind == &"step_right", "on one foot (the right leg raised) the raised foot comes down")
+	_ws._mark_steps([7], poses, 2, {7: Vector3(0.6, 0, 0.1)})
+	var spot: SFMarker = null
+	for m in clip.markers:
+		if SFPoseWorkspace.STEP_MARKERS.has(m.kind):
+			spot = m
+	expect(spot != null and spot.position.is_equal_approx(Vector3(0.6, 0, 0.1)), "the step marker keeps where the foot should land")
 	_ws._mark_steps([5], poses, 2)
+	# A fast lean forward with the feet planted: the capture point runs out of the feet, a step.
+	_ws.new_clip()
+	rig = _ws.get_rig()
+	rig.reset_all()
+	rig.put_on_ground()
+	_ws.set_frame(0)
+	_ws.set_key()
+	_ws.set_frame(2)
+	_ws._edit(func() -> void:
+		for b in [&"Spine", &"Chest", &"UpperChest"]:
+			rig.rotate_bone(b, Vector3(0, 0, 1), -0.5)
+		rig.rotate_bone(&"RightUpperArm", Vector3(0, 0, 1), 1.5)
+		rig.rotate_bone(&"LeftUpperArm", Vector3(0, 0, 1), 1.5))
+	_ws.set_key()
+	clip = _ws.get_clip()
+	var lunge: Dictionary = _ws.stabilise_clip()
+	var falling: Array = lunge.get(&"falling", [])
+	var mark: SFMarker = null
+	for m in clip.markers:
+		if SFPoseWorkspace.STEP_MARKERS.has(m.kind):
+			mark = m
+	expect(not falling.is_empty() and mark != null and mark.position.x > 0.2, "a fast lean: the capture point leaves the feet, a step is proposed ahead (%s, x %.2f)" % [falling, mark.position.x if mark != null else 0.0])
+	clip.markers.clear()
+	var other2 := SFMarker.new()
+	other2.kind = &"apex"
+	clip.markers.append(other2)
+	_ws._mark_steps([1], poses, 2)
+	other = other2
 	var count: int = 0
 	for m in clip.markers:
 		if SFPoseWorkspace.STEP_MARKERS.has(m.kind):
