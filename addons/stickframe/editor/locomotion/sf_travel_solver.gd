@@ -36,8 +36,19 @@ const MIN_STEP: float = 0.03
 const MAX_STEPS: int = 64
 ## Leg reach kept: a leg is never fully straight.
 const REACH: float = 0.985
-## Facing that changes more than this between the keys is a turn (part 4), warned.
-const TURN_WARN: float = 30.0
+## Most a foot turns in one step (degrees); a bigger turn takes more steps.
+const MAX_TURN_STEP: float = 100.0
+## A foot that turns less than this between the keys doesn't need a step for it (degrees).
+const MIN_TURN: float = 15.0
+## Starting and stopping (#105 part 4): the first steps from standing and the last before the goal
+## are shorter, as shares of a full step.
+const START_STEPS: PackedFloat32Array = [0.55, 0.85]
+const STOP_STEPS: PackedFloat32Array = [0.8]
+## Highest step up or down a leg takes (in leg lengths); higher = a jump (part 5), warned.
+const MAX_STEP_UP: float = 0.55
+## A height change steeper than this (rise over run) is a step, not a slope: the feet stay level
+## until the edge, half-way along the way.
+const STEP_SLOPE: float = 0.1
 ## How far the step length follows the speed: step ∝ speed^this (cadence takes the rest).
 const STEP_SPEED_POWER: float = 0.5
 ## Longest time a foot stays in the air on a slow walk, as a share of the cycle's own swing.
@@ -93,15 +104,22 @@ static func solve(anim: SFAnimation, travel: SFTravel, character: SFCharacter, r
 	var way: Vector3 = _flat(hips_b - hips_a)
 	var dist: float = way.length()
 	var feet_move: float = maxf(_flat(fb[&"LeftFoot"] - fa[&"LeftFoot"]).length(), _flat(fb[&"RightFoot"] - fa[&"RightFoot"]).length())
-	if feet_move < MIN_STEP:
+	var turn: float = _signed_turn(fwd_a, fwd_b)
+	var feet_turn: Dictionary = {}
+	for foot in FEET:
+		feet_turn[foot] = rad_to_deg(absf(_signed_turn(_foot_forward(basis_a[foot], ball_local[foot]), _foot_forward(basis_b[foot], ball_local[foot]))))
+	var turning: bool = feet_turn[&"LeftFoot"] >= MIN_TURN or feet_turn[&"RightFoot"] >= MIN_TURN
+	if feet_move < MIN_STEP and not turning:
 		return _fail(travel, "The feet stay where they are: the plain inbetweens do this.")
-	var dir: Vector3 = way / dist if dist > 1e-4 else _flat((fb[&"LeftFoot"] + fb[&"RightFoot"]) - (fa[&"LeftFoot"] + fa[&"RightFoot"])).normalized()
-	var fwd: Vector3 = fwd_a
-	if dir.dot(fwd_a) < -0.3:
-		travel.warnings.append("Walks backwards: back steps and turns come later; the feet still land on the goal.")
-	if rad_to_deg(fwd_a.angle_to(fwd_b)) > TURN_WARN:
-		travel.warnings.append("Turns %d° on the way: turning steps come later." % roundi(rad_to_deg(fwd_a.angle_to(fwd_b))))
-	var side: Vector3 = fwd.cross(UP).normalized()
+	var in_place: bool = dist < 4.0 * MIN_STEP
+	var dir: Vector3 = way / dist if dist > 1e-4 else fwd_a
+	if in_place:
+		dir = fwd_a
+	if not in_place and dir.dot(fwd_a) < -0.3 and dir.dot(fwd_b) < -0.3:
+		travel.warnings.append("Walks backwards: back steps come later; the feet still land on the goal.")
+	var rise: float = ((fb[&"LeftFoot"] + fb[&"RightFoot"]) - (fa[&"LeftFoot"] + fa[&"RightFoot"])).y * 0.5
+	if absf(rise) > MAX_STEP_UP * leg:
+		travel.warnings.append("%.2f m %s is more than a step (%.2f m): a jump comes with the next part." % [absf(rise), "up" if rise > 0.0 else "down", MAX_STEP_UP * leg])
 
 	var seconds: float = gap / float(maxi(anim.authoring_rate, 1))
 	var need: float = maxf(dist, feet_move * 0.5) / seconds
@@ -114,7 +132,7 @@ static func solve(anim: SFAnimation, travel: SFTravel, character: SFCharacter, r
 	# The time window the body moves in.
 	var t0: float = 0.0
 	var t1: float = seconds
-	if gait == &"walk" and need < comfort * 0.9:
+	if gait == &"walk" and need < comfort * 0.9 and not in_place:
 		match travel.slack:
 			SFTravel.Slack.WALK_THEN_STAND:
 				t1 = minf(seconds, maxf(dist, feet_move * 0.5) / comfort)
@@ -127,6 +145,8 @@ static func solve(anim: SFAnimation, travel: SFTravel, character: SFCharacter, r
 					travel.warnings.append("Very slow walk (%.2f m/s): pick walk then stand, or stand then walk?" % need)
 	if gait == &"walk" and froude > WALK_RUN_FROUDE * 1.2:
 		travel.warnings.append("Too fast for a walk (%.2f m/s): steps get long and quick." % need)
+	if in_place and turning:
+		travel.warnings.clear()
 	var fastest: float = _comfort_speed(character, &"run", _params(character, &"run", leg), leg)
 	if need > fastest * CHEAT_OVER:
 		travel.warnings.append("Faster than %s runs (%.1f m/s, run %.1f m/s): anime cheat with longer, faster steps." % [character.id if character != null else "the character", need, fastest])
@@ -137,7 +157,7 @@ static func solve(anim: SFAnimation, travel: SFTravel, character: SFCharacter, r
 	# Footsteps.
 	var base_step: float = params.step_length * leg
 	var want: float = clampf(base_step * pow(maxf(moving, 0.01) / maxf(comfort, 0.01), STEP_SPEED_POWER), 0.2 * leg, 2.4 * leg)
-	var plan: Dictionary = _plan_steps(fa, fb, hips_a, dir, want)
+	var plan: Dictionary = _plan_steps(fa, fb, hips_a, dir, 0.0 if in_place else want, feet_turn, absf(rise) / maxf(dist, 1e-3) > STEP_SLOPE)
 	if plan.is_empty():
 		return _fail(travel, "No way to place the steps.")
 	var steps: Array[Dictionary] = plan[&"steps"]
@@ -167,7 +187,9 @@ static func solve(anim: SFAnimation, travel: SFTravel, character: SFCharacter, r
 	var crouch: float = params.crouch * leg
 	var arm_l: SFGaitParams.Arm = _arm(travel.left_arm, params.left_arm)
 	var arm_r: SFGaitParams.Arm = _arm(travel.right_arm, params.right_arm)
-	var progress: Callable = _support_progress(steps, fa, basis_a, basis_b, params, lift_h, 2.0 * want, hips_a, dir, seconds, period)
+	var support: Dictionary = _support_progress(steps, fa, basis_a, basis_b, params, lift_h, 2.0 * want, hips_a, dir, seconds, period)
+	var progress: Callable = support[&"along"]
+	var lift_progress: Callable = support[&"height"]
 
 	for i in range(1, gap):
 		var t: float = i / float(maxi(anim.authoring_rate, 1))
@@ -183,8 +205,13 @@ static func solve(anim: SFAnimation, travel: SFTravel, character: SFCharacter, r
 				last_land = maxf(last_land, s[&"land"])
 		var phase: float = clampf((t - last_land) / maxf(period, 1e-3), 0.0, 1.0) if last_land > -INF else 0.5
 		var target: Vector3 = hips_a.lerp(hips_b, prog)
+		# Up and down a step the hips follow the feet's height, not the way.
+		target.y = lerpf(hips_a.y, hips_b.y, lift_progress.call(t) if absf(hips_b.y - hips_a.y) > 0.01 else prog)
 		target.y -= ramp * (crouch + bob * 0.5 * (1.0 + cos(TAU * (phase - params.low_at))))
 		rig.move_figure(target - rig.get_bone_transform(&"Hips").origin)
+		# The body turns with the way (the keys' facing blended by the progress).
+		var fwd: Vector3 = fwd_a.rotated(UP, turn * prog)
+		var side: Vector3 = fwd.cross(UP).normalized()
 		# Feet first (the arms and the twist follow the legs).
 		var feet: Dictionary = {}
 		var standing: Array[StringName] = []
@@ -207,14 +234,16 @@ static func solve(anim: SFAnimation, travel: SFTravel, character: SFCharacter, r
 			var state: Dictionary = feet[foot]
 			var hip_joint: Vector3 = rig.get_bone_transform(StringName(String(foot).replace("Foot", "UpperLeg"))).origin
 			var ball: Vector3 = (state[&"basis"] as Basis) * (ball_local[foot] as Vector3)
+			var foot_side: Vector3 = _flat(ball).normalized().cross(UP).normalized()
+			state[&"side"] = foot_side
 			var reach: float = key_reach[foot]
 			# Only a foot behind the hips rolls up; one in front lands on its heel and the hips drop.
 			if not state[&"swing"] and _flat(state[&"flat"] - hip_joint).dot(fwd) < 0.0:
-				var roll: float = maxf(state[&"roll"], _heel_for_reach(state[&"flat"], ball, hip_joint, reach, side))
+				var roll: float = maxf(state[&"roll"], _heel_for_reach(state[&"flat"], ball, hip_joint, reach, foot_side))
 				state[&"roll"] = roll
-				state[&"pos"] = _rolled(state[&"flat"], ball, roll, side)
+				state[&"pos"] = _rolled(state[&"flat"], ball, roll, foot_side)
 			elif not state[&"swing"]:
-				state[&"pos"] = _rolled(state[&"flat"], ball, state[&"roll"], side)
+				state[&"pos"] = _rolled(state[&"flat"], ball, state[&"roll"], foot_side)
 			var p: Vector3 = state[&"pos"]
 			if state[&"swing"]:
 				# A swinging foot out of reach goes as far as the leg allows (the rig never
@@ -237,7 +266,7 @@ static func solve(anim: SFAnimation, travel: SFTravel, character: SFCharacter, r
 			var state: Dictionary = feet[foot]
 			var idx: int = rig.skeleton.find_bone(foot)
 			var parent: Basis = rig.get_bone_transform(rig.skeleton.get_bone_name(rig.skeleton.get_bone_parent(idx))).basis.orthonormalized()
-			var goal: Basis = Basis(side, state[&"pitch"] - state[&"roll"]) * (state[&"basis"] as Basis)
+			var goal: Basis = Basis(state[&"side"], state[&"pitch"] - state[&"roll"]) * (state[&"basis"] as Basis)
 			var local: Quaternion = (parent.inverse() * goal).get_rotation_quaternion()
 			out.bone_rotations[foot] = (rig.skeleton.get_bone_rest(idx).basis.get_rotation_quaternion().inverse() * local).normalized()
 			out.pins[foot] = state[&"pos"]
@@ -273,20 +302,28 @@ static func accepted_keys(travel: SFTravel) -> Array[SFKey]:
 # --- Plan -----------------------------------------------------------------------------------------
 
 ## Steps from feet [param fa] to [param fb]: {steps: [{foot, from, to}]}. Tries both feet first and
-## every step count, keeps the one whose steps come closest to [param want] metres apart.
-static func _plan_steps(fa: Dictionary, fb: Dictionary, origin: Vector3, dir: Vector3, want: float) -> Dictionary:
+## every step count, keeps the one whose steps come closest to [param want] metres apart
+## ([param want] = 0: turning on the spot, as few steps as the turn allows, in any direction).
+## [param feet_turn] = how far each foot turns between the keys (degrees): no step turns a foot more
+## than [constant MAX_TURN_STEP]. [param stair] = the height change is a step with an edge half-way.
+static func _plan_steps(fa: Dictionary, fb: Dictionary, origin: Vector3, dir: Vector3, want: float, feet_turn: Dictionary = {}, stair: bool = false) -> Dictionary:
 	var rear: StringName = FEET[0] if _along(fa[FEET[0]], origin, dir) < _along(fa[FEET[1]], origin, dir) else FEET[1]
 	var best: Dictionary = {}
 	var best_cost: float = INF
 	for first: StringName in [rear, _other(rear)]:
 		for n in range(1, MAX_STEPS + 1):
-			var plan: Dictionary = _plan(first, n, fa, fb, origin, dir)
+			var plan: Dictionary = _plan(first, n, fa, fb, origin, dir, feet_turn, stair, want <= 0.0)
 			if plan.is_empty():
 				continue
 			var cost: float = 0.0
-			for s: float in plan[&"spacing"]:
-				cost += (s - want) * (s - want)
-			cost /= maxf(plan[&"spacing"].size(), 1)
+			var spacing: Array[float] = plan[&"spacing"]
+			for k in spacing.size():
+				var w: float = want * _step_share(k, spacing.size())
+				cost += (spacing[k] - w) * (spacing[k] - w)
+			cost /= maxf(spacing.size(), 1)
+			# Of plans that fit about as well, fewer steps (turning on the spot: as few as the
+			# turn allows).
+			cost += 0.002 * maxf(want, 0.1) * maxf(want, 0.1) * n
 			if first != rear:
 				cost += 1e-4
 			if cost < best_cost:
@@ -295,7 +332,19 @@ static func _plan_steps(fa: Dictionary, fb: Dictionary, origin: Vector3, dir: Ve
 	return best
 
 
-static func _plan(first: StringName, n: int, fa: Dictionary, fb: Dictionary, origin: Vector3, dir: Vector3) -> Dictionary:
+## Share of a full step for interior step [param k] of [param count]: shorter when starting from
+## standing and when stopping.
+static func _step_share(k: int, count: int) -> float:
+	var share: float = 1.0
+	if k < START_STEPS.size():
+		share = minf(share, START_STEPS[k])
+	var from_end: int = count - 1 - k
+	if from_end < STOP_STEPS.size():
+		share = minf(share, STOP_STEPS[from_end])
+	return share
+
+
+static func _plan(first: StringName, n: int, fa: Dictionary, fb: Dictionary, origin: Vector3, dir: Vector3, feet_turn: Dictionary = {}, stair: bool = false, shuffle: bool = false) -> Dictionary:
 	var second: StringName = _other(first)
 	var seq: Array[StringName] = []
 	for k in n:
@@ -304,18 +353,29 @@ static func _plan(first: StringName, n: int, fa: Dictionary, fb: Dictionary, ori
 	for f in seq:
 		count[f] += 1
 	for f: StringName in [first, second]:
-		if count[f] == 0 and _flat(fb[f] - fa[f]).length() >= MIN_STEP:
+		var turns: float = feet_turn.get(f, 0.0)
+		if count[f] == 0 and (_flat(fb[f] - fa[f]).length() >= MIN_STEP or turns >= MIN_TURN):
+			return {}
+		if count[f] > 0 and turns / count[f] > MAX_TURN_STEP:
 			return {}
 	# Contacts along the way: the second foot where it starts, then each step's landing. The last
 	# two landings are the goal's feet; the ones before are spaced evenly from the start.
 	var c0: float = _along(fa[second], origin, dir)
 	var along: Array[float] = []
+	# Shorter first and last steps: positions follow the running sum of the step shares.
+	var shares: Array[float] = []
+	var total: float = 0.0
+	for k in maxi(n - 1, 0):
+		shares.append(_step_share(k, n - 1))
+		total += shares[k]
+	var sum: float = 0.0
 	for k in n:
 		if k >= n - 2:
 			along.append(_along(fb[seq[k]], origin, dir))
 		else:
 			var end: float = _along(fb[seq[n - 2]], origin, dir)
-			along.append(lerpf(c0, end, (k + 1) / float(n - 1)))
+			sum += shares[k]
+			along.append(lerpf(c0, end, sum / maxf(total, 1e-6)))
 	var spacing: Array[float] = []
 	var prev: float = c0
 	var last_counted: int = n - 1 if n >= 2 else n
@@ -333,8 +393,12 @@ static func _plan(first: StringName, n: int, fa: Dictionary, fb: Dictionary, ori
 		var rest_a: Vector3 = _rest(fa[f], origin, dir)
 		var rest_b: Vector3 = _rest(fb[f], origin, dir)
 		var to: Vector3 = fb[f] if done[f] == count[f] else origin + dir * along[k] + rest_a.lerp(rest_b, u)
-		# Never a step backwards along the way.
-		if _along(to, origin, dir) < _along(at[f], origin, dir) - MIN_STEP:
+		if stair and done[f] < count[f]:
+			# A step, not a slope: level on the near side of the edge (half-way), level beyond it.
+			var mid: float = 0.5 * (_along(fa[f], origin, dir) + _along(fb[f], origin, dir))
+			to.y = (fa[f] as Vector3).y if along[k] < mid else (fb[f] as Vector3).y
+		# Never a step backwards along the way (turning on the spot shuffles any way).
+		if not shuffle and _along(to, origin, dir) < _along(at[f], origin, dir) - MIN_STEP:
 			return {}
 		steps.append({&"foot": f, &"from": at[f], &"to": to, &"index": done[f], &"count": count[f]})
 		at[f] = to
@@ -364,20 +428,27 @@ static func _foot_at(foot: StringName, t: float, steps: Array[Dictionary], fa: D
 			var stand: float = s[&"lift"] - maxf(landed_at, s[&"lift"] - (s[&"land"] - s[&"lift"]) * 1.5)
 			var share: float = clampf(1.0 - (s[&"lift"] - t) / maxf(stand, 1e-3), 0.0, 1.0)
 			var roll: float = deg_to_rad(params.heel_off) * smoothstep(0.55, 1.0, share) * ramp
-			return {&"pos": spot, &"flat": spot, &"basis": Basis(qa.slerp(qb, done / float(own.size()))), &"pitch": _toe(params, t, landed_at, s[&"lift"], ramp), &"roll": roll, &"swing": false}
+			return {&"pos": spot, &"flat": spot, &"basis": Basis(qa.slerp(qb, done / float(own.size()))), &"pitch": _toe(params, t, landed_at, s[&"lift"], ramp), &"roll": roll, &"swing": false, &"spot": spot}
 		if t < s[&"land"]:
 			var raw: float = (t - s[&"lift"]) / maxf(s[&"land"] - s[&"lift"], 1e-4)
 			var along: float = 0.5 - 0.5 * cos(PI * raw)
-			var p: Vector3 = (s[&"from"] as Vector3).lerp(s[&"to"], along)
+			var from: Vector3 = s[&"from"]
+			var to: Vector3 = s[&"to"]
+			var p: Vector3 = from.lerp(to, along)
+			# Stepping up the foot rises early to clear the edge; stepping down it stays up and
+			# drops late.
+			var dy: float = to.y - from.y
+			var up_share: float = smoothstep(0.0, 0.55, raw) if dy > 0.0 else smoothstep(0.45, 1.0, raw)
+			p.y = from.y + dy * up_share
 			# A shorter step lifts the foot less, a longer one more.
-			var height: float = lift_h * clampf(_flat((s[&"to"] as Vector3) - s[&"from"]).length() / maxf(stride, 1e-3), 0.5, 1.5)
+			var height: float = lift_h * clampf(_flat(to - from).length() / maxf(stride, 1e-3), 0.5, 1.5)
 			p.y += height * SFFootStep.arc(raw, params.lift_peak_at)
 			var q: Quaternion = qa.slerp(qb, (done + along) / float(own.size()))
-			return {&"pos": p, &"flat": p, &"basis": Basis(q), &"pitch": 0.0, &"roll": 0.0, &"swing": true}
+			return {&"pos": p, &"flat": p, &"basis": Basis(q), &"pitch": 0.0, &"roll": 0.0, &"swing": true, &"spot": from.lerp(to, smoothstep(0.3, 0.7, raw))}
 		spot = s[&"to"]
 		done += 1
 		landed_at = s[&"land"]
-	return {&"pos": spot, &"flat": spot, &"basis": basis_b[foot], &"pitch": _toe(params, t, landed_at, INF, ramp), &"roll": 0.0, &"swing": false}
+	return {&"pos": spot, &"flat": spot, &"basis": basis_b[foot], &"pitch": _toe(params, t, landed_at, INF, ramp), &"roll": 0.0, &"swing": false, &"spot": spot}
 
 
 ## Toes up just after a heel strike, settling flat.
@@ -462,18 +533,31 @@ static func _arm(choice: SFTravel.Arm, cycle: SFGaitParams.Arm) -> SFGaitParams.
 ## over one step ([param period]), so the hips stay over the support and speed up and slow down with
 ## the first and the last steps.
 static func _support_progress(steps: Array[Dictionary], fa: Dictionary, basis_a: Dictionary, basis_b: Dictionary,
-		params: SFGaitParams, lift_h: float, stride: float, origin: Vector3, dir: Vector3, seconds: float, period: float) -> Callable:
+		params: SFGaitParams, lift_h: float, stride: float, origin: Vector3, dir: Vector3, seconds: float, period: float) -> Dictionary:
 	var dt: float = 1.0 / 240.0
 	var count: int = ceili(seconds / dt) + 1
 	var mid := PackedFloat32Array()
+	var high := PackedFloat32Array()
 	mid.resize(count)
+	high.resize(count)
 	for i in count:
 		var t: float = minf(i * dt, seconds)
 		var sum: float = 0.0
+		var y: float = 0.0
 		for foot in FEET:
-			sum += _along(_foot_at(foot, t, steps, fa, basis_a, basis_b, params, lift_h, stride, 0.0)[&"pos"], origin, dir)
+			var state: Dictionary = _foot_at(foot, t, steps, fa, basis_a, basis_b, params, lift_h, stride, 0.0)
+			sum += _along(state[&"pos"], origin, dir)
+			# The height the foot stands at (its last spot while it swings).
+			y += (state[&"spot"] as Vector3).y
 		mid[i] = sum * 0.5
+		high[i] = y * 0.5
 	var half: int = maxi(roundi(period * 0.5 / dt), 1)
+	var mid_fn: Callable = _smoothed(mid, half, dt, seconds, count)
+	var high_fn: Callable = _smoothed(high, half, dt, seconds, count)
+	return {&"along": mid_fn, &"height": high_fn}
+
+
+static func _smoothed(mid: PackedFloat32Array, half: int, dt: float, seconds: float, count: int) -> Callable:
 	var smooth := PackedFloat32Array()
 	smooth.resize(count)
 	for i in count:
@@ -533,6 +617,20 @@ static func _fail(travel: SFTravel, text: String) -> bool:
 	travel.swinging.clear()
 	travel.warnings.append(text)
 	return false
+
+
+## Turn about the up axis from [param from] to [param to] (radians, signed).
+static func _signed_turn(from: Vector3, to: Vector3) -> float:
+	var a: Vector3 = _flat(from).normalized()
+	var b: Vector3 = _flat(to).normalized()
+	if a.length() < 1e-4 or b.length() < 1e-4:
+		return 0.0
+	return atan2(a.cross(b).dot(UP), a.dot(b))
+
+
+## Way a foot with orientation [param basis] points (flat), from its ball in foot space.
+static func _foot_forward(basis: Basis, ball_local: Vector3) -> Vector3:
+	return _flat(basis * ball_local).normalized()
 
 
 static func _other(foot: StringName) -> StringName:
