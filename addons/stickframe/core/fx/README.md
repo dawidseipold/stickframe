@@ -11,6 +11,7 @@ Smear, impact-frame, fire and particle generators (seeded). Runtime-safe (the ex
 - `sf_spark_settings.gd`, `sf_spark_sim.gd`: `SFSparkSettings`, `SFSparkSim`, a seeded spark burst drawn as pixel streaks in flat colours (#180).
 - `sf_ice_settings.gd`, `sf_ice_sim.gd`: `SFIceSettings`, `SFIceSim`, seeded 3D ice crystals that grow, hold and shatter or melt, rasterised into flat facet colours (#182).
 - `sf_water_settings.gd`, `sf_water_sim.gd`: `SFWaterSettings`, `SFWaterSim`, seeded 3D water drops (stream, geyser, wave, splash, orb) drawn as one smooth body in flat colours with foam (#184).
+- `sf_wind_settings.gd`, `sf_wind_sim.gd`: `SFWindSettings`, `SFWindSim`, seeded wind streaks as a gust, tornado or shockwave ring, with dust from the ground (#186).
 - `sf_fx_view.gd`: `SFFxView`, trails + character + body smear on top of an `SFPixelView`.
 - `shaders/`: the composite (body smear), the trail styles, and the explosion's compute shaders (fluid and render).
 

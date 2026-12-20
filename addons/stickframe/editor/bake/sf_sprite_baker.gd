@@ -570,19 +570,20 @@ static func _explosion_events(events: Array[SFGameEvent]) -> Array[SFGameEvent]:
 	return out
 
 
-## The clip's `fx` events whose effect is simulated (an explosion, sparks, ice or water).
+## The clip's `fx` events whose effect is simulated (an explosion, sparks, ice, water or wind).
 static func _effect_events(events: Array[SFGameEvent]) -> Array[SFGameEvent]:
 	var out: Array[SFGameEvent] = []
 	for e in events:
 		var effect: Variant = e.payload.get(&"effect")
-		if e.type == &"fx" and (effect is SFExplosionSettings or effect is SFSparkSettings or effect is SFIceSettings or effect is SFWaterSettings):
+		if e.type == &"fx" and (effect is SFExplosionSettings or effect is SFSparkSettings or effect is SFIceSettings or effect is SFWaterSettings or effect is SFWindSettings):
 			out.append(e)
 	return out
 
 
 ## One simulation per effect event, in world space for this facing, at the event's tick. An
 ## explosion starts on the ground under its `anchor_bone` (the point between the feet without
-## one), ice too, and water that rises from the ground (geyser, wave); sparks and other water start
+## one), ice too, water that rises from the ground (geyser, wave) and a tornado; sparks, other water
+## and other wind start
 ## at the `anchor_point` (a weapon point such as "RightHand/tip"), else at the anchor bone, else at
 ## the chest.
 func _start_explosions(clip: SFAnimation, events: Array[SFGameEvent], facing: int) -> Array[Dictionary]:
@@ -607,6 +608,10 @@ func _start_explosions(clip: SFAnimation, events: Array[SFGameEvent], facing: in
 			var at: Vector3 = _spark_point(e, bone)
 			out.append({&"event": e, &"sim": SFWaterSim.new(s as SFWaterSettings, at.y), &"source": at, &"facing": mirror, &"front": (s as SFWaterSettings).in_front})
 			continue
+		if s is SFWindSettings and not (s as SFWindSettings).starts_on_ground():
+			var at: Vector3 = _spark_point(e, bone)
+			out.append({&"event": e, &"sim": SFWindSim.new(s as SFWindSettings, at.y), &"source": at, &"facing": mirror, &"front": (s as SFWindSettings).in_front})
+			continue
 		var local := Vector3.ZERO
 		if bone >= 0:
 			local = skeleton.get_bone_global_pose(bone).origin
@@ -621,6 +626,9 @@ func _start_explosions(clip: SFAnimation, events: Array[SFGameEvent], facing: in
 		if s is SFWaterSettings:
 			out.append({&"event": e, &"sim": SFWaterSim.new(s as SFWaterSettings, 0.0), &"source": source, &"facing": mirror, &"front": (s as SFWaterSettings).in_front})
 			continue
+		if s is SFWindSettings:
+			out.append({&"event": e, &"sim": SFWindSim.new(s as SFWindSettings, 0.0), &"source": source, &"facing": mirror, &"front": (s as SFWindSettings).in_front})
+			continue
 		var sim := SFExplosionSim.new(s as SFExplosionSettings, _draft_effects)
 		out.append({&"event": e, &"sim": sim, &"source": source, &"facing": mirror, &"front": false})
 	return out
@@ -634,6 +642,8 @@ static func _effect_shown(sim: Variant, t: int) -> int:
 		return SFIceSim.shown_tick(t, sim.settings)
 	if sim is SFWaterSim:
 		return SFWaterSim.shown_tick(t, sim.settings)
+	if sim is SFWindSim:
+		return SFWindSim.shown_tick(t, sim.settings)
 	return SFExplosionSim.shown_tick(t, sim.settings)
 
 
@@ -645,6 +655,8 @@ static func _effect_bounds(sim: Variant, pixel: float) -> Rect2:
 		return SFIceSim.get_bounds(sim.settings, pixel)
 	if sim is SFWaterSim:
 		return SFWaterSim.get_bounds(sim.settings, pixel)
+	if sim is SFWindSim:
+		return SFWindSim.get_bounds(sim.settings, pixel)
 	return SFExplosionSim.get_bounds(sim.settings, pixel)
 
 

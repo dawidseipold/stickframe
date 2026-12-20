@@ -5,6 +5,9 @@ Owner: Dawid. Newest first. A newer line wins over an older one and over everyth
 ## 2026-12-20: effects queue
 - **Order:** sparks, ice, then lightning, plasma, other magic, weapon coatings; also water and air (wind, whirlwinds). Claude makes basic variants on its own first; Dawid gives feedback and sends references when something is off. A list of ability ideas for the characters is wanted too.
 
+## 2026-12-20: air and wind (#186)
+- Left to Claude: wind is seeded speed-line streaks on closed-form 3D paths, one pixel wide by default, in near/middle/far flat colours, plus optional two-tone dust from the ground; CPU and deterministic. Shapes: gust (wind blade), tornado (whirlwind), ring (shockwave); colour presets wind, storm, nature, dark, or custom. Behind the character by default. Dawid gives feedback on the variants later.
+
 ## 2026-12-20: water (#184)
 - Left to Claude: water is seeded 3D drops (gravity, drag, splash on the ground) drawn as one smooth metaball surface at art resolution in flat colours (shade, body, light, highlight, foam, outline), CPU and deterministic. Shapes: stream, geyser, wave, splash, orb; colour presets water, sea, clear, poison, or custom. Behind the character by default. Dawid gives feedback on the variants later.
 
