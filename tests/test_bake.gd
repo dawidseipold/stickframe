@@ -25,6 +25,7 @@ func _initialize() -> void:
 		await _check_explosion_bake()
 		await _check_spark_bake()
 		await _check_ice_bake()
+		await _check_water_bake()
 		await _check_exaggeration_bake()
 		await _check_physics_bake()
 	finish()
@@ -457,6 +458,52 @@ func _check_ice_bake() -> void:
 			ice_frames += 1
 	expect(ice_frames >= 4, "the ice is in the frames after its event (%d frames)" % ice_frames)
 	expect(ahead, "the spike wave is in front of the character")
+	baker.queue_free()
+
+
+## An `fx` event with water (#184) at the chest: a stream in front of the character.
+func _check_water_bake() -> void:
+	var red := load("res://addons/stickframe/core/model/presets/red.tres") as SFCharacter
+	var clip: SFAnimation = _make_clip(red)
+	var water := SFWaterSettings.new()
+	water.life = 24
+	water.in_front = true
+	var lane := SFEventTrack.new()
+	var e := SFEvent.new()
+	e.type = &"fx"
+	e.start = SFEventAnchor.on_frame(2)
+	e.payload = {&"effect": water, &"anchor_bone": "", &"seed": 0}
+	lane.events.append(e)
+	clip.event_lanes.append(lane)
+	var profile := SFBakeProfile.new()
+	profile.effects_on = false
+	var baker := SFSpriteBaker.new()
+	root.add_child(baker)
+	var a: SFSpriteBaker.Result = await baker.bake(red, clip, profile)
+	var anim: SFGameAnimation = a.animation
+	expect(anim != null, "a clip with water bakes (%s)" % "; ".join(a.warnings))
+	if anim == null:
+		baker.queue_free()
+		return
+	var event_tick: int = SFClipTiming.frame_to_tick(2, clip.authoring_rate)
+	expect(anim.get_length_ticks() == maxi(SFClipTiming.get_length_ticks(clip), event_tick + water.length_ticks), "the bake runs until the water is gone (%d ticks)" % anim.get_length_ticks())
+	var water_frames: int = 0
+	var ahead: bool = false
+	var colours: PackedColorArray = water.get_colours()
+	for i in anim.get_frame_count():
+		var img: Image = a.sheet.get_region(anim.frame_rects[i])
+		var feet: Vector2 = anim.pivots[i]
+		var found := false
+		for y in img.get_height():
+			for x in img.get_width():
+				var px: Color = img.get_pixel(x, y)
+				if px.a > 0.0 and (px.is_equal_approx(colours[2]) or px.is_equal_approx(colours[3])):
+					found = true
+					ahead = ahead or x > int(feet.x) + 20
+		if found:
+			water_frames += 1
+	expect(water_frames >= 4, "the water is in the frames after its event (%d frames)" % water_frames)
+	expect(ahead, "the stream is in front of the character")
 	baker.queue_free()
 
 
