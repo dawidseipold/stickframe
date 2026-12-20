@@ -22,6 +22,7 @@ Inspector cards (the Pose workspace's tabs, #196):
 - `sf_physics_card.gd` (SFPhysicsCard): the Physics tab's physics layer, balance assist and anime
   cheat (#21, #20).
 - `sf_ragdoll_card.gd` (SFRagdollCard): the Physics tab's ragdoll card (#22).
+- `sf_body_stabiliser_card.gd` (SFBodyStabiliserCard): the Physics tab's "Stabiliser on the body" card (#54): Show on body, Bake to keys, Key this frame.
 - `sf_travel_card.gd` (SFTravelCard): the Motion tab card for walks and runs between keys (#105).
 - `sf_events_panel.gd` (SFEventsPanel) + `sf_event_card.gd` (SFEventCard): the Events tab (#27):
   add events, the clip's lanes, the selected event as a card.

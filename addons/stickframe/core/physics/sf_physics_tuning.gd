@@ -136,6 +136,10 @@ const SEGMENTS: Array[StringName] = [&"head", &"trunk", &"upper_arm", &"forearm_
 ## Stance hips keep the pelvis upright: stiffness and damping.
 @export var posture_kp: float = 200.0
 @export var posture_kd: float = 350.0
+## The stance legs aim the pelvis back at the heading it started with (#54). Off = keep whatever
+## heading it drifted to, as the prototype did: a staggered stance or a weapon held in front then
+## slowly turns the character on the spot (on the real body 45° in 2.6 s).
+@export var heading_hold: bool = true
 ## Physics substeps between two runs of the controller.
 @export_range(1, 50) var control_every: int = 5
 
@@ -239,7 +243,7 @@ func to_balance_params() -> Dictionary:
 	return {
 		"reaction_delay": reaction_delay, "ankle_gain": ankle_gain, "ankle_gain_lat": ankle_gain_lat,
 		"trunk_gain": trunk_gain, "comfort_margin": comfort_margin, "capture_lookahead": capture_lookahead,
-		"pelvis_reach": pelvis_reach, "force_gain": force_gain, "posture_kp": posture_kp, "posture_kd": posture_kd,
+		"pelvis_reach": pelvis_reach, "force_gain": force_gain, "posture_kp": posture_kp, "posture_kd": posture_kd, "heading_hold": 1.0 if heading_hold else 0.0,
 		"control_every": control_every, "step_duration": step_duration, "step_lift": step_lift,
 		"step_overshoot": step_overshoot, "step_min_width": step_min_width, "step_max_width": step_max_width,
 		"step_max_length": step_max_length, "step_cooldown": step_cooldown, "step_retarget_until": step_retarget_until,

@@ -130,6 +130,7 @@ private:
 	Swing swing;
 	double last_touch = -1.0;
 	double stand_height = 0.0;
+	double heading = 0.0;
 	std::vector<Step> steps;
 	std::vector<Push> pushes;
 	Vec2 last_xi{};

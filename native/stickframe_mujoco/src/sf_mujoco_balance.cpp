@@ -516,9 +516,10 @@ void SFMujocoBalance::control(double p_t) {
 		off = { off[0] * cap / nrm, off[1] * cap / nrm };
 	}
 	const Vec3 ppos{ d->qpos[0] + off[0], d->qpos[1] + off[1], height({ d->qpos[0] + off[0], d->qpos[1] + off[1] }) };
-	// Keep the current yaw, remove tilt.
+	// Keep the current yaw, remove tilt. With heading_hold the stance legs aim the pelvis back at the
+	// heading it had in set_stance instead (it would otherwise keep any yaw it drifted to).
 	const double w = d->qpos[3], x = d->qpos[4], y = d->qpos[5], z = d->qpos[6];
-	const double yaw = std::atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z));
+	const double yaw = param("heading_hold", 0.0) > 0.0 ? heading : std::atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z));
 	mjtNum pq[4];
 	const mjtNum zaxis[3] = { 0, 0, 1 };
 	mju_axisAngle2Quat(pq, zaxis, yaw);
@@ -678,6 +679,10 @@ void SFMujocoBalance::set_stance(double p_front, double p_width, double p_drop, 
 	swing = Swing();
 	last_touch = -1.0;
 	stand_height = d->qpos[2] - param("height_drop", 0.0);
+	{
+		const double w = d->qpos[3], x = d->qpos[4], y = d->qpos[5], z = d->qpos[6];
+		heading = std::atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z));
+	}
 	steps.clear();
 	pushes.clear();
 	substep_counter = 0;

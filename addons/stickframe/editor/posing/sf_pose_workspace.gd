@@ -187,6 +187,9 @@ var _assist_lines := PackedVector3Array()
 const STEP_MARKERS: Array[StringName] = [&"step_left", &"step_right"]
 ## What the last Stabilise clip did (#54), shown on the card.
 var _stabilise_note: String = ""
+## The MuJoCo stabiliser on the real body (#54): the tool that runs it (its card is in the
+## Physics pane).
+var _body_tool: SFBodyStabiliseTool = SFBodyStabiliseTool.new(self)
 ## Simulated ragdoll poses, one per tick from the start frame (#22); rebuilt after a change.
 var _ragdoll_frames: Array[SFPose] = []
 var _ragdoll_dirty: bool = true
@@ -2385,6 +2388,11 @@ func _with_physics(pose: SFPose) -> SFPose:
 	var ragdoll: SFPose = _ragdoll_pose()
 	if ragdoll != null:
 		return ragdoll
+	if _body_tool.is_on():
+		var f: float = _sample_frame()
+		var body: SFPose = _body_tool.pose_at(float(SFClipTiming.get_drawn_frame(_clip, floori(f))) if _stepped_box.button_pressed else f)
+		if body != null:
+			return body
 	if pose == null or _clip == null or _clip.physics == null or not _clip.physics.has_work():
 		return pose
 	if _physics_dirty or _physics_pass == null or _physics_pass.layer != _clip.physics:
@@ -2990,6 +2998,30 @@ func _sync_ragdoll_card() -> void:
 		_physics_pane.sync_ragdoll()
 
 
+# --- Stabiliser on the real body (#54) ------------------------------------------------------------
+
+## Shows the clip balanced by the simulated body (on) or the keys again (off). Running it marks
+## its steps on the timeline.
+func set_body_stabiliser(on: bool) -> void:
+	if _clip == null:
+		return
+	_body_tool.set_enabled(on)
+	_timeline.queue_redraw()
+	_show_frame()
+
+
+## Writes the balanced poses into keys: every frame ([param all], switches it off) or the
+## playhead's frame only. They are ordinary keys from then on.
+func bake_body_stabiliser(all: bool) -> int:
+	var count: int = _body_tool.bake(all)
+	if count == 0:
+		return 0
+	_clip_changed()
+	_show_frame()
+	_status.text = "Baked %d balanced frame%s into keys." % [count, "" if count == 1 else "s"]
+	return count
+
+
 # --- Flights (#89) -------------------------------------------------------------------------------
 
 ## The point that flies: the centre of mass (needs the statics), else the root.
@@ -3119,6 +3151,7 @@ func get_flight_solution() -> Dictionary:
 func _clip_changed() -> void:
 	_physics_dirty = true
 	_ragdoll_dirty = true
+	_body_tool.mark_dirty()
 	_timeline.queue_redraw()
 	if _events_pane != null:
 		_events_pane.events_panel.refresh()

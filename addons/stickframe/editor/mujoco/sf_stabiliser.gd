@@ -39,23 +39,38 @@ var _joints: PackedStringArray
 var _qpos_adr: PackedInt32Array
 
 
-func _init(p_tuning: SFPhysicsTuning, p_body: SFBodyParams = null, p_weapon: SFWeapon = null) -> void:
+## [param p_tuning] null leaves the stabiliser empty, for a subclass that builds another body
+## ([SFBodyStabiliser], the character's real body).
+func _init(p_tuning: SFPhysicsTuning = null, p_body: SFBodyParams = null, p_weapon: SFWeapon = null) -> void:
+	if p_tuning == null:
+		return
 	tuning = p_tuning
 	builder = SFMujocoModelBuilder.new(p_tuning, p_body, p_weapon)
-	world = SFMujocoWorld.new()
-	world.frame_rate = p_tuning.ticks_per_second
-	world.substeps = p_tuning.substeps
-	if world.load_xml(builder.build_xml()) != OK:
-		push_error("SFStabiliser: %s" % world.get_last_error())
-		return
 	var params := p_tuning.to_balance_params()
 	params["thigh"] = builder.mass.get_length(&"thigh")
 	params["shin"] = builder.mass.get_length(&"shin")
 	params["hip_width"] = builder.mass.get_length(&"hip_width")
+	_load(builder.build_xml(), params)
+
+
+## Loads [param xml] into a new world and binds the balance controller to it with [param params].
+func _load(xml: String, params: Dictionary) -> bool:
+	world = SFMujocoWorld.new()
+	world.frame_rate = tuning.ticks_per_second
+	world.substeps = tuning.substeps
+	if world.load_xml(xml) != OK:
+		push_error("SFStabiliser: %s" % world.get_last_error())
+		world = null
+		return false
 	balance = SFMujocoBalance.new()
-	balance.setup(world, params)
-	_joints = builder.get_joint_names()
+	if balance.setup(world, params) != OK:
+		balance = null
+		return false
+	_joints = PackedStringArray()
+	for n in world.get_actuator_names():
+		_joints.append(n)
 	_qpos_adr = world.get_actuator_qpos_addresses()
+	return true
 
 
 ## Runs [param upper_per_tick] (one dictionary of degrees per tick) from a stance: front foot

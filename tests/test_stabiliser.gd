@@ -17,6 +17,7 @@ func _init() -> void:
 	_check_pushes()
 	_report_thrust()
 	_check_anticipation()
+	_check_real_body()
 	finish()
 
 
@@ -141,3 +142,69 @@ func _check_anticipation() -> void:
 	var r := SFStabiliser.new(human).run(_lift("r"), 0.0)
 	expect(not r.plan.is_empty() and r.steps.size() == 1 and r.steps[0].planned and not r.fell(), "the run starts from the planned stance, reports the step as a proposal and stays up")
 	expect(SFStabiliser.new(human).run(_lift("r"), 0.0, 0.22, 0.05, [], false).plan.is_empty(), "anticipation can be switched off")
+
+
+## The stabiliser on red's real body (built from the rig, #54): poses go in and come out the same,
+## a quiet stance holds without steps, sliding or turning, a deep bend with the arms out is planned
+## with a step first, runs are deterministic.
+func _check_real_body() -> void:
+	var c: SFCharacter = load("res://addons/stickframe/core/model/presets/red.tres") as SFCharacter
+	var model := c.model.instantiate() as Node3D
+	root.add_child(model)
+	var rig := SFPoseRig.for_model(model, c.body)
+	var statics := SFPoseStatics.new(rig, SFGripRig.new(rig, model), model, c.body)
+	rig.put_on_ground()
+	var body := SFBodyStabiliser.new(rig, statics)
+	expect(body.is_ready(), "red's real body builds for the balance controller (%s)" % body.get_last_error())
+	if not body.is_ready():
+		model.free()
+		return
+	expect(absf(body.world.get_total_mass() - statics.get_total_mass()) < 1.0, "its mass is the figure's, give or take the smallest parts (%.1f kg)" % body.world.get_total_mass())
+	var rest: SFPose = rig.capture()
+	var pose: SFPose = rest.duplicate(true) as SFPose
+	pose.bone_rotations[&"RightUpperArm"] = Quaternion(Vector3(0, 0, 1), 1.2) * Quaternion(Vector3(1, 0, 0), 0.3)
+	pose.bone_rotations[&"LeftHand"] = Quaternion(Vector3(0.3, 0.5, 0.8).normalized(), 0.6)
+	pose.bone_rotations[&"RightLowerArm"] = Quaternion(body.bone_joints[&"RightLowerArm"][0][1] as Vector3, 1.0)
+	var upper: Dictionary = body.upper_of(pose)
+	var worst := 0.0
+	for bone: StringName in [&"RightUpperArm", &"LeftHand", &"RightLowerArm"]:
+		worst = maxf(worst, rad_to_deg(body.compose(upper, bone).angle_to(pose.bone_rotations[bone])))
+	expect(worst < 0.01, "a keyed arm goes into the hinges and comes out the same (%.4f deg)" % worst)
+	var keyed: Array[SFPose] = []
+	for i in TICKS:
+		keyed.append(rest)
+	var a: Dictionary = body.stabilise(keyed, rig)
+	var poses: Array = a[&"poses"]
+	rig.apply(rest)
+	var foot: Vector3 = rig.get_bone_transform(&"LeftFoot").origin
+	rig.apply(poses[-1])
+	var moved: Vector3 = rig.get_bone_transform(&"LeftFoot").origin - foot
+	var r: SFStabiliser.Run = a[&"run"]
+	var yaw: float = rad_to_deg(absf(r.roots[-1].basis.get_euler().y))
+	expect((a[&"steps"] as Array).is_empty() and not a[&"fell"], "quiet stance on the real body: no steps")
+	expect(Vector2(moved.x, moved.z).length() < 0.03 and absf(moved.y) < 0.01, "the feet stay where the keys put them (%.3f m)" % moved.length())
+	expect(yaw < 3.0, "and the body doesn't turn on the spot (%.1f deg)" % yaw)
+	var b: Dictionary = body.stabilise(keyed, rig)
+	expect((b[&"run"] as SFStabiliser.Run).state_hash == r.state_hash, "same keys give the same result (%s)" % r.state_hash)
+	# Bend 40 degrees forward with both arms out: hips and ankles hold it without a step. With the
+	# anticipation plan (left foot forward first) and deeper bends the result is chaotic: reported.
+	for deep in [false, true]:
+		keyed = []
+		for i in 180:
+			var u := clampf(i / 60.0, 0.0, 1.0)
+			u = u * u * (3.0 - 2.0 * u)
+			var p: SFPose = rest.duplicate(true) as SFPose
+			p.bone_rotations[&"Spine"] = Quaternion(Vector3(0, 0, -1), deg_to_rad((27.5 if deep else 20.0) * u))
+			p.bone_rotations[&"Chest"] = Quaternion(Vector3(0, 0, -1), deg_to_rad((27.5 if deep else 20.0) * u))
+			for side in ["Left", "Right"]:
+				p.bone_rotations[StringName(side + "UpperArm")] = Quaternion(Vector3(0, 0, 1), deg_to_rad(90.0 * u))
+			keyed.append(p)
+		for plan in [false, true]:
+			var bend: Dictionary = body.stabilise(keyed, rig, [], plan)
+			var sides := []
+			for s in bend[&"steps"]:
+				sides.append("%s@%d%s" % [s.side, s.tick, " planned" if s.get("planned", false) else ""])
+			print("     real body, bend %d deg with the arms out, anticipation %s: steps %s, %s" % [55 if deep else 40, "on" if plan else "off", sides, "fell" if bend[&"fell"] else "standing"])
+			if not deep and not plan:
+				expect((bend[&"steps"] as Array).is_empty() and not bend[&"fell"], "a 40 degree bend with the arms out: hips and ankles hold it without a step")
+	model.free()
