@@ -42,15 +42,19 @@ extends Resource
 ## Balance assist: steps and when it is close enough (metres).
 @export_range(1, 50) var balance_iterations: int = 12
 @export_range(0.0, 0.05, 0.0005, "suffix:m") var balance_tolerance: float = 0.002
-## Balance assist (#20): the order it tries corrections in (hips, free_leg, torso, free_arm),
+## Balance assist (#20): the order it tries corrections in (hips, free_leg, torso, free_arm, and
+## effort #54, which runs last even on a balanced pose),
 ## how far inside the feet it aims, the turn per try and the most tries per correction.
-@export var assist_order: PackedStringArray = ["hips", "free_leg", "torso", "free_arm"]
+@export var assist_order: PackedStringArray = ["hips", "free_leg", "torso", "free_arm", "effort"]
 @export_range(0.0, 0.1, 0.001, "suffix:m") var assist_margin: float = 0.02
 @export_range(0.5, 15.0, 0.5, "suffix:°") var assist_step: float = 4.0
 @export_range(1, 100) var assist_iterations: int = 30
 ## Hip turns tried to lift the free leg off the ground, and how much the knee bends with it.
 @export var assist_lift_angles: PackedFloat32Array = [15.0, 30.0, 45.0, 60.0]
 @export_range(0.0, 2.0, 0.05) var assist_knee_share: float = 1.2
+## Effort stage (#54): the weapon arm turns (shoulder, elbow, wrist; shorter lever) until no joint
+## needs more than this share of its strength, without losing balance.
+@export_range(0.5, 1.5, 0.01) var assist_effort_limit: float = 1.0
 ## Stabilise clip (#54): frames where the centre of mass moves faster than this (m/s) count as an
 ## intended move (a lunge, a run) and are left alone; slower ones must stand balanced.
 @export_range(0.0, 3.0, 0.05, "suffix:m/s") var stabilise_speed: float = 0.35
