@@ -24,6 +24,7 @@ func _initialize() -> void:
 		await _check_smooth_bake()
 		await _check_explosion_bake()
 		await _check_exaggeration_bake()
+		await _check_physics_bake()
 	finish()
 
 
@@ -402,6 +403,40 @@ func _check_exaggeration_bake() -> void:
 	clip.use_exaggeration = false
 	var off: SFSpriteBaker.Result = await baker.bake(red, clip, profile)
 	expect(off.sheet != null and off.sheet.get_data() == plain.sheet.get_data(), "layer off: the sheet is the plain keys")
+	baker.queue_free()
+
+
+## #173: the physics layer (#21) is in the sheet. At 100 % the arm trails after the fast swing to
+## the last key, so drawings after it differ from the plain keys while the first drawing doesn't;
+## holds stay one frame; a re-bake is identical; 0 % bakes the plain keys.
+func _check_physics_bake() -> void:
+	var red := load("res://addons/stickframe/core/model/presets/red.tres") as SFCharacter
+	var clip: SFAnimation = _make_clip(red)
+	var profile := SFBakeProfile.new()
+	profile.effects_on = false
+	profile.both_facings = false
+	var baker := SFSpriteBaker.new()
+	root.add_child(baker)
+	var plain: SFSpriteBaker.Result = await baker.bake(red, clip, profile)
+	clip.physics = SFPhysicsLayer.new()
+	clip.physics.set_point(0, 1.0)
+	var phys: SFSpriteBaker.Result = await baker.bake(red, clip, profile)
+	expect(plain.animation != null and phys.animation != null, "the clip bakes with its physics layer (%s)" % "; ".join(phys.warnings))
+	if plain.animation == null or phys.animation == null:
+		baker.queue_free()
+		return
+	var a: SFGameAnimation = plain.animation
+	var b: SFGameAnimation = phys.animation
+	expect(b.frame_ticks.size() == a.frame_ticks.size() and b.frame_ticks[-1] == a.frame_ticks[-1], "a held drawing holds its physics: still one frame per drawing (%s)" % b.frame_ticks)
+	var same: Array[bool] = []
+	for i in mini(a.frame_rects.size(), b.frame_rects.size()):
+		same.append(plain.sheet.get_region(a.frame_rects[i]).get_data() == phys.sheet.get_region(b.frame_rects[i]).get_data())
+	expect(same[0] and same.has(false), "the first drawing is the key, later ones carry the physics (%s)" % [same])
+	var again: SFSpriteBaker.Result = await baker.bake(red, clip, profile)
+	expect(again.sheet != null and again.sheet.get_data() == phys.sheet.get_data(), "re-bake with physics: the same sheet")
+	clip.physics.set_point(0, 0.0)
+	var off: SFSpriteBaker.Result = await baker.bake(red, clip, profile)
+	expect(off.sheet != null and off.sheet.get_data() == plain.sheet.get_data(), "0 %: the sheet is the plain keys")
 	baker.queue_free()
 
 

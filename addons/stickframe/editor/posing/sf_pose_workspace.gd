@@ -2740,39 +2740,11 @@ func run_physics() -> void:
 	if _clip == null or _clip.physics == null or _rig == null:
 		_physics_pass = null
 		return
-	_physics_pass = SFPhysicsPass.new(_clip.physics)
-	if _statics != null:
-		for hand: StringName in _statics.weapon_mass:
-			_physics_pass.weapons[hand] = _statics.get_weapon_inertia(hand)
-		# The wrist's weaker (radial) side and the elbow, with the character's strength multiplier.
-		_physics_pass.weapon_strength[&"Hand"] = _statics.tuning.get_strength(&"wrist")
-		_physics_pass.weapon_strength[&"LowerArm"] = _statics.tuning.get_strength(&"elbow")
-	if _grips != null and not _grips.get_hands().is_empty():
-		_physics_pass.weapon_low = func(pose: SFPose) -> Dictionary:
-			_rig.apply(pose)
-			_grips.apply_from(pose)
-			var out: Dictionary = {}
-			for hand: StringName in _grips.get_hands():
-				var ends: Array[Vector3] = _grips.get_weapon_ends(hand)
-				var clear: float = minf(ends[0].y, ends[1].y)
-				# Walls and other planes placed as contacts (#118) stop it too.
-				for end in ends:
-					clear = minf(clear, _plane_clearance(end))
-				out[hand] = clear
-			return out
 	var point_of: Callable = _flight_point()
 	var feet_of: Callable = _feet_of()
 	var sample := func(frame: float) -> SFPose:
 		return SFClipTiming.sample(_clip, frame, false, _rig.skeleton, point_of, _gravity(), feet_of, step_settings)
-	var balance_of := Callable()
-	if _statics != null:
-		var margin: float = _clip.physics.balance_margin
-		balance_of = func(pose: SFPose) -> Dictionary:
-			_rig.apply(pose)
-			if _grips != null:
-				_grips.apply_from(pose)
-			return _statics.balance_shift(margin)
-	_physics_pass.run(_clip, sample, balance_of)
+	_physics_pass = SFPhysicsRunner.run(_clip, _rig, _grips, _statics, sample, settings.surface_depth)
 
 
 ## When the figure shows the physics layer, puts the keyed pose back (edits and Key work on keys).
@@ -2841,27 +2813,6 @@ func set_weapon_pull(value: float) -> void:
 	_physics_layer().weapon_pull = clampf(value, 0.0, 2.0)
 	_clip_changed()
 	_show_frame()
-
-
-## How far [param p] is in front of the clip's plane contacts (m; negative = behind one, inside the
-## wall). Only planes it is over (within their size) and less than
-## [member SFPosingSettings.surface_depth] behind count, so the far side of a thin wall is free.
-func _plane_clearance(p: Vector3) -> float:
-	var clear: float = INF
-	if _clip == null:
-		return clear
-	for c in _clip.contacts:
-		if c == null or c.kind != SFContact.Kind.PLANE:
-			continue
-		var local: Vector3 = c.transform.affine_inverse() * p
-		if c.size.x > 0.0 and absf(local.x) > c.size.x * 0.5:
-			continue
-		if c.size.y > 0.0 and absf(local.z) > c.size.y * 0.5:
-			continue
-		var d: float = (p - c.transform.origin).dot(c.normal_at(p))
-		if d > -settings.surface_depth:
-			clear = minf(clear, d)
-	return clear
 
 
 ## Whether the floor stops the weapon, and how much it bounces (#53).
