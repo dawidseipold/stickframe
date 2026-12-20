@@ -783,6 +783,7 @@ func _build_forces_pane() -> VBoxContainer:
 	_physics_card.assist_applied.connect(apply_balance_assist)
 	_physics_card.assist_removed.connect(remove_balance_assist)
 	_physics_card.assist_amount_changed.connect(set_balance_assist_amount)
+	_physics_card.weapon_pull_changed.connect(set_weapon_pull)
 	_physics_card.cheat_added.connect(add_strength_cheat)
 	_physics_card.cheat_removed.connect(remove_strength_cheat)
 	_forces_pane.add_child(_physics_card)
@@ -2799,6 +2800,15 @@ func _sync_physics_card() -> void:
 		var kept: SFBalanceAssist = _clip.physics.assist_at(_timeline.frame) if _clip.physics != null else null
 		_physics_card.show_assist(not _assist_suggestion.is_empty(), _assist_note(), kept)
 		_physics_card.show_cheat(_clip.physics.cheat_at(_timeline.frame) if _clip.physics != null else Vector2(-1, -1))
+
+
+## How much a weapon's swing pulls the trunk the other way (#53).
+func set_weapon_pull(value: float) -> void:
+	if _clip == null:
+		return
+	_physics_layer().weapon_pull = clampf(value, 0.0, 2.0)
+	_clip_changed()
+	_show_frame()
 
 
 ## Allows going over strength between the keys around the playhead ("anime cheat", #53). Returns the

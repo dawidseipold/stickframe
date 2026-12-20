@@ -562,6 +562,8 @@ func _check_physics_layer() -> void:
 	expect(clip.physics.blend_points.is_empty(), "the point can be removed")
 	# #53: the weapon arm row and the anime cheat between the keys around the playhead.
 	expect(card.share_sliders.has(SFPhysicsLayer.PART_WEAPON), "the card has a Weapon row")
+	_ws.set_weapon_pull(0.5)
+	expect(is_equal_approx(clip.physics.weapon_pull, 0.5) and is_equal_approx(card.pull_slider.value, 0.5), "Swing pulls body sets the layer's pull")
 	_ws.set_frame(6)
 	var range_frames: Vector2 = _ws.add_strength_cheat()
 	expect(range_frames == Vector2(4, 16) and card.cheat_button.disabled, "Allow here covers the keys around the playhead (%s)" % range_frames)
