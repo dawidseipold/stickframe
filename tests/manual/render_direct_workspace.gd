@@ -2,7 +2,8 @@ extends SceneTree
 ## Renders the Direct workspace (#35): two actors, a camera placed from the free view, a second one
 ## piloted closer, in the free view and through the camera. Needs a GPU (or lavapipe under xvfb):
 ##   xvfb-run -a godot --path . --rendering-driver vulkan --script res://tests/manual/render_direct_workspace.gd
-## Writes user://direct_free.png and user://direct_through.png.
+## Writes user://direct_free.png, user://direct_through.png and user://direct_program.png (two shots,
+## a slow-mo, the edited picture in the middle of a whip).
 
 
 func _initialize() -> void:
@@ -28,6 +29,20 @@ func _initialize() -> void:
 	ws.look_through(1)
 	ws._card._fisheye.value = 0.35
 	await _shot("direct_through")
+	ws.look_through(-1)
+	ws.set_tick(0)
+	ws.select_camera(0)
+	ws.add_shot()
+	ws.set_tick(70)
+	ws.select_camera(1)
+	var shot: SFShot = ws.add_shot()
+	shot.transition = SFShot.Transition.WHIP
+	shot.transition_ticks = 14
+	ws.set_tick(110)
+	ws.add_speed_span()
+	ws.set_program(true)
+	ws.set_tick(77)
+	await _shot("direct_program")
 	quit()
 
 
