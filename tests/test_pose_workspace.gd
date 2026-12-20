@@ -677,6 +677,30 @@ func _check_stabilise_clip() -> void:
 	expect(not _ws._physics_card._stabilise_clear.disabled, "the card can remove them")
 	_ws.clear_stabilise()
 	expect(clip.physics.assists.size() == 1 and clip.physics.assists[0] == manual, "removing keeps only the hand-made one")
+	# Frames no correction can balance become step proposals on the timeline: one marker per
+	# stretch, named after the foot farther from the centre of mass. (The solver balances every
+	# test pose we tried by itself, so the frames are given here.)
+	var other := SFMarker.new()
+	other.kind = &"apex"
+	clip.markers.append(other)
+	var poses: Array[SFPose] = []
+	for f in SFClipTiming.get_length_frames(clip) + 1:
+		poses.append(SFClipTiming.sample(clip, float(f), false, rig.skeleton))
+	_ws._mark_steps([2, 3, 4, 9], poses, 2)
+	var steps: Array = []
+	for m in clip.markers:
+		if SFPoseWorkspace.STEP_MARKERS.has(m.kind):
+			steps.append(m)
+	expect(steps.size() == 2 and steps[0].frame == 2 and steps[0].end_frame == 4 and steps[1].frame == 9 and steps[1].end_frame == -1 and clip.markers.has(other), "step proposals: one marker per stretch, other markers stay")
+	expect(steps[1].kind == &"step_right", "on one foot (the right leg raised) the raised foot comes down")
+	_ws._mark_steps([5], poses, 2)
+	var count: int = 0
+	for m in clip.markers:
+		if SFPoseWorkspace.STEP_MARKERS.has(m.kind):
+			count += 1
+	expect(count == 1, "a new run replaces them")
+	_ws.clear_stabilise()
+	expect(clip.markers.size() == 1 and clip.markers[0] == other, "removing takes the step markers away too")
 	_ws.new_clip()
 
 

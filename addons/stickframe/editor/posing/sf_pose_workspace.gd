@@ -185,6 +185,8 @@ var _physics_shown: bool = false
 ## The balance assist's last suggestion (#20): {frame, keyed, suggested, result}; empty = none.
 var _assist_suggestion: Dictionary = {}
 var _assist_lines := PackedVector3Array()
+## Marker kinds Stabilise clip uses for step proposals (#54): left foot, right foot.
+const STEP_MARKERS: Array[StringName] = [&"step_left", &"step_right"]
 ## What the last Stabilise clip did (#54), shown on the card.
 var _stabilise_note: String = ""
 var _ragdoll_card: SFRagdollCard
@@ -3010,12 +3012,50 @@ func stabilise_clip() -> Dictionary:
 			(out[&"steps"] as Array[int]).append(f)
 		if float(result.get(&"max_effort", 0.0)) > settings.assist_effort_limit and _second_hand_free():
 			(out[&"second_hand"] as Array[int]).append(f)
+	_mark_steps(out[&"steps"], poses, spacing)
 	_apply(kept)
 	_stabilise_note = _stabilise_text(out, wanted.size())
 	layer.emit_changed()
 	_clip_changed()
 	_show_frame()
 	return out
+
+
+## Step proposals as markers on the timeline (#54): one range per stretch of [param frames] (gaps up
+## to [param spacing]), named after the foot that should step: the one farther from the centre of
+## mass, which carries less weight and can move towards it. Earlier step markers are replaced.
+func _mark_steps(frames: Array, poses: Array[SFPose], spacing: int) -> void:
+	var kept: Array[SFMarker] = []
+	for m in _clip.markers:
+		if m != null and not STEP_MARKERS.has(m.kind):
+			kept.append(m)
+	_clip.markers = kept
+	var i: int = 0
+	while i < frames.size():
+		var j: int = i
+		while j + 1 < frames.size() and int(frames[j + 1]) - int(frames[j]) <= spacing:
+			j += 1
+		var first: int = frames[i]
+		_apply(poses[first])
+		var com: Vector3 = _statics.get_com()
+		var ankles: Dictionary = _statics.get_grounded_ankles()
+		var foot: StringName = &"LeftFoot"
+		if ankles.size() == 1:
+			# On one foot: the other one comes down.
+			foot = &"RightFoot" if ankles.has(&"LeftFoot") else &"LeftFoot"
+		else:
+			var far: float = -1.0
+			for a: StringName in ankles:
+				var d: float = Vector2(ankles[a].x - com.x, ankles[a].z - com.z).length()
+				if d > far:
+					far = d
+					foot = a
+		var marker := SFMarker.new()
+		marker.kind = STEP_MARKERS[0] if foot == &"LeftFoot" else STEP_MARKERS[1]
+		marker.frame = first
+		marker.end_frame = int(frames[j]) if j > i else -1
+		_clip.markers.append(marker)
+		i = j + 1
 
 
 func _stabilise_text(result: Dictionary, unbalanced: int) -> String:
@@ -3025,7 +3065,7 @@ func _stabilise_text(result: Dictionary, unbalanced: int) -> String:
 		return "Every standing frame is balanced: nothing to correct."
 	var text: String = "%d standing frames were off balance; %d corrections kept." % [unbalanced, corrected.size()]
 	if not steps.is_empty():
-		text += " A step is proposed around frame %s: no balanced pose there without moving a foot." % ", ".join(PackedStringArray(steps.map(func(f: int) -> String: return str(f))))
+		text += " A step is proposed (marked on the timeline) around frame %s: no balanced pose there without moving a foot." % ", ".join(PackedStringArray(steps.map(func(f: int) -> String: return str(f))))
 	var hands: Array = result.get(&"second_hand", [])
 	if not hands.is_empty():
 		text += " The weapon is still too heavy for one arm around frame %s: put the second hand on the grip there." % ", ".join(PackedStringArray(hands.map(func(f: int) -> String: return str(f))))
@@ -3043,7 +3083,7 @@ func _second_hand_free() -> bool:
 	return false
 
 
-## Removes the corrections Stabilise clip made; hand-made ones stay.
+## Removes the corrections and step markers Stabilise clip made; hand-made corrections stay.
 func clear_stabilise() -> void:
 	if _clip == null or _clip.physics == null:
 		return
@@ -3051,9 +3091,14 @@ func clear_stabilise() -> void:
 	for a in _clip.physics.assists:
 		if a != null and not a.auto:
 			kept.append(a)
-	if kept.size() == _clip.physics.assists.size():
+	var markers: Array[SFMarker] = []
+	for m in _clip.markers:
+		if m != null and not STEP_MARKERS.has(m.kind):
+			markers.append(m)
+	if kept.size() == _clip.physics.assists.size() and markers.size() == _clip.markers.size():
 		return
 	_clip.physics.assists = kept
+	_clip.markers = markers
 	_stabilise_note = ""
 	_clip_changed()
 	_show_frame()
