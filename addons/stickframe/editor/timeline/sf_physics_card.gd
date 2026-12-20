@@ -13,6 +13,7 @@ signal assist_applied
 signal assist_removed
 signal assist_amount_changed(value: float)
 signal weapon_pull_changed(value: float)
+signal strength_limit_toggled(on: bool)
 signal cheat_added
 signal cheat_removed
 
@@ -33,6 +34,7 @@ var assist_slider: HSlider
 var _assist_remove: Button
 var _assist_note: Label
 var pull_slider: HSlider
+var strength_toggle: CheckBox
 var cheat_button: Button
 var _cheat_remove: Button
 var _cheat_note: Label
@@ -105,6 +107,13 @@ func _ready() -> void:
 		if not _syncing:
 			weapon_pull_changed.emit(v))
 	pull_row.add_child(pull_slider)
+	strength_toggle = CheckBox.new()
+	strength_toggle.text = "Wrist strength"
+	strength_toggle.tooltip_text = "The wrist and elbow can only turn (and stop) the weapon as fast as their strength allows: a heavy blade runs on past the key. Off: the weapon follows its spring freely."
+	strength_toggle.toggled.connect(func(on: bool) -> void:
+		if not _syncing:
+			strength_limit_toggled.emit(on))
+	pull_row.add_child(strength_toggle)
 	SFUiKit.center_row(pull_row)
 	_build_assist(box)
 	_build_cheat(box)
@@ -245,6 +254,8 @@ func show_layer(layer: SFPhysicsLayer, frame: int) -> void:
 		bounce_sliders[part].editable = on
 	pull_slider.value = layer.weapon_pull if layer != null else 1.0
 	pull_slider.editable = layer != null and not layer.blend_points.is_empty()
+	strength_toggle.button_pressed = layer.weapon_strength_limit if layer != null else true
+	strength_toggle.disabled = not pull_slider.editable
 	_syncing = false
 
 

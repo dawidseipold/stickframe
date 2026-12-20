@@ -27,6 +27,9 @@ var layer: SFPhysicsLayer
 ## Hands that hold a weapon → its moment of inertia about the wrist (kg·m²). Their forearm and hand
 ## follow the weapon spring (#53); set before [method run].
 var weapons: Dictionary[StringName, float] = {}
+## Strongest torque each weapon arm bone can put on its weapon (N·m; "LowerArm" = elbow, "Hand" =
+## wrist), when [member SFPhysicsLayer.weapon_strength_limit] is on. Missing = unlimited.
+var weapon_strength: Dictionary[StringName, float] = {}
 var authoring_rate: int = SFAnimation.DEFAULT_AUTHORING_RATE
 ## Per tick: {&"rot": {bone: Quaternion (keys → physics, local)}, &"root": Vector3, &"pins": {foot: Vector3}}.
 var _ticks: Array[Dictionary] = []
@@ -89,6 +92,14 @@ func run(anim: SFAnimation, sample: Callable, balance_of: Callable = Callable())
 			var e: Vector3 = err.get_axis() * err.get_angle() if err.get_angle() > 1e-7 else Vector3.ZERO
 			var vel: Vector3 = w[bone]
 			var acc: Vector3 = e * f * f - vel * 2.0 * zeta * f
+			if weapon_bones.has(bone) and layer.weapon_strength_limit:
+				# The muscles can't turn the weapon faster than their strength allows: a heavy
+				# blade runs on past the key and settles slower (#53).
+				var part: StringName = &"Hand" if String(bone).ends_with("Hand") else &"LowerArm"
+				if weapon_strength.has(part) and weapon_bones[bone] > 0.0:
+					var most: float = weapon_strength[part] / weapon_bones[bone]
+					if acc.length() > most:
+						acc = acc.normalized() * most
 			if TRUNK.has(bone) and pull != Vector3.ZERO:
 				# The weapon's swing pushes back on the trunk (in this bone's parent space).
 				acc += _world_of(PARENTS[bone], q, keyed).inverse() * pull / TRUNK.size()

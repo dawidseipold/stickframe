@@ -40,6 +40,9 @@ const PARTS: Array[StringName] = [PART_SPINE, PART_ARMS, PART_PELVIS, PART_WEAPO
 ## reaction). The trunk takes it with [member trunk_inertia] (kg·m²) and its spine spring.
 @export_range(0.0, 2.0, 0.05) var weapon_pull: float = 1.0
 @export_range(0.5, 20.0, 0.1, "suffix:kg·m²") var trunk_inertia: float = 3.0
+## The wrist's and elbow's strength limits how fast they can turn the weapon (and stop it), so a
+## heavy blade runs on past the key instead of stopping dead.
+@export var weapon_strength_limit: bool = true
 ## Frame ranges (start, end) where a joint may need more than its strength on purpose ("anime
 ## cheat", #53): motion analysis doesn't warn about strength there. Sorted, not overlapping;
 ## the end frame is included whole.
