@@ -1,7 +1,7 @@
 @tool
 class_name SFMainScreen
 extends VBoxContainer
-## The Stickframe main screen (#6, docs/EDITOR_UI.md): one top bar with the Pose / Weapon / Direct switch
+## The Stickframe main screen (#6, docs/EDITOR_UI.md): one top bar with the Pose / Weapon / Direct / Bake switch
 ## and the tools of the workspace shown, and the workspace under it. Builds the editor theme from
 ## [member style].
 
@@ -35,6 +35,7 @@ func _ready() -> void:
 		[&"person", "Pose", "Pose and animate a character"],
 		[&"sword", "Weapon", "Draw and tune weapons"],
 		[&"camera", "Direct", "Place, pilot and key cameras in a scene"],
+		[&"bake", "Bake", "Bake clips into sprite sheets and game animations, with the character's bake profile"],
 	], func(i: int) -> void: show_workspace(i))
 	_bar_row.add_child(_modes)
 	_bar_row.add_child(SFUiKit.separator())
@@ -59,6 +60,11 @@ func _ready() -> void:
 	direct_bar.reparent(_bar_row)
 	direct.hide_top_bar()
 	_toolbars.append(direct_bar)
+
+	var bake := SFBakeWorkspace.new()
+	bake.name = "Bake"
+	_add_workspace(bake)
+	_toolbars.append(null)
 	SFUiKit.center_row(_bar_row)
 	show_workspace(0)
 
@@ -69,7 +75,7 @@ func _add_workspace(ws: Control) -> void:
 	_workspaces.append(ws)
 
 
-## Shows workspace [param index]: 0 Pose, 1 Weapon, 2 Direct.
+## Shows workspace [param index]: 0 Pose, 1 Weapon, 2 Direct, 3 Bake.
 func show_workspace(index: int) -> void:
 	SFUiKit.select_segment(_modes, index)
 	for i in _workspaces.size():

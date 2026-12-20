@@ -7,3 +7,4 @@ Sprite baking, sheet packing, game animation export (docs/RENDERING.md §5, #25)
 - Started from the Pose workspace's Bake button or `tools/bake/bake.gd` (headless, needs a renderer).
 
 Layout and rules: [docs/ARCHITECTURE.md](../../../../docs/ARCHITECTURE.md).
+- `sf_bake_workspace.gd` (SFBakeWorkspace): the Bake workspace (#196): pick clips, edit the character's bake profile, bake several clips, preview the result.
