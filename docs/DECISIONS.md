@@ -2,6 +2,13 @@
 
 Owner: Dawid. Newest first. A newer line wins over an older one and over everything in [legacy/](legacy/). Add a line whenever Dawid decides something; never rewrite history, strike it through instead.
 
+## 2026-12-20: integration with The Destroyers (#31)
+- **Stickframe is installed in the game as a plugin** (`addons/stickframe`), not copied in as loose code.
+- **Red, blue, purple and green are the game's characters.** They are in Stickframe only for testing animations on different bodies and will be removed; Stickframe's base character is the grey stickman. Animations of the game's characters live in the game project.
+- **The game will be ported onto Stickframe later.** Its current mechanics were written to test gameplay; nobody should write game code for Stickframe before the API settles. For now the game gets only a dev preview of baked moves.
+- **Frame rates:** the game runs at 30, 60 or 120 fps with gameplay on 60 ticks. Moves keep their stepped 24 fps timing; the bake will optionally add smooth inbetween frames (e.g. 120/s) the game may use or not ([#138](https://github.com/dawidseipold/stickframe/issues/138)). No frames are drawn live.
+- Left to Claude: the MoveData mapping ([DATA_FORMATS.md](DATA_FORMATS.md#mapping-to-the-destroyers)).
+
 ## 2026-12-19: debug view (#30)
 - **Runtime only for now:** the frame data overlay works in the game and over baked previews; the Pose workspace doesn't show it yet (that area belongs to the other line of work).
 

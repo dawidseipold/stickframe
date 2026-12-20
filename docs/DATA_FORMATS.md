@@ -48,10 +48,17 @@ Keys store **rotations, not positions**, so a pose survives changing the charact
 | `SFCinematic` | video/frames, duration in ticks, events, start/end anchors for both fighters |
 
 ### Mapping to The Destroyers
-- `MoveData.animation_name` → `SFGameAnimation` id.
-- ~~`HitboxData` (shape, offset, active_from/to) is generated from `hitbox` events; the game may keep hand-tuned overrides.~~ Hitboxes, hurtboxes and damage stay in the game (Dawid 2026-12-19, [#123](https://github.com/dawidseipold/stickframe/issues/123)); the game reads timing from `phase` events (startup, active, recovery).
-- `Events.hit_landed` / `hit_blocked` stay game-side; `SFEventBus` only forwards animation events.
-- Exact mapping is decided when the importer is built (tracked in [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md)).
+Decided 2026-12-20 (#31, Dawid: "as you think", based on the earlier decisions):
+- **The game owns gameplay.** Damage, hitstun, knockback, hitboxes, hurtboxes and status effects stay in `MoveData` / `HitboxData`; the game's logic decides which animation plays when (#123). Stickframe gives pictures and timing.
+- `MoveData.animation_name` → `SFGameAnimation.id`. The game plays it with `SFSpritePlayer.play()` and calls `advance()` once per gameplay tick (60/s), so hitstop and pause hold it.
+- **Frame data:** `SFFrameData.from_animation()` reads startup / active / recovery from the `phase` events. It is a hint, not the source: a tool may warn when it differs from `MoveData.startup_ticks` / `active_ticks` / `recovery_ticks`, but the game's values win.
+- **Cancel windows** (`cancel_window` events) can feed `MoveData.chain_into` timing when the game is ported; until then they are informational.
+- **Events** reach the game through `SFEventBus` (`event_fired` / `range_ended`, or a handler per type); `sound`, `fx`, `impact`, `camera`, `projectile` are cues the game may act on. `Events.hit_landed` / `hit_blocked` stay game-side.
+- **Facing:** the game sets `SFSpritePlayer.facing`; left frames are their own renders (never a flipped sprite).
+- **Pixels:** baked sprites are already pixel art at 39.1 px/m; the game shows them 1:1 with nearest filtering and does not run them through its per-character pixelation viewport.
+- **Root motion** (when the move travels): metres per tick in facing space; the game's controller decides whether it applies it.
+- **Characters:** red, blue, purple and green are The Destroyers' characters; they live in Stickframe only for testing and will move out. Stickframe's own base character is the grey stickman. Their clips and bakes belong to the game project.
+- **When:** the game's current fighter code is scaffolding for testing mechanics; porting it onto Stickframe is a later stage. Until then the game only has a dev preview of baked moves, so nobody writes gameplay code against an API that may still change.
 
 ## 4. Time units
 - Authoring: keys sit on **frames of the authoring rate** (default 24, per animation) and holds are counted in frames (1s / 2s / 3s). Milliseconds are display-only.
