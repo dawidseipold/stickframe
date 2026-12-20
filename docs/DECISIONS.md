@@ -5,7 +5,7 @@ Owner: Dawid. Newest first. A newer line wins over an older one and over everyth
 ## 2026-12-20: effects are made by ChatGPT
 - **From now on every visual effect is made by ChatGPT** (Dawid 2026-12-20 23:53, after ChatGPT's first lightning attempt `Fulgur_Soft` beat Claude's eight rounds). Claude writes every requirement into the GitHub issues and the briefs in [fx/](fx/README.md) and gives Dawid a short prompt per issue. Everything about an effect must be described exactly in its issue and brief.
 - **Lightning:** Claude's version is scrapped; ChatGPT's `Fulgur_Soft` is the base ([fx/lightning.md](fx/lightning.md)).
-- Open: whether effects reach the plugin as Blender renders imported by Stickframe (proposed, [fx/pipeline.md](fx/pipeline.md)) or as Godot ports.
+- **Effects reach the plugin as Blender renders** (Dawid 2026-12-20 23:03, option A): ChatGPT delivers a `.blend` plus a render script; Stickframe imports the rendered frames, starts them from an `fx` event and quantises them into flat bands at bake ([fx/pipeline.md](fx/pipeline.md), #213). Effects are not re-implemented in GDScript.
 
 ## 2026-12-20: ult cutscenes on a green screen (#38)
 - **The cutscene is pre-rendered with a transparent background** (Dawid 2026-12-20 20:52: "best would be a green screen, and the game renders it onto the map you're on"). The game draws the frames over the current map; the render stores each frame's camera so the game camera shows the map from the same place ([ULTS.md](ULTS.md#1-strategy-hybrid-dawid-2026-12-20)).

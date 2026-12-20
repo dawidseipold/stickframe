@@ -44,10 +44,10 @@ Dawid was upset every time this order was skipped. Follow it for every effect.
 
 ## 3. How a finished effect gets into Stickframe
 
-**Open decision** (asked 2026-12-20, see the latest line in [DECISIONS.md](../DECISIONS.md) once answered):
+**Decided (Dawid 2026-12-20 23:03): option A.** Effects are rendered in Blender and imported; they are not ported to GDScript. Option B is kept below only as a description of how the existing effects work.
 
-- **A. Blender renders, Stickframe imports (recommended, issue #213).** The `.blend` plus a Python render script with parameters (attack, colour preset or custom colour, seed, size, toggles) renders image sequences with alpha (and an optional light pass). Stickframe gets one import path: an effect resource that points to a rendered sequence, is started by an `fx` event like today's effects, and is quantised into flat bands at bake. Spec: [pipeline.md](pipeline.md).
-- **B. Port to Godot.** Each effect is rewritten as a GDScript simulation in `addons/stickframe/core/fx/` like the existing ones (`SFIceSim`, `SFSparkSim`...). Contract below.
+- **A. Blender renders, Stickframe imports (chosen, issue #213).** The `.blend` plus a Python render script with parameters (attack, colour preset or custom colour, seed, size, toggles) renders image sequences with alpha (and an optional light pass). Stickframe gets one import path: an effect resource that points to a rendered sequence, is started by an `fx` event like today's effects, and is quantised into flat bands at bake. Spec: [pipeline.md](pipeline.md).
+- **B. Port to Godot (not chosen).** Each effect is rewritten as a GDScript simulation in `addons/stickframe/core/fx/` like the existing ones (`SFIceSim`, `SFSparkSim`...). Contract below.
 
 Either way: Blender sources live in the repo under `fx_sources/<effect>/` (the `.blend`, the render script and a README with how to render), so anyone can re-render.
 
