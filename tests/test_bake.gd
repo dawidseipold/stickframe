@@ -22,6 +22,7 @@ func _initialize() -> void:
 	else:
 		await _check_bake()
 		await _check_smooth_bake()
+		await _check_explosion_bake()
 	finish()
 
 
@@ -299,6 +300,63 @@ func _check_smooth_bake() -> void:
 		if plain.get_size() != with_fx.get_size() or plain.get_data() != with_fx.get_data():
 			smeared += 1
 	expect(smeared > 0, "smooth frames of the fast swing have smears (%d frames)" % smeared)
+	baker.queue_free()
+
+
+## An `fx` event with a simulated explosion (#34) is baked behind the character.
+func _check_explosion_bake() -> void:
+	var red := load("res://addons/stickframe/core/model/presets/red.tres") as SFCharacter
+	var clip: SFAnimation = _make_clip(red)
+	var boom := SFExplosionSettings.new()
+	boom.cell_size = 0.14  # coarse and short: a quick test
+	boom.area = Vector2(6, 6)
+	boom.length_ticks = 30
+	boom.pressure_passes = 10
+	var lane := SFEventTrack.new()
+	var e := SFEvent.new()
+	e.type = &"fx"
+	e.start = SFEventAnchor.on_frame(4)
+	e.payload = {&"effect": boom, &"anchor_bone": "", &"seed": 0}
+	lane.events.append(e)
+	clip.event_lanes.append(lane)
+	var profile := SFBakeProfile.new()
+	profile.effects_on = false
+	var baker := SFSpriteBaker.new()
+	root.add_child(baker)
+	var a: SFSpriteBaker.Result = await baker.bake(red, clip, profile)
+	var anim: SFGameAnimation = a.animation
+	expect(anim != null, "a clip with an explosion bakes (%s)" % "; ".join(a.warnings))
+	if anim == null:
+		baker.queue_free()
+		return
+	var event_tick: int = SFClipTiming.frame_to_tick(4, clip.authoring_rate)
+	expect(anim.get_length_ticks() == maxi(SFClipTiming.get_length_ticks(clip), event_tick + 30), "the bake runs until the explosion is over (%d ticks)" % anim.get_length_ticks())
+	var fire_frames: int = 0
+	var bigger: bool = false
+	var on_top: bool = true
+	for i in anim.get_frame_count():
+		var r: Rect2i = anim.frame_rects[i]
+		var img: Image = a.sheet.get_region(r)
+		var hot := false
+		for y in range(0, img.get_height(), 2):
+			for x in range(0, img.get_width(), 2):
+				var px: Color = img.get_pixel(x, y)
+				for c in boom.colours:
+					hot = hot or px.is_equal_approx(c)
+		if hot:
+			fire_frames += 1
+			bigger = bigger or r.size.x > 60
+			# The pixel just above the feet is the character's, not the fire's.
+			var feet: Vector2 = anim.pivots[i]
+			var px: Color = img.get_pixel(clampi(int(feet.x), 0, img.get_width() - 1), clampi(int(feet.y) - 6, 0, img.get_height() - 1))
+			for c in boom.colours:
+				on_top = on_top and not px.is_equal_approx(c)
+	expect(fire_frames >= 5, "the explosion's fire is in the frames after its event (%d frames)" % fire_frames)
+	expect(bigger, "frames with the explosion grow to hold it")
+	expect(on_top, "the character is drawn over the explosion")
+	expect(anim.get_frame_count() > 5 and anim.frame_rects_left.size() == anim.get_frame_count(), "both facings get the explosion frames")
+	var b: SFSpriteBaker.Result = await baker.bake(red, clip, profile)
+	expect(b.sheet.get_data() == a.sheet.get_data() and b.animation.frame_ticks == anim.frame_ticks, "re-bake with an explosion: the same sheet")
 	baker.queue_free()
 
 
