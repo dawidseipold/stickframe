@@ -151,7 +151,14 @@ func _sample_resources() -> Array[SFVersionedResource]:
 	var scene := SFScene.new()
 	scene.id = &"red_ult"
 	scene.actors = [actor]
-	scene.shot_track = [{"camera": 0, "from": 0, "to": 30}]
+	var shot := SFShot.new()
+	shot.camera = &"cam_1"
+	shot.tick = 30
+	shot.transition = SFShot.Transition.BLEND
+	scene.shots = [shot]
+	var span := SFTimeSpan.new()
+	span.tick = 40
+	scene.time_spans = [span]
 
 	var param := SFEventParam.new()
 	param.name = &"heat"

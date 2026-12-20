@@ -76,6 +76,10 @@ const _BODIES: Dictionary[StringName, String] = {
 	&"fisheye": '<circle cx="12" cy="12" r="9"/><path d="M12 3c-4 4-4 14 0 18M12 3c4 4 4 14 0 18M3 12c4-3 14-3 18 0"/>',
 	&"distance": '<path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/><path d="M3 5v14M21 5v14"/>',
 	&"actor": '<circle cx="8" cy="5" r="2"/><path d="M8 7v6M5 10h6M6 20l2-7 2 7"/><circle cx="17" cy="5" r="2"/><path d="M17 7v6M14 10h6M15 20l2-7 2 7"/>',
+	&"cut": '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.5 7.5L20 18M8.5 16.5L20 6"/>',
+	&"blend": '<path d="M3 18h6l6-12h6"/><path d="M3 6h6l6 12h6" opacity="0.5"/>',
+	&"slowmo": '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M10 2h4"/>',
+	&"program": '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M10 9l5 3-5 3z" fill="currentColor"/>',
 	&"onion": '<circle cx="12" cy="12" r="4" fill="currentColor"/><circle cx="7" cy="12" r="4" opacity="0.6"/><circle cx="17" cy="12" r="4" opacity="0.6"/>',
 }
 
