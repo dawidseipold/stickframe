@@ -25,6 +25,9 @@ func _initialize() -> void:
 	_check_slack()
 	_check_playback()
 	_check_refusals()
+	_check_start_stop()
+	_check_turns()
+	_check_step_up()
 	model.free()
 	await _check_workspace()
 	finish()
@@ -158,6 +161,89 @@ func _check_refusals() -> void:
 	var tight: SFAnimation = _clip(1.0, 1)
 	var t2: SFTravel = _travel(tight)
 	expect(t2.proposed.is_empty() and _has(t2, "at least one frame"), "needs frames between the keys")
+
+
+## Key B of [param anim] turned by [param degrees] about the hips (feet and root with it).
+func _turn_goal(anim: SFAnimation, degrees: float) -> void:
+	var b: SFKey = anim.keys[1]
+	rig.apply(b.pose)
+	rig.rotate_figure(Vector3.UP, deg_to_rad(degrees))
+	b.pose = rig.capture()
+
+
+func _check_start_stop() -> void:
+	var travel: SFTravel = _travel(_clip(3.0, 72))
+	var lengths: Array[float] = []
+	var plan: Dictionary = SFTravelSolver._plan_steps({&"RightFoot": stand.pins[&"RightFoot"], &"LeftFoot": stand.pins[&"LeftFoot"]},
+		{&"RightFoot": stand.pins[&"RightFoot"] + Vector3(3, 0, 0), &"LeftFoot": stand.pins[&"LeftFoot"] + Vector3(3, 0, 0)},
+		Vector3.ZERO, Vector3.RIGHT, 0.6)
+	var steps: Array = plan[&"steps"]
+	for s: Dictionary in steps:
+		lengths.append((s[&"to"] as Vector3).x - (s[&"from"] as Vector3).x)
+	expect(steps.size() >= 6 and lengths[0] < lengths[2] * 0.8, "the first step from standing is shorter (%s)" % str(lengths))
+	expect(travel.proposed.size() == 71 and _measure(null, travel)[&"slide"] < MAX_SLIDE, "a longer walk still never slides")
+
+
+func _check_turns() -> void:
+	var anim: SFAnimation = _clip(1.5, 48)
+	_turn_goal(anim, 90.0)
+	var travel: SFTravel = _travel(anim)
+	expect(not travel.proposed.is_empty() and not _has(travel, "Turns"), "walks and turns 90° on the way (%s)" % ", ".join(travel.warnings))
+	_expect_goal(anim, travel, "turning walk")
+	rig.apply(travel.proposed[travel.proposed.size() - 1].pose)
+	var toes: Vector3 = rig.get_bone_transform(&"LeftToes").origin - rig.get_bone_transform(&"LeftFoot").origin
+	rig.apply(anim.keys[1].pose)
+	var goal_toes: Vector3 = rig.get_bone_transform(&"LeftToes").origin - rig.get_bone_transform(&"LeftFoot").origin
+	expect(toes.normalized().dot(goal_toes.normalized()) > 0.99, "the feet point the goal's way at the end")
+	var spot: SFAnimation = _clip(0.0, 36)
+	_turn_goal(spot, 180.0)
+	var back: SFTravel = _travel(spot)
+	expect(not back.proposed.is_empty() and back.steps >= 4 and back.warnings.is_empty(), "turns round on the spot in steps (%d steps; %s)" % [back.steps, ", ".join(back.warnings)])
+	_expect_goal(spot, back, "turn on the spot")
+	expect(_measure(null, back)[&"slide"] < MAX_SLIDE * 3.0, "turning on the spot: standing feet stay put (%.1f mm)" % (_measure(null, back)[&"slide"] * 1000.0))
+
+
+func _check_step_up() -> void:
+	var anim: SFAnimation = _clip(1.2, 36)
+	var b: SFKey = anim.keys[1]
+	b.pose.root.origin.y += 0.2
+	for foot in FEET:
+		b.pose.pins[foot] += Vector3(0, 0.2, 0)
+	var travel: SFTravel = _travel(anim)
+	expect(not travel.proposed.is_empty() and travel.warnings.is_empty(), "steps up 20 cm (%s)" % ", ".join(travel.warnings))
+	_expect_goal(anim, travel, "step up")
+	# The heel of a standing foot may be up (rolling) or the toes (heel strike); the lower of heel
+	# and ball sits on the floor or on the step.
+	rig.apply(stand)
+	var ankle0: float = rig.get_bone_transform(&"LeftFoot").origin.y
+	var ball0: float = rig.get_bone_transform(&"LeftToes").origin.y
+	var levels: Dictionary = {}
+	for i in travel.proposed.size():
+		rig.apply(travel.proposed[i].pose)
+		for foot in FEET:
+			if not travel.swinging[i].has(String(foot)):
+				var low: float = minf(rig.get_bone_transform(foot).origin.y - ankle0, rig.get_bone_transform(StringName(String(foot).replace("Foot", "Toes"))).origin.y - ball0)
+				levels[snappedf(low, 0.01)] = true
+	var ok: bool = true
+	for y: float in levels:
+		ok = ok and (absf(y) < 0.015 or absf(y - 0.2) < 0.015)
+	expect(ok, "standing feet are on the floor or on the step, never in between (%s)" % str(levels.keys()))
+	var high: SFAnimation = _clip(1.0, 36)
+	high.keys[1].pose.root.origin.y += 1.0
+	for foot in FEET:
+		high.keys[1].pose.pins[foot] += Vector3(0, 1.0, 0)
+	expect(_has(_travel(high), "more than a step"), "a 1 m rise warns that it needs a jump")
+
+
+func _expect_goal(anim: SFAnimation, travel: SFTravel, name: String) -> void:
+	if travel.proposed.is_empty():
+		expect(false, "%s: no drawings" % name)
+		return
+	var last: SFKey = travel.proposed[travel.proposed.size() - 1]
+	var off: float = 0.0
+	for foot in FEET:
+		off = maxf(off, last.pose.pins[foot].distance_to(anim.keys[1].pose.pins[foot]))
+	expect(off < 0.001, "%s: the feet end on the goal's footprints (%.2f mm)" % [name, off * 1000.0])
 
 
 ## The Key tab's card: fill the way between two keys, play it, keep it as breakdowns.
