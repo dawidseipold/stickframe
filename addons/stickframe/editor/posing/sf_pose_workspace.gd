@@ -24,7 +24,7 @@ enum View { SIDE, OTHER_SIDE, FRONT, BACK, FREE_3D, TOP }
 ## How the styled pixel result shows on the stage.
 enum Preview { OFF, PIXELS, OVERLAY, CORNER }
 ## Inspector tabs.
-enum Tab { POSE, WEAPON, FORCES, PHOTO, KEY, EVENTS, CHAIN }
+enum Tab { POSE, TIMING, MOTION, PHYSICS, EVENTS, CHAIN }
 
 const VIEW_NAMES: PackedStringArray = ["Side", "Other side", "Front", "Back", "3D", "Top"]
 const VIEW_TOOLTIPS: PackedStringArray = [
@@ -295,6 +295,7 @@ var _transitions_active: bool = false
 ## Camera centre before the tester took the stage; put back when it leaves.
 var _focus_before_chain: Vector3
 var _ease_parts: Dictionary[StringName, OptionButton] = {}
+var _parts_card: SFFoldCard
 var _release_slider: HSlider
 var _release_label: Label
 var _catch_slider: HSlider
@@ -638,11 +639,10 @@ func _build_inspector() -> void:
 	head.add_child(_selection_label)
 
 	_tab_strip = SFUiKit.segmented([
-		[&"person", "Pose", "Pins and pose tools"],
-		[&"sword", "Weapon", "How the weapon is held"],
-		[&"gauge", "Forces", "Balance, joint effort and forces over the clip"],
-		[&"img", "Photo", "Reference photo under the character"],
-		[&"key", "Key", "Inbetweens from this key to the next, second hand timing"],
+		[&"person", "Pose", "Pins, contacts, pose tools, joints, weapon grip, 2D stretch and the reference photo"],
+		[&"key", "Timing", "Spacing of the inbetweens from this key to the next, for the whole pose and per body part"],
+		[&"feet", "Motion", "Walk, run or jump to the next key, steps, flights and the second hand"],
+		[&"gauge", "Physics", "Balance, joint effort, the physics layer, ragdoll and forces over the clip"],
 		[&"flag", "Events", "Phases, cancel windows, sounds, effects and custom events on the timeline"],
 		[&"swap", "Chain", "Transitions tester: clips one after another with repeats and transitions, saved as a recipe"],
 	], func(i: int) -> void: _show_tab(i))
@@ -651,7 +651,7 @@ func _build_inspector() -> void:
 	panes.name = "Panes"
 	panes.add_theme_constant_override(&"separation", SFUiKit.px(st.section_gap))
 	main.add_child(panes)
-	_panes = [_build_pose_pane(), _build_weapon_pane(), _build_forces_pane(), _build_photo_pane(), _build_inbetween_pane(), _build_events_pane(), _build_transitions_pane()]
+	_panes = [_build_pose_pane(), _build_timing_pane(), _build_motion_pane(), _build_forces_pane(), _build_events_pane(), _build_transitions_pane()]
 	for p in _panes:
 		panes.add_child(p)
 
@@ -703,15 +703,15 @@ func _build_pose_pane() -> VBoxContainer:
 	for i in CONTACT_PRESETS.size():
 		add_contact.get_popup().add_icon_item(SFUiKit.icon(CONTACT_PRESET_ICONS[i]), CONTACT_PRESETS[i], i)
 	add_contact.get_popup().id_pressed.connect(func(id: int) -> void: add_contact_preset(id))
-	_contacts_box = SFUiKit.section(pane, "Contacts", [add_contact])
+	_contacts_box = SFUiKit.fold(pane, "Contacts", false, [add_contact], "Walls, bars and points hands and feet attach to (#118).")
 
 	var save: Button = SFUiKit.icon_button(&"save", "Save the pose to the library (.tres).", _open_file_dialog.bind(true))
 	var load: Button = SFUiKit.icon_button(&"open", "Load a pose file.", _open_file_dialog.bind(false))
 	save.custom_minimum_size = Vector2(SFUiKit.px(28), SFUiKit.px(28))
 	load.custom_minimum_size = save.custom_minimum_size
-	var tools: VBoxContainer = SFUiKit.section(pane, "Pose", [save, load])
+	var tools: VBoxContainer = SFUiKit.fold(pane, "Pose", true, [save, load])
 	var grid := GridContainer.new()
-	grid.columns = 3
+	grid.columns = 4
 	tools.add_child(grid)
 	grid.add_child(SFUiKit.tile("Copy", &"copy", "Copy this pose (Ctrl+C).", copy_pose))
 	grid.add_child(SFUiKit.tile("Paste", &"paste", "Paste the copied pose here (Ctrl+V). On a key it updates the key.", paste_pose))
@@ -722,7 +722,7 @@ func _build_pose_pane() -> VBoxContainer:
 	grid.add_child(SFUiKit.tile("Feet flat", &"feet", "Put every foot near the ground flat on it and pin it there.", _edit.bind(func() -> void: _rig.put_feet_flat(settings.contact_tolerance * 3.0))))
 	grid.add_child(SFUiKit.tile("Balance", &"balance", "Move the hips so the centre of mass is over the middle of the feet. Feet stay where they are.", _edit.bind(func() -> void: _statics.balance())))
 
-	var joints: VBoxContainer = SFUiKit.section(pane, "Joints and hips")
+	var joints: VBoxContainer = SFUiKit.fold(pane, "Joints and hips", true)
 	var joint_row := HBoxContainer.new()
 	joints.add_child(joint_row)
 	var limits: Button = SFUiKit.button("Joint limits", &"joint", "Joints only turn as far as a body can: no knee bending forward or sideways, no foot or knee twisted round. Pinned arms and legs bend at the elbow or knee.", Callable(), &"SFChipButton")
@@ -742,54 +742,39 @@ func _build_pose_pane() -> VBoxContainer:
 	SFUiKit.select_segment(_hips_strip, _hips_mode)
 	joints.add_child(_hips_strip)
 
-	var flight: VBoxContainer = SFUiKit.section(pane, "Flight (jump)")
-	_flight_section = flight.get_parent()
-	_flight_label = SFUiKit.label("", &"SFDimLabel")
-	_flight_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	flight.add_child(_flight_label)
-	_flight_mode = OptionButton.new()
-	_flight_mode.add_item("Fit to keys", SFKey.FlightMode.FIT_KEYS)
-	_flight_mode.add_item("Momentum", SFKey.FlightMode.MOMENTUM)
-	_flight_mode.add_item("Landing spot", SFKey.FlightMode.LANDING_SPOT)
-	_flight_mode.tooltip_text = "Fit to keys: an arc in the take-off direction that lands on your landing key, on its frame; the frames between spread along it (gravity of the arc is cheated to fit).\nMomentum: keeps the take-off velocity, game gravity; the ghost shows where he really lands.\nLanding spot: hits your landing key's spot with game gravity; take-off speed and landing frame follow."
-	_flight_mode.focus_mode = Control.FOCUS_NONE
-	_flight_mode.item_selected.connect(func(index: int) -> void: set_flight_mode(_flight_mode.get_item_id(index)))
-	flight.add_child(_flight_mode)
-	_flight_fix_button = SFUiKit.button("Move landing key here", &"ground", "Move the landing key (and every key after it) to where and when the arc lands.", move_landing_key)
-	flight.add_child(_flight_fix_button)
+	_weapon_box = SFUiKit.fold(pane, "Weapon grip", false, [], "How the weapon is held: grip point, roll, reverse, hand over, second hand, blade length.")
+	_exaggeration_card = SFExaggerationCard.new()
+	_exaggeration_card.name = "ExaggerationCard"
+	_exaggeration_card.layer_toggled.connect(set_exaggeration_layer)
+	_exaggeration_card.stretch_changed.connect(func(v: float) -> void: set_exaggeration(_exaggeration_bone(), v))
+	_exaggeration_card.settle_changed.connect(set_exaggeration_settle)
+	_exaggeration_card.clear_requested.connect(remove_exaggeration_mark)
+	pane.add_child(_exaggeration_card)
+	_build_photo_section(pane)
 
 	var balance: VBoxContainer = SFUiKit.section(pane, "Balance")
 	_pose_balance = balance.get_parent()
 	_feet_bar_small = SFBar.new()
 	balance.add_child(_feet_bar_small)
-	_sync_flight_panel()
-	return pane
-
-
-func _build_weapon_pane() -> VBoxContainer:
-	var pane: VBoxContainer = _pane("WeaponPane")
-	_weapon_box = VBoxContainer.new()
-	_weapon_box.add_theme_constant_override(&"separation", SFUiKit.px(SFUiKit.style.section_gap))
-	pane.add_child(_weapon_box)
 	return pane
 
 
 func _build_forces_pane() -> VBoxContainer:
 	_forces_pane = _pane("ForcesPane")
-	var feet: VBoxContainer = SFUiKit.section(_forces_pane, "Feet load")
+	var feet: VBoxContainer = SFUiKit.fold(_forces_pane, "This pose", true, [], "Feet load, balance, joint effort and the body's mass on the playhead's frame.")
 	_feet_bar = SFBar.new()
 	feet.add_child(_feet_bar)
 	_balance_label = SFUiKit.label("", &"SFDimLabel")
 	_balance_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	feet.add_child(_balance_label)
-	var effort: VBoxContainer = SFUiKit.section(_forces_pane, "Joint effort")
+	feet.add_child(SFUiKit.label("JOINT EFFORT", &"SFSectionLabel"))
 	_effort_grid = GridContainer.new()
 	_effort_grid.columns = 3
-	effort.add_child(_effort_grid)
-	var body: VBoxContainer = SFUiKit.section(_forces_pane, "Body")
+	feet.add_child(_effort_grid)
+	feet.add_child(SFUiKit.label("BODY", &"SFSectionLabel"))
 	_body_grid = GridContainer.new()
 	_body_grid.columns = 2
-	body.add_child(_body_grid)
+	feet.add_child(_body_grid)
 	_physics_card = SFPhysicsCard.new()
 	_physics_card.name = "PhysicsCard"
 	_physics_card.blend_changed.connect(set_physics_blend)
@@ -818,7 +803,7 @@ func _build_forces_pane() -> VBoxContainer:
 	_ragdoll_card.bake_all.connect(bake_ragdoll.bind(true))
 	_ragdoll_card.bake_frame.connect(bake_ragdoll.bind(false))
 	_forces_pane.add_child(_ragdoll_card)
-	var clip: VBoxContainer = SFUiKit.section(_forces_pane, "Whole clip")
+	var clip: VBoxContainer = SFUiKit.fold(_forces_pane, "Whole clip", true, [], "Forces over the whole clip: peaks, ground force, the problems found.")
 	_clip_stats = GridContainer.new()
 	_clip_stats.columns = 3
 	clip.add_child(_clip_stats)
@@ -828,9 +813,8 @@ func _build_forces_pane() -> VBoxContainer:
 	return _forces_pane
 
 
-func _build_photo_pane() -> VBoxContainer:
-	var pane: VBoxContainer = _pane("PhotoPane")
-	var photo: VBoxContainer = SFUiKit.section(pane, "Reference photo")
+func _build_photo_section(pane: VBoxContainer) -> void:
+	var photo: VBoxContainer = SFUiKit.fold(pane, "Reference photo", false, [], "A photo under the character in the 2D views, to match joints.")
 	var row := HBoxContainer.new()
 	photo.add_child(row)
 	var load: Button = SFUiKit.button("Load photo…", &"img", "Show a photo under the character in the 2D views, to match joints and pin them.", _open_reference_dialog)
@@ -851,17 +835,16 @@ func _build_photo_pane() -> VBoxContainer:
 	flip.toggled.connect(func(on: bool) -> void: _reference.mirrored = on)
 	toggles.add_child(flip)
 	_reference_controls.append_array([remove, front, flip])
-	var look: VBoxContainer = SFUiKit.section(pane, "Placement")
+	var look: VBoxContainer = photo
 	_reference_controls.append(SFUiKit.slider_row(look, "Opacity", 0.0, 1.0, 0.01, _reference.opacity, func(v: float) -> void: _reference.opacity = v))
 	_reference_controls.append(SFUiKit.slider_row(look, "Height", 0.2, 6.0, 0.01, _reference.picture_height, func(v: float) -> void: _reference.picture_height = v, " m"))
 	_reference_controls.append(SFUiKit.slider_row(look, "Offset X", -3.0, 3.0, 0.01, 0.0, func(v: float) -> void: _reference.offset_m = Vector2(v, _reference.offset_m.y), " m"))
 	_reference_controls.append(SFUiKit.slider_row(look, "Offset Y", -3.0, 3.0, 0.01, 0.0, func(v: float) -> void: _reference.offset_m = Vector2(_reference.offset_m.x, v), " m"))
 	_sync_reference()
-	return pane
 
 
 func _show_tab(index: int) -> void:
-	if _wide and index == Tab.FORCES:
+	if _wide and index == Tab.PHYSICS:
 		index = Tab.POSE
 	_tab = index as Tab
 	SFUiKit.select_segment(_tab_strip, index)
@@ -995,10 +978,10 @@ func add_event(type: StringName) -> SFEvent:
 	return _events_panel.add_event(type)
 
 
-## Inbetween modes (#96): how the pose moves from the key at or before the playhead to the next
-## key, for the whole pose and per body part, and when the second hand lets go or grabs.
-func _build_inbetween_pane() -> VBoxContainer:
-	var pane: VBoxContainer = _pane("KeyPane")
+## Timing (#96, #15): how the pose moves from the key at or before the playhead to the next key:
+## the spacing chart and the inbetween mode for the whole pose; per body part folded away.
+func _build_timing_pane() -> VBoxContainer:
+	var pane: VBoxContainer = _pane("TimingPane")
 	_inbetween_label = SFUiKit.label("", &"SFDimLabel")
 	_inbetween_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var panel: VBoxContainer = SFUiKit.section(pane, "Inbetweens: this key to the next", [])
@@ -1007,10 +990,9 @@ func _build_inbetween_pane() -> VBoxContainer:
 	_spacing_card.name = "SpacingCard"
 	_spacing_card.chart_changed.connect(set_spacing_chart)
 	panel.add_child(_spacing_card)
-	var grid := GridContainer.new()
-	grid.columns = 2
-	panel.add_child(grid)
-	grid.add_child(SFUiKit.label("Whole pose", &"SFDimLabel"))
+	var whole_row := HBoxContainer.new()
+	panel.add_child(whole_row)
+	whole_row.add_child(SFUiKit.label("Whole pose", &"SFDimLabel"))
 	_ease_whole = OptionButton.new()
 	_ease_whole.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_ease_whole.focus_mode = Control.FOCUS_NONE
@@ -1023,7 +1005,13 @@ func _build_inbetween_pane() -> VBoxContainer:
 			set_spacing_chart(_spacing_card.chart_line.chart)
 		else:
 			set_spacing(&"", SFEasing.MODES[i]))
-	grid.add_child(_ease_whole)
+	whole_row.add_child(_ease_whole)
+	SFUiKit.center_row(whole_row)
+	var parts: VBoxContainer = SFUiKit.fold(pane, "Per body part", false, [], "Own inbetween mode for a body part, e.g. one arm smooth while a leg eases in.")
+	_parts_card = parts.get_parent() as SFFoldCard
+	var grid := GridContainer.new()
+	grid.columns = 2
+	parts.add_child(grid)
 	for part: StringName in SFEasing.PARTS:
 		grid.add_child(SFUiKit.label(SFEasing.PART_NAMES[part], &"SFDimLabel"))
 		var list := OptionButton.new()
@@ -1036,6 +1024,13 @@ func _build_inbetween_pane() -> VBoxContainer:
 		list.item_selected.connect(func(i: int) -> void: set_spacing(part, &"" if i == 0 else SFEasing.MODES[i - 1]))
 		grid.add_child(list)
 		_ease_parts[part] = list
+	return pane
+
+
+## Motion (#105, #102, #89): walk / run / jump to the next key, steps, the flight under the playhead
+## and when the second hand lets go or grabs.
+func _build_motion_pane() -> VBoxContainer:
+	var pane: VBoxContainer = _pane("MotionPane")
 	_travel_card = SFTravelCard.new()
 	_travel_card.name = "TravelCard"
 	_travel_card.fill_requested.connect(fill_travel)
@@ -1049,14 +1044,24 @@ func _build_inbetween_pane() -> VBoxContainer:
 		if not found.is_empty():
 			go_to_problem(found[0]))
 	pane.add_child(_travel_card)
-	_exaggeration_card = SFExaggerationCard.new()
-	_exaggeration_card.name = "ExaggerationCard"
-	_exaggeration_card.layer_toggled.connect(set_exaggeration_layer)
-	_exaggeration_card.stretch_changed.connect(func(v: float) -> void: set_exaggeration(_exaggeration_bone(), v))
-	_exaggeration_card.settle_changed.connect(set_exaggeration_settle)
-	_exaggeration_card.clear_requested.connect(remove_exaggeration_mark)
-	pane.add_child(_exaggeration_card)
-	var hand: VBoxContainer = SFUiKit.section(pane, "Second hand")
+	_build_step_section(pane)
+	var flight: VBoxContainer = SFUiKit.section(pane, "Flight (jump)")
+	_flight_section = flight.get_parent()
+	_flight_label = SFUiKit.label("", &"SFDimLabel")
+	_flight_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	flight.add_child(_flight_label)
+	_flight_mode = OptionButton.new()
+	_flight_mode.add_item("Fit to keys", SFKey.FlightMode.FIT_KEYS)
+	_flight_mode.add_item("Momentum", SFKey.FlightMode.MOMENTUM)
+	_flight_mode.add_item("Landing spot", SFKey.FlightMode.LANDING_SPOT)
+	_flight_mode.tooltip_text = "Fit to keys: an arc in the take-off direction that lands on your landing key, on its frame; the frames between spread along it (gravity of the arc is cheated to fit).\nMomentum: keeps the take-off velocity, game gravity; the ghost shows where he really lands.\nLanding spot: hits your landing key's spot with game gravity; take-off speed and landing frame follow."
+	_flight_mode.focus_mode = Control.FOCUS_NONE
+	_flight_mode.item_selected.connect(func(index: int) -> void: set_flight_mode(_flight_mode.get_item_id(index)))
+	flight.add_child(_flight_mode)
+	_flight_fix_button = SFUiKit.button("Move landing key here", &"ground", "Move the landing key (and every key after it) to where and when the arc lands.", move_landing_key)
+	flight.add_child(_flight_fix_button)
+
+	var hand: VBoxContainer = SFUiKit.fold(pane, "Second hand", true, [], "When the second hand lets go of the weapon or grabs it on the way to the next key.")
 	_release_label = SFUiKit.label("", &"SFDimLabel")
 	hand.add_child(_release_label)
 	_release_slider = HSlider.new()
@@ -1073,14 +1078,14 @@ func _build_inbetween_pane() -> VBoxContainer:
 	_catch_slider.tooltip_text = "The next key has the second hand on the weapon and this one doesn't: where on the way the hand reaches the weapon and holds on."
 	_catch_slider.value_changed.connect(func(v: float) -> void: set_hand_timing(NAN, v))
 	hand.add_child(_catch_slider)
-	_build_step_section(pane)
 	_sync_inbetween_panel()
+	_sync_flight_panel()
 	return pane
 
 
 ## Steps (#102): a foot on the ground in this key and the next at another place lifts on the way.
 func _build_step_section(pane: VBoxContainer) -> void:
-	var steps: VBoxContainer = SFUiKit.section(pane, "Steps")
+	var steps: VBoxContainer = SFUiKit.fold(pane, "Steps", true, [], "How a foot that changes place on the ground lifts on the way to the next key (#102).")
 	_step_strip = SFUiKit.segmented([
 		[&"", "Auto", "A foot that changes place lifts in an arc; height and timing come from the step's length and time."],
 		[&"", "Custom", "Set the arc yourself: height, when the foot leaves and lands, where it is highest."],
@@ -1298,6 +1303,8 @@ func _sync_inbetween_panel() -> void:
 	for part: StringName in _ease_parts:
 		var own: StringName = key.part_spacing.get(part, &"")
 		_ease_parts[part].select(SFEasing.MODES.find(own) + 1 if SFEasing.MODES.has(own) else 0)
+	var owned: int = _ease_parts.keys().filter(func(part: StringName) -> bool: return SFEasing.MODES.has(key.part_spacing.get(part, &""))).size()
+	_parts_card.set_summary("all like the whole pose" if owned == 0 else "%d with their own" % owned)
 	_release_slider.set_value_no_signal(key.release_at)
 	_catch_slider.set_value_no_signal(key.catch_at)
 	_release_label.text = "Second hand lets go at %d %%" % roundi(key.release_at * 100.0)
@@ -1478,8 +1485,8 @@ func _update_wide() -> void:
 		_forces_pane.visible = true
 	elif not wide and _forces_pane.get_parent() != panes:
 		_forces_pane.reparent(panes)
-		panes.move_child(_forces_pane, Tab.FORCES)
-	SFUiKit.segment_buttons(_tab_strip)[Tab.FORCES].visible = not wide
+		panes.move_child(_forces_pane, Tab.PHYSICS)
+	SFUiKit.segment_buttons(_tab_strip)[Tab.PHYSICS].visible = not wide
 	_pose_balance.visible = not wide
 	_show_tab(_tab)
 

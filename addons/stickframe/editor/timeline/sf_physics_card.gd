@@ -1,9 +1,9 @@
 @tool
 class_name SFPhysicsCard
-extends PanelContainer
-## The physics layer (#21) as one card: the blend on the playhead's frame (a point on the clip's
-## blend curve), and per body part how much physics it takes, how fast it follows the keys and how
-## much it bounces when it stops.
+extends VBoxContainer
+## The physics layer (#21) as fold cards (#196): the layer (the blend on the playhead's frame, a point
+## on the clip's blend curve; per body part how much physics it takes, how fast it follows the keys
+## and how much it bounces, folded away), the balance assist and the anime cheat.
 
 signal blend_changed(value: float)
 signal point_removed
@@ -48,6 +48,10 @@ var _stabilise_note: Label
 var cheat_button: Button
 var _cheat_remove: Button
 var _cheat_note: Label
+var layer_card: SFFoldCard
+var parts_card: SFFoldCard
+var balance_card: SFFoldCard
+var cheat_card: SFFoldCard
 
 const PART_NAMES: Dictionary[StringName, String] = {
 	SFPhysicsLayer.PART_SPINE: "Spine",
@@ -64,14 +68,13 @@ const PART_TIPS: Dictionary[StringName, String] = {
 
 
 func _init() -> void:
-	theme_type_variation = &"SFWell"
+	add_theme_constant_override(&"separation", SFUiKit.px(SFUiKit.style.section_gap))
 
 
 func _ready() -> void:
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override(&"separation", SFUiKit.px(6))
-	add_child(box)
-	box.add_child(SFUiKit.label("Physics layer", &"SFSectionLabel"))
+	layer_card = SFFoldCard.new("Physics layer", true, "Physics put on top of the keys: trailing, overshoot, balance.")
+	add_child(layer_card)
+	var box: VBoxContainer = layer_card.body
 	var blend_row := HBoxContainer.new()
 	box.add_child(blend_row)
 	blend_row.add_child(SFUiKit.label("Blend here", &"SFDimLabel"))
@@ -90,6 +93,10 @@ func _ready() -> void:
 	_blend_note = SFUiKit.label("", &"SFDimLabel")
 	_blend_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(_blend_note)
+	# The per-part tuning is set once per clip or character: folded away.
+	parts_card = SFFoldCard.new("Body parts and weapon", false, "Per body part: how much physics, how fast it follows, how it stops. The weapon's pull, wrist strength and the floor.")
+	box.add_child(parts_card)
+	box = parts_card.body
 	var grid := GridContainer.new()
 	grid.columns = 4
 	box.add_child(grid)
@@ -141,20 +148,18 @@ func _ready() -> void:
 			floor_changed.emit(floor_toggle.button_pressed, bounce_slider.value))
 	floor_row.add_child(bounce_slider)
 	SFUiKit.center_row(floor_row)
-	_build_assist(box)
-	_build_cheat(box)
+	balance_card = SFFoldCard.new("Balance assist", false, "Balanced versions of a frame or the whole clip, kept in the physics layer.")
+	add_child(balance_card)
+	_build_assist(balance_card.body)
+	cheat_card = SFFoldCard.new("Anime cheat", false, "Allow going over strength on purpose in a stretch of the clip.")
+	add_child(cheat_card)
+	_build_cheat(cheat_card.body)
 
 
 ## Strength cheat (#53): allow a joint to go over its strength in one stretch of the clip on purpose,
 ## so motion analysis stops warning there.
 func _build_cheat(box: VBoxContainer) -> void:
-	var well := PanelContainer.new()
-	well.theme_type_variation = &"SFWell"
-	box.add_child(well)
-	var inner := VBoxContainer.new()
-	inner.add_theme_constant_override(&"separation", SFUiKit.px(4))
-	well.add_child(inner)
-	inner.add_child(SFUiKit.label("Anime cheat", &"SFDimLabel"))
+	var inner: VBoxContainer = box
 	var row := HBoxContainer.new()
 	inner.add_child(row)
 	cheat_button = SFUiKit.button("Allow here", &"bolt", "Allow going over strength between the keys around the playhead (a strike faster than the body could really swing). Motion analysis stops warning about strength there; nothing else changes.", func() -> void: cheat_added.emit(), &"SFChipButton")
@@ -180,6 +185,7 @@ func show_stabilise(count: int, note: String, step_here: bool = false) -> void:
 		_stabilise_note.text = "%d automatic corrections in the clip." % count
 	else:
 		_stabilise_note.text = "Stabilise clip balances every standing frame at once."
+	balance_card.set_summary("%d automatic" % count if count > 0 else "")
 	_stabilise_note.visible = true
 
 
@@ -190,6 +196,7 @@ func show_cheat(range_frames: Vector2) -> void:
 	var inside: bool = range_frames.x >= 0.0
 	cheat_button.disabled = inside
 	_cheat_remove.disabled = not inside
+	cheat_card.set_summary("frames %d-%d" % [roundi(range_frames.x), roundi(range_frames.y)] if inside else "")
 	if inside:
 		_cheat_note.text = "Frames %d-%d may go over strength on purpose." % [roundi(range_frames.x), roundi(range_frames.y)]
 	else:
@@ -198,13 +205,7 @@ func show_cheat(range_frames: Vector2) -> void:
 
 ## Balance assist (#20): suggest a balanced pose (a ghost), apply it to the layer, dial or remove it.
 func _build_assist(box: VBoxContainer) -> void:
-	var well := PanelContainer.new()
-	well.theme_type_variation = &"SFWell"
-	box.add_child(well)
-	var inner := VBoxContainer.new()
-	inner.add_theme_constant_override(&"separation", SFUiKit.px(4))
-	well.add_child(inner)
-	inner.add_child(SFUiKit.label("Balance assist", &"SFDimLabel"))
+	var inner: VBoxContainer = box
 	var row := HBoxContainer.new()
 	inner.add_child(row)
 	suggest_button = SFUiKit.button("Suggest", &"balance", "Show a balanced version of this frame as a ghost: hips first, then a free leg, the torso, the free arm (smallest change). The keys stay as they are.", func() -> void: assist_suggested.emit(), &"SFChipButton")
@@ -293,6 +294,7 @@ func show_layer(layer: SFPhysicsLayer, frame: int) -> void:
 	blend_slider.value = blend
 	_blend_value.text = "%d %%" % roundi(blend * 100.0)
 	_remove.disabled = not has_point
+	layer_card.set_summary("off" if layer == null or layer.blend_points.is_empty() else "%d %% here" % roundi(blend * 100.0))
 	if layer == null or layer.blend_points.is_empty():
 		_blend_note.text = "Off: the clip shows its keys exactly. Raise the blend to put physics on top."
 	elif has_point:

@@ -1,7 +1,7 @@
 @tool
 class_name SFRagdollCard
-extends PanelContainer
-## The clip's ragdoll (#22) as one card: the switch that hands the body to physics from the
+extends SFFoldCard
+## The clip's ragdoll (#22) as one fold card (#196, folded until it is on): the switch that hands the body to physics from the
 ## playhead's frame, the hit (direction in the view, force, where it lands), how long and how stiff,
 ## the seed, and baking the result into keys.
 
@@ -26,27 +26,21 @@ var _info: Label
 var _seed_label: Label
 var _values: Dictionary[StringName, Label] = {}
 var _syncing: bool = false
+var _was_enabled: bool = false
 
 
 func _init() -> void:
-	theme_type_variation = &"SFWell"
+	super("Ragdoll", false, "The body goes limp and falls with physics from a frame (KO, poise break).")
 
 
 func _ready() -> void:
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override(&"separation", SFUiKit.px(6))
-	add_child(box)
-	var header := HBoxContainer.new()
-	box.add_child(header)
-	header.add_child(SFUiKit.label("Ragdoll", &"SFSectionLabel"))
-	header.add_child(SFUiKit.spacer())
+	var box: VBoxContainer = body
 	switch = SFUiKit.button("From this frame", &"bolt", "Hand the body over to physics from the playhead's frame: it keeps the speed it had and falls, with the hit below. Shown on top of the keys until you bake it.", Callable(), &"SFChipButton")
 	switch.toggle_mode = true
 	switch.toggled.connect(func(on: bool) -> void:
 		if not _syncing:
 			toggled_on.emit(on))
-	header.add_child(switch)
-	SFUiKit.center_row(header)
+	add_action(switch)
 	_info = SFUiKit.label("", &"SFDimLabel")
 	_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(_info)
@@ -128,6 +122,10 @@ func show_settings(settings: SFRagdollSettings, available: bool, frame: int, not
 	bone_picker.disabled = not s.enabled
 	bake_all_button.disabled = not s.enabled
 	bake_frame_button.disabled = not s.covers(frame)
+	set_summary("from frame %d" % s.start_frame if s.enabled else "off")
+	if s.enabled and not _was_enabled:
+		set_open(true)
+	_was_enabled = s.enabled
 	if not available:
 		_info.text = "Needs MuJoCo (native/stickframe_mujoco) in this editor."
 	elif not s.enabled:
