@@ -21,4 +21,6 @@ Posing tools (#12). Editor-only.
   - A drag keeps going when the cursor leaves the stage. Joints that overlap on screen (left and right in the side view) go to the one nearer the camera.
   - The pose carries over when you switch the character or a body value changes the model.
 
+- `panes/`: the inspector's tabs (#196 stage C), one class each, all extending `SFInspectorPane`: `SFPosePane` (pins, contacts, pose tools, joints and hips, weapon grip, exaggeration, reference photo), `SFTimingPane` (spacing chart, whole-pose and per-part inbetween modes), `SFMotionPane` (walk / run, steps, flight, second hand), `SFPhysicsPane` (this pose's forces, physics layer, ragdoll, whole clip; the Forces column on ultrawide), `SFEventsPane` and `SFChainPane`. The workspace keeps the state and the public API (`set_spacing()`, `fill_travel()`, `set_ragdoll()`...); a pane builds its controls, calls those methods and shows the state again in its `sync...()` methods. New inspector controls go into the matching pane, not into `sf_pose_workspace.gd`.
+
 Layout and rules: [docs/ARCHITECTURE.md](../../../../docs/ARCHITECTURE.md).

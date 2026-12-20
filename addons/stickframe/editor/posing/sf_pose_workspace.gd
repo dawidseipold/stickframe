@@ -143,7 +143,6 @@ var _stickman: SFStickman
 var _rig: SFPoseRig
 var _status: Label
 var _hints: HBoxContainer
-var _pin_figure: SFPinFigure
 var _character_list: OptionButton
 var _view_buttons: Array[Button] = []
 var _view_strip: PanelContainer
@@ -153,20 +152,18 @@ var _library: SFLibrary
 var _inspector: PanelContainer
 var _tab_strip: PanelContainer
 var _panes: Array[VBoxContainer] = []
+## The inspector's tabs (#196 stage C): each builds its own controls and shows this workspace's state.
+var _pose_pane: SFPosePane
+var _timing_pane: SFTimingPane
+var _motion_pane: SFMotionPane
+var _physics_pane: SFPhysicsPane
+var _events_pane: SFEventsPane
+var _chain_pane: SFChainPane
 var _tab: Tab = Tab.POSE
 var _wide: bool = false
 var _forces_column: VBoxContainer
-var _forces_pane: VBoxContainer
 var _forces_toggle: Button
 var _selection_label: Label
-var _pose_balance: Control
-var _feet_bar: SFBar
-var _feet_bar_small: SFBar
-var _balance_label: Label
-var _effort_grid: GridContainer
-var _body_grid: GridContainer
-var _clip_stats: GridContainer
-var _clip_lines: VBoxContainer
 var _clip_label: Label
 var _clip_path: String = ""
 var _bake_button: Button
@@ -179,7 +176,6 @@ var _zoom: float = 1.0
 var _hover: StringName = &""
 var _hover_ring: int = -1
 var _selected: StringName = &""
-var _physics_card: SFPhysicsCard
 var _physics_pass: SFPhysicsPass
 var _physics_dirty: bool = true
 ## The figure shows the physics layer on top of the keys (edits put the keys back first).
@@ -191,7 +187,6 @@ var _assist_lines := PackedVector3Array()
 const STEP_MARKERS: Array[StringName] = [&"step_left", &"step_right"]
 ## What the last Stabilise clip did (#54), shown on the card.
 var _stabilise_note: String = ""
-var _ragdoll_card: SFRagdollCard
 ## Simulated ragdoll poses, one per tick from the start frame (#22); rebuilt after a change.
 var _ragdoll_frames: Array[SFPose] = []
 var _ragdoll_dirty: bool = true
@@ -218,7 +213,6 @@ var _undo: Array[Dictionary] = []
 ## Hands and feet that must not attach to a contact while the playhead is between keys (#118);
 ## a new key takes them over. On a key its own [member SFKey.attach_off] counts.
 var _stage_attach_off: Array[StringName] = []
-var _contacts_box: VBoxContainer
 const CONTACT_COLOUR := Color(0.35, 0.85, 0.95, 0.85)
 ## Size (metres) a plane without a size is drawn at, and a line without a length.
 const CONTACT_DRAW_SIZE: float = 3.0
@@ -250,7 +244,6 @@ const PROBLEM_GROUPS: Dictionary[StringName, String] = {
 	&"lost_key": "Keys", &"limit": "Joint limits", &"effort": "Strength",
 	&"tip": "Balance and ground", &"pull": "Balance and ground", &"slip": "Balance and ground", &"air": "In the air",
 }
-var _limits_view_button: Button
 ## Playback (#16): speed, loop on/off and range, the game tick shown between frames (-1 = the
 ## frame itself), the clip compared against and how it is shown.
 var _play_speed: float = 1.0
@@ -280,39 +273,13 @@ var _use_limits: bool = true
 enum HipsMode { WHOLE_FIGURE, HIPS_ONLY }
 var _hips_mode: HipsMode = HipsMode.WHOLE_FIGURE
 var _shift_held: bool = false
-## Inbetween modes of the key that starts the section under the playhead (#96).
-var _ease_whole: OptionButton
-## Spacing chart of the transition from the playhead's key (#15).
-var _spacing_card: SFSpacingCard
-## Exaggeration layer for the selected joint on this frame (#17).
-var _exaggeration_card: SFExaggerationCard
-var _travel_card: SFTravelCard
-## Events of the clip (#27): add, lanes, the selected event.
-var _events_panel: SFEventsPanel
-## Transitions tester (#18): clips in a row, played on the stage while its tab is open.
-var _transitions_panel: SFTransitionsPanel
 var _transitions_active: bool = false
 ## Camera centre before the tester took the stage; put back when it leaves.
 var _focus_before_chain: Vector3
-var _parts_card: SFFoldCard
-var _part_figure: SFPartFigure
-var _part_strip: PanelContainer
-var _part_label: Label
-var _release_slider: HSlider
-var _release_label: Label
-var _catch_slider: HSlider
-var _catch_label: Label
-var _inbetween_label: Label
-## Steps between keys (#102): mode strip, custom arc sliders, what the automatic step does.
-var _step_strip: PanelContainer
-var _step_sliders: Dictionary[StringName, HSlider] = {}
-var _step_label: Label
 ## Steps from the key before the playhead to the next one, measured when the frame was shown.
 var _step_plan: Array[Dictionary] = []
-var _weapon_box: VBoxContainer
 var _reference: SFPoseReference
 var _reference_dialog: FileDialog
-var _reference_controls: Array[Control] = []
 
 # Timeline (#14).
 var _clip: SFAnimation
@@ -335,11 +302,6 @@ var _analysis_dirty: bool = false
 var _analysis_wait: float = 0.0
 
 # Flights (#89).
-var _flight_label: Label
-var _flight_mode: OptionButton
-var _flight_fix_button: Button
-var _flight_section: Control
-var _hips_strip: PanelContainer
 var _flight: Dictionary = {}
 var _flight_solution: Dictionary = {}
 var _flight_fix: Dictionary = {}
@@ -653,9 +615,18 @@ func _build_inspector() -> void:
 	panes.name = "Panes"
 	panes.add_theme_constant_override(&"separation", SFUiKit.px(st.section_gap))
 	main.add_child(panes)
-	_panes = [_build_pose_pane(), _build_timing_pane(), _build_motion_pane(), _build_forces_pane(), _build_events_pane(), _build_transitions_pane()]
+	_pose_pane = SFPosePane.new(self)
+	_timing_pane = SFTimingPane.new(self)
+	_motion_pane = SFMotionPane.new(self)
+	_physics_pane = SFPhysicsPane.new(self)
+	_events_pane = SFEventsPane.new(self)
+	_chain_pane = SFChainPane.new(self)
+	_panes = [_pose_pane, _timing_pane, _motion_pane, _physics_pane, _events_pane, _chain_pane]
 	for p in _panes:
 		panes.add_child(p)
+	_sync_reference()
+	_sync_inbetween_panel()
+	_sync_flight_panel()
 
 	_forces_column = _scroll_column("ForcesColumn")
 	var forces_scroll: Control = _forces_column.get_parent().get_parent()
@@ -668,181 +639,11 @@ func _build_inspector() -> void:
 	row.add_child(forces_border)
 	forces_border.add_child(forces_scroll)
 	var forces_head := HBoxContainer.new()
-	forces_head.add_child(_icon_rect(&"gauge", st.text_dim))
+	forces_head.add_child(SFInspectorPane.icon_rect(&"gauge", st.text_dim))
 	forces_head.add_child(SFUiKit.label("Forces", &"SFTitleLabel"))
 	forces_head.add_child(SFUiKit.label("this pose and the whole clip", &"SFDimLabel"))
 	_forces_column.add_child(forces_head)
 	_show_tab(0)
-
-
-func _icon_rect(icon_name: StringName, colour: Color) -> TextureRect:
-	var r := TextureRect.new()
-	r.texture = SFIcons.get_icon(icon_name, colour, SFUiKit.px(SFUiKit.style.icon_size))
-	r.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
-	return r
-
-
-func _pane(pane_name: String) -> VBoxContainer:
-	var pane := VBoxContainer.new()
-	pane.name = pane_name
-	pane.add_theme_constant_override(&"separation", SFUiKit.px(SFUiKit.style.section_gap))
-	return pane
-
-
-func _build_pose_pane() -> VBoxContainer:
-	var pane: VBoxContainer = _pane("PosePane")
-	var hint: Label = SFUiKit.label("click a hand or foot", &"SFDimLabel")
-	var pins: VBoxContainer = SFUiKit.section(pane, "Pins", [hint])
-	var well := PanelContainer.new()
-	well.theme_type_variation = &"SFWell"
-	pins.add_child(well)
-	_pin_figure = SFPinFigure.new()
-	_pin_figure.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_pin_figure.pin_toggled.connect(func(end: StringName, on: bool) -> void: _on_pin_toggled(on, end))
-	well.add_child(_pin_figure)
-
-	var add_contact: MenuButton = SFUiKit.menu_button("Add", &"plus", "Add something hands and feet attach to by themselves (#118).")
-	for i in CONTACT_PRESETS.size():
-		add_contact.get_popup().add_icon_item(SFUiKit.icon(CONTACT_PRESET_ICONS[i]), CONTACT_PRESETS[i], i)
-	add_contact.get_popup().id_pressed.connect(func(id: int) -> void: add_contact_preset(id))
-	_contacts_box = SFUiKit.fold(pane, "Contacts", false, [add_contact], "Walls, bars and points hands and feet attach to (#118).")
-
-	var save: Button = SFUiKit.icon_button(&"save", "Save the pose to the library (.tres).", _open_file_dialog.bind(true))
-	var load: Button = SFUiKit.icon_button(&"open", "Load a pose file.", _open_file_dialog.bind(false))
-	save.custom_minimum_size = Vector2(SFUiKit.px(28), SFUiKit.px(28))
-	load.custom_minimum_size = save.custom_minimum_size
-	var tools: VBoxContainer = SFUiKit.fold(pane, "Pose", true, [save, load])
-	var grid := GridContainer.new()
-	grid.columns = 4
-	tools.add_child(grid)
-	grid.add_child(SFUiKit.tile("Copy", &"copy", "Copy this pose (Ctrl+C).", copy_pose))
-	grid.add_child(SFUiKit.tile("Paste", &"paste", "Paste the copied pose here (Ctrl+V). On a key it updates the key.", paste_pose))
-	grid.add_child(SFUiKit.tile("Mirror", &"mirror", "Swap left and right. Weapons stay in the hand that holds them (red's sword stays in the right hand).", mirror_pose))
-	grid.add_child(SFUiKit.tile("Reset joint", &"joint", "Put the selected joint's bone back to its rest rotation.", _reset_selected))
-	grid.add_child(SFUiKit.tile("Reset pose", &"reset", "Back to the rest pose, no pins.", _edit.bind(func() -> void: _rig.reset_all())))
-	grid.add_child(SFUiKit.tile("To ground", &"ground", "Move the figure so the lowest sole touches the ground.", _edit.bind(func() -> void: _rig.put_on_ground())))
-	grid.add_child(SFUiKit.tile("Feet flat", &"feet", "Put every foot near the ground flat on it and pin it there.", _edit.bind(func() -> void: _rig.put_feet_flat(settings.contact_tolerance * 3.0))))
-	grid.add_child(SFUiKit.tile("Balance", &"balance", "Move the hips so the centre of mass is over the middle of the feet. Feet stay where they are.", _edit.bind(func() -> void: _statics.balance())))
-
-	var joints: VBoxContainer = SFUiKit.fold(pane, "Joints and hips", true)
-	var joint_row := HBoxContainer.new()
-	joints.add_child(joint_row)
-	var limits: Button = SFUiKit.button("Joint limits", &"joint", "Joints only turn as far as a body can: no knee bending forward or sideways, no foot or knee twisted round. Pinned arms and legs bend at the elbow or knee.", Callable(), &"SFChipButton")
-	limits.toggle_mode = true
-	limits.button_pressed = _use_limits
-	limits.toggled.connect(set_use_limits)
-	joint_row.add_child(limits)
-	_limits_view_button = SFUiKit.button("Show limits", &"eye", "Show how far the selected joint can turn: its bend (green) and side (blue) range as fans on the figure and a gauge of bend, side and twist with the current angle. Joints outside their limits get a red ring.", Callable(), &"SFChipButton")
-	_limits_view_button.toggle_mode = true
-	_limits_view_button.toggled.connect(set_show_limits)
-	joint_row.add_child(_limits_view_button)
-	joint_row.add_child(SFUiKit.button("Fix joints", &"reset", "Bring every joint of this pose inside its limits (for poses made before the limits or with them off).", _edit.bind(func() -> void: _rig.limit_pose()), &"SFChipButton"))
-	_hips_strip = SFUiKit.segmented([
-		[&"person", "Whole figure", "The hips handle moves the whole figure (Shift: only the hips)."],
-		[&"hips", "Only hips", "Only the hips: the pelvis and legs move, the chest and head stay (the back bends), pinned hands and feet stay. In 3D the hips' rings then tilt the pelvis without turning the chest. Shift: the whole figure."],
-	], func(i: int) -> void: set_hips_mode(i as HipsMode))
-	SFUiKit.select_segment(_hips_strip, _hips_mode)
-	joints.add_child(_hips_strip)
-
-	_weapon_box = SFUiKit.fold(pane, "Weapon grip", false, [], "How the weapon is held: grip point, roll, reverse, hand over, second hand, blade length.")
-	_exaggeration_card = SFExaggerationCard.new()
-	_exaggeration_card.name = "ExaggerationCard"
-	_exaggeration_card.layer_toggled.connect(set_exaggeration_layer)
-	_exaggeration_card.stretch_changed.connect(func(v: float) -> void: set_exaggeration(_exaggeration_bone(), v))
-	_exaggeration_card.settle_changed.connect(set_exaggeration_settle)
-	_exaggeration_card.clear_requested.connect(remove_exaggeration_mark)
-	pane.add_child(_exaggeration_card)
-	_build_photo_section(pane)
-
-	var balance: VBoxContainer = SFUiKit.section(pane, "Balance")
-	_pose_balance = balance.get_parent()
-	_feet_bar_small = SFBar.new()
-	balance.add_child(_feet_bar_small)
-	return pane
-
-
-func _build_forces_pane() -> VBoxContainer:
-	_forces_pane = _pane("ForcesPane")
-	var feet: VBoxContainer = SFUiKit.fold(_forces_pane, "This pose", true, [], "Feet load, balance, joint effort and the body's mass on the playhead's frame.")
-	_feet_bar = SFBar.new()
-	feet.add_child(_feet_bar)
-	_balance_label = SFUiKit.label("", &"SFDimLabel")
-	_balance_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	feet.add_child(_balance_label)
-	feet.add_child(SFUiKit.label("JOINT EFFORT", &"SFSectionLabel"))
-	_effort_grid = GridContainer.new()
-	_effort_grid.columns = 3
-	feet.add_child(_effort_grid)
-	feet.add_child(SFUiKit.label("BODY", &"SFSectionLabel"))
-	_body_grid = GridContainer.new()
-	_body_grid.columns = 2
-	feet.add_child(_body_grid)
-	_physics_card = SFPhysicsCard.new()
-	_physics_card.name = "PhysicsCard"
-	_physics_card.blend_changed.connect(set_physics_blend)
-	_physics_card.point_removed.connect(remove_physics_point)
-	_physics_card.part_changed.connect(set_physics_part)
-	_physics_card.assist_suggested.connect(suggest_balance)
-	_physics_card.assist_applied.connect(apply_balance_assist)
-	_physics_card.assist_removed.connect(remove_balance_assist)
-	_physics_card.assist_amount_changed.connect(set_balance_assist_amount)
-	_physics_card.weapon_pull_changed.connect(set_weapon_pull)
-	_physics_card.stabilise_requested.connect(stabilise_clip)
-	_physics_card.stabilise_cleared.connect(clear_stabilise)
-	_physics_card.step_keyed.connect(key_step)
-	_physics_card.strength_limit_toggled.connect(set_weapon_strength_limit)
-	_physics_card.floor_changed.connect(set_weapon_floor)
-	_physics_card.cheat_added.connect(add_strength_cheat)
-	_physics_card.cheat_removed.connect(remove_strength_cheat)
-	_forces_pane.add_child(_physics_card)
-	_ragdoll_card = SFRagdollCard.new()
-	_ragdoll_card.name = "RagdollCard"
-	_ragdoll_card.toggled_on.connect(set_ragdoll)
-	_ragdoll_card.changed_setting.connect(set_ragdoll_setting)
-	_ragdoll_card.reseed.connect(func() -> void:
-		if _clip != null and _clip.ragdoll != null:
-			set_ragdoll_setting(&"seed", _clip.ragdoll.seed + 1))
-	_ragdoll_card.bake_all.connect(bake_ragdoll.bind(true))
-	_ragdoll_card.bake_frame.connect(bake_ragdoll.bind(false))
-	_forces_pane.add_child(_ragdoll_card)
-	var clip: VBoxContainer = SFUiKit.fold(_forces_pane, "Whole clip", true, [], "Forces over the whole clip: peaks, ground force, the problems found.")
-	_clip_stats = GridContainer.new()
-	_clip_stats.columns = 3
-	clip.add_child(_clip_stats)
-	_clip_lines = VBoxContainer.new()
-	clip.add_child(_clip_lines)
-	_set_clip_readout([], "Add two keys to see forces over time.")
-	return _forces_pane
-
-
-func _build_photo_section(pane: VBoxContainer) -> void:
-	var photo: VBoxContainer = SFUiKit.fold(pane, "Reference photo", false, [], "A photo under the character in the 2D views, to match joints.")
-	var row := HBoxContainer.new()
-	photo.add_child(row)
-	var load: Button = SFUiKit.button("Load photo…", &"img", "Show a photo under the character in the 2D views, to match joints and pin them.", _open_reference_dialog)
-	load.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(load)
-	var remove: Button = SFUiKit.icon_button(&"trash", "Take the reference photo away.", func() -> void:
-		_reference.clear()
-		_sync_reference())
-	row.add_child(remove)
-	var toggles := HBoxContainer.new()
-	photo.add_child(toggles)
-	var front: Button = SFUiKit.button("In front", &"layers", "Draw the photo over the character instead of behind it.", Callable(), &"SFChipButton")
-	front.toggle_mode = true
-	front.toggled.connect(func(on: bool) -> void: _reference.in_front = on)
-	toggles.add_child(front)
-	var flip: Button = SFUiKit.button("Flip", &"mirror", "Mirror the photo left to right.", Callable(), &"SFChipButton")
-	flip.toggle_mode = true
-	flip.toggled.connect(func(on: bool) -> void: _reference.mirrored = on)
-	toggles.add_child(flip)
-	_reference_controls.append_array([remove, front, flip])
-	var look: VBoxContainer = photo
-	_reference_controls.append(SFUiKit.slider_row(look, "Opacity", 0.0, 1.0, 0.01, _reference.opacity, func(v: float) -> void: _reference.opacity = v))
-	_reference_controls.append(SFUiKit.slider_row(look, "Height", 0.2, 6.0, 0.01, _reference.picture_height, func(v: float) -> void: _reference.picture_height = v, " m"))
-	_reference_controls.append(SFUiKit.slider_row(look, "Offset X", -3.0, 3.0, 0.01, 0.0, func(v: float) -> void: _reference.offset_m = Vector2(v, _reference.offset_m.y), " m"))
-	_reference_controls.append(SFUiKit.slider_row(look, "Offset Y", -3.0, 3.0, 0.01, 0.0, func(v: float) -> void: _reference.offset_m = Vector2(_reference.offset_m.x, v), " m"))
-	_sync_reference()
 
 
 func _show_tab(index: int) -> void:
@@ -851,40 +652,13 @@ func _show_tab(index: int) -> void:
 	_tab = index as Tab
 	SFUiKit.select_segment(_tab_strip, index)
 	for i in _panes.size():
-		if _panes[i] != _forces_pane or not _wide:
+		if _panes[i] != _physics_pane or not _wide:
 			_panes[i].visible = i == index
 	_set_transitions_active(index == Tab.CHAIN)
 
 
-## Transitions tester (#18): the whole tab is an [SFTransitionsPanel]. While it is open the stage
-## shows the result (clips with repeats and transitions), and posing is off so no key gets its pose.
-func _build_transitions_pane() -> VBoxContainer:
-	var pane: VBoxContainer = _pane("ChainPane")
-	_transitions_panel = SFTransitionsPanel.new()
-	_transitions_panel.name = "TransitionsPanel"
-	_transitions_panel.recipes_dir = settings.library_root.path_join("recipes")
-	_transitions_panel.clip_list = func() -> Array:
-		var out: Array = []
-		if _library != null:
-			for path in _library.get_all(SFLibrary.Tab.CLIPS):
-				out.append([path, path.get_file().get_basename()])
-		return out
-	# The clip open here, with its unsaved edits, plays as it is now.
-	_transitions_panel.resolve = func(path: String) -> SFAnimation:
-		if path == _clip_path and _clip != null:
-			return _clip
-		return SFData.load_resource(path) as SFAnimation
-	_transitions_panel.sampler = func(anim: SFAnimation, frame: float, stepped: bool) -> SFPose:
-		return SFClipTiming.sample(anim, frame, stepped, _rig.skeleton if _rig != null else null, _flight_point(), _gravity(), _feet_of(), step_settings)
-	_transitions_panel.character = get_character_id
-	_transitions_panel.frame_changed.connect(func(_f: int) -> void: _show_transition_frame())
-	_transitions_panel.rebuilt.connect(func() -> void: _show_transition_frame())
-	pane.add_child(_transitions_panel)
-	return pane
-
-
 func get_transitions_panel() -> SFTransitionsPanel:
-	return _transitions_panel
+	return _chain_pane.transitions_panel
 
 
 ## The tester takes the stage (or gives it back to the clip).
@@ -897,10 +671,10 @@ func _set_transitions_active(on: bool) -> void:
 		_focus_before_chain = _focus
 		_selected = &""
 		_dragging = &""
-		_transitions_panel.refresh()
+		_chain_pane.transitions_panel.refresh()
 		_show_transition_frame()
 	else:
-		_transitions_panel.stop()
+		_chain_pane.transitions_panel.stop()
 		_focus = _focus_before_chain
 		_update_camera()
 		_show_frame()
@@ -914,13 +688,13 @@ func is_showing_transitions() -> bool:
 func _show_transition_frame() -> void:
 	if not _transitions_active or _rig == null:
 		return
-	var pose: SFPose = _transitions_panel.current_pose(_stepped_box.button_pressed)
+	var pose: SFPose = _chain_pane.transitions_panel.current_pose(_stepped_box.button_pressed)
 	if pose == null:
 		_redraw()
 		return
 	_apply(pose)
 	_sync_pins()
-	if _transitions_panel.follow and _view != View.FREE_3D:
+	if _chain_pane.transitions_panel.follow and _view != View.FREE_3D:
 		var hips: Vector3 = _to_world(_rig.get_handle_position(&"Hips"))
 		_focus = Vector3(hips.x, _focus.y, hips.z)
 		_update_camera()
@@ -938,178 +712,31 @@ func _transition_input(event: InputEvent) -> bool:
 	if key == null:
 		return false
 	if key.pressed and not key.echo and key.keycode == KEY_SPACE:
-		_transitions_panel.toggle_play()
+		_chain_pane.transitions_panel.toggle_play()
 		get_viewport().set_input_as_handled()
 		return true
 	if key.pressed and (key.keycode == KEY_LEFT or key.keycode == KEY_RIGHT):
 		var direction: int = 1 if key.keycode == KEY_RIGHT else -1
 		if key.shift_pressed:
-			_transitions_panel.jump_join(direction)
+			_chain_pane.transitions_panel.jump_join(direction)
 		else:
-			_transitions_panel.set_frame(_transitions_panel.frame + direction)
+			_chain_pane.transitions_panel.set_frame(_chain_pane.transitions_panel.frame + direction)
 		get_viewport().set_input_as_handled()
 		return true
 	# Timeline keys (set key, delete, holds...) and Ctrl shortcuts (undo, paste) would change the clip.
 	return key.ctrl_pressed or key.keycode in [KEY_K, KEY_D, KEY_DELETE, KEY_BACKSPACE, KEY_HOME, KEY_END]
 
 
-## Events (#27): the whole tab is an [SFEventsPanel]; the timeline shows and drags the same events.
-func _build_events_pane() -> VBoxContainer:
-	var pane: VBoxContainer = _pane("EventsPane")
-	_events_panel = SFEventsPanel.new()
-	_events_panel.name = "EventsPanel"
-	_events_panel.load_types()
-	_events_panel.playhead = func() -> int: return _timeline.frame if _timeline != null else 0
-	_events_panel.changed.connect(_clip_changed)
-	_events_panel.event_selected.connect(func(e: SFEvent) -> void:
-		if _timeline != null:
-			_timeline.selected_event = e)
-	pane.add_child(_events_panel)
-	return pane
-
-
 ## An event was clicked on the timeline: the Events tab shows it.
 func _on_timeline_event_selected(event: SFEvent) -> void:
-	_events_panel.select(event)
+	_events_pane.events_panel.select(event)
 	if event != null:
 		_show_tab(Tab.EVENTS)
 
 
 ## Adds an event of [param type] at the playhead (as the Events tab does). Null without a clip.
 func add_event(type: StringName) -> SFEvent:
-	return _events_panel.add_event(type)
-
-
-## Timing (#96, #15): how the pose moves from the key at or before the playhead to the next key:
-## the spacing chart and the inbetween mode for the whole pose; per body part folded away.
-func _build_timing_pane() -> VBoxContainer:
-	var pane: VBoxContainer = _pane("TimingPane")
-	_inbetween_label = SFUiKit.label("", &"SFDimLabel")
-	_inbetween_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	var panel: VBoxContainer = SFUiKit.section(pane, "Inbetweens: this key to the next", [])
-	panel.add_child(_inbetween_label)
-	_spacing_card = SFSpacingCard.new()
-	_spacing_card.name = "SpacingCard"
-	_spacing_card.chart_changed.connect(set_spacing_chart)
-	panel.add_child(_spacing_card)
-	var whole_row := HBoxContainer.new()
-	panel.add_child(whole_row)
-	whole_row.add_child(SFUiKit.label("Whole pose", &"SFDimLabel"))
-	_ease_whole = OptionButton.new()
-	_ease_whole.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_ease_whole.focus_mode = Control.FOCUS_NONE
-	for mode: StringName in SFEasing.MODES:
-		_ease_whole.add_item(SFEasing.MODE_NAMES[mode])
-	_ease_whole.add_item("Spacing chart (above)")
-	_ease_whole.tooltip_text = "How the inbetweens move to the next key: even steps, slow at both keys, starting slow, ending slow, or the spacing chart above."
-	_ease_whole.item_selected.connect(func(i: int) -> void:
-		if i >= SFEasing.MODES.size():
-			set_spacing_chart(_spacing_card.chart_line.chart)
-		else:
-			set_spacing(&"", SFEasing.MODES[i]))
-	whole_row.add_child(_ease_whole)
-	SFUiKit.center_row(whole_row)
-	var parts: VBoxContainer = SFUiKit.fold(pane, "Per body part", false, [], "Own inbetween mode for a body part, e.g. one arm smooth while a leg eases in.")
-	_parts_card = parts.get_parent() as SFFoldCard
-	# Pick a part on the figure, then its mode (#196): parts with their own mode are blue.
-	var well := PanelContainer.new()
-	well.theme_type_variation = &"SFWell"
-	parts.add_child(well)
-	_part_figure = SFPartFigure.new()
-	_part_figure.name = "PartFigure"
-	_part_figure.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_part_figure.part_picked.connect(func(_part: StringName) -> void: _sync_inbetween_panel())
-	well.add_child(_part_figure)
-	_part_label = SFUiKit.label("", &"SFDimLabel")
-	_part_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	parts.add_child(_part_label)
-	var items: Array = [[&"", "Like pose", "Like the whole pose: no own mode."]]
-	for mode: StringName in SFEasing.MODES:
-		items.append([&"", SFEasing.MODE_NAMES[mode].get_slice(" (", 0), SFEasing.MODE_NAMES[mode]])
-	_part_strip = SFUiKit.segmented(items, func(i: int) -> void:
-		if not _part_figure.picked.is_empty():
-			set_spacing(_part_figure.picked, &"" if i == 0 else SFEasing.MODES[i - 1]))
-	parts.add_child(_part_strip)
-	_part_figure.picked = &"right_arm"
-	return pane
-
-
-## Motion (#105, #102, #89): walk / run / jump to the next key, steps, the flight under the playhead
-## and when the second hand lets go or grabs.
-func _build_motion_pane() -> VBoxContainer:
-	var pane: VBoxContainer = _pane("MotionPane")
-	_travel_card = SFTravelCard.new()
-	_travel_card.name = "TravelCard"
-	_travel_card.fill_requested.connect(fill_travel)
-	_travel_card.keep_requested.connect(keep_travel)
-	_travel_card.remove_requested.connect(remove_travel)
-	_travel_card.gait_changed.connect(set_travel_gait)
-	_travel_card.slack_changed.connect(set_travel_slack)
-	_travel_card.arm_changed.connect(set_travel_arm)
-	_travel_card.problems_requested.connect(func() -> void:
-		var found: Array[Dictionary] = travel_problems()
-		if not found.is_empty():
-			go_to_problem(found[0]))
-	pane.add_child(_travel_card)
-	_build_step_section(pane)
-	var flight: VBoxContainer = SFUiKit.section(pane, "Flight (jump)")
-	_flight_section = flight.get_parent()
-	_flight_label = SFUiKit.label("", &"SFDimLabel")
-	_flight_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	flight.add_child(_flight_label)
-	_flight_mode = OptionButton.new()
-	_flight_mode.add_item("Fit to keys", SFKey.FlightMode.FIT_KEYS)
-	_flight_mode.add_item("Momentum", SFKey.FlightMode.MOMENTUM)
-	_flight_mode.add_item("Landing spot", SFKey.FlightMode.LANDING_SPOT)
-	_flight_mode.tooltip_text = "Fit to keys: an arc in the take-off direction that lands on your landing key, on its frame; the frames between spread along it (gravity of the arc is cheated to fit).\nMomentum: keeps the take-off velocity, game gravity; the ghost shows where he really lands.\nLanding spot: hits your landing key's spot with game gravity; take-off speed and landing frame follow."
-	_flight_mode.focus_mode = Control.FOCUS_NONE
-	_flight_mode.item_selected.connect(func(index: int) -> void: set_flight_mode(_flight_mode.get_item_id(index)))
-	flight.add_child(_flight_mode)
-	_flight_fix_button = SFUiKit.button("Move landing key here", &"ground", "Move the landing key (and every key after it) to where and when the arc lands.", move_landing_key)
-	flight.add_child(_flight_fix_button)
-
-	var hand: VBoxContainer = SFUiKit.fold(pane, "Second hand", true, [], "When the second hand lets go of the weapon or grabs it on the way to the next key.")
-	_release_label = SFUiKit.label("", &"SFDimLabel")
-	hand.add_child(_release_label)
-	_release_slider = HSlider.new()
-	_release_slider.max_value = 1.0
-	_release_slider.step = 0.01
-	_release_slider.tooltip_text = "This key has the second hand on the weapon and the next one doesn't: where on the way it lets go. It then moves to its pose in the next key."
-	_release_slider.value_changed.connect(func(v: float) -> void: set_hand_timing(v, NAN))
-	hand.add_child(_release_slider)
-	_catch_label = SFUiKit.label("", &"SFDimLabel")
-	hand.add_child(_catch_label)
-	_catch_slider = HSlider.new()
-	_catch_slider.max_value = 1.0
-	_catch_slider.step = 0.01
-	_catch_slider.tooltip_text = "The next key has the second hand on the weapon and this one doesn't: where on the way the hand reaches the weapon and holds on."
-	_catch_slider.value_changed.connect(func(v: float) -> void: set_hand_timing(NAN, v))
-	hand.add_child(_catch_slider)
-	_sync_inbetween_panel()
-	_sync_flight_panel()
-	return pane
-
-
-## Steps (#102): a foot on the ground in this key and the next at another place lifts on the way.
-func _build_step_section(pane: VBoxContainer) -> void:
-	var steps: VBoxContainer = SFUiKit.fold(pane, "Steps", true, [], "How a foot that changes place on the ground lifts on the way to the next key (#102).")
-	_step_strip = SFUiKit.segmented([
-		[&"", "Auto", "A foot that changes place lifts in an arc; height and timing come from the step's length and time."],
-		[&"", "Custom", "Set the arc yourself: height, when the foot leaves and lands, where it is highest."],
-		[&"", "Slide", "The feet glide along the ground (a shuffle or a slide)."],
-	], func(i: int) -> void: set_step_mode(i as SFKey.StepMode))
-	steps.add_child(_step_strip)
-	_step_label = SFUiKit.label("", &"SFDimLabel")
-	_step_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	steps.add_child(_step_label)
-	_step_sliders[&"step_height"] = SFUiKit.slider_row(steps, "Height", 0.0, 0.8, 0.005, 0.15, func(v: float) -> void: set_step_value(&"step_height", v), " m")
-	_step_sliders[&"step_lift_at"] = SFUiKit.slider_row(steps, "Lifts at", 0.0, 1.0, 0.01, 0.1, func(v: float) -> void: set_step_value(&"step_lift_at", v))
-	_step_sliders[&"step_land_at"] = SFUiKit.slider_row(steps, "Lands at", 0.0, 1.0, 0.01, 0.9, func(v: float) -> void: set_step_value(&"step_land_at", v))
-	_step_sliders[&"step_peak_at"] = SFUiKit.slider_row(steps, "Highest at", 0.05, 0.95, 0.01, 0.4, func(v: float) -> void: set_step_value(&"step_peak_at", v))
-	_step_sliders[&"step_height"].tooltip_text = "How far the ankle rises above its straight path at the top of the arc."
-	_step_sliders[&"step_lift_at"].tooltip_text = "Share of the way to the next key where the foot leaves the ground. When both feet change place, the rear one steps first and the other one after it."
-	_step_sliders[&"step_land_at"].tooltip_text = "Share of the way to the next key where the foot is down on its spot again."
-	_step_sliders[&"step_peak_at"].tooltip_text = "Share of the foot's path where it is highest. Lower: it rises quickly and comes down slowly onto its spot."
+	return _events_pane.events_panel.add_event(type)
 
 
 ## The key whose section the playhead is in (its inbetween settings apply up to the next key).
@@ -1206,27 +833,14 @@ func remove_exaggeration_mark() -> void:
 
 
 func _sync_exaggeration_card() -> void:
-	if _exaggeration_card == null or not _exaggeration_card.is_node_ready() or _clip == null:
-		return
-	var bone: StringName = _exaggeration_bone()
-	var mark: SFExaggeration = SFDeform.mark_at(_clip, _timeline.frame)
-	var now: Dictionary = SFDeform.stretch_at(_clip, _timeline.frame)
-	_exaggeration_card.show_state(_clip.use_exaggeration, "" if bone.is_empty() else _ring_target_name(),
-			float(now.get(bone, 1.0)), mark.settle if mark != null else 3, mark != null)
-	_timeline.queue_redraw()
+	if _pose_pane != null:
+		_pose_pane.sync_exaggeration()
 
 
 ## The transition from [param key] to the next: frames between them (0 = no next key).
 func _span_after(key: SFKey) -> int:
 	var b: SFKey = SFClipTiming.get_segment(_clip, key.frame)[&"b"] if _clip != null and key != null else null
 	return b.frame - key.frame if b != null else 0
-
-
-func _sync_spacing_card(key: SFKey) -> void:
-	if _spacing_card == null or not _spacing_card.is_node_ready():
-		return
-	var span: int = _span_after(key) if key != null else 0
-	_spacing_card.set_chart(SFSpacing.chart_of(key, span) if span > 0 else PackedFloat32Array(), span > 0)
 
 
 ## Gives the playhead's key its own spacing chart to the next key (#15): the whole pose follows
@@ -1288,48 +902,20 @@ func set_hand_timing(release_at: float, catch_at: float) -> void:
 	_show_frame()
 
 
+## Shows the inbetween settings of the playhead's section on the Timing and Motion tabs.
 func _sync_inbetween_panel() -> void:
-	if _ease_whole == null:
+	if _timing_pane == null or _motion_pane == null:
 		return
 	var key: SFKey = _section_key()
-	var controls: Array[Control] = [_ease_whole, _release_slider, _catch_slider]
-	controls.append_array(SFUiKit.segment_buttons(_part_strip))
-	for c in controls:
-		if c is BaseButton:
-			(c as BaseButton).disabled = key == null
-		elif c is Range:
-			(c as Range).editable = key != null
-	_inbetween_label.text = "Frames %d → next key." % key.frame if key != null else "Put a key first."
-	_sync_travel_card(key)
-	if key == null:
-		_sync_spacing_card(null)
-		return
-	var whole: StringName = SFEasing.mode_of(key, &"")
-	_ease_whole.select(SFEasing.MODES.size() if whole == SFEasing.CHART else maxi(SFEasing.MODES.find(whole), 0))
-	_sync_spacing_card(key)
-	var owned: Array = SFEasing.PARTS.keys().filter(func(part: StringName) -> bool: return SFEasing.MODES.has(key.part_spacing.get(part, &"")))
-	_part_figure.set_marked(owned)
-	_parts_card.set_summary("all like the whole pose" if owned.is_empty() else "%d with their own" % owned.size())
-	var picked: StringName = _part_figure.picked
-	var own: StringName = key.part_spacing.get(picked, &"")
-	SFUiKit.select_segment(_part_strip, SFEasing.MODES.find(own) + 1 if SFEasing.MODES.has(own) else 0)
-	_part_label.text = "%s: %s" % [SFEasing.PART_NAMES[picked], SFEasing.MODE_NAMES[own].to_lower() if SFEasing.MODES.has(own) else "like the whole pose"]
-	_release_slider.set_value_no_signal(key.release_at)
-	_catch_slider.set_value_no_signal(key.catch_at)
-	_release_label.text = "Second hand lets go at %d %%" % roundi(key.release_at * 100.0)
-	_catch_label.text = "Second hand grabs at %d %%" % roundi(key.catch_at * 100.0)
-	_sync_step_panel(key)
+	_timing_pane.sync(key)
+	_motion_pane.sync(key)
 
 
 # --- Walk / run between keys (#105) ---------------------------------------------------------------
 
 func _sync_travel_card(key: SFKey) -> void:
-	if _travel_card == null or not _travel_card.is_node_ready():
-		return
-	var b: SFKey = SFClipTiming.get_segment(_clip, key.frame)[&"b"] if key != null and _clip != null else null
-	var travel: SFTravel = _clip.find_travel(key.id) if key != null and _clip != null else null
-	_travel_card.show_travel(b != null and b.frame - key.frame >= 2, travel, travel != null and travel.is_current(key, b))
-	_travel_card.show_problems(travel_problems().size() if travel != null else 0)
+	if _motion_pane != null:
+		_motion_pane.sync_travel(key)
 
 
 ## Problems of the forces check (#106) on the way of the playhead's travel (#105 part 6): the
@@ -1431,41 +1017,6 @@ func set_travel_arm(left: bool, mode: SFTravel.Arm) -> void:
 	fill_travel()
 
 
-func _sync_step_panel(key: SFKey) -> void:
-	if _step_strip == null:
-		return
-	for b in SFUiKit.segment_buttons(_step_strip):
-		b.disabled = key == null
-	for field: StringName in _step_sliders:
-		_step_sliders[field].editable = key != null and key.step_mode != SFKey.StepMode.SLIDE
-		if key != null:
-			_step_sliders[field].set_value_no_signal(key.get(field))
-	if key == null:
-		_step_label.text = ""
-		return
-	SFUiKit.select_segment(_step_strip, key.step_mode)
-	if key.step_mode == SFKey.StepMode.AUTO:
-		_step_sliders[&"step_lift_at"].set_value_no_signal(step_settings.lift_at)
-		_step_sliders[&"step_land_at"].set_value_no_signal(step_settings.land_at)
-		_step_sliders[&"step_peak_at"].set_value_no_signal(step_settings.peak_at)
-	var lines: PackedStringArray = []
-	for step in _step_plan:
-		if step[&"planted"]:
-			continue
-		var name: String = "Left foot" if step[&"foot"] == &"LeftFoot" else "Right foot"
-		var length: float = Vector2(step[&"to"].x - step[&"from"].x, step[&"to"].z - step[&"from"].z).length()
-		lines.append("%s steps %.2f m, lifts %.2f m, %d-%d %%." % [name, length, step[&"height"], roundi(step[&"lift_at"] * 100.0), roundi(step[&"land_at"] * 100.0)])
-		if key.step_mode == SFKey.StepMode.AUTO and lines.size() == 1:
-			_step_sliders[&"step_height"].set_value_no_signal(step[&"height"])
-	if key.step_mode == SFKey.StepMode.SLIDE:
-		_step_label.text = "Feet glide along the ground to the next key."
-	elif lines.is_empty():
-		_step_label.text = "No foot changes place on the ground to the next key."
-	else:
-		_step_label.text = "\n".join(lines)
-
-
-
 ## Inspector tab shown: [enum Tab].
 func get_tab() -> Tab:
 	return _tab
@@ -1489,14 +1040,14 @@ func _update_wide() -> void:
 	border.visible = wide
 	_forces_column.get_parent().get_parent().visible = wide
 	var panes: Node = _panes[0].get_parent()
-	if wide and _forces_pane.get_parent() != _forces_column:
-		_forces_pane.reparent(_forces_column)
-		_forces_pane.visible = true
-	elif not wide and _forces_pane.get_parent() != panes:
-		_forces_pane.reparent(panes)
-		panes.move_child(_forces_pane, Tab.PHYSICS)
+	if wide and _physics_pane.get_parent() != _forces_column:
+		_physics_pane.reparent(_forces_column)
+		_physics_pane.visible = true
+	elif not wide and _physics_pane.get_parent() != panes:
+		_physics_pane.reparent(panes)
+		panes.move_child(_physics_pane, Tab.PHYSICS)
 	SFUiKit.segment_buttons(_tab_strip)[Tab.PHYSICS].visible = not wide
-	_pose_balance.visible = not wide
+	_pose_pane.balance_section.visible = not wide
 	_show_tab(_tab)
 
 
@@ -1781,11 +1332,8 @@ func _sync_reference() -> void:
 	if _reference == null:
 		return
 	_reference.visible = _reference.has_picture() and _view != View.FREE_3D
-	for c in _reference_controls:
-		if c is BaseButton:
-			(c as BaseButton).disabled = not _reference.has_picture()
-		elif c is Range:
-			(c as Range).editable = _reference.has_picture()
+	if _pose_pane != null:
+		_pose_pane.sync_reference(_reference.has_picture())
 
 
 func _open_reference_dialog() -> void:
@@ -2121,8 +1669,8 @@ func set_use_limits(on: bool) -> void:
 
 func set_hips_mode(mode: HipsMode) -> void:
 	_hips_mode = mode
-	if _hips_strip != null:
-		SFUiKit.select_segment(_hips_strip, mode)
+	if _pose_pane != null:
+		_pose_pane.sync_hips_mode(mode)
 
 
 # --- Rings (3D view) ------------------------------------------------------------------------------
@@ -2339,216 +1887,39 @@ func _draw_forces(overlay: Control, font: Font) -> Dictionary:
 	return efforts
 
 
-## Fills the Forces readouts (feet, balance, joint effort, body) for the current pose.
 func _update_forces_panel() -> void:
-	var st: SFUiStyle = SFUiKit.style
-	var foot_loads: Dictionary = _statics.get_foot_loads()
-	var left: float = float(foot_loads.get(&"LeftFoot", 0.0))
-	var right: float = float(foot_loads.get(&"RightFoot", 0.0))
-	var parts: Array = [] if left + right <= 0.0 else [
-		["L %d%%" % roundi(left * 100.0), left / (left + right), st.good.darkened(0.25)],
-		["R %d%%" % roundi(right * 100.0), right / (left + right), st.good.darkened(0.05)],
-	]
-	_feet_bar.parts = parts
-	_feet_bar_small.parts = parts
-	var poly: PackedVector2Array = _statics.get_support_polygon()
-	var margin: float = _statics.get_balance_margin()
-	if poly.size() >= 3:
-		_balance_label.text = ("Balanced, centre of mass %.0f cm inside the feet" if margin >= 0.0 else "Falls: centre of mass %.0f cm outside the feet") % (absf(margin) * 100.0)
-	else:
-		_balance_label.text = "No support area (in the air or on one edge)"
-	_balance_label.add_theme_color_override(&"font_color", st.text_dim if margin >= 0.0 or poly.size() < 3 else st.bad)
-
-	var loads: Dictionary = _statics.get_joint_loads()
-	var sorted: Array = loads.keys()
-	sorted.sort_custom(func(a: StringName, b: StringName) -> bool: return loads[a][&"effort"] > loads[b][&"effort"])
-	var rows: int = mini(effort_rows, sorted.size())
-	while _effort_grid.get_child_count() < rows * 3:
-		var n: Label = SFUiKit.label("")
-		n.custom_minimum_size.x = SFUiKit.px(100)
-		n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		_effort_grid.add_child(n)
-		_effort_grid.add_child(SFBar.new())
-		var v: Label = SFUiKit.label("", &"SFDimLabel")
-		v.custom_minimum_size.x = SFUiKit.px(44)
-		v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		_effort_grid.add_child(v)
-	for i in _effort_grid.get_child_count() / 3:
-		var shown: bool = i < rows
-		for k in 3:
-			(_effort_grid.get_child(i * 3 + k) as Control).visible = shown
-		if not shown:
-			continue
-		var j: StringName = sorted[i]
-		var effort: float = loads[j][&"effort"]
-		(_effort_grid.get_child(i * 3) as Label).text = _nice(j)
-		(_effort_grid.get_child(i * 3) as Label).tooltip_text = "%.0f N·m" % loads[j][&"torque"]
-		var bar: SFBar = _effort_grid.get_child(i * 3 + 1)
-		bar.value = effort
-		bar.colour = _effort_colour(effort)
-		bar.tooltip_text = "%.0f N·m, %d%% of strength" % [loads[j][&"torque"], roundi(effort * 100.0)]
-		(_effort_grid.get_child(i * 3 + 2) as Label).text = "%d%%" % roundi(effort * 100.0)
-
-	var facts: Array = [["Mass", "%.0f kg" % _statics.get_total_mass()], ["Weapon", "%.1f kg" % _weapon_total()], ["Gravity", "%.1f×" % physics_tuning.gravity_scale]]
-	var jump: Dictionary = _statics.get_jump_estimate()
-	if jump[&"push"] > 0.01:
-		facts.append(["Jump", "~%.1f m (push %.0f cm)" % [jump[&"height"], jump[&"push"] * 100.0]])
-	_fill_facts(_body_grid, facts)
-
-
-func _fill_facts(grid: GridContainer, facts: Array) -> void:
-	while grid.get_child_count() < facts.size() * 2:
-		var k: Label = SFUiKit.label("", &"SFDimLabel")
-		k.custom_minimum_size.x = SFUiKit.px(90)
-		grid.add_child(k)
-		grid.add_child(SFUiKit.label(""))
-	for i in grid.get_child_count() / 2:
-		var shown: bool = i < facts.size()
-		(grid.get_child(i * 2) as Control).visible = shown
-		(grid.get_child(i * 2 + 1) as Control).visible = shown
-		if shown:
-			(grid.get_child(i * 2) as Label).text = facts[i][0]
-			(grid.get_child(i * 2 + 1) as Label).text = facts[i][1]
-
-
-func _weapon_total() -> float:
-	var m: float = 0.0
-	for hand in _statics.weapon_mass:
-		m += float(_statics.weapon_mass[hand])
-	return m
+	_pose_pane.feet_bar.parts = _physics_pane.sync_pose(_statics)
 
 
 ## Green under half the strength, through yellow, red at the limit and over.
-func _effort_colour(effort: float) -> Color:
+static func _effort_colour(effort: float) -> Color:
 	var t: float = clampf(effort, 0.0, 1.0)
 	return Color(0.35, 0.9, 0.45).lerp(Color(1.0, 0.85, 0.25), clampf(t * 2.0, 0.0, 1.0)).lerp(Color(1.0, 0.3, 0.25), clampf(t * 2.0 - 1.0, 0.0, 1.0))
 
 
 # --- Weapon panel ---------------------------------------------------------------------------------
 
-var _weapon_sliders: Dictionary = {}
-## [hand, zone name] → [length slider, its label, its title].
-var _stretch_sliders: Dictionary = {}
-
 
 func _build_weapon_panel() -> void:
-	for c in _weapon_box.get_children():
-		_weapon_box.remove_child(c)
-		c.queue_free()
-	_weapon_sliders.clear()
-	_stretch_sliders.clear()
-	if _grips == null:
-		return
-	_build_stretch_panel()
-	if _grips.get_hands().is_empty():
-		var none: Label = SFUiKit.label("No weapon grip on this character (fixed to the arm).", &"SFDimLabel")
-		none.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		_weapon_box.add_child(none)
-		return
-	for hand: StringName in _grips.get_hands():
-		var zone: Vector2 = _grips.get_zone(hand)
-		var hint: Label = SFUiKit.label("drag the diamond to turn it", &"SFDimLabel")
-		var body: VBoxContainer = SFUiKit.section(_weapon_box, _nice(hand), [hint])
-		var slide: HSlider = SFUiKit.slider_row(body, "Held at", zone.x, zone.y, 0.005, _grips.get_slide(hand), func(v: float) -> void:
-			_grips.set_slide(hand, v)
-			_redraw(), " m")
-		slide.tooltip_text = "Point of the grip zone held in the fist (metres along the handle)."
-		slide.drag_started.connect(_push_undo)
-		slide.drag_ended.connect(func(_c: bool) -> void: _pose_edited())
-		var grid := GridContainer.new()
-		grid.columns = 4
-		body.add_child(grid)
-		grid.add_child(SFUiKit.tile("Roll 90°", &"roll", "Turn the weapon a quarter about its handle.", func() -> void:
-			_edit(func() -> void: _grips.rotate(hand, _grips.get_handle_axis(hand), PI / 2.0))))
-		grid.add_child(SFUiKit.tile("Reverse", &"swap", "Reverse grip: the weapon leaves the other side of the fist.", func() -> void:
-			_edit(func() -> void: _grips.rotate(hand, _reverse_axis(hand), PI))))
-		grid.add_child(SFUiKit.tile("Reset", &"reset", "Back to the weapon's rest grip.", func() -> void:
-			_edit(func() -> void:
-				_grips.set_rotation(hand, Quaternion.IDENTITY)
-				_grips.set_slide(hand, 0.0))))
-		var over: Button = SFUiKit.tile("Hand over", &"hands", "Pass the weapon to the other hand without moving it: that hand goes to the weapon and is pinned there.", func() -> void:
-			_push_undo()
-			var moved: float = _grips.hand_over(hand)
-			_statics = SFPoseStatics.new(_rig, _grips, _stickman.get_model(), _stickman.character.body, physics_tuning)
-			_build_weapon_panel()
-			_sync_pins()
-			_pose_edited()
-			_redraw()
-			if moved > 0.01:
-				_status.text = "The other hand can't reach the weapon: it moved %.0f cm." % (moved * 100.0))
-		over.disabled = not _grips.can_hand_over(hand)
-		grid.add_child(over)
-		var two: Button = SFUiKit.button("Second hand on it", &"hands", "The other hand holds the same grip zone and follows the weapon. Drag that hand to slide it along the handle.", Callable(), &"SFChipButton")
-		two.toggle_mode = true
-		two.disabled = not _grips.can_support(hand)
-		two.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-		two.toggled.connect(func(on: bool) -> void:
-			_push_undo()
-			_grips.set_support(hand, on)
-			_sync_pins()
-			_sync_weapon_panel()
-			_pose_edited()
-			_redraw())
-		body.add_child(two)
-		var support: HSlider = SFUiKit.slider_row(body, "2nd hand", zone.x, zone.y, 0.005, _grips.get_support(hand), func(v: float) -> void:
-			if _grips.is_supported(hand):
-				_grips.set_support(hand, true, v)
-				_redraw(), " m")
-		support.tooltip_text = "Point of the grip zone the second hand holds."
-		support.drag_started.connect(_push_undo)
-		support.drag_ended.connect(func(_c: bool) -> void: _pose_edited())
-		_weapon_sliders[hand] = [slide, two, support]
-	_sync_weapon_panel()
+	_pose_pane.build_weapon()
 
 
-## Length sliders for the weapons' stretch zones (#94): the change is kept in the pose, so a key can
-## grow a blade for a special attack; between keys it blends.
-func _build_stretch_panel() -> void:
-	var body: VBoxContainer = null
-	for hand: StringName in _grips.get_stretch_hands():
-		for zone in _grips.get_stretch_zones(hand):
-			if body == null:
-				body = SFUiKit.section(_weapon_box, "Weapon length")
-			var zone_name: String = zone.name
-			var title: String = "%s %s" % ["R" if String(hand).begins_with("Right") else "L", zone_name]
-			var slider: HSlider = SFUiKit.slider_row(body, title, minf(zone.min_length, zone.max_length), maxf(zone.min_length, zone.max_length), 0.005, _grips.get_length(hand, zone_name), func(v: float) -> void:
-				_grips.set_length(hand, zone_name, v)
-				_statics.reload_weapons()
-				_redraw(), " m")
-			slider.tooltip_text = "Length of the weapon's \"%s\" stretch zone in this pose (the character's own: %.2f m). Keys blend it." % [zone_name, _grips.get_base_length(hand, zone_name)]
-			slider.drag_started.connect(_push_undo)
-			slider.drag_ended.connect(func(_c: bool) -> void:
-				_sync_weapon_panel()
-				_pose_edited())
-			_stretch_sliders[[hand, zone_name]] = [slider, slider.get_parent().get_child(slider.get_index() + 1)]
+## Passes the weapon in [param hand] to the other hand without moving it ("Hand over").
+func _hand_over(hand: StringName) -> void:
+	_push_undo()
+	var moved: float = _grips.hand_over(hand)
+	_statics = SFPoseStatics.new(_rig, _grips, _stickman.get_model(), _stickman.character.body, physics_tuning)
+	_build_weapon_panel()
+	_sync_pins()
+	_pose_edited()
+	_redraw()
+	if moved > 0.01:
+		_status.text = "The other hand can't reach the weapon: it moved %.0f cm." % (moved * 100.0)
 
 
 func _sync_weapon_panel() -> void:
-	if _grips == null:
-		return
-	for k: Array in _stretch_sliders:
-		var length: float = _grips.get_length(k[0], k[1])
-		(_stretch_sliders[k][0] as HSlider).set_value_no_signal(length)
-		(_stretch_sliders[k][1] as Label).text = "%.2f m" % length
-	for hand: StringName in _weapon_sliders:
-		var controls: Array = _weapon_sliders[hand]
-		# A stretched handle has a longer grip zone (#94).
-		var zone: Vector2 = _grips.get_zone(hand)
-		for slider: HSlider in [controls[0], controls[2]]:
-			slider.min_value = zone.x
-			slider.max_value = zone.y
-		(controls[0] as HSlider).set_value_no_signal(_grips.get_slide(hand))
-		(controls[1] as BaseButton).set_pressed_no_signal(_grips.is_supported(hand))
-		(controls[2] as HSlider).set_value_no_signal(_grips.get_support(hand))
-		(controls[2] as HSlider).editable = _grips.is_supported(hand)
-
-
-## Axis for a reverse grip, in the grip frame: across the handle and the forearm.
-func _reverse_axis(hand: StringName) -> Vector3:
-	var skeleton: Skeleton3D = _rig.skeleton
-	var forearm: Vector3 = skeleton.get_bone_rest(skeleton.find_bone(hand)).origin.normalized()
-	var axis: Vector3 = _grips.get_handle_axis(hand).cross(forearm)
-	return axis.normalized() if axis.length() > 1e-4 else Vector3.RIGHT
+	if _pose_pane != null:
+		_pose_pane.sync_weapon()
 
 
 # --- Timeline (#14) -------------------------------------------------------------------------------
@@ -2637,7 +2008,7 @@ func _build_timeline(parent: Control) -> void:
 	bar.add_child(_build_compare_control())
 
 	bar.add_child(SFUiKit.spacer())
-	bar.add_child(_icon_rect(&"search", st.text_dim))
+	bar.add_child(SFInspectorPane.icon_rect(&"search", st.text_dim))
 	_zoom_slider = HSlider.new()
 	_zoom_slider.custom_minimum_size.x = SFUiKit.px(120)
 	_zoom_slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -2664,7 +2035,7 @@ func _build_timeline(parent: Control) -> void:
 	_timeline.chart_height = SFUiKit.px(36)
 	_timeline.frame_changed.connect(_on_timeline_frame)
 	_timeline.key_moved.connect(func(_id: int, _f: int) -> void: _clip_changed())
-	_timeline.event_types = _events_panel.types.as_dictionary()
+	_timeline.event_types = _events_pane.events_panel.types.as_dictionary()
 	_timeline.event_selected.connect(_on_timeline_event_selected)
 	_timeline.event_changed.connect(func(_e: SFEvent) -> void: _clip_changed())
 	_timeline.zoom_changed.connect(func(w: float) -> void: _zoom_slider.set_value_no_signal(w))
@@ -2747,7 +2118,7 @@ func set_clip(clip: SFAnimation) -> void:
 		_rig.contacts = clip.contacts
 	_timeline.animation = clip
 	_timeline.selected_event = null
-	_events_panel.set_animation(clip)
+	_events_pane.events_panel.set_animation(clip)
 	_rate_spin.set_value_no_signal(clip.authoring_rate)
 	_timeline.frame = 0
 	if not clip.character.is_empty():
@@ -3081,19 +2452,8 @@ func set_physics_part(part: StringName, share: float, frequency: float, damping:
 
 
 func _sync_physics_card() -> void:
-	if _physics_card != null and _physics_card.is_node_ready() and _clip != null:
-		if not _assist_suggestion.is_empty() and _assist_suggestion[&"frame"] != _timeline.frame:
-			_clear_assist_suggestion()
-		_physics_card.show_layer(_clip.physics, _timeline.frame)
-		var kept: SFBalanceAssist = _clip.physics.assist_at(_timeline.frame) if _clip.physics != null else null
-		_physics_card.show_assist(not _assist_suggestion.is_empty(), _assist_note(), kept)
-		var autos: int = 0
-		if _clip.physics != null:
-			for a in _clip.physics.assists:
-				if a != null and a.auto:
-					autos += 1
-		_physics_card.show_stabilise(autos, _stabilise_note, step_marker_at(_timeline.frame) != null)
-		_physics_card.show_cheat(_clip.physics.cheat_at(_timeline.frame) if _clip.physics != null else Vector2(-1, -1))
+	if _physics_pane != null:
+		_physics_pane.sync_layer()
 
 
 ## How much a weapon's swing pulls the trunk the other way (#53).
@@ -3626,8 +2986,8 @@ func bake_ragdoll(all: bool) -> int:
 
 
 func _sync_ragdoll_card() -> void:
-	if _ragdoll_card != null and _ragdoll_card.is_node_ready() and _clip != null:
-		_ragdoll_card.show_settings(_clip.ragdoll, SFRagdoll.is_available(), _timeline.frame, _ragdoll_note)
+	if _physics_pane != null:
+		_physics_pane.sync_ragdoll()
 
 
 # --- Flights (#89) -------------------------------------------------------------------------------
@@ -3724,23 +3084,8 @@ func _update_flight() -> void:
 
 
 func _sync_flight_panel() -> void:
-	if _flight_label == null:
-		return
-	var in_flight: bool = not _flight.is_empty()
-	# Shown only while the playhead is in a flight, so the panel stays short.
-	_flight_section.visible = in_flight
-	_flight_mode.visible = in_flight
-	_flight_fix_button.visible = in_flight and not _flight_fix.is_empty()
-	if not in_flight:
-		_flight_label.text = "Not in the air here. A flight starts at a key with no foot on the ground."
-		return
-	var first: SFKey = _flight[&"first"]
-	_flight_mode.select(_flight_mode.get_item_index(first.flight_mode))
-	var line: String = SFMotionAnalysis.flight_line({&"first_frame": first.frame, &"solution": _flight_solution, &"fix": _flight_fix})
-	var v: Vector3 = _flight_solution.get(&"v0", Vector3.ZERO)
-	_flight_label.text = "%s.\nTake-off %.1f m/s (%.1f forward, %.1f up)." % [line, v.length(), Vector2(v.x, v.z).length(), v.y]
-	if not _flight_fix.is_empty():
-		_flight_fix_button.text = "Move landing key to frame %d" % _flight_fix[&"frame"]
+	if _motion_pane != null:
+		_motion_pane.sync_flight()
 
 
 ## Mode of the flight under the playhead ([enum SFKey.FlightMode]).
@@ -3775,8 +3120,8 @@ func _clip_changed() -> void:
 	_physics_dirty = true
 	_ragdoll_dirty = true
 	_timeline.queue_redraw()
-	if _events_panel != null:
-		_events_panel.refresh()
+	if _events_pane != null:
+		_events_pane.events_panel.refresh()
 	_update_frame_label()
 	_mark_motion_dirty()
 
@@ -3800,7 +3145,7 @@ func analyse_motion() -> Dictionary:
 		_analysis = {}
 		_timeline.charts = []
 		_set_problems(_lost_key_warnings())
-		_set_clip_readout([], "Add two keys to see forces over time.")
+		_physics_pane.set_clip_readout([], "Add two keys to see forces over time.")
 		return _analysis
 	var analysis := SFMotionAnalysis.new(_statics)
 	analysis.step_settings = step_settings
@@ -3813,7 +3158,7 @@ func analyse_motion() -> Dictionary:
 	warnings.append_array(_analysis[&"warnings"])
 	_analysis[&"warnings"] = warnings
 	_set_problems(warnings)
-	_fill_clip_readout()
+	_physics_pane.show_analysis(_analysis)
 	_redraw()
 	return _analysis
 
@@ -3959,66 +3304,6 @@ static func _peak_of(values: Variant) -> float:
 		for v: float in values:
 			best = maxf(best, v)
 	return best
-
-
-## Whole-clip readout from the last analysis: peak tiles, events and problems.
-func _fill_clip_readout() -> void:
-	var tiles: Array = [
-		["%.1f g" % _peak_of(_analysis.get(&"g_load", [])), "peak load"],
-		["%.1f×" % _peak_of(_analysis.get(&"ground_bw", [])), "ground push"],
-	]
-	var tip: float = 0.0
-	for hand: StringName in _analysis.get(&"tip_speed", {}):
-		tip = maxf(tip, _peak_of(_analysis[&"tip_speed"][hand]))
-	if tip > 0.0:
-		tiles.append(["%.0f m/s" % tip, "weapon tip"])
-	var lines: Array = []
-	for line in SFMotionAnalysis.summary(_analysis).slice(1):
-		lines.append(line)
-	_set_clip_readout(tiles, "", lines, _analysis.get(&"warnings", []).size())
-
-
-func _set_clip_readout(tiles: Array, empty_text: String, lines: Array = [], problems: int = 0) -> void:
-	var st: SFUiStyle = SFUiKit.style
-	for c in _clip_stats.get_children():
-		c.queue_free()
-	for c in _clip_lines.get_children():
-		c.queue_free()
-	for t: Array in tiles:
-		var tile := PanelContainer.new()
-		tile.theme_type_variation = &"SFWell"
-		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var col := VBoxContainer.new()
-		col.add_theme_constant_override(&"separation", SFUiKit.px(2))
-		tile.add_child(col)
-		col.add_child(SFUiKit.label(t[0], &"SFBigLabel"))
-		col.add_child(SFUiKit.label(t[1], &"SFDimLabel"))
-		_clip_stats.add_child(tile)
-	if not empty_text.is_empty():
-		var l: Label = SFUiKit.label(empty_text, &"SFDimLabel")
-		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		_clip_lines.add_child(l)
-	for line: String in lines:
-		if line.begins_with("No problems") or line.ends_with("on the timeline"):
-			continue
-		var l: Label = SFUiKit.label(line, &"SFDimLabel")
-		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		_clip_lines.add_child(l)
-	if problems > 0:
-		var warn := PanelContainer.new()
-		warn.theme_type_variation = &"SFWarning"
-		var row := HBoxContainer.new()
-		warn.add_child(row)
-		row.add_child(_icon_rect(&"warn", st.caution))
-		var text: Label = SFUiKit.label("%d problem%s" % [problems, "" if problems == 1 else "s"])
-		text.add_theme_color_override(&"font_color", st.caution)
-		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(text)
-		var show: Button = SFUiKit.button("Show the list", &"", "Every problem with its frame; click one to go there.", open_problems, &"SFChipButton")
-		show.name = "ShowProblems"
-		row.add_child(show)
-		SFUiKit.center_row(row)
-		_clip_lines.add_child(warn)
 
 
 func get_motion_analysis() -> Dictionary:
@@ -4179,15 +3464,14 @@ func _on_pin_toggled(on: bool, end: StringName) -> void:
 
 
 func _sync_pins() -> void:
-	for end: StringName in SFPoseRig.LIMBS:
-		_pin_figure.set_pinned(end, _rig != null and _rig.is_pinned(end))
+	_pose_pane.sync_pins(_rig)
 
 
 ## Turns the limit view on or off (#110).
 func set_show_limits(on: bool) -> void:
 	_show_limits = on
-	if _limits_view_button != null:
-		_limits_view_button.set_pressed_no_signal(on)
+	if _pose_pane != null:
+		_pose_pane.sync_show_limits(on)
 	_redraw()
 
 
@@ -4975,20 +4259,8 @@ func _attach_contacts() -> void:
 
 
 func _build_contacts_panel() -> void:
-	if _contacts_box == null:
-		return
-	for child in _contacts_box.get_children():
-		if child is SFContactCard:
-			child.queue_free()
-	if _clip == null:
-		return
-	for c in _clip.contacts:
-		if c == null:
-			continue
-		var card := SFContactCard.new(c)
-		card.changed.connect(_contacts_changed_soft)
-		card.remove_requested.connect(remove_contact.bind(c))
-		_contacts_box.add_child(card)
+	if _pose_pane != null:
+		_pose_pane.build_contacts()
 
 
 ## A contact's values changed on its card: re-attach without rebuilding the cards (one holds the

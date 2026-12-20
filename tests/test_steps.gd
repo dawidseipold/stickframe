@@ -164,7 +164,7 @@ func _check_workspace() -> void:
 	expect(rig.get_bone_transform(LF).origin.distance_to(left_a) < 0.01, "the left foot stays on its spot")
 	expect(ankle.x > right_a.x + 0.1 and ankle.x < right_b.x - 0.1, "and the right one is on its way (x %.2f)" % ankle.x)
 	expect(absf(ankle.z - right_a.z) < 0.01, "in the side view's plane (no sideways drift, %.4f m)" % absf(ankle.z - right_a.z))
-	expect(ws._step_plan.size() == 2 and ws._step_label.text.begins_with("Right foot steps"), "the Key tab says what the step does: %s" % ws._step_label.text)
+	expect(ws._step_plan.size() == 2 and ws._motion_pane.step_label.text.begins_with("Right foot steps"), "the Key tab says what the step does: %s" % ws._motion_pane.step_label.text)
 	ws.set_frame(3)
 	var auto_height: float = ws._step_plan[1][&"height"] if not ws._step_plan[1][&"planted"] else ws._step_plan[0][&"height"]
 	ws.set_step_mode(SFKey.StepMode.CUSTOM)

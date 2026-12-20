@@ -105,18 +105,18 @@ func _check_workspace_layout() -> void:
 	await process_frame
 	await process_frame
 	expect(not ws.is_wide(), "a normal window keeps Forces as a tab")
-	expect(ws._forces_pane.get_parent() == ws._panes[0].get_parent(), "Forces sits with the other tabs")
+	expect(ws._physics_pane.get_parent() == ws._panes[0].get_parent(), "Forces sits with the other tabs")
 	ws._show_tab(SFPoseWorkspace.Tab.PHYSICS)
-	expect(ws._forces_pane.visible and not ws._panes[0].visible, "the Forces tab shows only Forces")
+	expect(ws._physics_pane.visible and not ws._panes[0].visible, "the Forces tab shows only Forces")
 	var pressed: int = SFUiKit.segment_buttons(ws._tab_strip).filter(func(b: Button) -> bool: return b.button_pressed).size()
 	expect(pressed == 1 and SFUiKit.segment_buttons(ws._tab_strip)[SFPoseWorkspace.Tab.PHYSICS].button_pressed, "only the shown tab is lit")
 	ws.size = Vector2(3440, 1400)
 	ws._update_wide()
-	expect(ws.is_wide() and ws._forces_pane.get_parent() == ws._forces_column, "an ultrawide workspace moves Forces into its own column")
-	expect(ws._forces_pane.visible and ws._panes[0].visible, "pose tools and Forces show side by side")
+	expect(ws.is_wide() and ws._physics_pane.get_parent() == ws._forces_column, "an ultrawide workspace moves Forces into its own column")
+	expect(ws._physics_pane.visible and ws._panes[0].visible, "pose tools and Forces show side by side")
 	ws.size = Vector2(1280, 760)
 	ws._update_wide()
-	expect(not ws.is_wide() and ws._forces_pane.get_parent() == ws._panes[0].get_parent(), "narrow again: Forces goes back to the tabs")
+	expect(not ws.is_wide() and ws._physics_pane.get_parent() == ws._panes[0].get_parent(), "narrow again: Forces goes back to the tabs")
 
 	var red: int = -1
 	for i in ws._character_list.item_count:
