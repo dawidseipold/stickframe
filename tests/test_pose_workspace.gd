@@ -623,6 +623,10 @@ func _check_effort_stage() -> void:
 	expect((result.get(&"used", []) as Array).has("effort") and after < before - 0.1 and result.get(&"balanced", false), "Suggest turns the weapon arm in: less effort (%.0f %% -> %.0f %%), still balanced" % [before * 100.0, after * 100.0])
 	var stab: Dictionary = _ws.stabilise_clip()
 	expect((stab[&"corrected"] as Array).size() >= 2, "Stabilise clip corrects the heavy frames too (%s)" % [stab[&"corrected"]])
+	expect((stab[&"second_hand"] as Array).is_empty(), "no second hand needed when the arm can manage")
+	statics.tuning.strength_multiplier = 0.25
+	stab = _ws.stabilise_clip()
+	expect(not (stab[&"second_hand"] as Array).is_empty() and _ws._stabilise_note.contains("second hand"), "far too weak: the second hand on the grip is proposed (%s)" % [stab[&"second_hand"]])
 	statics.tuning.strength_multiplier = strength
 	_ws.new_clip()
 

@@ -2911,7 +2911,7 @@ func suggest_balance() -> Dictionary:
 ## replaced. Frames it can't balance without moving a foot come back as step proposals. Returns
 ## {&"corrected": [frames], &"steps": [frames still unbalanced]}.
 func stabilise_clip() -> Dictionary:
-	var out: Dictionary = {&"corrected": [] as Array[int], &"steps": [] as Array[int]}
+	var out: Dictionary = {&"corrected": [] as Array[int], &"steps": [] as Array[int], &"second_hand": [] as Array[int]}
 	if _rig == null or _statics == null or _clip == null or _clip.keys.is_empty():
 		return out
 	_clear_assist_suggestion()
@@ -2983,6 +2983,8 @@ func stabilise_clip() -> Dictionary:
 		(out[&"corrected"] as Array[int]).append(f)
 		if not result.get(&"balanced", false):
 			(out[&"steps"] as Array[int]).append(f)
+		if float(result.get(&"max_effort", 0.0)) > settings.assist_effort_limit and _second_hand_free():
+			(out[&"second_hand"] as Array[int]).append(f)
 	_apply(kept)
 	_stabilise_note = _stabilise_text(out, wanted.size())
 	layer.emit_changed()
@@ -2999,7 +3001,21 @@ func _stabilise_text(result: Dictionary, unbalanced: int) -> String:
 	var text: String = "%d standing frames were off balance; %d corrections kept." % [unbalanced, corrected.size()]
 	if not steps.is_empty():
 		text += " A step is proposed around frame %s: no balanced pose there without moving a foot." % ", ".join(PackedStringArray(steps.map(func(f: int) -> String: return str(f))))
+	var hands: Array = result.get(&"second_hand", [])
+	if not hands.is_empty():
+		text += " The weapon is still too heavy for one arm around frame %s: put the second hand on the grip there." % ", ".join(PackedStringArray(hands.map(func(f: int) -> String: return str(f))))
 	return text
+
+
+## A hand is free to join the weapon's grip: a one-handed hold of a weapon with a grip zone.
+func _second_hand_free() -> bool:
+	if _grips == null:
+		return false
+	for hand: StringName in _grips.get_hands():
+		var other: StringName = SFGripRig.OTHER_HAND.get(hand, &"")
+		if other != &"" and not _statics.weapon_mass.has(other) and not _grips.is_supported(hand):
+			return true
+	return false
 
 
 ## Removes the corrections Stabilise clip made; hand-made ones stay.
@@ -3079,6 +3095,8 @@ func _assist_note() -> String:
 	if used.is_empty():
 		return "Already balanced (%.0f cm inside the feet): nothing to change." % (margin * 100.0) if margin >= 0.0 else "No balanced pose found without moving a foot."
 	var lifted: String = " Lifts a foot." if not (result.get(&"released", []) as Array).is_empty() else ""
+	if float(result.get(&"max_effort", 0.0)) > settings.assist_effort_limit and _second_hand_free():
+		lifted += " Still too heavy for one arm (%d %%): the second hand on the grip would help." % roundi(float(result[&"max_effort"]) * 100.0)
 	if margin >= 0.0:
 		return "Balanced by: %s (%.0f cm inside the feet).%s Apply keeps it." % [", ".join(used), margin * 100.0, lifted]
 	return "Closer, not balanced: %s (%.0f cm outside; joint limits stop it).%s" % [", ".join(used), -margin * 100.0, lifted]
