@@ -286,7 +286,7 @@ func _check_assist_in_pass() -> void:
 
 
 ## #53: the forearm and hand that hold a weapon follow the weapon spring: a heavy blade trails more,
-## swings past the key after a stop and settles; strength cheat ranges merge and are found.
+## swings past the key after a stop and settles, and pulls the trunk the other way; strength cheat ranges merge and are found.
 func _check_weapon_momentum() -> void:
 	var clip := SFAnimation.new()
 	var a := SFKey.new()
@@ -333,6 +333,19 @@ func _check_weapon_momentum() -> void:
 	expect(peak > 0.1 and back < -0.02, "the blade swings past the key and back (%.2f, %.2f rad)" % [peak, back])
 	expect(absf(angle_at.call(armed, 40.0) - 1.2) < absf(peak) * 0.5, "and settles towards it (%.2f rad at frame 40)" % (angle_at.call(armed, 40.0) - 1.2))
 	expect(is_equal_approx(clip.physics.weapon_frequency_for(1.2), clip.physics.weapon_frequency) and clip.physics.weapon_frequency_for(4.8) < clip.physics.weapon_frequency and clip.physics.weapon_frequency_for(0.01) <= clip.physics.arm_frequency, "weapon spring: the reference weapon at its speed, heavier slower, light ones no faster than the arm")
+	var trunk_turn := func(phys: SFPhysicsPass, f: float) -> float:
+		var q: Quaternion = phys.apply(sample.call(f), f).bone_rotations.get(&"UpperChest", Quaternion.IDENTITY)
+		return q.get_angle() * signf(q.get_axis().z)
+	expect(trunk_turn.call(armed, 2.0) < -0.005, "the swing pulls the trunk the other way (%.3f rad at frame 2)" % trunk_turn.call(armed, 2.0))
+	var trunk_peak: float = 0.0
+	for f in range(1, 24):
+		trunk_peak = maxf(trunk_peak, absf(trunk_turn.call(armed, float(f))))
+	expect(absf(trunk_turn.call(armed, 40.0)) < trunk_peak * 0.3, "and the trunk swings back towards its key as the blade settles (%.3f of %.3f rad)" % [trunk_turn.call(armed, 40.0), trunk_peak])
+	clip.physics.weapon_pull = 0.0
+	var still := SFPhysicsPass.new(clip.physics)
+	still.weapons[&"RightHand"] = 1.2
+	still.run(clip, sample)
+	expect(absf(trunk_turn.call(still, 2.0)) < 1e-4, "pull 0: the trunk stays on its key")
 	clip.physics.weights[SFPhysicsLayer.PART_WEAPON] = 0.0
 	expect(armed.apply(sample.call(5.0), 5.0).bone_rotations[&"RightHand"].is_equal_approx(sample.call(5.0).bone_rotations[&"RightHand"]), "weapon share 0: the hand is on its key")
 	var layer := SFPhysicsLayer.new()
