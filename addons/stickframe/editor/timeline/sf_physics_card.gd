@@ -17,6 +17,7 @@ signal strength_limit_toggled(on: bool)
 signal floor_changed(on: bool, bounce: float)
 signal stabilise_requested
 signal stabilise_cleared
+signal step_keyed
 signal cheat_added
 signal cheat_removed
 
@@ -42,6 +43,7 @@ var floor_toggle: CheckBox
 var bounce_slider: HSlider
 var stabilise_button: Button
 var _stabilise_clear: Button
+var step_button: Button
 var _stabilise_note: Label
 var cheat_button: Button
 var _cheat_remove: Button
@@ -167,9 +169,10 @@ func _build_cheat(box: VBoxContainer) -> void:
 
 
 ## Shows how many automatic corrections the clip has and what the last run said.
-func show_stabilise(count: int, note: String) -> void:
+func show_stabilise(count: int, note: String, step_here: bool = false) -> void:
 	if stabilise_button == null:
 		return
+	step_button.disabled = not step_here
 	_stabilise_clear.disabled = count == 0
 	if note != "":
 		_stabilise_note.text = note
@@ -229,6 +232,8 @@ func _build_assist(box: VBoxContainer) -> void:
 	inner.add_child(clip_row)
 	stabilise_button = SFUiKit.button("Stabilise clip", &"balance", "Balance every frame where the figure stands still enough and falls: the corrections go into the physics layer (keys stay). Moving frames (a lunge, a run) are left alone; where no balanced pose exists without moving a foot, a step is proposed.", func() -> void: stabilise_requested.emit(), &"SFChipButton")
 	clip_row.add_child(stabilise_button)
+	step_button = SFUiKit.button("Key the step", &"feet", "Key the step proposed here: the foot named on the marker lands on its ring a few frames later, the hips go over the new stance. The step's lift comes from the step inbetweens.", func() -> void: step_keyed.emit(), &"SFChipButton")
+	clip_row.add_child(step_button)
 	clip_row.add_child(SFUiKit.spacer())
 	_stabilise_clear = SFUiKit.icon_button(&"trash", "Remove the corrections Stabilise clip made (hand-made ones stay).", func() -> void: stabilise_cleared.emit())
 	clip_row.add_child(_stabilise_clear)

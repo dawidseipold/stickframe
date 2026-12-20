@@ -64,6 +64,10 @@ extends Resource
 ## Stabilise clip: a moving frame whose capture point is this far (m) outside the feet is a fall
 ## that needs a step.
 @export_range(0.0, 0.3, 0.005, "suffix:m") var capture_tolerance: float = 0.03
+## Key the step (#54): frames from a step marker to the key where the foot lands.
+@export_range(1, 24) var step_key_frames: int = 4
+## Key the step: how much lower the hips are in the stance after the step (m).
+@export_range(0.0, 0.3, 0.005, "suffix:m") var step_sink: float = 0.05
 ## Stabilise clip: one correction every this many frames over an unbalanced stretch; they blend
 ## into each other in between.
 @export_range(1, 12) var stabilise_spacing: int = 2

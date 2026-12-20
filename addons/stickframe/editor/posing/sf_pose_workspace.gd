@@ -792,6 +792,7 @@ func _build_forces_pane() -> VBoxContainer:
 	_physics_card.weapon_pull_changed.connect(set_weapon_pull)
 	_physics_card.stabilise_requested.connect(stabilise_clip)
 	_physics_card.stabilise_cleared.connect(clear_stabilise)
+	_physics_card.step_keyed.connect(key_step)
 	_physics_card.strength_limit_toggled.connect(set_weapon_strength_limit)
 	_physics_card.floor_changed.connect(set_weapon_floor)
 	_physics_card.cheat_added.connect(add_strength_cheat)
@@ -2831,7 +2832,7 @@ func _sync_physics_card() -> void:
 			for a in _clip.physics.assists:
 				if a != null and a.auto:
 					autos += 1
-		_physics_card.show_stabilise(autos, _stabilise_note)
+		_physics_card.show_stabilise(autos, _stabilise_note, step_marker_at(_timeline.frame) != null)
 		_physics_card.show_cheat(_clip.physics.cheat_at(_timeline.frame) if _clip.physics != null else Vector2(-1, -1))
 
 
@@ -3118,6 +3119,59 @@ func _second_hand_free() -> bool:
 		if other != &"" and not _statics.weapon_mass.has(other) and not _grips.is_supported(hand):
 			return true
 	return false
+
+
+## The step proposal marker around the playhead (#54), or null.
+func step_marker_at(frame: int) -> SFMarker:
+	if _clip == null:
+		return null
+	for m in _clip.markers:
+		if m != null and STEP_MARKERS.has(m.kind):
+			var end: int = m.end_frame if m.end_frame >= 0 else m.frame
+			if frame >= m.frame and frame <= end + settings.step_key_frames:
+				return m
+	return null
+
+
+## Keys the proposed step around the playhead (#54): on the marker's first frame the pose as it
+## is; [member SFPosingSettings.step_key_frames] later (or at the marker's end) the stepping foot on
+## the marker's spot, the other foot where it stands and the hips over the new stance. The step's
+## lift and arc come from the step inbetweens (#102). Removes the marker; returns the new key.
+func key_step() -> SFKey:
+	var m: SFMarker = step_marker_at(_timeline.frame)
+	if m == null or _rig == null or _statics == null:
+		return null
+	var foot: StringName = &"LeftFoot" if m.kind == STEP_MARKERS[0] else &"RightFoot"
+	var other: StringName = &"RightFoot" if foot == &"LeftFoot" else &"LeftFoot"
+	var land: int = maxi(m.end_frame, m.frame + settings.step_key_frames)
+	var spot: Vector3 = m.position
+	_show_keys_only()
+	set_frame(m.frame)
+	if _clip.key_at(m.frame) == null:
+		set_key()
+	set_frame(land)
+	_edit(func() -> void:
+		# Both feet pinned: the standing one where it is, the stepping one on the spot; the hips go
+		# half way and a little lower (the step's stance), the legs reach the pins.
+		_rig.pin(other)
+		_rig.pin(foot)
+		var t: Transform3D = _rig._pins[foot]
+		var from: Vector3 = t.origin
+		t.origin = Vector3(spot.x, from.y, spot.z)
+		_rig._pins[foot] = t
+		var half: Vector3 = (t.origin - from) * 0.5
+		half.y = -settings.step_sink
+		_rig.move_figure(half)
+		_rig.solve_pins()
+		var shift: Dictionary = _statics.balance_shift(settings.assist_margin)
+		if not shift.is_empty():
+			_rig.move_figure(shift[&"shift"]))
+	var key: SFKey = set_key()
+	_clip.markers.erase(m)
+	_stabilise_note = "Step keyed: %s lands on frame %d." % [String(foot).capitalize(), land]
+	_clip_changed()
+	_show_frame()
+	return key
 
 
 ## Removes the corrections and step markers Stabilise clip made; hand-made corrections stay.
