@@ -722,6 +722,18 @@ func _check_stabilise_clip() -> void:
 		if SFPoseWorkspace.STEP_MARKERS.has(m.kind):
 			mark = m
 	expect(not falling.is_empty() and mark != null and mark.position.x > 0.2, "a fast lean: the capture point leaves the feet, a step is proposed ahead (%s, x %.2f)" % [falling, mark.position.x if mark != null else 0.0])
+	# Key the step: the named foot lands on the ring, the other stays.
+	if mark != null:
+		var foot: StringName = &"LeftFoot" if mark.kind == SFPoseWorkspace.STEP_MARKERS[0] else &"RightFoot"
+		var other_foot: StringName = &"RightFoot" if foot == &"LeftFoot" else &"LeftFoot"
+		var spot_at: Vector3 = mark.position
+		_ws.set_frame(mark.frame)
+		var stays: Vector3 = rig.get_bone_transform(other_foot).origin
+		expect(not _ws._physics_card.step_button.disabled, "Key the step is offered on the marker")
+		var stepped: SFKey = _ws.key_step()
+		var landed: Vector3 = rig.get_bone_transform(foot).origin
+		expect(stepped != null and Vector2(landed.x - spot_at.x, landed.z - spot_at.z).length() < 0.1 and _ws.step_marker_at(mark.frame) == null, "Key the step keys the foot on its ring (%.2f m off) and takes the marker away" % Vector2(landed.x - spot_at.x, landed.z - spot_at.z).length())
+		expect(rig.get_bone_transform(other_foot).origin.distance_to(stays) < 0.02, "the other foot stays where it stands")
 	clip.markers.clear()
 	var other2 := SFMarker.new()
 	other2.kind = &"apex"
