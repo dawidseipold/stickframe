@@ -443,15 +443,80 @@ func suggest_balance() -> Dictionary:
 				_assist_bones([&"Spine", &"Chest", &"UpperChest"], target)
 			"free_arm":
 				_assist_bones(_free_arm_bones(), target)
+			"effort":
+				pass
 		if get_balance_margin() > before + 1e-4:
 			used.append(stage)
+	# Effort (#54): runs even when the pose is already balanced; it may not cost balance.
+	if settings.assist_order.has("effort"):
+		var over: float = get_over_effort()
+		if over > 0.0:
+			_relieve_effort(target)
+			if get_over_effort() < over - 1e-4:
+				used.append("effort")
 	var released: Array[StringName] = []
 	for foot in feet:
 		if not get_grounded_feet().has(foot):
 			released.append(foot)
 			rig.unpin(foot)
 	var margin: float = get_balance_margin()
-	return {&"balanced": margin >= 0.0, &"margin": margin, &"used": used, &"released": released}
+	return {&"balanced": margin >= 0.0, &"margin": margin, &"used": used, &"released": released, &"max_effort": get_max_effort()}
+
+
+## The highest joint effort of the held pose (share of strength; gravity only).
+func get_max_effort() -> float:
+	var loads: Dictionary = get_joint_loads()
+	var most: float = 0.0
+	for joint: StringName in loads:
+		most = maxf(most, float(loads[joint][&"effort"]))
+	return most
+
+
+## How far the held pose's joints are over [member SFPosingSettings.assist_effort_limit], summed.
+func get_over_effort() -> float:
+	var loads: Dictionary = get_joint_loads()
+	var over: float = 0.0
+	for joint: StringName in loads:
+		over += maxf(float(loads[joint][&"effort"]) - settings.assist_effort_limit, 0.0)
+	return over
+
+
+## Greedy small turns of the weapon arms (shoulder, elbow, wrist) that bring the effort over the
+## limit down most for their size, keeping the balance margin where it was (or at [param target]).
+func _relieve_effort(target: float) -> void:
+	var bones: Array = []
+	for hand: StringName in weapon_mass:
+		bones.append_array(SFPoseRig.LIMBS[hand])
+		bones.append(hand)
+	if bones.is_empty():
+		return
+	var floor_margin: float = minf(get_balance_margin(), target) - settings.balance_tolerance
+	var step: float = deg_to_rad(settings.assist_step)
+	var axes: Array[Vector3] = [Vector3.RIGHT, Vector3.LEFT, Vector3.BACK, Vector3.FORWARD, Vector3.UP, Vector3.DOWN]
+	for _i in settings.assist_iterations:
+		var base: float = get_over_effort()
+		if base <= 0.0:
+			return
+		var best_score: float = -base + 1e-5
+		var best_bone: StringName = &""
+		var best_axis := Vector3.ZERO
+		for bone: StringName in bones:
+			if rig.skeleton.find_bone(String(bone)) < 0:
+				continue
+			for axis in axes:
+				var snap: Array = rig._snapshot()
+				rig.rotate_bone_global(bone, axis, step)
+				var score: float = -get_over_effort() - settings.assist_change_cost * step
+				if get_balance_margin() < floor_margin:
+					score = -INF
+				rig._restore(snap)
+				if score > best_score:
+					best_score = score
+					best_bone = bone
+					best_axis = axis
+		if best_bone.is_empty():
+			return
+		rig.rotate_bone_global(best_bone, best_axis, step)
 
 
 ## Greedy search over small turns of [param bones] (about the ground's two axes) that raise the

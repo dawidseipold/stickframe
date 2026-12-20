@@ -39,6 +39,7 @@ func _initialize() -> void:
 	_check_physics_layer()
 	_check_balance_assist()
 	_check_stabilise_clip()
+	_check_effort_stage()
 	_check_ragdoll()
 	_check_undo_on_keys()
 	_check_still_keys()
@@ -589,6 +590,37 @@ func _check_physics_layer() -> void:
 	rig.pin(&"LeftFoot")
 	rig.move_figure(shift)
 	expect(statics.get_balance_margin() > off + 0.07, "and moving them by it brings the centre of mass towards the foot, as far as the hip limits allow (%.3f -> %.3f)" % [off, statics.get_balance_margin()])
+	_ws.new_clip()
+
+
+## #54: the effort stage turns the weapon arm until no joint is over its strength, keeping balance;
+## Stabilise clip also corrects balanced frames that are too heavy to hold.
+func _check_effort_stage() -> void:
+	var statics: SFPoseStatics = _ws._statics
+	if statics.weapon_mass.is_empty():
+		expect(false, "the default character holds a weapon")
+		return
+	var hand: StringName = statics.weapon_mass.keys()[0]
+	var arm: StringName = SFPoseRig.LIMBS[hand][0]
+	var strength: float = statics.tuning.strength_multiplier
+	statics.tuning.strength_multiplier = 0.8
+	_ws.new_clip()
+	var rig: SFPoseRig = _ws.get_rig()
+	rig.reset_all()
+	rig.put_on_ground()
+	_ws._edit(func() -> void: rig.rotate_bone(arm, Vector3(0, 0, 1), 1.57))
+	var before: float = statics.get_max_effort()
+	expect(before > 1.0 and statics.get_balance_margin() > 0.0, "a weak fighter holding the weapon straight out: balanced but over strength (%.0f %%)" % (before * 100.0))
+	_ws.set_frame(0)
+	_ws.set_key()
+	_ws.set_frame(8)
+	_ws.set_key()
+	var result: Dictionary = _ws.suggest_balance()
+	var after: float = result.get(&"max_effort", INF)
+	expect((result.get(&"used", []) as Array).has("effort") and after < before - 0.1 and result.get(&"balanced", false), "Suggest turns the weapon arm in: less effort (%.0f %% -> %.0f %%), still balanced" % [before * 100.0, after * 100.0])
+	var stab: Dictionary = _ws.stabilise_clip()
+	expect((stab[&"corrected"] as Array).size() >= 2, "Stabilise clip corrects the heavy frames too (%s)" % [stab[&"corrected"]])
+	statics.tuning.strength_multiplier = strength
 	_ws.new_clip()
 
 

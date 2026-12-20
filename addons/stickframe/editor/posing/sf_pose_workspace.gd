@@ -2911,7 +2911,7 @@ func stabilise_clip() -> Dictionary:
 		poses.append(pose)
 		_apply(pose)
 		coms.append(_statics.get_com())
-		needs.append(not _statics.get_grounded_feet().is_empty() and _statics.get_balance_margin() < -tolerance)
+		needs.append(not _statics.get_grounded_feet().is_empty() and (_statics.get_balance_margin() < -tolerance or _statics.get_over_effort() > 0.0))
 	var spacing: int = maxi(settings.stabilise_spacing, 1)
 	var limit: float = settings.stabilise_speed
 	var fps: float = float(_clip.authoring_rate)
@@ -3050,7 +3050,7 @@ func _assist_note() -> String:
 	if _assist_suggestion.is_empty():
 		return ""
 	var result: Dictionary = _assist_suggestion[&"result"]
-	var names: Dictionary = {"hips": "hips", "free_leg": "free leg", "torso": "torso lean", "free_arm": "free arm"}
+	var names: Dictionary = {"hips": "hips", "free_leg": "free leg", "torso": "torso lean", "free_arm": "free arm", "effort": "weapon arm (less effort)"}
 	var used: PackedStringArray = []
 	for u: String in result.get(&"used", []):
 		used.append(names.get(u, u))
