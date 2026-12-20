@@ -24,7 +24,7 @@ enum View { SIDE, OTHER_SIDE, FRONT, BACK, FREE_3D, TOP }
 ## How the styled pixel result shows on the stage.
 enum Preview { OFF, PIXELS, OVERLAY, CORNER }
 ## Inspector tabs.
-enum Tab { POSE, WEAPON, FORCES, PHOTO, KEY }
+enum Tab { POSE, WEAPON, FORCES, PHOTO, KEY, EVENTS }
 
 const VIEW_NAMES: PackedStringArray = ["Side", "Other side", "Front", "Back", "3D", "Top"]
 const VIEW_TOOLTIPS: PackedStringArray = [
@@ -286,6 +286,9 @@ var _ease_whole: OptionButton
 var _spacing_card: SFSpacingCard
 ## Exaggeration layer for the selected joint on this frame (#17).
 var _exaggeration_card: SFExaggerationCard
+var _travel_card: SFTravelCard
+## Events of the clip (#27): add, lanes, the selected event.
+var _events_panel: SFEventsPanel
 var _ease_parts: Dictionary[StringName, OptionButton] = {}
 var _release_slider: HSlider
 var _release_label: Label
@@ -635,13 +638,14 @@ func _build_inspector() -> void:
 		[&"gauge", "Forces", "Balance, joint effort and forces over the clip"],
 		[&"img", "Photo", "Reference photo under the character"],
 		[&"key", "Key", "Inbetweens from this key to the next, second hand timing"],
+		[&"flag", "Events", "Phases, cancel windows, sounds, effects and custom events on the timeline"],
 	], func(i: int) -> void: _show_tab(i))
 	main.add_child(_tab_strip)
 	var panes := VBoxContainer.new()
 	panes.name = "Panes"
 	panes.add_theme_constant_override(&"separation", SFUiKit.px(st.section_gap))
 	main.add_child(panes)
-	_panes = [_build_pose_pane(), _build_weapon_pane(), _build_forces_pane(), _build_photo_pane(), _build_inbetween_pane()]
+	_panes = [_build_pose_pane(), _build_weapon_pane(), _build_forces_pane(), _build_photo_pane(), _build_inbetween_pane(), _build_events_pane()]
 	for p in _panes:
 		panes.add_child(p)
 
@@ -860,6 +864,33 @@ func _show_tab(index: int) -> void:
 			_panes[i].visible = i == index
 
 
+## Events (#27): the whole tab is an [SFEventsPanel]; the timeline shows and drags the same events.
+func _build_events_pane() -> VBoxContainer:
+	var pane: VBoxContainer = _pane("EventsPane")
+	_events_panel = SFEventsPanel.new()
+	_events_panel.name = "EventsPanel"
+	_events_panel.load_types()
+	_events_panel.playhead = func() -> int: return _timeline.frame if _timeline != null else 0
+	_events_panel.changed.connect(_clip_changed)
+	_events_panel.event_selected.connect(func(e: SFEvent) -> void:
+		if _timeline != null:
+			_timeline.selected_event = e)
+	pane.add_child(_events_panel)
+	return pane
+
+
+## An event was clicked on the timeline: the Events tab shows it.
+func _on_timeline_event_selected(event: SFEvent) -> void:
+	_events_panel.select(event)
+	if event != null:
+		_show_tab(Tab.EVENTS)
+
+
+## Adds an event of [param type] at the playhead (as the Events tab does). Null without a clip.
+func add_event(type: StringName) -> SFEvent:
+	return _events_panel.add_event(type)
+
+
 ## Inbetween modes (#96): how the pose moves from the key at or before the playhead to the next
 ## key, for the whole pose and per body part, and when the second hand lets go or grabs.
 func _build_inbetween_pane() -> VBoxContainer:
@@ -901,6 +932,15 @@ func _build_inbetween_pane() -> VBoxContainer:
 		list.item_selected.connect(func(i: int) -> void: set_spacing(part, &"" if i == 0 else SFEasing.MODES[i - 1]))
 		grid.add_child(list)
 		_ease_parts[part] = list
+	_travel_card = SFTravelCard.new()
+	_travel_card.name = "TravelCard"
+	_travel_card.fill_requested.connect(fill_travel)
+	_travel_card.keep_requested.connect(keep_travel)
+	_travel_card.remove_requested.connect(remove_travel)
+	_travel_card.gait_changed.connect(set_travel_gait)
+	_travel_card.slack_changed.connect(set_travel_slack)
+	_travel_card.arm_changed.connect(set_travel_arm)
+	pane.add_child(_travel_card)
 	_exaggeration_card = SFExaggerationCard.new()
 	_exaggeration_card.name = "ExaggerationCard"
 	_exaggeration_card.layer_toggled.connect(set_exaggeration_layer)
@@ -1140,6 +1180,7 @@ func _sync_inbetween_panel() -> void:
 		elif c is Range:
 			(c as Range).editable = key != null
 	_inbetween_label.text = "Frames %d → next key." % key.frame if key != null else "Put a key first."
+	_sync_travel_card(key)
 	if key == null:
 		_sync_spacing_card(null)
 		return
@@ -1154,6 +1195,99 @@ func _sync_inbetween_panel() -> void:
 	_release_label.text = "Second hand lets go at %d %%" % roundi(key.release_at * 100.0)
 	_catch_label.text = "Second hand grabs at %d %%" % roundi(key.catch_at * 100.0)
 	_sync_step_panel(key)
+
+
+# --- Walk / run between keys (#105) ---------------------------------------------------------------
+
+func _sync_travel_card(key: SFKey) -> void:
+	if _travel_card == null or not _travel_card.is_node_ready():
+		return
+	var b: SFKey = SFClipTiming.get_segment(_clip, key.frame)[&"b"] if key != null and _clip != null else null
+	var travel: SFTravel = _clip.find_travel(key.id) if key != null and _clip != null else null
+	_travel_card.show_travel(b != null and b.frame - key.frame >= 2, travel, travel != null and travel.is_current(key, b))
+
+
+## The travel from the playhead's key, made when [param create] and there is none.
+func _travel_here(create: bool) -> SFTravel:
+	var key: SFKey = _section_key()
+	if key == null:
+		return null
+	var travel: SFTravel = _clip.find_travel(key.id)
+	if travel == null and create:
+		travel = SFTravel.new()
+		travel.from_key = key.id
+		_clip.travels.append(travel)
+	return travel
+
+
+## Fills the way from the playhead's key to the next with a walk or run (#105): proposed drawings
+## that play in place of the inbetweens. Returns whether it made any.
+func fill_travel() -> bool:
+	var travel: SFTravel = _travel_here(true)
+	if travel == null or _rig == null:
+		return false
+	_show_keys_only()
+	var ok: bool = SFTravelSolver.solve(_clip, travel, _stickman.character, _rig, _feet_of())
+	_status.text = ("Filled the way: %s, %d steps." % [travel.used_gait, travel.steps]) if ok else (travel.warnings[0] if not travel.warnings.is_empty() else "Couldn't fill the way.")
+	_clip_changed()
+	_show_frame()
+	return ok
+
+
+## Keeps the proposed drawings from the playhead's key as breakdown keys.
+func keep_travel() -> int:
+	var key: SFKey = _section_key()
+	var travel: SFTravel = _travel_here(false)
+	if travel == null:
+		return 0
+	var b: SFKey = SFClipTiming.get_segment(_clip, key.frame)[&"b"]
+	if not travel.is_current(key, b):
+		return 0
+	var kept: Array[SFKey] = SFTravelSolver.accepted_keys(travel)
+	_clip.travels.erase(travel)
+	for k in kept:
+		_clip.add_key(k)
+	_status.text = "Kept %d drawings as breakdowns." % kept.size()
+	_clip_changed()
+	_show_frame()
+	return kept.size()
+
+
+func remove_travel() -> void:
+	var travel: SFTravel = _travel_here(false)
+	if travel == null:
+		return
+	_clip.travels.erase(travel)
+	_clip_changed()
+	_show_frame()
+
+
+## Gait of the travel from the playhead's key (&"" = by speed); solves it again.
+func set_travel_gait(gait: StringName) -> void:
+	var travel: SFTravel = _travel_here(true)
+	if travel == null:
+		return
+	travel.gait = gait
+	fill_travel()
+
+
+func set_travel_slack(slack: SFTravel.Slack) -> void:
+	var travel: SFTravel = _travel_here(false)
+	if travel == null:
+		return
+	travel.slack = slack
+	fill_travel()
+
+
+func set_travel_arm(left: bool, mode: SFTravel.Arm) -> void:
+	var travel: SFTravel = _travel_here(false)
+	if travel == null:
+		return
+	if left:
+		travel.left_arm = mode
+	else:
+		travel.right_arm = mode
+	fill_travel()
 
 
 func _sync_step_panel(key: SFKey) -> void:
@@ -2385,6 +2519,9 @@ func _build_timeline(parent: Control) -> void:
 	_timeline.chart_height = SFUiKit.px(36)
 	_timeline.frame_changed.connect(_on_timeline_frame)
 	_timeline.key_moved.connect(func(_id: int, _f: int) -> void: _clip_changed())
+	_timeline.event_types = _events_panel.types.as_dictionary()
+	_timeline.event_selected.connect(_on_timeline_event_selected)
+	_timeline.event_changed.connect(func(_e: SFEvent) -> void: _clip_changed())
 	_timeline.zoom_changed.connect(func(w: float) -> void: _zoom_slider.set_value_no_signal(w))
 	_timeline.gui_input.connect(func(e: InputEvent) -> void:
 		var k := e as InputEventKey
@@ -2464,6 +2601,8 @@ func set_clip(clip: SFAnimation) -> void:
 	if _rig != null:
 		_rig.contacts = clip.contacts
 	_timeline.animation = clip
+	_timeline.selected_event = null
+	_events_panel.set_animation(clip)
 	_rate_spin.set_value_no_signal(clip.authoring_rate)
 	_timeline.frame = 0
 	if not clip.character.is_empty():
@@ -3485,6 +3624,8 @@ func _clip_changed() -> void:
 	_physics_dirty = true
 	_ragdoll_dirty = true
 	_timeline.queue_redraw()
+	if _events_panel != null:
+		_events_panel.refresh()
 	_update_frame_label()
 	_mark_motion_dirty()
 

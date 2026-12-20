@@ -35,12 +35,14 @@ const DEFAULT_AUTHORING_RATE: int = 24
 @export var physics: SFPhysicsLayer
 ## Ragdoll (#22): from a frame on, physics takes the body over (simulated in the editor). Null = none.
 @export var ragdoll: SFRagdollSettings
+## Walks and runs filling the way between keys (#105): proposed drawings, never keys.
+@export var travels: Array[SFTravel] = []
 ## Id the next key added with [method add_key] gets.
 @export var next_key_id: int = 1
 
 
 func get_current_version() -> int:
-	return 8
+	return 9
 
 
 ## Adds [param key] with a fresh [member SFKey.id] and keeps [member keys] sorted by frame.
@@ -140,6 +142,14 @@ func shift_frames(at: int, count: int) -> bool:
 	return true
 
 
+## The travel that starts at key [param key_id], or null.
+func find_travel(key_id: int) -> SFTravel:
+	for travel in travels:
+		if travel != null and travel.from_key == key_id:
+			return travel
+	return null
+
+
 func sort_keys() -> void:
 	keys.sort_custom(func(a: SFKey, b: SFKey) -> bool: return a.frame < b.frame)
 
@@ -178,6 +188,9 @@ func _migrate_step(from: int) -> bool:
 			return true
 		7:
 			# v8: ragdoll (#22). Older clips have none.
+			return true
+		8:
+			# v9: travels (#105). Older clips have none.
 			return true
 	return super(from)
 

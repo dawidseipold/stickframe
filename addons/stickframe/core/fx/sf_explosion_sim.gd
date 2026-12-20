@@ -1,57 +1,121 @@
 @tool
 class_name SFExplosionSim
 extends RefCounted
-## A simulated explosion (docs/FX.md §4, issue #34): a 2D fluid on a grid in the picture plane
-## (stable fluids: semi-Lagrangian advection, a pressure projection, buoyancy and vorticity
-## confinement), carrying fuel, heat and soot. Fuel poured at the source burns where it is hot,
-## heats and expands the gas (the blast) and leaves soot; hot gas rises and curls like real fire,
-## soot drifts and thins out. [method render] shades heat and soot into the flat colour bands of
-## the pixel look. Runtime-safe and deterministic: one step per tick, seeded randomness.
+## A simulated explosion (docs/FX.md §4, issues #34 and #174): a 3D fluid on the GPU (stable fluids
+## on a collocated grid: MacCormack advection, a pressure projection, buoyancy, vorticity
+## confinement, seeded turbulence) carrying heat, fuel and soot. Two bursts of fast particles from
+## the emitter write their velocity, heat and fuel into the gas, which gives the violent growth and
+## the mushroom; fuel burns where it is hot, heats the gas and leaves soot. A character's side
+## silhouette can push the gas ([method set_body]). [method render] ray-marches the volume and
+## shades it into the flat colour bands of the pixel look.
 ##
-## Grid coordinates: x across (0 = left edge of [member SFExplosionSettings.area]), y up from the
-## ground (row 0). The source is at the bottom centre.
+## Needs a GPU rendering device (Forward+ or Mobile renderer; Dawid 2026-12-20 accepted no CPU
+## fallback): check [method is_supported]. Deterministic: one step per tick, seeded randomness.
+##
+## Grid: x forward (mirrored for a left-facing character by [method render]), y up from the
+## ground, z towards the camera of a side view. The emitter is on the ground in the middle.
+
+const _SHADER_DIR := "res://addons/stickframe/core/fx/shaders/"
+const _MAX_SPLATS: int = 20000
+const _MAX_CAPSULES: int = 64
+const _PRESSURE_KEEP: float = 0.9
+const _FIXED_DT: float = 1.0 / 60.0
 
 var settings: SFExplosionSettings
+## The cheap editor grid ([member SFExplosionSettings.preview_cell_size]) instead of the bake's.
+var preview: bool = false
 var tick: int = -1
-var size: Vector2i
+## Cells along x, y, z, and the size of one cell in metres.
+var size: Vector3i
+var cell: float
 
-## Velocity (cells per tick), heat, fuel and soot per cell, row-major from the ground up.
-var vel_x := PackedFloat32Array()
-var vel_y := PackedFloat32Array()
-var heat := PackedFloat32Array()
-var fuel := PackedFloat32Array()
-var soot := PackedFloat32Array()
+var _rd: RenderingDevice
+var _fluid: RID
+var _fluid_pipe: RID
+var _render: RID
+var _render_pipe: RID
+var _bufs: Dictionary = {}
+var _sets: Dictionary = {}
+var _render_sets: Dictionary = {}
+var _out: RID
+var _out_bytes: int = 0
+var _vc: int = 0
+var _dc: int = 0
+var _pc: int = 0
+# particles (metres, m/s)
+var _pos := PackedVector3Array()
+var _vel := PackedVector3Array()
+var _born := PackedInt32Array()
+var _life := PackedInt32Array()
+var _caps := PackedFloat32Array()
+var _cap_count: int = 0
 
-var _pressure := PackedFloat32Array()
-var _divergence := PackedFloat32Array()
-var _expand := PackedFloat32Array()
-var _scratch := PackedFloat32Array()
-var _scratch2 := PackedFloat32Array()
-var _lumps := PackedFloat32Array()
+static var _supported: int = -1
 
 
-func _init(s: SFExplosionSettings = null) -> void:
+func _init(s: SFExplosionSettings = null, use_preview: bool = false) -> void:
 	settings = s if s != null else SFExplosionSettings.new()
+	preview = use_preview
 	reset()
+
+
+func _notification(what: int) -> void:
+	# Methods can't be called while the object is being deleted: free inline (as free_gpu does).
+	if what == NOTIFICATION_PREDELETE and _rd != null:
+		for rid: RID in _render_sets.values() + _sets.values():
+			if rid.is_valid() and _rd.uniform_set_is_valid(rid):
+				_rd.free_rid(rid)
+		for rid: RID in _bufs.values() + [_out, _fluid_pipe, _render_pipe, _fluid, _render]:
+			if rid.is_valid():
+				_rd.free_rid(rid)
+		_rd.free()
+		_rd = null
+
+
+## Whether this machine can run the simulation (a local GPU rendering device exists).
+static func is_supported() -> bool:
+	if _supported < 0:
+		var rd: RenderingDevice = RenderingServer.create_local_rendering_device()
+		_supported = 1 if rd != null else 0
+		if rd != null:
+			rd.free()
+	return _supported == 1
 
 
 ## Starts again from still air.
 func reset() -> void:
-	var s: SFExplosionSettings = settings
-	size = Vector2i(maxi(ceili(s.area.x / s.cell_size), 8), maxi(ceili(s.area.y / s.cell_size), 8))
-	var n: int = size.x * size.y
-	for f: PackedFloat32Array in [vel_x, vel_y, heat, fuel, soot, _pressure, _divergence, _expand, _scratch, _scratch2]:
-		f.resize(n)
-		f.fill(0.0)
-	# Pockets of fuel in the source, fixed by the seed.
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash([s.rng_seed, "lumps"])
-	_lumps.resize(n)
-	for i in n:
-		_lumps[i] = rng.randf()
-	for pass_i in 3:
-		_blur(_lumps)
+	free_gpu()
 	tick = -1
+	var s: SFExplosionSettings = settings
+	cell = s.preview_cell_size if preview else s.cell_size
+	size = Vector3i(_cells(s.area.x), _cells(s.area.y), _cells(s.area.z))
+	_spawn()
+	if not is_supported():
+		push_error("SFExplosionSim: no GPU rendering device (use the Forward+ or Mobile renderer).")
+		return
+	_rd = RenderingServer.create_local_rendering_device()
+	_fluid = _load_shader("explosion_fluid.glsl")
+	_render = _load_shader("explosion_render.glsl")
+	_fluid_pipe = _rd.compute_pipeline_create(_fluid)
+	_render_pipe = _rd.compute_pipeline_create(_render)
+	var n: int = size.x * size.y * size.z
+	for nm: String in ["v0", "v1", "curl", "inj"]:
+		_bufs[nm] = _zeros(n * 16)
+	for nm: String in ["d0", "d1"]:
+		_bufs[nm] = _zeros(n * 8)
+	for nm: String in ["p0", "p1", "div", "injt"]:
+		_bufs[nm] = _zeros(n * 4)
+	_bufs["parts"] = _zeros(_MAX_SPLATS * 32)
+	_bufs["caps"] = _zeros(_MAX_CAPSULES * 32)
+	_bufs["view"] = _zeros(64 * 16)
+	for a in 2:
+		for b in 2:
+			for c in 2:
+				var order: Array[String] = ["v%d" % a, "v%d" % (1 - a), "d%d" % b, "d%d" % (1 - b), "p%d" % c, "p%d" % (1 - c), "div", "curl", "inj", "injt", "parts", "caps"]
+				_sets[Vector3i(a, b, c)] = _uniform_set(order, _fluid)
+	_vc = 0
+	_dc = 0
+	_pc = 0
 
 
 ## Runs the simulation up to [param to_tick] (from the start when time goes back).
@@ -62,81 +126,119 @@ func run_to(to_tick: int) -> void:
 		step()
 
 
+## The character's side silhouette for the next steps, as capsules in metres relative to the
+## emitter's ground point (x forward, y up): each [a: Vector2, b: Vector2, radius: float,
+## velocity: Vector2 in m/s]. It pushes the gas over the whole depth. Empty = no character.
+func set_body(capsules: Array) -> void:
+	_caps = PackedFloat32Array()
+	_cap_count = 0
+	if not settings.pushed_by_character:
+		return
+	var per_tick: float = _FIXED_DT / cell
+	for capsule: Array in capsules:
+		if _cap_count >= _MAX_CAPSULES:
+			break
+		var a: Vector2 = _to_cells2(capsule[0])
+		var b: Vector2 = _to_cells2(capsule[1])
+		var v: Vector2 = (capsule[3] as Vector2) * per_tick
+		_caps.append_array([a.x, a.y, b.x, b.y, float(capsule[2]) / cell, v.x, v.y, settings.push_strength])
+		_cap_count += 1
+
+
 ## One tick.
 func step() -> void:
 	tick += 1
-	var s: SFExplosionSettings = settings
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash([s.rng_seed, tick, "explosion"])
-	_expand.fill(0.0)
-	if tick < s.burst_ticks:
-		_pour(rng)
-	_burn()
-	_forces(rng)
-	_project()
-	_advect_velocity()
-	_project()
-	_advect(heat)
-	_advect(fuel)
-	_advect(soot)
-	var keep_heat: float = 1.0 - s.cooling
-	var keep_soot: float = 1.0 - s.soot_fade
-	for i in heat.size():
-		heat[i] *= keep_heat
-		soot[i] *= keep_soot
+	if _rd == null:
+		return
+	var splats: PackedFloat32Array = _move_particles(tick)
+	var count: int = splats.size() / 8
+	if count > 0:
+		var bytes: PackedByteArray = splats.to_byte_array()
+		_rd.buffer_update(_bufs["parts"], 0, bytes.size(), bytes)
+		_dispatch(8, count)
+	_dispatch(0)
+	if _cap_count > 0:
+		var cb: PackedByteArray = _caps.to_byte_array()
+		_rd.buffer_update(_bufs["caps"], 0, cb.size(), cb)
+		_dispatch(10)
+	_dispatch(1)
+	_dispatch(2)
+	_vc = 1 - _vc
+	_dispatch(3)
+	for k in settings.pressure_passes:
+		_dispatch(4)
+		_pc = 1 - _pc
+	_dispatch(5)
+	_vc = 1 - _vc
+	_dispatch(6)
+	_vc = 1 - _vc
+	_dc = 1 - _dc
+	_rd.submit()
+	_rd.sync()
 
 
-## Whether anything is left to draw.
+## Whether anything is left to draw (a coarse render of the side view has a coloured pixel).
 func is_alive() -> bool:
-	if tick < settings.burst_ticks:
+	if tick < maxi(settings.a_end, settings.b_end):
 		return true
-	for i in heat.size():
-		if heat[i] >= settings.heat_stops[0] or soot[i] >= settings.smoke_threshold:
-			return true
-	return false
+	var pixel: float = cell * 2.0
+	var bounds: Rect2 = get_bounds(settings, pixel)
+	var image: Image = render(Vector2i(ceili(bounds.size.x), ceili(bounds.size.y)), pixel, -bounds.position)
+	return not image.get_used_rect().size == Vector2i.ZERO
 
 
 ## The explosion now as an image of [param image_size] art pixels at [param pixel_size] metres per
-## pixel, the source on the ground at [param origin] (pixels). [param facing] -1 turns it round.
-## Draw it on twos by running to [method shown_tick] of the tick on screen.
-func render(image_size: Vector2i, pixel_size: float, origin: Vector2, facing: int = 1) -> Image:
+## pixel, the emitter's ground point at [param origin] (pixels). [param facing] -1 turns it round;
+## [param view] is the camera's basis (side view by default). Draw it on twos by running to
+## [method shown_tick] of the tick on screen.
+func render(image_size: Vector2i, pixel_size: float, origin: Vector2, facing: int = 1, view: Basis = Basis()) -> Image:
+	var image_bytes: int = image_size.x * image_size.y * 4
+	if _rd == null or image_bytes == 0:
+		return Image.create_empty(maxi(image_size.x, 1), maxi(image_size.y, 1), false, Image.FORMAT_RGBA8)
 	var s: SFExplosionSettings = settings
-	var image := Image.create_empty(image_size.x, image_size.y, false, Image.FORMAT_RGBA8)
-	var cells_per_px: float = pixel_size / s.cell_size
-	var stops: int = mini(s.heat_stops.size(), s.colours.size())
-	# Only the pixels over cells with something in them are looked at.
-	var live: Rect2i = _live_cells()
-	if live.size == Vector2i.ZERO:
-		return image
-	var px_per_cell: float = 1.0 / cells_per_px
-	var left: float = origin.x + (float(live.position.x) - size.x * 0.5 - 1.0) * px_per_cell * facing
-	var right: float = origin.x + (float(live.end.x) - size.x * 0.5 + 1.0) * px_per_cell * facing
-	var x0: int = clampi(floori(minf(left, right)), 0, image_size.x)
-	var x1: int = clampi(ceili(maxf(left, right)), 0, image_size.x)
-	var y0: int = clampi(floori(origin.y - float(live.end.y + 1) * px_per_cell), 0, image_size.y)
-	var y1: int = clampi(ceili(origin.y - float(live.position.y - 1) * px_per_cell), 0, image_size.y)
-	for py in range(y0, y1):
-		var gy: float = (origin.y - (float(py) + 0.5)) * cells_per_px - 0.5
-		if gy < -0.5 or gy > size.y - 1:
-			continue
-		for px in range(x0, x1):
-			var gx: float = (float(px) + 0.5 - origin.x) * cells_per_px * facing + size.x * 0.5 - 0.5
-			if gx < -0.5 or gx > size.x - 1:
-				continue
-			var h: float = _sample(heat, gx, gy)
-			var colour := Color(0, 0, 0, 0)
-			if h >= s.heat_stops[0]:
-				for j in range(stops - 1, -1, -1):
-					if h >= s.heat_stops[j]:
-						colour = s.colours[j]
-						break
-			else:
-				var d: float = _sample(soot, gx, gy)
-				if d >= s.smoke_threshold:
-					colour = s.smoke_colour if d >= s.rim_threshold else s.smoke_rim
-			if colour.a > 0.0:
-				image.set_pixel(px, py, colour)
-	return image
+	if _out_bytes != image_bytes:
+		if _out.is_valid():
+			_rd.free_rid(_out)
+		_out = _zeros(image_bytes)
+		_out_bytes = image_bytes
+		_render_sets.clear()
+	var key := Vector2i(_vc, _dc)
+	if not _render_sets.has(key):
+		_render_sets[key] = _uniform_set(["v%d" % _vc, "d%d" % _dc, "view", "__out"], _render)
+	var fire: PackedColorArray = s.get_fire_colours()
+	var nf: int = mini(fire.size(), s.fire_stops.size())
+	var ns: int = mini(s.smoke_colours.size(), s.smoke_stops.size())
+	var v := PackedFloat32Array()
+	var fwd: Vector3 = -view.z
+	v.append_array([pixel_size / cell, float(facing), origin.x, origin.y])
+	v.append_array([size.x * 0.5 - 0.5, -0.5, size.z * 0.5 - 0.5, 0.8])
+	v.append_array([view.x.x, view.x.y, view.x.z, s.smoke_density * cell])
+	v.append_array([view.y.x, view.y.y, view.y.z, 0.0])
+	v.append_array([fwd.x, fwd.y, fwd.z, cell])
+	v.append_array([s.glow_start, s.glow_full, s.glow_power, s.core])
+	var light: Vector3 = s.light_direction.normalized() if s.light_direction != Vector3.ZERO else Vector3.UP
+	v.append_array([light.x, light.y, light.z, s.light])
+	v.append_array([s.ambient, s.smoke_threshold, s.get_glow(), 0.0])
+	for k in nf:
+		v.append_array([fire[k].r, fire[k].g, fire[k].b, s.fire_stops[k]])
+	for k in ns:
+		v.append_array([s.smoke_colours[k].r, s.smoke_colours[k].g, s.smoke_colours[k].b, s.smoke_stops[k]])
+	var vb: PackedByteArray = v.to_byte_array()
+	_rd.buffer_update(_bufs["view"], 0, vb.size(), vb)
+	var pc := PackedByteArray()
+	pc.resize(32)
+	for k in 8:
+		pc.encode_s32(k * 4, [size.x, size.y, size.z, image_size.x, image_size.y, nf, ns, 8][k])
+	var cl: int = _rd.compute_list_begin()
+	_rd.compute_list_bind_compute_pipeline(cl, _render_pipe)
+	_rd.compute_list_bind_uniform_set(cl, _render_sets[key], 0)
+	_rd.compute_list_set_push_constant(cl, pc, pc.size())
+	_rd.compute_list_dispatch(cl, ceili(image_size.x / 8.0), ceili(image_size.y / 8.0), 1)
+	_rd.compute_list_end()
+	_rd.submit()
+	_rd.sync()
+	var data: PackedByteArray = _rd.buffer_get_data(_out, 0, image_bytes)
+	return Image.create_from_data(image_size.x, image_size.y, false, Image.FORMAT_RGBA8, data)
 
 
 ## The simulation tick shown at [param t] when drawn on twos ([member SFExplosionSettings.step_ticks]).
@@ -144,25 +246,7 @@ static func shown_tick(t: int, s: SFExplosionSettings) -> int:
 	return t - posmod(t, maxi(s.step_ticks, 1))
 
 
-## Cells holding visible heat or soot (empty when nothing shows).
-func _live_cells() -> Rect2i:
-	var s: SFExplosionSettings = settings
-	var lo := Vector2i(size.x, size.y)
-	var hi := Vector2i(-1, -1)
-	var h0: float = s.heat_stops[0] * 0.8
-	var s0: float = s.smoke_threshold * 0.8
-	for y in size.y:
-		for x in size.x:
-			var i: int = y * size.x + x
-			if heat[i] >= h0 or soot[i] >= s0:
-				lo = Vector2i(mini(lo.x, x), mini(lo.y, y))
-				hi = Vector2i(maxi(hi.x, x), maxi(hi.y, y))
-	if hi.x < 0:
-		return Rect2i()
-	return Rect2i(lo, hi - lo + Vector2i.ONE)
-
-
-## The area the whole simulation can cover, in pixels relative to the source on the ground
+## The area the whole simulation can cover, in pixels relative to the emitter's ground point
 ## (y down, like images): a bake canvas this big clips nothing (docs/FX.md §4).
 static func get_bounds(s: SFExplosionSettings, pixel_size: float) -> Rect2:
 	var w: float = s.area.x / pixel_size
@@ -172,170 +256,165 @@ static func get_bounds(s: SFExplosionSettings, pixel_size: float) -> Rect2:
 
 # --- Inside ---------------------------------------------------------------------------------------
 
-func _index(x: int, y: int) -> int:
-	return y * size.x + x
+func _cells(metres: float) -> int:
+	return maxi(4, ceili(metres / cell / 4.0) * 4)
 
 
-## Fuel, heat and an outward push in the source.
-func _pour(rng: RandomNumberGenerator) -> void:
+func _to_cells2(p: Vector2) -> Vector2:
+	return Vector2(p.x / cell + size.x * 0.5 - 0.5, p.y / cell - 0.5)
+
+
+func _to_cells(p: Vector3) -> Vector3:
+	return Vector3(p.x / cell + size.x * 0.5 - 0.5, p.y / cell - 0.5, p.z / cell + size.z * 0.5 - 0.5)
+
+
+## Both bursts, fixed by the seed: start points on the emitter and launch velocities.
+func _spawn() -> void:
 	var s: SFExplosionSettings = settings
-	var r: float = s.source_radius / s.cell_size
-	var cx: float = size.x * 0.5
-	var speed: float = s.burst_speed / s.cell_size
-	for y in range(0, mini(ceili(r) + 1, size.y)):
-		for x in range(maxi(floori(cx - r), 0), mini(ceili(cx + r) + 1, size.x)):
-			var d := Vector2(float(x) + 0.5 - cx, float(y) + 0.5)
-			var t: float = d.length() / r
-			if t >= 1.0:
-				continue
-			var i: int = _index(x, y)
-			var lump: float = lerpf(1.0, clampf((_lumps[i] - 0.5) * 6.0 + 1.0, 0.0, 2.0), s.lumpiness)
-			fuel[i] += s.fuel_rate * (1.0 - t * t) * lump
-			heat[i] = maxf(heat[i], 1.0 + rng.randf() * 0.5)
-			var out: Vector2 = d.normalized() if d.length() > 0.01 else Vector2.UP
-			out.y = absf(out.y) + 0.25
-			out = out.normalized() * speed * (1.0 - 0.6 * t) * (0.7 + 0.6 * lump * 0.5)
-			vel_x[i] += out.x
-			vel_y[i] += out.y
-			_expand[i] += s.expansion * 0.5 * (1.0 - t)
+	_pos.clear()
+	_vel.clear()
+	_born.clear()
+	_life.clear()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([s.rng_seed, "explosion particles"])
+	var tilt := Basis(Vector3.BACK, -deg_to_rad(s.tilt_degrees))
+	var shift := Vector3(s.offset.x, s.offset.y, 0.0)
+	var r: float = s.emitter_radius
+	var hh: float = s.emitter_height
+	var top_area: float = PI * r * r
+	var side_area: float = TAU * r * hh * s.side_emission
+	for burst: Array in [[s.a_count, s.a_start, s.a_end, s.a_life, s.a_speed, s.a_spread],
+			[s.b_count, s.b_start, s.b_end, s.b_life, s.b_speed, s.b_spread]]:
+		for k in int(burst[0]):
+			var p: Vector3
+			var nrm: Vector3
+			if s.shape == SFExplosionSettings.Shape.SPHERE:
+				nrm = Vector3(rng.randfn(), rng.randfn(), rng.randfn()).normalized()
+				p = nrm * r
+			elif rng.randf() * (top_area + side_area) < top_area:
+				var rr: float = r * sqrt(rng.randf())
+				var an: float = rng.randf() * TAU
+				p = Vector3(cos(an) * rr, hh, sin(an) * rr)
+				nrm = Vector3.UP
+			else:
+				var an2: float = rng.randf() * TAU
+				nrm = Vector3(cos(an2), 0.0, sin(an2))
+				p = nrm * r + Vector3(0.0, rng.randf() * hh, 0.0)
+			var jitter := Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), rng.randf_range(-1, 1))
+			_pos.append(tilt * p + shift)
+			_vel.append(tilt * (nrm * float(burst[4]) + jitter * float(burst[5])))
+			_born.append(int(burst[1]) + int(rng.randf() * float(maxi(int(burst[2]) - int(burst[1]), 0))))
+			_life.append(maxi(1, int(float(burst[3]) * (1.0 - rng.randf()))))
 
 
-## Hot fuel burns: heat, soot and expansion.
-func _burn() -> void:
+## Moves the live particles one tick and returns their splats (two per particle along its path):
+## position in cells, radius in cells, velocity in cells per tick, heat.
+func _move_particles(t: int) -> PackedFloat32Array:
 	var s: SFExplosionSettings = settings
-	for i in fuel.size():
-		var f: float = fuel[i]
-		if f <= 0.0 or heat[i] < 0.4:
+	var out := PackedFloat32Array()
+	var g := Vector3(0.0, -s.particle_gravity * _FIXED_DT, 0.0)
+	var radius: float = maxf(s.particle_radius / cell, 1.5)  # a coarse preview grid still gets hit
+	for k in _pos.size():
+		if t < _born[k] or t >= _born[k] + _life[k]:
 			continue
-		var b: float = minf(f, s.burn_rate * (1.0 + f))
-		fuel[i] = f - b
-		heat[i] = minf(heat[i] + b * s.heat, 6.0)
-		soot[i] += b * s.soot
-		_expand[i] += b * s.expansion
+		var prev: Vector3 = _pos[k]
+		_vel[k] += g
+		_pos[k] += _vel[k] * _FIXED_DT
+		if _pos[k].y < 0.0:
+			if s.stop_on_ground:
+				_life[k] = 0
+				continue
+			_pos[k].y = 0.0
+			_vel[k].y = absf(_vel[k].y) * 0.2
+		var vc: Vector3 = _vel[k] * _FIXED_DT / cell
+		for half in 2:
+			var q: Vector3 = _to_cells(prev.lerp(_pos[k], 0.5 + 0.5 * half))
+			out.append_array([q.x, q.y, q.z, radius, vc.x, vc.y, vc.z, 1.0])
+		if out.size() / 8 >= _MAX_SPLATS - 1:
+			break
+	return out
 
 
-## Buoyancy, soot weight, flicker and vorticity confinement.
-func _forces(rng: RandomNumberGenerator) -> void:
+func _dispatch(mode: int, count: int = 0) -> void:
 	var s: SFExplosionSettings = settings
-	var lift: float = s.buoyancy / s.cell_size
-	var weight: float = s.soot_weight / s.cell_size
-	var jitter: float = s.flicker / s.cell_size
-	var wind: Vector2 = s.wind / s.cell_size
-	for i in heat.size():
-		var h: float = heat[i]
-		vel_y[i] += lift * minf(h, 3.0) - weight * soot[i]
-		if h > 0.3:
-			vel_x[i] += rng.randf_range(-jitter, jitter) * minf(h, 2.0)
-			vel_y[i] += rng.randf_range(-jitter, jitter) * minf(h, 2.0)
-		elif soot[i] > 0.05:
-			vel_x[i] += wind.x * 0.05
-			vel_y[i] += wind.y * 0.05
-	if s.curl <= 0.0:
+	var to_cells_acc: float = _FIXED_DT * _FIXED_DT / cell
+	var f := PackedFloat32Array()
+	f.resize(24)
+	f[4] = s.buoyancy * to_cells_acc
+	f[5] = s.smoke_weight * to_cells_acc
+	f[6] = s.curl
+	f[7] = 1.0 - s.cooling
+	f[8] = float(posmod(s.rng_seed, 997)) * 13.37
+	f[9] = 1.0 - s.smoke_fade
+	f[10] = float(count)
+	f[11] = _PRESSURE_KEEP
+	f[12] = s.soot_from_fire
+	f[13] = s.soot_at_source
+	f[14] = s.ground_grip
+	f[15] = s.wind * _FIXED_DT / cell
+	f[16] = s.turbulence
+	f[17] = float(tick)
+	f[18] = maxf(s.turbulence_size / cell, 0.5)
+	f[19] = float(_cap_count)
+	f[20] = s.burn_rate
+	f[21] = s.burn_heat
+	f[22] = s.ignite_heat
+	f[23] = s.fuel
+	var b: PackedByteArray = f.to_byte_array()
+	b.encode_s32(0, size.x)
+	b.encode_s32(4, size.y)
+	b.encode_s32(8, size.z)
+	b.encode_s32(12, mode)
+	var cl: int = _rd.compute_list_begin()
+	_rd.compute_list_bind_compute_pipeline(cl, _fluid_pipe)
+	_rd.compute_list_bind_uniform_set(cl, _sets[Vector3i(_vc, _dc, _pc)], 0)
+	_rd.compute_list_set_push_constant(cl, b, b.size())
+	if mode == 8:
+		_rd.compute_list_dispatch(cl, maxi(1, ceili(count / 64.0)), 1, 1)
+	else:
+		_rd.compute_list_dispatch(cl, ceili(size.x / 4.0), ceili(size.y / 4.0), ceili(size.z / 4.0))
+	_rd.compute_list_end()
+
+
+func _load_shader(file: String) -> RID:
+	var source := load(_SHADER_DIR + file) as RDShaderFile
+	return _rd.shader_create_from_spirv(source.get_spirv())
+
+
+func _zeros(bytes: int) -> RID:
+	var z := PackedByteArray()
+	z.resize(bytes)
+	return _rd.storage_buffer_create(bytes, z)
+
+
+func _uniform_set(names: Array[String], shader: RID) -> RID:
+	var uniforms: Array[RDUniform] = []
+	for k in names.size():
+		var u := RDUniform.new()
+		u.uniform_type = RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER
+		u.binding = k
+		u.add_id(_out if names[k] == "__out" else _bufs[names[k]])
+		uniforms.append(u)
+	return _rd.uniform_set_create(uniforms, shader, 0)
+
+
+## Frees the GPU device and everything on it now (it is also freed with the simulation).
+func free_gpu() -> void:
+	if _rd == null:
 		return
-	var w: PackedFloat32Array = _scratch
-	w.fill(0.0)
-	for y in range(1, size.y - 1):
-		for x in range(1, size.x - 1):
-			var i: int = _index(x, y)
-			w[i] = (vel_y[i + 1] - vel_y[i - 1] - vel_x[i + size.x] + vel_x[i - size.x]) * 0.5
-	for y in range(2, size.y - 2):
-		for x in range(2, size.x - 2):
-			var i: int = _index(x, y)
-			var gx: float = (absf(w[i + 1]) - absf(w[i - 1])) * 0.5
-			var gy: float = (absf(w[i + size.x]) - absf(w[i - size.x])) * 0.5
-			var len: float = sqrt(gx * gx + gy * gy) + 1e-5
-			vel_x[i] += s.curl * (gy / len) * w[i]
-			vel_y[i] -= s.curl * (gx / len) * w[i]
-
-
-## Makes the flow keep its volume except where burning gas expands (Gauss-Seidel on the pressure).
-func _project() -> void:
-	var s: SFExplosionSettings = settings
-	var sx: int = size.x
-	for y in size.y:
-		for x in sx:
-			var i: int = _index(x, y)
-			var r: float = vel_x[i + 1] if x + 1 < sx else vel_x[i]
-			var l: float = vel_x[i - 1] if x > 0 else vel_x[i]
-			var u: float = vel_y[i + sx] if y + 1 < size.y else vel_y[i]
-			var d: float = vel_y[i - sx] if y > 0 else -vel_y[i]  # the ground reflects
-			_divergence[i] = (r - l + u - d) * 0.5 - _expand[i]
-	_pressure.fill(0.0)
-	for k in s.pressure_passes:
-		for y in size.y:
-			for x in sx:
-				var i: int = _index(x, y)
-				var p_r: float = _pressure[i + 1] if x + 1 < sx else 0.0
-				var p_l: float = _pressure[i - 1] if x > 0 else 0.0
-				var p_u: float = _pressure[i + sx] if y + 1 < size.y else 0.0
-				var p_d: float = _pressure[i - sx] if y > 0 else _pressure[i]
-				_pressure[i] = (p_r + p_l + p_u + p_d - _divergence[i]) * 0.25
-	for y in size.y:
-		for x in sx:
-			var i: int = _index(x, y)
-			var p_r: float = _pressure[i + 1] if x + 1 < sx else 0.0
-			var p_l: float = _pressure[i - 1] if x > 0 else 0.0
-			var p_u: float = _pressure[i + sx] if y + 1 < size.y else 0.0
-			var p_d: float = _pressure[i - sx] if y > 0 else _pressure[i]
-			vel_x[i] -= (p_r - p_l) * 0.5
-			vel_y[i] -= (p_u - p_d) * 0.5
-		# Nothing goes into the ground.
-	for x in sx:
-		vel_y[x] = maxf(vel_y[x], 0.0)
-
-
-func _advect_velocity() -> void:
-	var nx: PackedFloat32Array = _scratch
-	var ny: PackedFloat32Array = _scratch2
-	for y in size.y:
-		for x in size.x:
-			var i: int = _index(x, y)
-			var bx: float = float(x) - vel_x[i]
-			var by: float = float(y) - vel_y[i]
-			nx[i] = _sample(vel_x, bx, by)
-			ny[i] = _sample(vel_y, bx, by)
-	for i in vel_x.size():
-		vel_x[i] = nx[i]
-		vel_y[i] = ny[i]
-
-
-func _advect(field: PackedFloat32Array) -> void:
-	var out: PackedFloat32Array = _scratch
-	for y in size.y:
-		for x in size.x:
-			var i: int = _index(x, y)
-			out[i] = _sample(field, float(x) - vel_x[i], float(y) - vel_y[i])
-	for i in field.size():
-		field[i] = out[i]
-
-
-## Bilinear sample at cell coordinates (outside the grid: the nearest edge, nothing below ground).
-func _sample(field: PackedFloat32Array, x: float, y: float) -> float:
-	x = clampf(x, 0.0, size.x - 1.001)
-	y = clampf(y, 0.0, size.y - 1.001)
-	var x0: int = int(x)
-	var y0: int = int(y)
-	var fx: float = x - x0
-	var fy: float = y - y0
-	var i: int = y0 * size.x + x0
-	var a: float = lerpf(field[i], field[i + 1], fx)
-	var b: float = lerpf(field[i + size.x], field[i + size.x + 1], fx)
-	return lerpf(a, b, fy)
-
-
-func _blur(field: PackedFloat32Array) -> void:
-	var out: PackedFloat32Array = _scratch
-	for y in size.y:
-		for x in size.x:
-			var sum: float = 0.0
-			var count: int = 0
-			for oy in range(-1, 2):
-				for ox in range(-1, 2):
-					var xx: int = x + ox
-					var yy: int = y + oy
-					if xx >= 0 and xx < size.x and yy >= 0 and yy < size.y:
-						sum += field[yy * size.x + xx]
-						count += 1
-			out[_index(x, y)] = sum / count
-	for i in field.size():
-		field[i] = out[i]
+	for rid: RID in _render_sets.values() + _sets.values():
+		if rid.is_valid() and _rd.uniform_set_is_valid(rid):
+			_rd.free_rid(rid)
+	for rid: RID in _bufs.values() + [_out]:
+		if rid.is_valid():
+			_rd.free_rid(rid)
+	for rid: RID in [_fluid_pipe, _render_pipe, _fluid, _render]:
+		if rid.is_valid():
+			_rd.free_rid(rid)
+	_rd.free()
+	_rd = null
+	_bufs.clear()
+	_sets.clear()
+	_render_sets.clear()
+	_out = RID()
+	_out_bytes = 0

@@ -56,7 +56,7 @@ Built in #6 (Dawid approved the mockup on 2026-12-19). Panels are docked to the 
 | New character | Name, colour, weapon, body parameters with an instant preview ([CHARACTER_MODEL.md](CHARACTER_MODEL.md)). |
 | Problems | Every problem of the clip in one list (#106, #113): lost keys, joints past their limits on a key (one row per key), strength, balance and ground, moves in the air. Grouped, each row with its frame; a click moves the playhead there, selects the joint and scrolls the timeline to the frame and the warnings lane. A warning badge with the count in the top bar opens it; the Forces readout links to it. No "see X" text without a link. |
 | Player | Playback speed, loop, step, grid, background colour switch, fit, bone visibility, onion skin 1-12 frames, trajectory of any joint or the weapon tip. Done in the Pose workspace (#16): speed ¼× ½× 1× next to the play buttons (1× = game speed, the same ticks the bake draws), loop on/off with a loop range (from/to the playhead, drawn on the ruler), Alt+←/→ steps one game tick, A/B compare with the saved version or another clip (B in pink over A with lines to the joints that differ, or side by side; the readout names the joint that differs most). |
-| Timeline | Thumbnails, per-key hold, phases, combo parts, in/out, apex, return, cancel windows, A/B diff, zoom. Keys show animation timing (holds in 1s/2s/3s at the chosen rate) and the matching game ticks. |
+| Timeline | Walk / run between keys (#105): the Key tab's card fills the way from the playhead's key to the next (gait Auto/Walk/Run, extra time, arms folded away; Fill, Keep as breakdowns, remove); a band with the gait and rings for the proposed drawings on the timeline. Thumbnails, per-key hold, phases, combo parts, in/out, apex, return, cancel windows, A/B diff, zoom. Keys show animation timing (holds in 1s/2s/3s at the chosen rate) and the matching game ticks. |
 | Pose | Drag joints (IK) and the whole body by the hips, bone lengths per clip where allowed, spine bend, support selection (both feet, one, none), mirror, copy/paste pose, pose library. |
 | Layers | Front/back limb order, shadow side, gaze, weapon draw order, per frame or per clip. |
 | Weapon/item | Leading hand A, optional second hand B, snap, hand-over, rotate, draw order, weight. Two-handed grip stays connected. |
@@ -64,7 +64,7 @@ Built in #6 (Dawid approved the mockup on 2026-12-19). Panels are docked to the 
 | Physics | Blend 0-200 %, instability, exaggeration, mass and inertia; remembered per character ([PHYSICS.md](PHYSICS.md)). |
 | Curves | Hips X/Y, computed speed, weapon angle (with wrap-around), spine, time remap. Jump to frame, smooth. |
 | FX | Isolate body smears, steel trails and fire; reset history at cuts; manual overrides; impact frames, shake, flash ([FX.md](FX.md)). |
-| Events | Lanes for phases, cancel windows, effects, sounds, custom events and variables ([EVENTS.md](EVENTS.md)). |
+| Events | Lanes for phases, cancel windows, effects, sounds, custom events and variables ([EVENTS.md](EVENTS.md)). Done in the Pose workspace (#27): an Events tab in the inspector (add buttons per type, lane rows, the selected event as a card) and events picked, dragged and resized on the timeline ([EVENTS.md §1](EVENTS.md#editing-events-27)). |
 | Notes | Notes pinned to character, clip, frame; original vs edit; a text report of all notes. |
 | Save/export | Project resources, single frame PNG, sprite sheet + timing, FX layers, game animation. |
 
