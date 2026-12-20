@@ -10,7 +10,7 @@ addons/stickframe/
 │  ├─ ui/                        main screen (Pose · Weapon · Direct · Bake), theme, UI kit, fold cards,
 │  │                             library, pin and part figures, Problems list (see EDITOR_UI.md)
 │  ├─ stage/                     free-view camera and ground grid of the 3D "set"
-│  ├─ posing/                    Pose workspace, pose rig, joint limits, grips, contacts, statics,
+│  ├─ posing/                    Pose workspace and its inspector panes (panes/), pose rig, joint limits, grips, contacts, statics,
 │  │                             physics runner (the layer's builder, shared with the bake), reference photo
 │  ├─ timeline/                  timeline, motion analysis, inspector cards (spacing, exaggeration,
 │  │                             physics, ragdoll, walk/run, events) and the Chain tab (transitions tester)
