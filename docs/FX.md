@@ -71,6 +71,8 @@ An impact is a **sequence** of several short frames that complement each other, 
 
 ![Explosion development](animation/img/explosion_development.png)
 
+**How it is built (#34, first step).** `SFExplosionSim` (`core/fx`, runtime-safe) simulates masses of fire as particles in the picture plane (thrown out from a source on the ground over a few ticks, drag, buoyancy while hot, a seeded swirl field, swelling, spreading along the ground), thin tongues of fire shooting up early and a flat ground wave. Each mass cools; below `smoke_at` it is smoke that rises slowly, drifts and thins out. `render()` shades it at art resolution: every fire mass keeps its own hot core and cooler edge in 4 flat colours, smoke in one colour with a darker rim, drawn on twos. `get_bounds()` gives the area the whole explosion covers, so a bake canvas clips nothing. All tunables are in `SFExplosionSettings`. Preview: `tools/fx/explosion_preview.gd`. Putting it into bakes (through an `fx` event) waits for Dawid's look at the preview.
+
 - Large effects (explosions, fire, lightning, shockwaves, debris) are **simulated**: particles / grid with fixed seed and fixed time step, then shaded into a few flat colour bands so they read as pixel art.
 - Same seed → same result, so a bake is reproducible.
 - Effects must move and evolve on every frame. A preset that just scales up reads as static (known weak point of v45).
