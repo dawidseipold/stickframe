@@ -17,7 +17,7 @@ const _DEFS: Dictionary = {
 		[&"mode", P.ENUM, "auto", ["auto", "force", "off"]], [&"size", P.FLOAT, 1.0],
 		[&"trail_size", P.FLOAT, 1.0], [&"parts", P.STRING, ""], [&"style", P.RESOURCE, null]]],
 	&"impact": [false, Color(1.0, 1.0, 1.0), [
-		[&"strength", P.FLOAT, -1.0]]],
+		[&"strength", P.FLOAT, -1.0], [&"preset", P.STRING, ""]]],
 	&"sound": [false, Color(0.7, 0.4, 0.9), [
 		[&"sound", P.STRING, ""], [&"volume_db", P.FLOAT, 0.0], [&"pitch_range", P.VECTOR, Vector2.ONE]]],
 	&"camera": [false, Color(0.4, 0.8, 0.9), [
