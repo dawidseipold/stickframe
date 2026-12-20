@@ -30,6 +30,8 @@ signal progress(done: int, total: int)
 const FEET: Array[StringName] = [&"LeftFoot", &"RightFoot"]
 ## Hands that can hold weapons.
 const HANDS: Array[StringName] = [&"RightHand", &"LeftHand"]
+## Half the width of a limb where the body pushes an explosion's gas, metres (#174).
+const BODY_PUSH_RADIUS: float = 0.07
 ## Render layers of the bake's views, away from the editor's (pixel 20, trails 19).
 const PIXEL_LAYER: int = 16
 const FX_LAYER: int = 15
@@ -54,6 +56,7 @@ var _statics: SFPoseStatics
 var _camera: Camera3D
 var _view: SFPixelView
 var _fx: SFFxView
+var _draft_effects: bool = false
 var _steps: SFStepSettings
 var _tuning: SFPhysicsTuning
 var _posing: SFPosingSettings
@@ -93,6 +96,9 @@ func bake(character: SFCharacter, clip: SFAnimation, profile: SFBakeProfile = nu
 	var events: Array[SFGameEvent] = resolver.resolve(clip, types.as_dictionary())
 	for e in resolver.errors:
 		result.warnings.append(e)
+	_draft_effects = profile.draft_effects
+	if not _explosion_events(events).is_empty() and not SFExplosionSim.is_supported():
+		result.warnings.append("%s: explosions need a GPU (Forward+ or Mobile renderer); they are left out" % clip.id)
 	var length: int = SFClipTiming.get_length_ticks(clip)
 	if loop_from_tick < 0:
 		loop_from_tick = _loop_start(events)
@@ -478,6 +484,7 @@ func _render_facing(clip: SFAnimation, profile: SFBakeProfile, events: Array[SFG
 		out.append(shot)
 		_done += 1
 		progress.emit(_done, _total)
+	_free_explosions(blasts)
 	return out
 
 
@@ -511,6 +518,7 @@ func _render_smooth(clip: SFAnimation, profile: SFBakeProfile, events: Array[SFG
 		out.append(shot)
 		_done += 1
 		progress.emit(_done, _total)
+	_free_explosions(blasts)
 	return out
 
 
@@ -585,8 +593,47 @@ func _start_explosions(clip: SFAnimation, events: Array[SFGameEvent], facing: in
 				var f: int = skeleton.find_bone(foot)
 				local += (skeleton.get_bone_global_pose(f).origin if f >= 0 else Vector3.ZERO) / FEET.size()
 		var source: Vector3 = _stickman.transform * Vector3(local.x, 0.0, local.z)
-		out.append({&"event": e, &"sim": SFExplosionSim.new(s), &"source": source})
+		var sim := SFExplosionSim.new(s, _draft_effects)
+		out.append({&"event": e, &"sim": sim, &"source": source, &"facing": -1.0 if facing == SFGameAnimation.Facing.LEFT else 1.0})
 	return out
+
+
+## The character's side silhouette relative to an explosion's ground point (x forward for this
+## facing, y up), as capsules along the bones with their speed since [param before] (#174: the
+## body pushes the gas over the whole depth). Returns the capsules and the bone points they use.
+func _body_capsules(blast: Dictionary, before: Dictionary, dt_ticks: int) -> Array:
+	var skeleton: Skeleton3D = _rig.skeleton
+	var source: Vector3 = blast[&"source"]
+	var mirror: float = blast[&"facing"]
+	var points: Dictionary = {}
+	for bone in skeleton.get_bone_count():
+		var w: Vector3 = _stickman.transform * skeleton.get_bone_global_pose(bone).origin
+		points[bone] = Vector2((w.x - source.x) * mirror, w.y)
+	var body: SFBodyParams = _stickman.character.body if _stickman.character != null else null
+	var head: int = skeleton.find_bone("Head")
+	var out: Array = []
+	var dt: float = maxf(dt_ticks, 1) / 60.0
+	for bone in skeleton.get_bone_count():
+		var parent: int = skeleton.get_bone_parent(bone)
+		if parent < 0:
+			continue
+		var a: Vector2 = points[parent]
+		var b: Vector2 = points[bone]
+		var mid_now: Vector2 = (a + b) * 0.5
+		var vel := Vector2.ZERO
+		if before.has(bone) and before.has(parent):
+			vel = (mid_now - ((before[bone] as Vector2) + (before[parent] as Vector2)) * 0.5) / dt
+		var radius: float = BODY_PUSH_RADIUS
+		if bone == head and body != null and body.head_radius > 0.0:
+			radius = body.head_radius
+		out.append([a, b, radius, vel])
+	return [out, points]
+
+
+## Frees the explosions' GPU memory now (a full grid is large).
+static func _free_explosions(blasts: Array[Dictionary]) -> void:
+	for b in blasts:
+		(b[&"sim"] as SFExplosionSim).free_gpu()
 
 
 func _explosions_active(blasts: Array[Dictionary], tick: int) -> bool:
@@ -614,9 +661,12 @@ func _add_explosions(shot: Dictionary, blasts: Array[Dictionary], tick: int, pro
 		var size := Vector2i(ceili(bounds.size.x), ceili(bounds.size.y))
 		var origin := -bounds.position
 		if int(b.get(&"shown", -1)) != shown:
+			var body: Array = _body_capsules(b, b.get(&"body", {}), shown - int(b.get(&"shown", shown)))
+			sim.set_body(body[0])
+			b[&"body"] = body[1]
 			sim.run_to(shown)
 			b[&"shown"] = shown
-			b[&"image"] = sim.render(size, pixel, origin, -1 if facing == SFGameAnimation.Facing.LEFT else 1)
+			b[&"image"] = sim.render(size, pixel, origin, -1 if facing == SFGameAnimation.Facing.LEFT else 1, _camera.global_transform.basis)
 		var blast: Image = b[&"image"]
 		var at := Vector2i((_project(b[&"source"]) - origin).round())
 		layers.append([blast, at])
