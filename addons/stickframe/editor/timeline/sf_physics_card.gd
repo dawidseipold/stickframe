@@ -12,6 +12,7 @@ signal assist_suggested
 signal assist_applied
 signal assist_removed
 signal assist_amount_changed(value: float)
+signal weapon_pull_changed(value: float)
 signal cheat_added
 signal cheat_removed
 
@@ -31,6 +32,7 @@ var apply_button: Button
 var assist_slider: HSlider
 var _assist_remove: Button
 var _assist_note: Label
+var pull_slider: HSlider
 var cheat_button: Button
 var _cheat_remove: Button
 var _cheat_note: Label
@@ -92,6 +94,18 @@ func _ready() -> void:
 		share_sliders[part] = _part_slider(grid, part, 0.0, 1.0, 0.05, "How much of the physics this part takes.")
 		speed_sliders[part] = _part_slider(grid, part, MIN_FREQUENCY, MAX_FREQUENCY, 0.1, "How fast it follows: left = heavy, trails more; right = quick.")
 		bounce_sliders[part] = _part_slider(grid, part, 0.1, 1.2, 0.05, "How it stops: left = swings on, right = settles without overshoot.")
+	var pull_row := HBoxContainer.new()
+	box.add_child(pull_row)
+	var pull_label: Label = SFUiKit.label("Swing pulls body", &"SFDimLabel")
+	pull_label.tooltip_text = "A heavy weapon's swing pushes the trunk the other way (its real reaction at 100 %)."
+	pull_label.mouse_filter = Control.MOUSE_FILTER_STOP
+	pull_row.add_child(pull_label)
+	pull_slider = _slider(0.0, 2.0, 0.05, "How much the weapon's swing pulls the trunk: 0 = not at all, 100 % = its real reaction.")
+	pull_slider.value_changed.connect(func(v: float) -> void:
+		if not _syncing:
+			weapon_pull_changed.emit(v))
+	pull_row.add_child(pull_slider)
+	SFUiKit.center_row(pull_row)
 	_build_assist(box)
 	_build_cheat(box)
 
@@ -229,6 +243,8 @@ func show_layer(layer: SFPhysicsLayer, frame: int) -> void:
 		share_sliders[part].editable = on
 		speed_sliders[part].editable = on
 		bounce_sliders[part].editable = on
+	pull_slider.value = layer.weapon_pull if layer != null else 1.0
+	pull_slider.editable = layer != null and not layer.blend_points.is_empty()
 	_syncing = false
 
 

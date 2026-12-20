@@ -14,6 +14,14 @@ const TICK_RATE: int = 60
 const SPINE: Array[StringName] = [&"Spine", &"Chest", &"UpperChest", &"Neck", &"Head"]
 const ARMS: Array[StringName] = [&"LeftShoulder", &"LeftUpperArm", &"LeftLowerArm", &"LeftHand",
 		&"RightShoulder", &"RightUpperArm", &"RightLowerArm", &"RightHand"]
+## Parent of each simulated bone (humanoid skeleton), to turn a local turn into a world one.
+const PARENTS: Dictionary[StringName, StringName] = {
+	&"Spine": &"Hips", &"Chest": &"Spine", &"UpperChest": &"Chest", &"Neck": &"UpperChest", &"Head": &"Neck",
+	&"LeftShoulder": &"UpperChest", &"LeftUpperArm": &"LeftShoulder", &"LeftLowerArm": &"LeftUpperArm", &"LeftHand": &"LeftLowerArm",
+	&"RightShoulder": &"UpperChest", &"RightUpperArm": &"RightShoulder", &"RightLowerArm": &"RightUpperArm", &"RightHand": &"RightLowerArm",
+}
+## Trunk bones that take the swing's reaction (#53), shared evenly.
+const TRUNK: Array[StringName] = [&"Spine", &"Chest", &"UpperChest"]
 
 var layer: SFPhysicsLayer
 ## Hands that hold a weapon → its moment of inertia about the wrist (kg·m²). Their forearm and hand
@@ -51,6 +59,8 @@ func run(anim: SFAnimation, sample: Callable, balance_of: Callable = Callable())
 	var weapon_bones: Dictionary = _weapon_bones()
 	var q: Dictionary = {}
 	var w: Dictionary = {}
+	# The swing's reaction on the trunk from the last tick (world space, rad/s²).
+	var pull := Vector3.ZERO
 	var offset := Vector3.ZERO
 	var offset_v := Vector3.ZERO
 	for t in n:
@@ -60,6 +70,7 @@ func run(anim: SFAnimation, sample: Callable, balance_of: Callable = Callable())
 			_ticks.append({})
 			continue
 		var rot: Dictionary = {}
+		var reaction := Vector3.ZERO
 		for bone in bones:
 			var target: Quaternion = keyed.bone_rotations.get(bone, Quaternion.IDENTITY)
 			if not q.has(bone):
@@ -77,13 +88,22 @@ func run(anim: SFAnimation, sample: Callable, balance_of: Callable = Callable())
 				err = -err
 			var e: Vector3 = err.get_axis() * err.get_angle() if err.get_angle() > 1e-7 else Vector3.ZERO
 			var vel: Vector3 = w[bone]
-			vel += (e * f * f - vel * 2.0 * zeta * f) * dt
+			var acc: Vector3 = e * f * f - vel * 2.0 * zeta * f
+			if TRUNK.has(bone) and pull != Vector3.ZERO:
+				# The weapon's swing pushes back on the trunk (in this bone's parent space).
+				acc += _world_of(PARENTS[bone], q, keyed).inverse() * pull / TRUNK.size()
+			vel += acc * dt
 			w[bone] = vel
+			if weapon_bones.has(bone):
+				# Newton's third law: what accelerates the weapon pushes the body the other way.
+				reaction -= _world_of(PARENTS[bone], q, keyed) * (acc * weapon_bones[bone])
 			var step: Vector3 = vel * dt
 			if step.length() > 1e-9:
 				cur = (Quaternion(step.normalized(), step.length()) * cur).normalized()
 			q[bone] = cur
 			rot[bone] = (target.inverse() * cur).normalized()
+		# Forearm and hand turns add up to the weapon's own turn, so their reactions add up too.
+		pull = reaction * layer.weapon_pull / maxf(layer.trunk_inertia, 1e-3)
 		var pins: Dictionary = {}
 		var assists: Array = []
 		for a in layer.assists:
@@ -145,6 +165,17 @@ func apply(pose: SFPose, frame: float) -> SFPose:
 			if not out.pins.has(foot):
 				out.pins[foot] = pins[foot]
 	return out
+
+
+## World rotation of [param bone]: the simulated rotations where there are some, the keys elsewhere.
+func _world_of(bone: StringName, q: Dictionary, keyed: SFPose) -> Quaternion:
+	var out: Quaternion = Quaternion.IDENTITY
+	var b: StringName = bone
+	while b != &"":
+		var local: Quaternion = q[b] if q.has(b) else keyed.bone_rotations.get(b, Quaternion.IDENTITY)
+		out = local * out
+		b = PARENTS.get(b, &"")
+	return (keyed.root.basis.get_rotation_quaternion() * out).normalized()
 
 
 ## Forearm and hand bones of the arms that hold a weapon → the weapon's inertia.

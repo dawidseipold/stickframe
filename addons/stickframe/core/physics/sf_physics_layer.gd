@@ -36,6 +36,10 @@ const PARTS: Array[StringName] = [PART_SPINE, PART_ARMS, PART_PELVIS, PART_WEAPO
 @export_range(0.3, 12.0, 0.1, "suffix:Hz") var weapon_frequency: float = 2.0
 @export_range(0.05, 1.5, 0.01) var weapon_damping: float = 0.13
 @export_range(0.05, 10.0, 0.01, "suffix:kg·m²") var weapon_reference_inertia: float = 1.2
+## How much the weapon's swing pulls the trunk the other way (#53; 0 = not at all, 1 = its real
+## reaction). The trunk takes it with [member trunk_inertia] (kg·m²) and its spine spring.
+@export_range(0.0, 2.0, 0.05) var weapon_pull: float = 1.0
+@export_range(0.5, 20.0, 0.1, "suffix:kg·m²") var trunk_inertia: float = 3.0
 ## Frame ranges (start, end) where a joint may need more than its strength on purpose ("anime
 ## cheat", #53): motion analysis doesn't warn about strength there. Sorted, not overlapping;
 ## the end frame is included whole.
@@ -57,7 +61,8 @@ func _migrate_step(from: int) -> bool:
 			# v2: balance assists (#20). Older layers have none.
 			return true
 		2:
-			# v3: weapon spring and strength cheats (#53). The weapon arm takes the physics fully.
+			# v3: weapon spring, its pull on the trunk and strength cheats (#53). The weapon arm takes
+			# the physics fully.
 			weights[PART_WEAPON] = 1.0
 			return true
 	return super(from)
