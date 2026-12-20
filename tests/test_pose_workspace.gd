@@ -41,6 +41,7 @@ func _initialize() -> void:
 	_check_stabilise_clip()
 	_check_effort_stage()
 	_check_ragdoll()
+	_check_body_stabiliser()
 	_check_undo_on_keys()
 	_check_still_keys()
 	_check_lost_key_clip()
@@ -841,6 +842,54 @@ func _check_ragdoll() -> void:
 	expect(clip.key_at(12) != null and clip.key_at(12).pose.root.origin.distance_to(shown.root.origin) < 1e-3, "the baked key holds the pose that was shown")
 	_check_ragdoll_body(rig)
 	_ws.new_clip()
+
+
+## #54: the MuJoCo stabiliser on the real body plays the clip balanced (legs, hips, steps from the
+## controller), marks its steps, and bakes into keys.
+func _check_body_stabiliser() -> void:
+	if not SFBodyStabiliseTool.is_available():
+		expect(false, "MuJoCo is registered for the body stabiliser (build native/stickframe_mujoco)")
+		return
+	_ws.new_clip()
+	var rig: SFPoseRig = _ws.get_rig()
+	rig.reset_all()
+	rig.put_on_ground()
+	_ws.set_frame(0)
+	_ws.set_key()
+	_ws.set_frame(24)
+	_ws.set_key()
+	var clip: SFAnimation = _ws.get_clip()
+	var keyed_foot: Vector3 = rig.get_bone_transform(&"LeftFoot").origin
+	_ws.set_body_stabiliser(true)
+	expect(_ws._body_tool.is_on() and not _ws._body_tool.frames.is_empty(), "the switch runs the clip on the body (%d ticks)" % _ws._body_tool.frames.size())
+	_ws.set_frame(20)
+	var shown: Vector3 = rig.get_bone_transform(&"LeftFoot").origin
+	expect(_ws._physics_shown and shown.distance_to(keyed_foot) < 0.05 and absf(shown.y - keyed_foot.y) < 0.01, "standing still: the body keeps its feet where the keys put them (%.3f m)" % shown.distance_to(keyed_foot))
+	expect(_ws._body_tool.note.begins_with("Balanced without a step"), "standing still needs no step (%s)" % _ws._body_tool.note)
+	var first: Array[SFPose] = _ws._body_tool.frames.duplicate()
+	_ws._body_tool.run()
+	expect(_ws._body_tool.frames[-1].root.is_equal_approx(first[-1].root), "a second run gives the same frames")
+	# Bend far forward with both arms out on the last key: the body has to step.
+	_ws.set_body_stabiliser(false)
+	_ws.set_frame(24)
+	var key: SFKey = clip.key_at(24)
+	key.pose.bone_rotations[&"Spine"] = Quaternion(Vector3(0, 0, -1), deg_to_rad(35.0))
+	key.pose.bone_rotations[&"Chest"] = Quaternion(Vector3(0, 0, -1), deg_to_rad(35.0))
+	for side in ["Left", "Right"]:
+		key.pose.bone_rotations[StringName(side + "UpperArm")] = Quaternion(Vector3(0, 0, 1), deg_to_rad(90.0))
+	_ws._clip_changed()
+	_ws.set_body_stabiliser(true)
+	var steps: int = 0
+	for m in clip.markers:
+		if m != null and SFPoseWorkspace.STEP_MARKERS.has(m.kind):
+			steps += 1
+	print("     body stabiliser, bend forward: %s" % _ws._body_tool.note)
+	expect(steps >= 1 and _ws._body_tool.note.begins_with("Steps:"), "bent far forward: the body steps and the step is marked on the timeline (%d)" % steps)
+	var frames: int = SFClipTiming.get_length_frames(clip) + 1
+	var count: int = _ws.bake_body_stabiliser(true)
+	expect(count == frames and not _ws._body_tool.is_on(), "Bake writes every frame as a key and switches it off (%d)" % count)
+	_ws.new_clip()
+	expect(not _ws._body_tool.is_on(), "a new clip starts with the stabiliser off")
 
 
 ## Ragdoll body: narrow joints are three hinges inside the rig's limits (twist too), poses go in and

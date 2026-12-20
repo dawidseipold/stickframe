@@ -2,8 +2,8 @@
 class_name SFPhysicsPane
 extends SFInspectorPane
 ## Physics tab (#19, #20, #21, #22, #54): this pose's feet load, effort and body; the physics layer
-## with balance assist, stabilise and anime cheat ([SFPhysicsCard]); ragdoll; the whole clip. On
-## ultrawide it is a column of its own next to the inspector.
+## with balance assist, stabilise and anime cheat ([SFPhysicsCard]); ragdoll; the stabiliser on the
+## body (#54); the whole clip. On ultrawide it is a column of its own next to the inspector.
 
 var feet_bar: SFBar
 var balance_label: Label
@@ -11,6 +11,7 @@ var effort_grid: GridContainer
 var body_grid: GridContainer
 var physics_card: SFPhysicsCard
 var ragdoll_card: SFRagdollCard
+var body_card: SFBodyStabiliserCard
 var clip_stats: GridContainer
 var clip_lines: VBoxContainer
 
@@ -59,6 +60,12 @@ func _init(workspace: SFPoseWorkspace) -> void:
 	ragdoll_card.bake_all.connect(ws.bake_ragdoll.bind(true))
 	ragdoll_card.bake_frame.connect(ws.bake_ragdoll.bind(false))
 	add_child(ragdoll_card)
+	body_card = SFBodyStabiliserCard.new()
+	body_card.name = "BodyStabiliserCard"
+	body_card.toggled_on.connect(ws.set_body_stabiliser)
+	body_card.bake_all.connect(ws.bake_body_stabiliser.bind(true))
+	body_card.bake_frame.connect(ws.bake_body_stabiliser.bind(false))
+	add_child(body_card)
 	var clip: VBoxContainer = SFUiKit.fold(self, "Whole clip", true, [], "Forces over the whole clip: peaks, ground force, the problems found.")
 	clip_stats = GridContainer.new()
 	clip_stats.columns = 3
@@ -172,6 +179,8 @@ func sync_ragdoll() -> void:
 	var clip: SFAnimation = ws._clip
 	if ragdoll_card != null and ragdoll_card.is_node_ready() and clip != null:
 		ragdoll_card.show_settings(clip.ragdoll, SFRagdoll.is_available(), ws._timeline.frame, ws._ragdoll_note)
+	if body_card != null and body_card.is_node_ready() and clip != null:
+		body_card.show_state(ws._body_tool.is_on(), SFBodyStabiliseTool.is_available(), ws._body_tool.note)
 
 
 # --- Whole clip (#14, #106) -----------------------------------------------------------------------

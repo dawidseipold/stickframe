@@ -14,6 +14,7 @@ Posing tools (#12). Editor-only.
 - The rig also has `twist_torso()` (a ring about a spine bone's up axis spreads the turn over hips and spine) and `put_feet_flat()` (feet near the ground go flat on it and get pinned). A pin out of reach shows a red dashed line to where it is.
 - `sf_pose_reference.gd`: `SFPoseReference`, the reference photo (#42): any picture from disk, facing the current 2D view, standing on the ground through the stage centre; opacity, height in metres, offset on the view plane, flip, behind or in front of the character. Hidden in the 3D view. Workflow: match the joints to the photo, pin them.
 - `sf_contact_card.gd`: `SFContactCard`, one contact (floor, wall, bar...) as a card in the Pose tab (#118, #124).
+- `sf_body_stabilise_tool.gd`: `SFBodyStabiliseTool`, the stabiliser on the real body in the workspace (#54): runs the clip through `SFBodyStabiliser`, shows the balanced poses while on, marks its steps, bakes into keys.
 - `sf_physics_runner.gd`: `SFPhysicsRunner`, builds and runs a clip's physics layer on a posed figure, so the workspace and the sprite bake (#173) simulate it the same way.
 - `sf_posing_settings.gd`: `SFPosingSettings`, the tunables (spine shares, bend hints for straight limbs, reach limit, angle snap).
 
