@@ -30,7 +30,7 @@ static func make_default() -> SFJointLimits:
 	add.call(&"RightUpperArm", Vector2(-180, 180), Vector2(-180, 180), Vector2(-95, 95))
 	add.call(&"RightLowerArm", Vector2(-3, 155), Vector2(-5, 5), Vector2(-90, 90))
 	add.call(&"RightHand", Vector2(-80, 80), Vector2(-35, 35), Vector2(-25, 25))
-	add.call(&"RightUpperLeg", Vector2(-45, 150), Vector2(-35, 100), Vector2(-50, 50))
+	add.call(&"RightUpperLeg", Vector2(-45, 150), Vector2(-35, 120), Vector2(-50, 50)) # side 120: Dawid 2026-12-20
 	add.call(&"RightLowerLeg", Vector2(-160, 3), Vector2(-4, 4), Vector2(-15, 15))
 	add.call(&"RightFoot", Vector2(-65, 30), Vector2(-25, 25), Vector2(-15, 15))
 	add.call(&"RightToes", Vector2(-35, 70), Vector2(-5, 5), Vector2(-5, 5))
