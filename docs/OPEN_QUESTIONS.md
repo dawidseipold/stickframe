@@ -23,7 +23,7 @@ Undecided points. When Dawid decides one, move it to [DECISIONS.md](DECISIONS.md
 
 ## Game integration
 - ~~Who owns frame data (Stickframe or the game's data files)?~~ Decided 2026-12-19 (#123): the game owns damage, hitboxes and hurtboxes; Stickframe gives timing (`phase`, `cancel_window`). The exact `MoveData` mapping is #31.
-- How the game pulls the plugin (git submodule vs copied addon) given the IP split (the plugin repo is not given to the university).
+- How the game pulls the plugin: decided 2026-12-20, installed as a plugin from `tools/package/make_addon.sh`; whether the plugin folder is committed to the game repo is still open (IP split: the plugin repo is not given to the university).
 
 ## Licences
 - Yellow sprites: exact licence terms from https://sugiro-kimiami.itch.io/stickman-yellow-pixel-art (page not reachable from the build container).
