@@ -529,19 +529,21 @@ func _left_limits(before: Dictionary) -> bool:
 
 func _snapshot() -> Array:
 	var rotations: Array[Quaternion] = []
+	# Every bone's position too, not only the root's: the exaggeration layer (#17) moves joints
+	# out along stretched bones, and a look at another pose must not drop that.
+	var positions: Array[Vector3] = []
 	for i in skeleton.get_bone_count():
 		rotations.append(skeleton.get_bone_pose_rotation(i))
-	var root: int = _idx(ROOT)
-	return [rotations, skeleton.get_bone_pose_position(root) if root >= 0 else Vector3.ZERO, _pins.duplicate(), _attached.duplicate()]
+		positions.append(skeleton.get_bone_pose_position(i))
+	return [rotations, positions, _pins.duplicate(), _attached.duplicate()]
 
 
 func _restore(snap: Array) -> void:
 	var rotations: Array[Quaternion] = snap[0]
+	var positions: Array[Vector3] = snap[1]
 	for i in rotations.size():
 		skeleton.set_bone_pose_rotation(i, rotations[i])
-	var root: int = _idx(ROOT)
-	if root >= 0:
-		skeleton.set_bone_pose_position(root, snap[1])
+		skeleton.set_bone_pose_position(i, positions[i])
 	_pins.clear()
 	_pins.merge(snap[2] as Dictionary)
 	_attached.clear()

@@ -11,6 +11,7 @@ func _initialize() -> void:
 	_check_parts()
 	_check_charts()
 	_check_chart_on_clip()
+	_check_exaggeration_math()
 	_check_old_keys()
 	await _check_second_hand()
 	finish()
@@ -174,3 +175,26 @@ func _check_second_hand() -> void:
 	var captured: SFPose = ws._capture()
 	expect(captured.grip_release.is_empty(), "a key made between keys doesn't store the half-released hand")
 	ws.free()
+
+
+## #17: stretch values between marks, the settle after the last one, none before the first.
+func _check_exaggeration_math() -> void:
+	var clip := SFAnimation.new()
+	var m1 := SFExaggeration.new()
+	m1.frame = 4
+	m1.stretch[&"Neck"] = 1.4
+	m1.settle = 4
+	var m2 := SFExaggeration.new()
+	m2.frame = 8
+	m2.stretch[&"RightLowerArm"] = 2.0
+	m2.settle = 0
+	clip.exaggeration.append(m2)
+	clip.exaggeration.append(m1)
+	expect(SFDeform.stretch_at(clip, 3.0).is_empty(), "nothing before the first mark")
+	expect(is_equal_approx(SFDeform.stretch_at(clip, 4.0)[&"Neck"], 1.4), "full value on the mark")
+	var mid: Dictionary = SFDeform.stretch_at(clip, 6.0)
+	expect(is_equal_approx(mid[&"Neck"], 1.2) and is_equal_approx(mid[&"RightLowerArm"], 1.5), "halfway between marks both bones blend (%s)" % str(mid))
+	expect(is_equal_approx(SFDeform.stretch_at(clip, 8.0).get(&"RightLowerArm", 1.0), 2.0) and SFDeform.stretch_at(clip, 9.0).is_empty(), "settle 0: full on its frame, normal on the next")
+	clip.use_exaggeration = false
+	expect(SFDeform.stretch_at(clip, 4.0).is_empty(), "layer off: no stretch")
+	expect(SFDeform.mark_at(clip, 8) == m2 and SFDeform.mark_at(clip, 5) == null, "marks are found by frame")

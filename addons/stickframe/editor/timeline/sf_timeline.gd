@@ -71,6 +71,8 @@ var loop_range: Vector2i = Vector2i(-1, -1):
 	set(value):
 		loop_range = value
 		queue_redraw()
+## Colour of exaggeration marks (#17) on the markers lane.
+@export var exaggeration_colour: Color = Color(0.85, 0.5, 1.0)
 ## Colour of the loop band on the ruler.
 @export var loop_colour: Color = Color(0.45, 0.7, 1.0)
 
@@ -369,6 +371,17 @@ func _draw_markers(font: Font) -> void:
 			draw_rect(Rect2(Vector2(x, top + 5), Vector2(maxf(x1 - x, 2.0), lane_height - 10)), Color(marker_colour, 0.35))
 		draw_line(Vector2(x, top + 2), Vector2(x, top + lane_height - 2), marker_colour, 2.0)
 		draw_string(font, Vector2(x + 3, top + lane_height * 0.5 + 4), String(marker.kind), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, marker_colour)
+	# Exaggeration marks (#17): a diamond on the mark, a fading bar while it settles.
+	if not animation.use_exaggeration:
+		return
+	for mark in animation.exaggeration:
+		if mark == null:
+			continue
+		var c := Vector2(frame_to_x(mark.frame) + get_frame_width() * 0.5, top + lane_height * 0.5)
+		if mark.settle > 0:
+			draw_rect(Rect2(c + Vector2(0, -2), Vector2(mark.settle * get_frame_width(), 4)), Color(exaggeration_colour, 0.35))
+		var r: float = 5.0
+		draw_colored_polygon(PackedVector2Array([c + Vector2(0, -r), c + Vector2(r, 0), c + Vector2(0, r), c + Vector2(-r, 0)]), exaggeration_colour)
 
 
 func _draw_events(font: Font) -> void:
