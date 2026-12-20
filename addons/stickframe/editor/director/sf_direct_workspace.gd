@@ -71,6 +71,9 @@ var _shutter_card: SFShutterCard
 ## The film pass over the stage (#37): the shown camera's filters and the scene's shutter.
 var _film_rect: ColorRect
 var _film_material: ShaderMaterial
+var _renderer: SFSceneRenderer
+var _render_panel: PopupPanel
+var _render_button: Button
 ## Solved states per camera: with shakes (shown) and without (what keys are made from).
 var _states: Array = []
 var _base_states: Array = []
@@ -182,6 +185,12 @@ func _build_layout() -> void:
 	_status = SFUiKit.label("", &"SFDimLabel")
 	row.add_child(_status)
 
+	_renderer = SFSceneRenderer.new()
+	_renderer.name = "Renderer"
+	add_child(_renderer)
+	_renderer.progress.connect(func(done: int, total: int) -> void: _message("Rendering frame %d of %d…" % [done, total]))
+	_build_render_panel()
+
 	_file_dialog = FileDialog.new()
 	_file_dialog.access = FileDialog.ACCESS_RESOURCES
 	_file_dialog.filters = PackedStringArray(["*.tres ; Stickframe scene"])
@@ -223,6 +232,9 @@ func _build_toolbar() -> void:
 		_overlay.queue_redraw(), true)
 	_distance_button.set_pressed_no_signal(true)
 	_toolbar.add_child(_distance_button)
+	_toolbar.add_child(SFUiKit.separator())
+	_render_button = SFUiKit.button("Render", &"bake", "Render the edited picture to frames and a cinematic the game can play (#38).", func() -> void: _open_render_panel(), &"SFToolButton")
+	_toolbar.add_child(_render_button)
 	_toolbar.add_child(SFUiKit.spacer())
 	_scene_label = SFUiKit.label("", &"SFDimLabel")
 	_toolbar.add_child(_scene_label)
@@ -1372,6 +1384,96 @@ func _sync_view() -> void:
 	_fisheye_material.set_shader_parameter(&"flash", flash)
 	_sync_film(picture, aspect)
 	_sync_pixels()
+
+
+# --- Render (#38) -----------------------------------------------------------------------------------
+
+## The world of the stage (the renderer films it with its own camera).
+func get_stage_world() -> World3D:
+	return _viewport.world_3d
+
+
+func get_renderer() -> SFSceneRenderer:
+	return _renderer
+
+
+## Folder a render of the scene goes to: next to the scene file, else res://stickframe/renders/<id>.
+func render_folder() -> String:
+	var id: String = String(_scene.id) if not String(_scene.id).is_empty() else "scene"
+	if not _scene_path.is_empty():
+		return _scene_path.get_base_dir().path_join("%s_render" % _scene_path.get_file().get_basename())
+	return "res://stickframe/renders".path_join(id)
+
+
+## Render settings as one card: size presets, frame rate (every tick or on 2s), pixel look, and the
+## Render button.
+func _build_render_panel() -> void:
+	_render_panel = PopupPanel.new()
+	_render_panel.name = "RenderPanel"
+	add_child(_render_panel)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override(&"separation", SFUiKit.px(8))
+	box.custom_minimum_size.x = SFUiKit.px(320)
+	_render_panel.add_child(box)
+	box.add_child(SFUiKit.label("Render the program", &"SFTitleLabel"))
+	box.add_child(SFUiKit.label("Size", &"SFDimLabel"))
+	var sizes: Array[Vector2i] = [Vector2i(352, 200), Vector2i(640, 360), Vector2i(1280, 720)]
+	var size_strip := SFUiKit.segmented([
+		[&"pixel", "352×200", "The v45 ult size."],
+		[&"img", "640×360", "Half HD."],
+		[&"img", "1280×720", "HD."],
+	], func(i: int) -> void: _renderer.size = sizes[i])
+	SFUiKit.select_segment(size_strip, 1)
+	box.add_child(size_strip)
+	box.add_child(SFUiKit.label("Frames", &"SFDimLabel"))
+	var rate := SFUiKit.segmented([
+		[&"frames", "60 / s", "A frame every shown tick."],
+		[&"hold", "On 2s", "A frame every second tick (30 / s)."],
+	], func(i: int) -> void: _renderer.ticks_per_frame = i + 1)
+	SFUiKit.select_segment(rate, 1)
+	box.add_child(rate)
+	var look := CheckButton.new()
+	look.text = "Pixel look"
+	look.button_pressed = true
+	look.tooltip_text = "Each actor in its palette at the camera's pixel scale; off = clay."
+	look.toggled.connect(func(on: bool) -> void: _renderer.pixel_look = on)
+	box.add_child(look)
+	box.add_child(SFUiKit.button("Render", &"bake", "Write the frames and the cinematic.", func() -> void:
+		_render_panel.hide()
+		render_scene(), &"SFAccentButton"))
+
+
+func _open_render_panel() -> void:
+	var at: Vector2 = _render_button.get_screen_position() + Vector2(0, _render_button.size.y)
+	_render_panel.popup(Rect2i(Vector2i(at), Vector2i.ZERO))
+
+
+## Renders the program into [param folder] (default [method render_folder]). Await it.
+func render_scene(folder: String = "") -> SFCinematic:
+	if _scene.shots.is_empty():
+		_message("Add a shot first (Cut): the render films the program.")
+		return null
+	var out: String = folder if not folder.is_empty() else render_folder()
+	var warnings: Array[String] = []
+	for cam in _scene.scene_cameras:
+		for f in cam.style_warnings():
+			warnings.append("%s: %s" % [cam.label, SFFilter.NAMES[f.kind]])
+	_render_button.disabled = true
+	var was_pixels: bool = _pixels_on
+	if _renderer.pixel_look and not was_pixels:
+		set_pixels(true)
+	var result: SFCinematic = await _renderer.render(self, out)
+	if _renderer.pixel_look and not was_pixels:
+		set_pixels(false)
+	_render_button.disabled = false
+	if result == null:
+		_message("Render stopped.")
+		return null
+	var text: String = "Rendered %d frames to %s." % [result.frame_paths.size(), out]
+	if not warnings.is_empty():
+		text += " Flagged (breaks the style): " + ", ".join(warnings) + "."
+	_message(text)
+	return result
 
 
 # --- Film (#37) ------------------------------------------------------------------------------------
