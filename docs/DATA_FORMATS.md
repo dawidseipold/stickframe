@@ -47,6 +47,21 @@ Keys store **rotations, not positions**, so a pose survives changing the charact
 | `SFLiveClip` | the same animation as bone tracks for the live 3D fighter (Godot `Animation` + event track) |
 | `SFCinematic` | video/frames, duration in ticks, events, start/end anchors for both fighters |
 
+### 3.1 Plain JSON copy (`<clip>.json`, #31)
+The bake also writes the game animation as JSON next to the sheet (`SFBakeProfile.write_json`, on by default), so a game can play it without Stickframe installed (The Destroyers keeps the plugin out of its repository, Dawid 2026-12-20). Keys are sorted; a re-bake writes the same bytes.
+```
+{ "format": "stickframe-game-animation", "version": 1, "id": "red_walk", "sheet": "red_walk.png",
+  "ticks_per_second": 60, "loop_from_frame": 0,
+  "frames": [ { "ticks": 3,
+                "right": { "rect": [x, y, w, h], "pivot": [px, py], "points": { "RightHand/tip": [x, y] } },
+                "left":  { ... } } ],
+  "root_motion_x": [metres per tick, ...],
+  "events": [ { "type": "phase", "tick": 8, "end_tick": -1, "persist": false, "handler": "phase",
+                "payload": { "phase": "active" } } ],
+  "variables": { } }
+```
+Pixels are sheet pixels (rect) and frame pixels (pivot, points, top-left origin). Vectors are arrays, resources their `res://` path. `end_tick` -1 = a marker; otherwise the range's last tick.
+
 ### Mapping to The Destroyers
 Decided 2026-12-20 (#31, Dawid: "as you think", based on the earlier decisions):
 - **The game owns gameplay.** Damage, hitstun, knockback, hitboxes, hurtboxes and status effects stay in `MoveData` / `HitboxData`; the game's logic decides which animation plays when (#123). Stickframe gives pictures and timing.

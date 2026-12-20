@@ -3106,7 +3106,7 @@ func bake_clip() -> String:
 		return ""
 	var png: String = profile.get_output_path(character.id, _clip.id, "png")
 	var tres: String = profile.get_output_path(character.id, _clip.id, "tres")
-	var err: Error = SFSpriteBaker.save(result, png, tres)
+	var err: Error = SFSpriteBaker.save(result, png, tres, profile.get_output_path(character.id, _clip.id, "json") if profile.write_json else "")
 	if err != OK:
 		_status.text = "Could not write %s (%s)." % [tres, error_string(err)]
 		return ""

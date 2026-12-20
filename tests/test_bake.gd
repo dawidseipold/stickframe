@@ -14,6 +14,7 @@ func _initialize() -> void:
 	_check_pack()
 	_check_root_motion()
 	_check_profile()
+	_check_game_data()
 	await process_frame
 	if DisplayServer.get_name() == "headless":
 		print("skip render checks: no renderer (run under xvfb with --rendering-driver vulkan)")
@@ -84,6 +85,32 @@ func _check_profile() -> void:
 	expect(old != null and old.format_version == 2 and old.bake == null and old.legacy_properties.is_empty(), "a v1 character upgrades and drops the empty bake_profile")
 
 
+## The plain JSON copy a game reads without Stickframe (#31).
+func _check_game_data() -> void:
+	var anim := SFGameAnimation.new()
+	anim.id = &"jab"
+	anim.frame_ticks = PackedInt32Array([3, 5])
+	anim.frame_rects = [Rect2i(0, 0, 10, 20), Rect2i(10, 0, 12, 20)]
+	anim.frame_rects_left = [Rect2i(22, 0, 10, 20), Rect2i(32, 0, 12, 20)]
+	anim.pivots = PackedVector2Array([Vector2(5, 19), Vector2(6, 19)])
+	anim.pivots_left = PackedVector2Array([Vector2(4, 19), Vector2(5, 19)])
+	anim.item_points = [{&"RightHand/tip": Vector2(9, 2)}, {}]
+	anim.item_points_left = [{}, {}]
+	anim.root_motion = PackedVector2Array([Vector2.ZERO, Vector2(0.1, 0), Vector2.ZERO])
+	var e := SFGameEvent.new()
+	e.type = &"phase"
+	e.tick = 3
+	e.payload = {&"phase": "active", &"offset": Vector2(1, 2)}
+	anim.events = [e]
+	var data: Dictionary = SFSpriteBaker.to_game_data(anim, "jab.png")
+	var back: Variant = JSON.parse_string(JSON.stringify(data))
+	expect(back is Dictionary and back["format"] == "stickframe-game-animation" and back["sheet"] == "jab.png", "the JSON names its format and sheet")
+	expect(back["frames"].size() == 2 and int(back["frames"][1]["ticks"]) == 5 and back["frames"][0]["right"]["rect"] == [0.0, 0.0, 10.0, 20.0], "frames carry ticks and rects")
+	expect(back["frames"][0]["left"]["pivot"] == [4.0, 19.0] and back["frames"][0]["right"]["points"]["RightHand/tip"] == [9.0, 2.0], "both facings with pivots and weapon points")
+	expect(back["events"][0]["type"] == "phase" and int(back["events"][0]["tick"]) == 3 and back["events"][0]["payload"]["offset"] == [1.0, 2.0], "events with plain payloads")
+	expect(back["root_motion_x"].size() == 3 and is_equal_approx(back["root_motion_x"][1], 0.1), "root motion per tick")
+
+
 func _check_bake() -> void:
 	var red := load("res://addons/stickframe/core/model/presets/red.tres") as SFCharacter
 	var clip: SFAnimation = _make_clip(red)
@@ -118,13 +145,17 @@ func _check_bake() -> void:
 
 	var png: String = OUT_DIR.path_join("hold.png")
 	var tres: String = OUT_DIR.path_join("hold.tres")
-	expect(SFSpriteBaker.save(a, png, tres) == OK, "sheet and animation are written")
+	var json: String = OUT_DIR.path_join("hold.json")
+	expect(SFSpriteBaker.save(a, png, tres, json) == OK, "sheet, animation and JSON are written")
 	var png_a: PackedByteArray = FileAccess.get_file_as_bytes(png)
 	var tres_a: PackedByteArray = FileAccess.get_file_as_bytes(tres)
+	var json_a: PackedByteArray = FileAccess.get_file_as_bytes(json)
 	DirAccess.remove_absolute(png)
 	DirAccess.remove_absolute(tres)
+	DirAccess.remove_absolute(json)
 	var b: SFSpriteBaker.Result = await baker.bake(red, clip, profile)
-	expect(SFSpriteBaker.save(b, png, tres) == OK, "the re-bake is written")
+	expect(SFSpriteBaker.save(b, png, tres, json) == OK, "the re-bake is written")
+	expect(json_a.size() > 0 and json_a == FileAccess.get_file_as_bytes(json), "re-bake: byte-identical JSON")
 	expect(png_a.size() > 0 and png_a == FileAccess.get_file_as_bytes(png), "re-bake: byte-identical PNG")
 	expect(tres_a.size() > 0 and tres_a == FileAccess.get_file_as_bytes(tres), "re-bake: byte-identical SFGameAnimation")
 
@@ -148,7 +179,7 @@ func _check_bake() -> void:
 	character.bake.output_dir = OUT_DIR
 	character.bake.effects_on = false
 	var written: String = await ws.bake_clip()
-	expect(written == OUT_DIR.path_join("button_test.tres") and FileAccess.file_exists(written) and FileAccess.file_exists(OUT_DIR.path_join("button_test.png")), "the workspace's Bake writes <clip>.png and .tres (got %s)" % written)
+	expect(written == OUT_DIR.path_join("button_test.tres") and FileAccess.file_exists(written) and FileAccess.file_exists(OUT_DIR.path_join("button_test.png")) and FileAccess.file_exists(OUT_DIR.path_join("button_test.json")), "the workspace's Bake writes <clip>.png, .tres and .json (got %s)" % written)
 	ws.queue_free()
 
 

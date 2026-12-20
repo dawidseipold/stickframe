@@ -60,6 +60,9 @@ const CLIP_TAG: String = "{clip}"
 @export var output_dir: String = "res://baked/{character}"
 ## File name without extension: <name>.png (sheet) and <name>.tres (SFGameAnimation).
 @export var file_name: String = "{clip}"
+## Also write <name>.json: the same data in a plain format a game can read without Stickframe
+## installed (#31, The Destroyers keeps the plugin out of its repository).
+@export var write_json: bool = true
 
 
 func get_current_version() -> int:
