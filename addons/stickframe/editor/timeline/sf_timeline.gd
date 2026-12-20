@@ -9,7 +9,8 @@ extends Control
 ## [SFMotionAnalysis]) and a lane of warnings. Milliseconds appear only in tooltips.
 ##
 ## Mouse: click or drag anywhere = move the playhead; drag a key = move it (events bound to it
-## follow, see [method SFAnimation.move_key]); wheel = scroll; Ctrl+wheel = zoom.
+## follow, see [method SFAnimation.move_key]); click an event = select it, drag it = move it, drag
+## the end of a range = resize it (#27); wheel = scroll; Ctrl+wheel = zoom.
 
 signal frame_changed(frame: int)
 signal key_selected(id: int)
@@ -17,8 +18,13 @@ signal key_selected(id: int)
 signal key_moved(id: int, frame: int)
 ## The width of one frame changed (wheel zoom or [method set_frame_width]).
 signal zoom_changed(frame_width: float)
+## An event was clicked (null: a click on an empty spot of an event lane).
+signal event_selected(event: SFEvent)
+## An event was dragged to new frames (already changed in the animation).
+signal event_changed(event: SFEvent)
 
 const NO_KEY: int = 0
+enum EventDrag { NONE, MOVE, START, END }
 
 ## Pixels per authoring frame at zoom 1.
 @export var frame_width: float = 14.0
@@ -39,6 +45,8 @@ const NO_KEY: int = 0
 @export var event_colour: Color = Color(0.8, 0.55, 1.0)
 @export var warning_colour: Color = Color(1.0, 0.4, 0.3)
 @export var caution_colour: Color = Color(1.0, 0.8, 0.3)
+## Pixels around the end of a range bar that grab the end instead of the whole bar.
+@export var event_edge_grab: float = 5.0
 
 var animation: SFAnimation:
 	set(value):
@@ -52,6 +60,17 @@ var frame: int = 0:
 var selected_key: int = NO_KEY:
 	set(value):
 		selected_key = value
+		queue_redraw()
+## The event picked on the timeline or in the Events tab (#27), drawn with an outline.
+var selected_event: SFEvent:
+	set(value):
+		selected_event = value
+		queue_redraw()
+## Event types by name (built-in and custom, [method SFEventTypes.as_dictionary]) for the colour
+## of each bar. Unknown types draw in [member event_colour].
+var event_types: Dictionary = {}:
+	set(value):
+		event_types = value
 		queue_redraw()
 ## Charts over game ticks: [{name, values: PackedFloat32Array (one per tick), colour, limit, unit,
 ## format}]. A value over [code]limit[/code] draws in the warning colour.
@@ -91,6 +110,10 @@ var _zoom: float = 1.0
 var _scrubbing: bool = false
 var _dragging_key: int = NO_KEY
 var _drag_frame: int = 0
+var _event_drag: EventDrag = EventDrag.NONE
+## Frame under the mouse when an event drag began, and the event's start/end then.
+var _event_grab: Vector3i = Vector3i.ZERO
+var _event_moved: bool = false
 
 
 func _ready() -> void:
@@ -161,6 +184,56 @@ func _lanes_bottom() -> float:
 	return _warnings_top()
 
 
+## Index of the event lane under [param pos], or -1.
+func lane_at_position(pos: Vector2) -> int:
+	var top: float = _events_top()
+	if animation == null or pos.y < top or pos.y >= _charts_top() or pos.x < label_width:
+		return -1
+	return int((pos.y - top) / lane_height)
+
+
+## The event under [param pos] and which part of it is grabbed: {event, part: [enum EventDrag]}.
+## Empty when there is none.
+func event_at_position(pos: Vector2) -> Dictionary:
+	var lane_index: int = lane_at_position(pos)
+	if lane_index < 0:
+		return {}
+	var track: SFEventTrack = animation.event_lanes[lane_index]
+	if track == null:
+		return {}
+	for i in range(track.events.size() - 1, -1, -1):
+		var event: SFEvent = track.events[i]
+		if event == null:
+			continue
+		var span: Vector2 = _event_span_x(event)
+		if span.x < 0.0:
+			continue
+		if pos.x < span.x - 2.0 or pos.x > span.y + 2.0:
+			continue
+		var part: EventDrag = EventDrag.MOVE
+		if event.is_range() and span.y - span.x > event_edge_grab * 3.0:
+			if pos.x <= span.x + event_edge_grab:
+				part = EventDrag.START
+			elif pos.x >= span.y - event_edge_grab:
+				part = EventDrag.END
+		return {&"event": event, &"part": part}
+	return {}
+
+
+## Left and right x of [param event]'s bar (x < 0 when its key is gone). A range covers its last
+## frame; a marker is one frame wide.
+func _event_span_x(event: SFEvent) -> Vector2:
+	var t0: int = SFEventEditing.anchor_tick(animation, event.start)
+	if t0 < 0:
+		return Vector2(-1, -1)
+	var t1: int = SFEventEditing.anchor_tick(animation, event.end) if event.is_range() else t0
+	if t1 < 0:
+		t1 = t0
+	var x0: float = tick_to_x(t0)
+	var x1: float = maxf(tick_to_x(maxi(t1, t0)) + get_frame_width(), x0 + 4.0)
+	return Vector2(x0, x1)
+
+
 ## The key whose diamond is under [param pos], or [constant NO_KEY].
 func key_at_position(pos: Vector2) -> int:
 	if animation == null or pos.y < _keys_top() or pos.y > _keys_top() + lane_height:
@@ -199,16 +272,26 @@ func _gui_input(event: InputEvent) -> void:
 			return
 		if mb.pressed:
 			var id: int = key_at_position(mb.position)
-			if id != NO_KEY:
+			var hit: Dictionary = event_at_position(mb.position) if id == NO_KEY else {}
+			if not hit.is_empty():
+				_begin_event_drag(hit[&"event"], hit[&"part"], x_to_frame(mb.position.x))
+			elif id != NO_KEY:
 				selected_key = id
 				_dragging_key = id
 				_drag_frame = animation.find_key(id).frame
 				key_selected.emit(id)
 				_set_frame(_drag_frame)
 			else:
+				if lane_at_position(mb.position) >= 0 and selected_event != null:
+					selected_event = null
+					event_selected.emit(null)
 				_scrubbing = true
 				_set_frame(x_to_frame(mb.position.x))
 		else:
+			if _event_drag != EventDrag.NONE:
+				if _event_moved:
+					event_changed.emit(selected_event)
+				_event_drag = EventDrag.NONE
 			if _dragging_key != NO_KEY:
 				var key: SFKey = animation.find_key(_dragging_key)
 				if key != null and key.frame != _drag_frame and animation.move_key(_dragging_key, _drag_frame):
@@ -221,13 +304,50 @@ func _gui_input(event: InputEvent) -> void:
 		return
 	var mm := event as InputEventMouseMotion
 	if mm != null:
-		if _dragging_key != NO_KEY:
+		if _event_drag != EventDrag.NONE:
+			_drag_event_to(x_to_frame(mm.position.x))
+			accept_event()
+		elif _dragging_key != NO_KEY:
 			_drag_frame = x_to_frame(mm.position.x)
 			queue_redraw()
 			accept_event()
 		elif _scrubbing:
 			_set_frame(x_to_frame(mm.position.x))
 			accept_event()
+
+
+func _begin_event_drag(event: SFEvent, part: EventDrag, at_frame: int) -> void:
+	selected_event = event
+	event_selected.emit(event)
+	_event_drag = part
+	_event_moved = false
+	var f0: int = SFEventEditing.anchor_frame(animation, event.start)
+	var f1: int = SFEventEditing.anchor_frame(animation, event.end) if event.is_range() else f0
+	_event_grab = Vector3i(at_frame, f0, f1)
+	_set_frame(f1 if part == EventDrag.END else f0)
+
+
+func _drag_event_to(at_frame: int) -> void:
+	var event: SFEvent = selected_event
+	if event == null:
+		_event_drag = EventDrag.NONE
+		return
+	var delta: int = at_frame - _event_grab.x
+	var before: Vector2i = Vector2i(SFEventEditing.anchor_frame(animation, event.start), SFEventEditing.anchor_frame(animation, event.end) if event.is_range() else -1)
+	match _event_drag:
+		EventDrag.MOVE:
+			SFEventEditing.move_event(animation, event, _event_grab.y + delta)
+			_set_frame(SFEventEditing.anchor_frame(animation, event.start))
+		EventDrag.START:
+			SFEventEditing.set_start(animation, event, _event_grab.y + delta)
+			_set_frame(SFEventEditing.anchor_frame(animation, event.start))
+		EventDrag.END:
+			SFEventEditing.set_end(animation, event, _event_grab.z + delta)
+			_set_frame(SFEventEditing.anchor_frame(animation, event.end))
+	var after: Vector2i = Vector2i(SFEventEditing.anchor_frame(animation, event.start), SFEventEditing.anchor_frame(animation, event.end) if event.is_range() else -1)
+	if after != before:
+		_event_moved = true
+	queue_redraw()
 
 
 func _set_frame(f: int) -> void:
@@ -251,6 +371,9 @@ func _get_tooltip(at_position: Vector2) -> String:
 		if id != NO_KEY:
 			var key: SFKey = animation.find_key(id)
 			return "%s\n%s on frame %d, held on %ds" % [head, "Breakdown" if key.kind == SFKey.Kind.BREAKDOWN else "Key", key.frame, key.hold]
+	var hit: Dictionary = event_at_position(at_position)
+	if not hit.is_empty():
+		return "%s\n%s" % [head, _event_tooltip(hit[&"event"])]
 	for i in charts.size():
 		var top: float = _charts_top() + chart_height * i
 		if y >= top and y < top + chart_height:
@@ -267,6 +390,36 @@ func _get_tooltip(at_position: Vector2) -> String:
 	if not texts.is_empty():
 		return head + "\n" + "\n".join(texts)
 	return head
+
+
+func _event_tooltip(event: SFEvent) -> String:
+	var f0: int = SFEventEditing.anchor_frame(animation, event.start)
+	var text: String = event_label(event)
+	if event.is_range():
+		text += ", frames %d–%d" % [f0, SFEventEditing.anchor_frame(animation, event.end)]
+	else:
+		text += ", frame %d" % f0
+	var key_frame: int = SFEventEditing.bound_key_frame(animation, event)
+	text += "\nFollows the key on frame %d" % key_frame if key_frame >= 0 else "\nFixed on its frame"
+	return text + "\nDrag to move%s; edit it in the Events tab." % (", drag an end to resize" if event.is_range() else "")
+
+
+## Short text on an event's bar: the type, and for phases and cancel windows their main value.
+static func event_label(event: SFEvent) -> String:
+	match event.type:
+		&"phase":
+			return String(event.payload.get(&"phase", "phase")).replace("_", " ")
+		&"cancel_window":
+			return "cancel → %s" % String(event.payload.get(&"into", "any"))
+		&"sound":
+			var sound: String = String(event.payload.get(&"sound", ""))
+			return "sound" if sound.is_empty() else "♪ " + sound.get_file()
+	return String(event.type).replace("_", " ")
+
+
+func _event_colour(event: SFEvent) -> Color:
+	var type: SFEventType = event_types.get(event.type, SFBuiltinEvents.get_type(event.type))
+	return type.colour if type != null else event_colour
 
 
 # --- Drawing --------------------------------------------------------------------------------------
@@ -446,25 +599,36 @@ func _draw_physics_blend(top: float) -> void:
 
 
 func _draw_events(font: Font) -> void:
-	var resolver := SFEventResolver.new()
 	for i in animation.event_lanes.size():
 		var track: SFEventTrack = animation.event_lanes[i]
 		var top: float = _events_top() + lane_height * i
-		_draw_lane_label(font, top, String(track.name) if track != null and not String(track.name).is_empty() else "Events %d" % (i + 1))
+		var lane_name: String = String(track.name) if track != null and not String(track.name).is_empty() else "Events %d" % (i + 1)
+		_draw_lane_label(font, top, lane_name + (" (muted)" if track != null and track.muted else ""))
 		if track == null:
 			continue
 		for event in track.events:
 			if event == null:
 				continue
-			var t0: int = resolver.anchor_tick(animation, event.start)
-			if t0 < 0:
+			var span: Vector2 = _event_span_x(event)
+			if span.x < 0.0 or span.y < label_width:
 				continue
-			var t1: int = resolver.anchor_tick(animation, event.end) if event.is_range() else t0
-			var x0: float = tick_to_x(t0)
-			var x1: float = maxf(tick_to_x(t1), x0 + 3.0)
-			var colour: Color = Color(event_colour, 0.4 if track.muted else 0.85)
-			draw_rect(Rect2(Vector2(x0, top + 4), Vector2(x1 - x0, lane_height - 8)), colour)
-			draw_string(font, Vector2(x0 + 2, top + lane_height * 0.5 + 4), String(event.type), HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(0, 0, 0, 0.8))
+			var x0: float = maxf(span.x, label_width)
+			var colour: Color = Color(_event_colour(event), 0.35 if track.muted else 0.85)
+			var rect := Rect2(Vector2(x0, top + 4), Vector2(span.y - x0, lane_height - 8))
+			draw_rect(rect, colour)
+			if event == selected_event:
+				draw_rect(rect.grow(1.5), selected_colour, false, 2.0)
+				if event.is_range():
+					for x: float in [span.x, span.y]:
+						if x >= label_width:
+							draw_line(Vector2(x, top + 2), Vector2(x, top + lane_height - 2), selected_colour, 3.0)
+			var baseline: float = top + lane_height * 0.5 + 4
+			if event.is_range():
+				var text_colour: Color = Color(0, 0, 0, 0.8) if colour.get_luminance() > 0.45 else Color(1, 1, 1, 0.9)
+				draw_string(font, Vector2(x0 + 3, baseline), event_label(event), HORIZONTAL_ALIGNMENT_LEFT, maxf(span.y - x0 - 4.0, 1.0), 10, text_colour)
+			else:
+				# A marker is one frame wide: its name goes beside it, in its colour.
+				draw_string(font, Vector2(span.y + 3, baseline), event_label(event), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(_event_colour(event), 0.5 if track.muted else 1.0))
 
 
 func _draw_charts(font: Font) -> void:

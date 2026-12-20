@@ -24,7 +24,7 @@ enum View { SIDE, OTHER_SIDE, FRONT, BACK, FREE_3D, TOP }
 ## How the styled pixel result shows on the stage.
 enum Preview { OFF, PIXELS, OVERLAY, CORNER }
 ## Inspector tabs.
-enum Tab { POSE, WEAPON, FORCES, PHOTO, KEY }
+enum Tab { POSE, WEAPON, FORCES, PHOTO, KEY, EVENTS }
 
 const VIEW_NAMES: PackedStringArray = ["Side", "Other side", "Front", "Back", "3D", "Top"]
 const VIEW_TOOLTIPS: PackedStringArray = [
@@ -287,6 +287,8 @@ var _spacing_card: SFSpacingCard
 ## Exaggeration layer for the selected joint on this frame (#17).
 var _exaggeration_card: SFExaggerationCard
 var _travel_card: SFTravelCard
+## Events of the clip (#27): add, lanes, the selected event.
+var _events_panel: SFEventsPanel
 var _ease_parts: Dictionary[StringName, OptionButton] = {}
 var _release_slider: HSlider
 var _release_label: Label
@@ -636,13 +638,14 @@ func _build_inspector() -> void:
 		[&"gauge", "Forces", "Balance, joint effort and forces over the clip"],
 		[&"img", "Photo", "Reference photo under the character"],
 		[&"key", "Key", "Inbetweens from this key to the next, second hand timing"],
+		[&"flag", "Events", "Phases, cancel windows, sounds, effects and custom events on the timeline"],
 	], func(i: int) -> void: _show_tab(i))
 	main.add_child(_tab_strip)
 	var panes := VBoxContainer.new()
 	panes.name = "Panes"
 	panes.add_theme_constant_override(&"separation", SFUiKit.px(st.section_gap))
 	main.add_child(panes)
-	_panes = [_build_pose_pane(), _build_weapon_pane(), _build_forces_pane(), _build_photo_pane(), _build_inbetween_pane()]
+	_panes = [_build_pose_pane(), _build_weapon_pane(), _build_forces_pane(), _build_photo_pane(), _build_inbetween_pane(), _build_events_pane()]
 	for p in _panes:
 		panes.add_child(p)
 
@@ -859,6 +862,33 @@ func _show_tab(index: int) -> void:
 	for i in _panes.size():
 		if _panes[i] != _forces_pane or not _wide:
 			_panes[i].visible = i == index
+
+
+## Events (#27): the whole tab is an [SFEventsPanel]; the timeline shows and drags the same events.
+func _build_events_pane() -> VBoxContainer:
+	var pane: VBoxContainer = _pane("EventsPane")
+	_events_panel = SFEventsPanel.new()
+	_events_panel.name = "EventsPanel"
+	_events_panel.load_types()
+	_events_panel.playhead = func() -> int: return _timeline.frame if _timeline != null else 0
+	_events_panel.changed.connect(_clip_changed)
+	_events_panel.event_selected.connect(func(e: SFEvent) -> void:
+		if _timeline != null:
+			_timeline.selected_event = e)
+	pane.add_child(_events_panel)
+	return pane
+
+
+## An event was clicked on the timeline: the Events tab shows it.
+func _on_timeline_event_selected(event: SFEvent) -> void:
+	_events_panel.select(event)
+	if event != null:
+		_show_tab(Tab.EVENTS)
+
+
+## Adds an event of [param type] at the playhead (as the Events tab does). Null without a clip.
+func add_event(type: StringName) -> SFEvent:
+	return _events_panel.add_event(type)
 
 
 ## Inbetween modes (#96): how the pose moves from the key at or before the playhead to the next
@@ -2489,6 +2519,9 @@ func _build_timeline(parent: Control) -> void:
 	_timeline.chart_height = SFUiKit.px(36)
 	_timeline.frame_changed.connect(_on_timeline_frame)
 	_timeline.key_moved.connect(func(_id: int, _f: int) -> void: _clip_changed())
+	_timeline.event_types = _events_panel.types.as_dictionary()
+	_timeline.event_selected.connect(_on_timeline_event_selected)
+	_timeline.event_changed.connect(func(_e: SFEvent) -> void: _clip_changed())
 	_timeline.zoom_changed.connect(func(w: float) -> void: _zoom_slider.set_value_no_signal(w))
 	_timeline.gui_input.connect(func(e: InputEvent) -> void:
 		var k := e as InputEventKey
@@ -2568,6 +2601,8 @@ func set_clip(clip: SFAnimation) -> void:
 	if _rig != null:
 		_rig.contacts = clip.contacts
 	_timeline.animation = clip
+	_timeline.selected_event = null
+	_events_panel.set_animation(clip)
 	_rate_spin.set_value_no_signal(clip.authoring_rate)
 	_timeline.frame = 0
 	if not clip.character.is_empty():
@@ -2844,39 +2879,11 @@ func run_physics() -> void:
 	if _clip == null or _clip.physics == null or _rig == null:
 		_physics_pass = null
 		return
-	_physics_pass = SFPhysicsPass.new(_clip.physics)
-	if _statics != null:
-		for hand: StringName in _statics.weapon_mass:
-			_physics_pass.weapons[hand] = _statics.get_weapon_inertia(hand)
-		# The wrist's weaker (radial) side and the elbow, with the character's strength multiplier.
-		_physics_pass.weapon_strength[&"Hand"] = _statics.tuning.get_strength(&"wrist")
-		_physics_pass.weapon_strength[&"LowerArm"] = _statics.tuning.get_strength(&"elbow")
-	if _grips != null and not _grips.get_hands().is_empty():
-		_physics_pass.weapon_low = func(pose: SFPose) -> Dictionary:
-			_rig.apply(pose)
-			_grips.apply_from(pose)
-			var out: Dictionary = {}
-			for hand: StringName in _grips.get_hands():
-				var ends: Array[Vector3] = _grips.get_weapon_ends(hand)
-				var clear: float = minf(ends[0].y, ends[1].y)
-				# Walls and other planes placed as contacts (#118) stop it too.
-				for end in ends:
-					clear = minf(clear, _plane_clearance(end))
-				out[hand] = clear
-			return out
 	var point_of: Callable = _flight_point()
 	var feet_of: Callable = _feet_of()
 	var sample := func(frame: float) -> SFPose:
 		return SFClipTiming.sample(_clip, frame, false, _rig.skeleton, point_of, _gravity(), feet_of, step_settings)
-	var balance_of := Callable()
-	if _statics != null:
-		var margin: float = _clip.physics.balance_margin
-		balance_of = func(pose: SFPose) -> Dictionary:
-			_rig.apply(pose)
-			if _grips != null:
-				_grips.apply_from(pose)
-			return _statics.balance_shift(margin)
-	_physics_pass.run(_clip, sample, balance_of)
+	_physics_pass = SFPhysicsRunner.run(_clip, _rig, _grips, _statics, sample, settings.surface_depth)
 
 
 ## When the figure shows the physics layer, puts the keyed pose back (edits and Key work on keys).
@@ -2945,27 +2952,6 @@ func set_weapon_pull(value: float) -> void:
 	_physics_layer().weapon_pull = clampf(value, 0.0, 2.0)
 	_clip_changed()
 	_show_frame()
-
-
-## How far [param p] is in front of the clip's plane contacts (m; negative = behind one, inside the
-## wall). Only planes it is over (within their size) and less than
-## [member SFPosingSettings.surface_depth] behind count, so the far side of a thin wall is free.
-func _plane_clearance(p: Vector3) -> float:
-	var clear: float = INF
-	if _clip == null:
-		return clear
-	for c in _clip.contacts:
-		if c == null or c.kind != SFContact.Kind.PLANE:
-			continue
-		var local: Vector3 = c.transform.affine_inverse() * p
-		if c.size.x > 0.0 and absf(local.x) > c.size.x * 0.5:
-			continue
-		if c.size.y > 0.0 and absf(local.z) > c.size.y * 0.5:
-			continue
-		var d: float = (p - c.transform.origin).dot(c.normal_at(p))
-		if d > -settings.surface_depth:
-			clear = minf(clear, d)
-	return clear
 
 
 ## Whether the floor stops the weapon, and how much it bounces (#53).
@@ -3638,6 +3624,8 @@ func _clip_changed() -> void:
 	_physics_dirty = true
 	_ragdoll_dirty = true
 	_timeline.queue_redraw()
+	if _events_panel != null:
+		_events_panel.refresh()
 	_update_frame_label()
 	_mark_motion_dirty()
 

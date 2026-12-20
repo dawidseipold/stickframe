@@ -46,7 +46,7 @@ Built in #6 (Dawid approved the mockup on 2026-12-19). Panels are docked to the 
 
 ## Modes
 1. **Animate:** pose, key, time, curves, physics layer, exaggeration, FX, events.
-2. **Direct:** place cameras and shots, filters, cuts, second actor, background (see [CAMERA_DIRECTOR.md](CAMERA_DIRECTOR.md)).
+2. **Direct:** place cameras and shots, filters, cuts, second actor, background (see [CAMERA_DIRECTOR.md](CAMERA_DIRECTOR.md)). Built in #35 as the third workspace (Pose · Weapon · Direct): scene panel (actor cards, camera list) | stage | camera card (Lens, Follow, Look at, Rail, Shake, Pixels folded), transport with Key / Auto key, and a scene timeline with one lane per camera.
 3. **Bake:** choose outputs (angles/directions, resolution, palette), preview the sheet and the game animation, export (see [RENDERING.md](RENDERING.md)).
 
 ## Feature list (carried over from v45 and extended)
@@ -64,7 +64,7 @@ Built in #6 (Dawid approved the mockup on 2026-12-19). Panels are docked to the 
 | Physics | Blend 0-200 %, instability, exaggeration, mass and inertia; remembered per character ([PHYSICS.md](PHYSICS.md)). |
 | Curves | Hips X/Y, computed speed, weapon angle (with wrap-around), spine, time remap. Jump to frame, smooth. |
 | FX | Isolate body smears, steel trails and fire; reset history at cuts; manual overrides; impact frames, shake, flash ([FX.md](FX.md)). |
-| Events | Lanes for phases, cancel windows, effects, sounds, custom events and variables ([EVENTS.md](EVENTS.md)). |
+| Events | Lanes for phases, cancel windows, effects, sounds, custom events and variables ([EVENTS.md](EVENTS.md)). Done in the Pose workspace (#27): an Events tab in the inspector (add buttons per type, lane rows, the selected event as a card) and events picked, dragged and resized on the timeline ([EVENTS.md §1](EVENTS.md#editing-events-27)). |
 | Notes | Notes pinned to character, clip, frame; original vs edit; a text report of all notes. |
 | Save/export | Project resources, single frame PNG, sprite sheet + timing, FX layers, game animation. |
 

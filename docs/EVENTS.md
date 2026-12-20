@@ -19,6 +19,15 @@ Ranges show on the timeline as coloured bars (startup / active / recovery like a
 
 In code (`core/events/`): an `SFAnimation` holds `event_lanes` (`SFEventTrack`), each with `SFEvent`s. An event's `start` (and `end` for a range) is an `SFEventAnchor`: a key id plus an offset in ticks, or an absolute frame plus an offset. Keys carry a stable `id`, so events follow their key when it moves or when keys are inserted. `SFEventResolver` (`runtime/`) turns the lanes into tick-timed `SFGameEvent`s for the bake and the live fighter: frame → tick at the clip's authoring rate (rounding the position, so no drift), payload filled with the type's defaults, and every problem (missing key, range ending before it starts, range type without an end) listed in `errors` instead of being dropped silently.
 
+### Editing events (#27)
+The **Events** tab of the Pose workspace inspector (`SFEventsPanel`):
+- **Add event:** one button per type (built-in and custom, each with its colour dot). The event lands at the playhead, bound to the nearest key with an offset, on the type's default lane (Phases, Cancel windows, Sounds, Effects, Camera, Projectiles; custom types on Custom), made when missing. A range gets an end 4 frames later. The payload starts with the type's defaults.
+- **Lanes:** rename, mute (kept but not baked), remove with its events, add an empty lane.
+- **Event card** (`SFEventCard`) for the selected event: type and lane, From / to frames and the length, a **Follows key** switch (on = moves with the nearest key; off = fixed on its frame) with the key it follows, one field per parameter (choices as a strip or a list, numbers, text, vectors, resource paths), and folded under *More* the bone and, for ranges, *stays open when cancelled*.
+- Problems the bake would report (key deleted, range ending before it starts) are listed under the card.
+
+On the **timeline**, bars take their type's colour; ranges show their main value (`cancel → specials`), markers have their name beside them (a phase marker shows `active`). Click an event to select it (the Events tab opens), drag it to move it, drag either end of a range to resize it. Moved events bind again to the nearest key. Editing code lives in `core/events/SFEventEditing` (frames in, key-bound anchors out), so tools such as the MCP server can use the same calls.
+
 ## 2. Built-in event types
 Built in code as `SFBuiltinEvents` (positions in facing space, +X = forward; times in ticks; forces in N).
 
