@@ -2,6 +2,23 @@
 
 Stages, not dates. Each stage is a GitHub milestone; its work is in issues with `area:*`, `type:*` and `priority:*` labels. Stages run roughly in order, but anything that only depends on finished stages can start early.
 
+## Where we are (2026-12-20)
+| Stage | State | Still open |
+|---|---|---|
+| 0 Foundation | Done | |
+| 1 Stickman and posing | Mostly done (MakeHuman bodies, posing, joint limits, contacts, weapons) | base body generator #66, anatomical feet #67 |
+| 2 Timing and inbetweens | Done (timeline, spacing charts, per-part inbetweens, playback, A/B, exaggeration, transitions tester) | |
+| 3 Physics | Mostly done (physics layer, balance assist, weapon follow-through and effort, Stabilise clip, step proposals, MuJoCo ragdoll) | muscle model #53, stabilisation #54, storyboard keys #55 (partly built, issues still open) |
+| 4 Render and bake | Done for sprites (pixel look, per-camera pixels, bake with physics and exaggeration, smooth frames, Bake workspace) | live fighter #26 (postponed) |
+| 5 Events and game integration | Event editor and runtime done | custom types #28 (types load from files and fire; the UI to make one is missing), integration with The Destroyers #31 |
+| 6 FX | Done (smears, fire, explosion, sparks, ice, water, wind, impact frames) | shader FX #115, shader studio #143, impact frame creator #147 (no stage) |
+| 7 Camera director and cinematics | Cameras, shots, filters, shutter and render done | rest of #38 waits on the ult strategy #39 |
+| 8 AI and MCP | Not started | #40, #41, #42 |
+| 9 Animating the roster | Not started (red's v45 clips are placeholders) | #43, #44 |
+| 10 Other model types | Planned | #165-#170 |
+
+Issues without a stage: locomotion follow-ups #195, rest pose per character #75, preset animations #114, Pose workspace UI rebuild #196.
+
 **Stage 0: Foundation**
 - Plugin skeleton (`addons/stickframe/`, EditorPlugin, main screen, empty runtime), the game repo pulls it in (submodule or addon copy).
 - Custom editor Theme and UI kit (panels, timeline widget, icons) so every later screen looks the same.

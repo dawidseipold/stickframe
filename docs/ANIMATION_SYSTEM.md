@@ -112,7 +112,8 @@ Every layer can be muted to compare (A/B), and every layer is deterministic.
   - It never changes the keys: edits, copy/paste, the forces analysis and joint limits all work on the keyed lengths. The figure shows the stretch on top when the frame is drawn.
   - How it is drawn: the bone's children move out along it (rest offset × stretch), so the joints below follow exactly. Only the bone's own surface is scaled: on a skinned body through a copy of its `Skin` (the stretched bone's bind pose), on the built stickman through the meshes on its attachment. Bone scales are not used, because children would inherit them and shear on a bent joint. Code: `core/deform/sf_deform.gd`.
   - Editor: the Pose tab's **Exaggeration (2D)** card stretches the bone of the selected joint on the playhead's frame (slider 50–200 %), sets how fast it settles, removes the mark, and switches the whole layer off and on (`use_exaggeration`; marks stay saved). Marks show as purple diamonds on the timeline's Markers lane with a bar for the settle.
-  - Not yet: per-character limits, squash of torso/head as one control, small offsets, and the sprite bake applying the layer.
+  - The sprite bake draws the layer (#164, [RENDERING.md](RENDERING.md)).
+  - Not yet: per-character limits, squash of torso/head as one control, small offsets.
 
 ## Layers and channels
 - Body, weapon, face shadows (close-ups), gaze, draw order (front/back limb, weapon behind head when turning), FX lanes, events, cameras.

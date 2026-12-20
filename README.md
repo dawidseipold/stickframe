@@ -4,13 +4,21 @@
 
 The first (and for now only) game using it is *The Destroyers*, a local 1v1 2.5D fighter (repository `dawidseipold/the-destroyers`).
 
-> **Status: early development, editor first.** The plugin enables in Godot 4.8 and already has the parametric stickman and MakeHuman bodies, the Pose workspace (2D views, 3D rings, IK pins, joint limits, contacts on the floor, walls and bars), weapons and a weapon creator, a timeline with keys, holds, inbetween modes and ballistic jumps, a physics layer (centre of mass, muscle effort, balance assist, MuJoCo prototype), weapon and body smears and fire, a pixel-look preview, a walk and run library per character, event tracks, and a runtime sprite player with an event bus. Not built yet: sprite baking, the camera director, MCP, and the integration with The Destroyers. Progress by stage is in the [ROADMAP](docs/ROADMAP.md) milestones. A browser prototype (Stickframe v45, built with another AI) proved the ideas and the visual style; it is archived as a reference in [`docs/legacy/`](docs/legacy/).
+> **Status: early development, editor first.** The plugin enables in Godot 4.8 and has four workspaces in its main screen:
+> - **Pose:** the parametric stickman and MakeHuman bodies, 2D views and 3D rings, IK pins, joint limits, contacts on floors, walls and bars, weapon grips, a timeline with keys, holds, spacing charts, inbetween modes per body part, ballistic jumps, walk / run / jump between keys, exaggeration, a physics layer (springs, balance, weapon follow-through, effort, balance assist, Stabilise clip with step proposals), a MuJoCo ragdoll baked to keys, event lanes and the event editor, the Problems list, A/B compare and the transitions tester (Chain tab, recipes). The inspector is split into tabs by task: Pose, Timing, Motion, Physics, Events, Chain.
+> - **Weapon:** the weapon creator (shape, grips, weight and balance, stretch zones).
+> - **Direct:** cameras as objects (follow, look-at, rail, shake, fisheye), shots and cuts, slow-mo and holds, film filters and shutters, and Render to frames plus an `SFCinematic`.
+> - **Bake:** pick clips, edit the character's bake profile, bake sprite sheets and `SFGameAnimation`s (both facings, optional smooth frames) and preview them.
+>
+> Effects: weapon and body smears, simulated fire, a 3D GPU explosion, sparks, ice, water, wind, and impact frames from the game's hit context. Runtime: sprite player, event bus, frame data and debug overlay, impact frames, cinematic and camera-track players.
+>
+> Not built yet: MCP, the live ragdoll fighter in the game (`SFLiveFighter`, postponed), the ult strategy (#39, needs a decision), the pre-rendered vs live ult test in The Destroyers, and other model kinds (Stage 10). Progress by stage is in the [ROADMAP](docs/ROADMAP.md). A browser prototype (Stickframe v45, built with another AI) proved the ideas and the visual style; it is archived as a reference in [`docs/legacy/`](docs/legacy/).
 
 ## Working on the plugin
 Open this folder in Godot 4.8 (`project.godot` at the root is a development project with the plugin enabled), then click the **Stickframe** tab at the top. Headless checks: [tests/README.md](tests/README.md).
 
 ## Using it in a game
-Stickframe goes into a game as an ordinary Godot plugin (Dawid, 2026-12-20): `tools/package/make_addon.sh` packs `addons/stickframe/` into `build/stickframe-<version>.zip`; unzip it into the game's project folder and enable **Stickframe** in Project Settings > Plugins. The game uses only `runtime/` and `core/` at runtime (`SFSpritePlayer`, `SFGameAnimation`, `SFDebugOverlay`); the editor part stays in the editor. How a baked move maps onto The Destroyers: [DATA_FORMATS.md](docs/DATA_FORMATS.md#mapping-to-the-destroyers).
+Stickframe goes into a game as an ordinary Godot plugin (Dawid, 2026-12-20): `tools/package/make_addon.sh` packs `addons/stickframe/` into `build/stickframe-<version>.zip`; unzip it into the game's project folder and enable **Stickframe** in Project Settings > Plugins. The game uses only `runtime/` and `core/` at runtime (`SFSpritePlayer`, `SFGameAnimation`, `SFEventBus`, `SFFrameData`, `SFDebugOverlay`, `SFImpactDirector`, `SFCinematicPlayer`, `SFCameraTrackPlayer`); the editor part stays in the editor. How a baked move maps onto The Destroyers: [DATA_FORMATS.md](docs/DATA_FORMATS.md#mapping-to-the-destroyers).
 
 ## Read in this order
 | Doc | What it answers |

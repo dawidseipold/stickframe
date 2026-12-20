@@ -5,37 +5,53 @@ Godot **4.8**, **GDScript**, static typing. Units follow the game: **1 unit = 1 
 ## Big picture
 ```
 addons/stickframe/
-├─ plugin.cfg / plugin.gd        EditorPlugin: registers the main screen, docks, importers, MCP bridge
+├─ plugin.cfg / plugin.gd        EditorPlugin: registers the main screen
 ├─ editor/                       EDITOR ONLY (never loaded by an exported game)
-│  ├─ ui/                        main screen, panels, theme (see EDITOR_UI.md)
-│  ├─ stage/                     the 3D "set": SubViewport, free-view camera, gizmos, onion skin
-│  ├─ posing/                    selection, IK handles, mirror, copy/paste, pose library
-│  ├─ weapons/                   weapon creator: draw parts, grips, tips, edges, weight and balance
-│  ├─ timeline/                  keys, holds, spacing curves, tracks, markers, event lanes
-│  ├─ director/                  camera rigs, shots, cuts, filters (CAMERA_DIRECTOR.md)
-│  ├─ bake/                      sprite baking, sheet packing, game animation export (RENDERING.md)
-│  ├─ mcp/                       local bridge for AI agents (AI_AND_MCP.md)
-│  └─ legacy_import/             optional importer for v45 JSON (reference only)
+│  ├─ ui/                        main screen (Pose · Weapon · Direct · Bake), theme, UI kit, fold cards,
+│  │                             library, pin and part figures, Problems list (see EDITOR_UI.md)
+│  ├─ stage/                     free-view camera and ground grid of the 3D "set"
+│  ├─ posing/                    Pose workspace, pose rig, joint limits, grips, contacts, statics,
+│  │                             physics runner (the layer's builder, shared with the bake), reference photo
+│  ├─ timeline/                  timeline, motion analysis, inspector cards (spacing, exaggeration,
+│  │                             physics, ragdoll, walk/run, events) and the Chain tab (transitions tester)
+│  ├─ locomotion/                walk / run cycle generator and measuring, travel solver (walk or run between keys)
+│  ├─ mujoco/                    MuJoCo GDExtension: ragdoll, muscle evaluator, stabiliser prototype
+│  ├─ weapons/                   weapon creator: draw parts, grips, tips, edges, weight and balance, stretch zones
+│  ├─ director/                  Direct workspace: actors, cameras, shots, time spans, filters, shutter,
+│  │                             scene timeline, scene renderer (CAMERA_DIRECTOR.md)
+│  ├─ bake/                      sprite baker and the Bake workspace (RENDERING.md)
+│  ├─ mcp/                       local bridge for AI agents (AI_AND_MCP.md), empty for now
+│  └─ legacy_import/             optional importer for v45 JSON (reference only), empty for now
 ├─ core/                         SHARED by editor and runtime, no editor APIs
-│  ├─ model/                     parametric stickman: build skeleton + meshes from parameters; weapons (mesh, mass, mount in the hands)
-│  ├─ anim/                      evaluation: keys → spacing → inbetweens → layers → final pose
-│  ├─ physics/                   CoM, balance solver, weights, springs, ragdoll setup
-│  ├─ deform/                    2D exaggeration (bone scale/stretch per frame)
-│  ├─ fx/                        smear, impact-frame, fire, particle generators (seeded)
-│  ├─ render/                    stylised render: palette, cel bands, outlines, pixelation
-│  ├─ events/                    event definitions, variables, dispatch helpers
-│  ├─ data/                      versioned resources (SFCharacter, SFAnimation, SFPose ...) and SFData load/save
+│  ├─ model/                     parametric stickman and MakeHuman bodies, presets, weapons (mesh, mass,
+│  │                             mount in the hands), rest poses, locomotion presets
+│  ├─ anim/                      evaluation: clip timing, spacing, inbetweens per body part, foot steps,
+│  │                             flights, gait cycles, recipe timing
+│  ├─ physics/                   mass model, physics layer and pass, balance assist, muscle fatigue,
+│  │                             weapon swing, ragdoll settings, tuning
+│  ├─ deform/                    2D exaggeration (bone stretch per frame)
+│  ├─ fx/                        smear and weapon trail, fire, explosion, sparks, ice, water, wind (seeded)
+│  ├─ render/                    pixel look (palette, light, pixelation), cameras with their own pixel
+│  │                             scale, camera and shot solvers, fisheye and film passes
+│  ├─ events/                    event tracks, built-in and custom types, variables, editing helpers
+│  ├─ data/                      versioned resources (SFCharacter, SFAnimation, SFPose, SFScene,
+│  │                             SFBakeProfile, SFRecipe ...) and SFData load/save
 │  └─ time/                      SFClock (60 ticks/s, fixed step, hitstop, pause) and SFRandom (seeded streams)
 └─ runtime/                      what the game uses
+   ├─ stickframe.gd              Stickframe: version constant
    ├─ sf_game_animation.gd       SFGameAnimation: baked move (frames per facing, ticks, pivots, events, loop)
    ├─ sf_game_event.gd           SFGameEvent: one event (tick or range) of a baked move
    ├─ sf_event_resolver.gd       authored event lanes → tick-timed SFGameEvents (bake and live)
    ├─ sf_sprite_player.gd        plays a baked animation (sprites + events) on ticks
+   ├─ sf_smooth_frames.gd        SFSmoothFrames: optional smooth inbetween frames of a baked move
    ├─ sf_frame_data.gd           SFFrameData: startup/active/recovery from phase events
    ├─ sf_debug_overlay.gd        SFDebugOverlay: frame data bar and event labels over a fighter
-   ├─ sf_live_fighter.gd         live 3D stickman (ragdoll, hit reactions) rendered in style
-   └─ sf_event_bus.gd            delivers timeline events to game code
+   ├─ sf_event_bus.gd            delivers timeline events to game code
+   ├─ impact/                    impact frames from the game's hit context (FX.md)
+   ├─ sf_cinematic_player.gd     SFCinematicPlayer: plays a rendered SFCinematic on game ticks
+   └─ sf_camera_track_player.gd  SFCameraTrackPlayer: plays a scene's shots live on the game's Camera3D
 ```
+`sf_live_fighter.gd` (live 3D stickman for ragdoll and hit reactions, rendered in style) is postponed (#26). Each folder has a `README.md` listing its files.
 
 ## Repository layout
 - `addons/stickframe/`: the plugin, the only part a game copies.
@@ -43,7 +59,7 @@ addons/stickframe/
 - `tests/`: headless checks and the runtime-only export test (`export_presets.cfg`, preset "Runtime only (test)"); see [tests/README.md](../tests/README.md).
 
 ## Editor vs runtime
-- The **editor** part is an `EditorPlugin` with a **main screen** (a tab next to 2D / 3D / Script) so it gets the whole window, plus optional docks. Everything that needs `EditorInterface` lives under `editor/`.
+- The **editor** part is an `EditorPlugin` with a **main screen** (a tab next to 2D / 3D / Script) so it gets the whole window. The main screen switches between four workspaces: Pose, Weapon, Direct and Bake. Everything that needs `EditorInterface` lives under `editor/`.
 - The **runtime** part has no editor dependencies. The game can export with only `core/` and `runtime/`.
 - **Evaluation is shared.** The same `core/anim` code that previews a pose in the editor evaluates it at bake time and, for live parts, in the game. What you see in the editor is what the game gets.
 
@@ -65,7 +81,7 @@ SFAnimation (keys, curves, layers, events, cameras, fx) ─┼─► Evaluator(t
 - The game repo includes Stickframe as an addon (git submodule or copied release under `addons/stickframe/`). The IP stays in this repository.
 - **Baked moves:** a `SFGameAnimation` resource per move: sprite frames, per-frame duration in ticks, per-frame pivot and weapon points, root motion per tick, and the event list (hitboxes, hurtboxes and damage stay in the game, Dawid 2026-12-19). `SFSpritePlayer` plays it on the fighter's tick clock (gameplay never depends on render FPS). The game calls `advance(ticks)` only on gameplay ticks, so its hitstop and pause hold the animation; when several ticks pass at once every event in between fires in order. `seek()` scrubs without firing. Facing: one authored animation serves both sides (the character turned 180°, seen from the other side, Dawid 2026-12-15). The bake renders it from both sides, so an `SFGameAnimation` carries right and left frames with shared ticks and events; `SFSpritePlayer.facing` picks the side. Nothing is flipped as a 2D sprite.
 - **Mapping to the game's contracts.** The Destroyers already has `CharacterData`, `MoveData`, `HitboxData` and an `Events` autoload (see the game's `docs/ARCHITECTURE.md`). A `MoveData` references a `SFGameAnimation`; the game's logic decides when it plays and keeps its own hitboxes, so combat code keeps working. Exact mapping is decided in the integration milestone and documented in both repos.
-- **Live parts:** `SFLiveFighter` hosts the 3D stickman for ragdoll and physical reactions and renders it through the same style pipeline into the fighter's sprite slot, so live and baked frames look identical.
+- **Live parts (postponed, #26):** `SFLiveFighter` would host the 3D stickman for ragdoll and physical reactions and render it through the same style pipeline into the fighter's sprite slot, so live and baked frames look identical.
 
 ## Determinism
 - Fixed evaluation step for physics and FX during bakes; seeded random generators stored in the animation; no dependence on editor frame rate.

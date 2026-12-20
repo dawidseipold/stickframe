@@ -7,6 +7,8 @@ Evaluation: keys, spacing, inbetweens, layers, final pose.
 - `sf_pose_blend.gd` (SFPoseBlend): the inbetween of two poses (slerp along the short arc, pins
   that both keys share glide so planted feet stay planted, weapon grip blended too), each body
   part on its own eased t; the second hand lets go or grabs between keys.
+- `sf_spacing.gd` (SFSpacing): spacing charts (#15): where each drawn inbetween sits between two
+  keys, halving presets and custom charts.
 - `sf_easing.gd` (SFEasing): inbetween modes (even, smooth, ease in, ease out) and the body parts
   they can be set for (#96).
 - `sf_flight.gd` (SFFlight): flights between airborne keys keep their momentum (ballistic arc of
