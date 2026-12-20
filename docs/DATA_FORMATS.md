@@ -43,7 +43,7 @@ Keys store **rotations, not positions**, so a pose survives changing the charact
 ## 3. Game resources (runtime)
 | Resource | Key fields |
 |---|---|
-| `SFGameAnimation` | sheet texture, frame rects, per-frame duration in ticks, per-frame pivot, per-frame item points, events with tick times, loop info, root motion per tick |
+| `SFGameAnimation` | sheet texture, frame rects, per-frame duration in ticks, per-frame pivot, per-frame item points, events with tick times, loop info, root motion per tick, optional `smooth` (`SFSmoothFrames`, #138: steps per tick, own sheet, rects, pivots and item points per facing per step) |
 | `SFLiveClip` | the same animation as bone tracks for the live 3D fighter (Godot `Animation` + event track) |
 | `SFCinematic` | video/frames, duration in ticks, events, start/end anchors for both fighters |
 
@@ -58,8 +58,11 @@ The bake also writes the game animation as JSON next to the sheet (`SFBakeProfil
   "root_motion_x": [metres per tick, ...],
   "events": [ { "type": "phase", "tick": 8, "end_tick": -1, "persist": false, "handler": "phase",
                 "payload": { "phase": "active" } } ],
-  "variables": { } }
+  "variables": { },
+  "smooth": { "steps_per_tick": 2, "sheet": "red_walk_smooth.png",
+              "frames": [ { "right": { "rect": [...], "pivot": [...], "points": { } }, "left": { ... } } ] } }
 ```
+`smooth` is there only when the bake made smooth inbetween frames (#138): one frame per step, `length in ticks × steps_per_tick` of them; frame `tick × steps_per_tick + floor(fraction × steps_per_tick)` is shown at `fraction` (0-1) of the way from that tick to the next. Ticks, events and root motion stay those of the stepped frames.
 Pixels are sheet pixels (rect) and frame pixels (pivot, points, top-left origin). Vectors are arrays, resources their `res://` path. `end_tick` -1 = a marker; otherwise the range's last tick.
 
 ### Mapping to The Destroyers
