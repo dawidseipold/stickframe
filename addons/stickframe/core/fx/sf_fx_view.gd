@@ -31,6 +31,14 @@ const COMPOSITE_SHADER: Shader = preload("res://addons/stickframe/core/fx/shader
 const FIRE_CELLS: int = 2
 
 var history := SFMotionHistory.new()
+## Records per gameplay tick (#138): 1 = one per tick (the stepped drawings); 2 = the smooth
+## inbetween frames at 120/s. [method record] then counts these steps, and speeds, holds and the
+## pattern clock are scaled so the smears read the same as on the stepped drawings.
+var steps_per_tick: int = 1
+## Stretches the weapon smear's reach (multiplies [member SFSmearSettings.trail_span]). Smooth
+## frames set it to the length of the stepped in-between on screen, in steps, so a smear covers the
+## same stretch of time as on the stepped drawings.
+var trail_span_scale: float = 1.0
 ## The clip's resolved events ([SFEventResolver]); its `smear` ranges steer the smears by hand.
 var events: Array[SFGameEvent] = []
 
@@ -49,6 +57,8 @@ var _style_in_use: SFTrailStyle
 var _fire_sims: Dictionary[StringName, SFFireSim] = {}
 var _fire_texture: ImageTexture
 var _fire_shown_at: int = -1
+## With several steps per tick the fire still simulates once per tick, from its own history.
+var _fire_history := SFMotionHistory.new()
 
 
 func _init() -> void:
@@ -71,16 +81,24 @@ func get_trail_texture() -> ViewportTexture:
 	return _trail_viewport.get_texture() if _trail_viewport != null else null
 
 
-## Records the subject's pose and items at [param tick] and updates the smears.
+## Records the subject's pose and items at [param tick] and updates the smears. With
+## [member steps_per_tick] above 1, [param tick] counts steps instead of ticks.
 ## [param continuous] false after a jump in time (scrub, cut, new clip): no smear bridges it.
 func record(tick: int, continuous: bool = true) -> void:
 	var stickman := _subject()
 	if stickman == null or stickman.get_skeleton() == null:
 		return
 	var skeleton: Skeleton3D = stickman.get_skeleton()
-	history.max_age = 90
-	history.record(tick, skeleton, _items(stickman), continuous)
-	_step_fire(tick, continuous)
+	var steps: int = maxi(steps_per_tick, 1)
+	var items: Dictionary[StringName, Transform3D] = _items(stickman)
+	history.max_age = 90 * steps
+	history.record(tick, skeleton, items, continuous)
+	if steps == 1:
+		_step_fire(tick, continuous)
+	elif posmod(tick, steps) == 0:
+		_fire_history.max_age = 90
+		_fire_history.record(floori(float(tick) / steps), skeleton, items, continuous)
+		_step_fire(floori(float(tick) / steps), continuous)
 	update()
 
 
@@ -97,7 +115,8 @@ func update() -> void:
 	_sync_camera()
 	var on: bool = effects_on and settings != null
 	if on:
-		_activate(history.get_now())
+		_activate(_now_tick())
+		_active = _scaled(_active)
 	else:
 		_active = settings
 	_update_trails(on and _active.trail_enabled)
@@ -299,6 +318,33 @@ static func _fresh_global(node: Node3D) -> Transform3D:
 	return node.global_transform
 
 
+## The gameplay tick of the latest record.
+func _now_tick() -> int:
+	return floori(float(history.get_now()) / maxi(steps_per_tick, 1))
+
+
+## The history the fire reads (whole ticks).
+func _fire_source() -> SFMotionHistory:
+	return history if steps_per_tick <= 1 else _fire_history
+
+
+## [param s] measured in steps instead of ticks, with the trail reach scaled (the same object when
+## nothing changes, so the stepped look is untouched).
+func _scaled(s: SFSmearSettings) -> SFSmearSettings:
+	var steps: int = maxi(steps_per_tick, 1)
+	if s == null or (steps == 1 and is_equal_approx(trail_span_scale, 1.0)):
+		return s
+	var out: SFSmearSettings = s.duplicate() as SFSmearSettings
+	out.body_threshold = s.body_threshold / steps
+	out.body_full_speed = s.body_full_speed / steps
+	out.trail_threshold = s.trail_threshold / steps
+	out.trail_full_speed = s.trail_full_speed / steps
+	out.body_max_hold = s.body_max_hold * steps
+	out.trail_hold = s.trail_hold * steps
+	out.trail_span = s.trail_span * trail_span_scale
+	return out
+
+
 # --- Trails ---------------------------------------------------------------------------------------
 
 func _update_trails(on: bool) -> void:
@@ -317,12 +363,12 @@ func _update_trails(on: bool) -> void:
 			if not weapons.has(hand):
 				(meshes[hand] as Node).queue_free()
 				meshes.erase(hand)
-	_trail_material.set_shader_parameter(&"now_tick", history.get_now())
+	_trail_material.set_shader_parameter(&"now_tick", _now_tick())
 	for hand: StringName in weapons:
 		var weapon: SFWeapon = weapons[hand]
 		var a: Vector3 = weapon.edge_points[0]
 		var b: Vector3 = weapon.edge_points[1]
-		_set_ribbon(_trail_meshes, hand, "Trail", _trail_material, SFWeaponTrail.build(history, hand, a, b, settings, pixel_view.get_pixel_size()))
+		_set_ribbon(_trail_meshes, hand, "Trail", _trail_material, SFWeaponTrail.build(history, hand, a, b, _scaled(settings), pixel_view.get_pixel_size()))
 
 
 func _set_ribbon(meshes: Dictionary[StringName, MeshInstance3D], hand: StringName, prefix: String, material: ShaderMaterial, mesh: ArrayMesh) -> void:
@@ -389,7 +435,7 @@ func _update_body(on: bool) -> void:
 	_composite.set_shader_parameter(&"wave", _active.body_wave)
 	_composite.set_shader_parameter(&"dark_end", _active.body_dark_end)
 	_composite.set_shader_parameter(&"dark_colour", palette.sample(0.0))
-	_composite.set_shader_parameter(&"now_tick", history.get_now())
+	_composite.set_shader_parameter(&"now_tick", _now_tick())
 
 
 ## How much [param part] may smear now: its weight, or with a `smear` event's parts list, 1 for the
@@ -431,7 +477,7 @@ func _step_fire(tick: int, continuous: bool) -> void:
 			sim.reset()
 		var e: PackedVector3Array = weapons[hand].edge_points
 		var blade := PackedVector3Array([e[0], e[1], e[2] if e.size() >= 4 else e[0], e[3] if e.size() >= 4 else e[1]])
-		sim.step(tick, history, hand, blade, fire, pixel_view.get_pixel_size())
+		sim.step(tick, _fire_source(), hand, blade, fire, pixel_view.get_pixel_size())
 
 
 func _update_fire(on: bool) -> void:
@@ -440,7 +486,7 @@ func _update_fire(on: bool) -> void:
 	var camera: Camera3D = pixel_view.get_camera()
 	if not on or camera == null:
 		return
-	var now: int = history.get_now()
+	var now: int = _fire_source().get_now()
 	var shown: int = now - posmod(now, maxi(fire.step_ticks, 1))
 	if shown == _fire_shown_at and _fire_texture != null:
 		return

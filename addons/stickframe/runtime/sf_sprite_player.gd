@@ -10,6 +10,11 @@ extends Node
 ## [member sprite] is any node with Sprite2D/Sprite3D-like properties (texture, region_enabled,
 ## region_rect, offset). [member facing] picks which side's baked frames are shown; the same
 ## animation, ticks and events serve both sides. Nothing is flipped here.
+##
+## [member smooth] shows the animation's smooth inbetween frames (#138) instead of the stepped
+## ones, when it has them: call [method set_fraction] every render frame with the physics
+## interpolation fraction so a 120 fps game shows the frame between two ticks. Time, events and
+## [signal frame_changed] (stepped frames) work the same in both modes.
 
 ## The animation reached its end (not emitted for looping animations).
 signal finished(animation: SFGameAnimation)
@@ -27,6 +32,15 @@ signal frame_changed(frame: int)
 		if value == facing:
 			return
 		facing = value
+		_refresh_frame()
+
+## Show the smooth inbetween frames (#138) when the animation has them; off = the stepped anime
+## timing (the default).
+@export var smooth: bool = false:
+	set(value):
+		if value == smooth:
+			return
+		smooth = value
 		_refresh_frame()
 
 ## Bus that receives the events. Several players (both fighters) can share one.
@@ -56,6 +70,8 @@ var is_playing: bool:
 var _animation: SFGameAnimation
 var _elapsed: int = 0
 var _frame: int = -1
+## Share (0-1) of the way to the next tick, for the smooth frames.
+var _fraction: float = 0.0
 var _finished: bool = false
 ## Ranges that started and haven't ended yet.
 var _open_ranges: Array[SFGameEvent] = []
@@ -67,6 +83,7 @@ func play(anim: SFGameAnimation) -> void:
 	cancel()
 	_animation = anim
 	_elapsed = 0
+	_fraction = 0.0
 	_finished = anim == null or anim.get_length_ticks() <= 0
 	_frame = -1
 	_show_frame(0)
@@ -102,7 +119,9 @@ func advance(ticks: int = 1) -> void:
 		if _elapsed >= length and local_tick == _loop_start_tick():
 			# A new loop pass starts: ranges of the previous pass are over.
 			_end_ranges(func(_e: SFGameEvent) -> bool: return true)
+		_fraction = 0.0
 		_show_frame(_animation.get_frame_at_tick(local_tick))
+		_show_smooth()
 		_fire_tick(local_tick)
 
 
@@ -111,7 +130,29 @@ func seek(tick: int) -> void:
 	if _animation == null:
 		return
 	_elapsed = maxi(tick, 0)
+	_fraction = 0.0
 	_show_frame(_animation.get_frame_at_tick(_local_tick(_elapsed)))
+	_show_smooth()
+
+
+## Where the render is between this tick and the next (0-1), e.g.
+## [method Engine.get_physics_interpolation_fraction]. Only the smooth frames use it.
+func set_fraction(fraction: float) -> void:
+	var f: float = clampf(fraction, 0.0, 1.0)
+	if is_equal_approx(f, _fraction):
+		return
+	_fraction = f if is_playing else 0.0
+	_show_smooth()
+
+
+## Whether the smooth frames are on screen now.
+func is_showing_smooth() -> bool:
+	return smooth and _animation != null and _animation.has_smooth_frames()
+
+
+## The smooth frame on screen (-1 when the stepped frames are shown).
+func get_smooth_frame() -> int:
+	return _animation.smooth.get_frame_at(local_tick, _fraction) if is_showing_smooth() else -1
 
 
 ## Tick inside one pass for [param elapsed], following the loop.
@@ -160,11 +201,27 @@ func _refresh_frame() -> void:
 		_apply_to_sprite()
 
 
+func _show_smooth() -> void:
+	if is_showing_smooth():
+		_apply_to_sprite()
+
+
 func _apply_to_sprite() -> void:
 	if sprite != null:
-		var rect: Rect2i = _animation.get_frame_rect(_frame, facing)
-		var pivot: Vector2 = _animation.get_pivot(_frame, facing)
-		sprite.set(&"texture", _animation.sheet)
+		var rect: Rect2i
+		var pivot: Vector2
+		var texture: Texture2D
+		if is_showing_smooth():
+			var frames: SFSmoothFrames = _animation.smooth
+			var i: int = frames.get_frame_at(local_tick, _fraction)
+			rect = frames.get_frame_rect(i, facing)
+			pivot = frames.get_pivot(i, facing)
+			texture = frames.sheet
+		else:
+			rect = _animation.get_frame_rect(_frame, facing)
+			pivot = _animation.get_pivot(_frame, facing)
+			texture = _animation.sheet
+		sprite.set(&"texture", texture)
 		sprite.set(&"centered", true)
 		sprite.set(&"region_enabled", true)
 		sprite.set(&"region_rect", Rect2(rect))

@@ -15,11 +15,13 @@ func _initialize() -> void:
 	_check_root_motion()
 	_check_profile()
 	_check_game_data()
+	_check_smooth_data()
 	await process_frame
 	if DisplayServer.get_name() == "headless":
 		print("skip render checks: no renderer (run under xvfb with --rendering-driver vulkan)")
 	else:
 		await _check_bake()
+		await _check_smooth_bake()
 	finish()
 
 
@@ -111,6 +113,56 @@ func _check_game_data() -> void:
 	expect(back["root_motion_x"].size() == 3 and is_equal_approx(back["root_motion_x"][1], 0.1), "root motion per tick")
 
 
+## Smooth inbetween frames (#138): frame lookup between ticks, the player's smooth mode, JSON.
+func _check_smooth_data() -> void:
+	var frames := SFSmoothFrames.new()
+	frames.steps_per_tick = 2
+	for i in 8:
+		frames.frame_rects.append(Rect2i(i * 10, 0, 10, 20))
+		frames.pivots.append(Vector2(5, 19))
+		frames.item_points.append({})
+	expect(frames.get_rate() == 120, "2 steps per tick are 120 frames a second")
+	expect(frames.get_frame_at(1) == 2 and frames.get_frame_at(1, 0.49) == 2 and frames.get_frame_at(1, 0.5) == 3 and frames.get_frame_at(1, 1.0) == 3, "a tick shows its first step, the second half of the tick the next")
+	expect(frames.get_frame_at(99) == 7 and frames.get_frame_at(-1) == 0, "lookups clamp to the frames there are")
+
+	var anim := SFGameAnimation.new()
+	anim.id = &"smooth_test"
+	anim.frame_ticks = PackedInt32Array([2, 2])
+	anim.frame_rects = [Rect2i(0, 40, 10, 20), Rect2i(10, 40, 10, 20)]
+	anim.pivots = PackedVector2Array([Vector2(5, 19), Vector2(5, 19)])
+	anim.item_points = [{}, {}]
+	anim.smooth = frames
+	var player := SFSpritePlayer.new()
+	var sprite := Sprite2D.new()
+	player.sprite = sprite
+	root.add_child(player)
+	player.play(anim)
+	player.set_fraction(0.6)
+	expect(sprite.region_rect == Rect2(anim.frame_rects[0]), "stepped frames are the default, the fraction changes nothing")
+	player.smooth = true
+	expect(sprite.region_rect == Rect2(frames.frame_rects[1]), "smooth mode shows the step between ticks 0 and 1")
+	player.advance()
+	expect(sprite.region_rect == Rect2(frames.frame_rects[2]) and player.current_frame == 0, "the next tick shows its first step; the stepped frame count is unchanged")
+	player.set_fraction(0.7)
+	expect(player.get_smooth_frame() == 3 and sprite.region_rect == Rect2(frames.frame_rects[3]), "the render fraction picks the inbetween")
+	player.smooth = false
+	expect(sprite.region_rect == Rect2(anim.frame_rects[0]), "turning smooth off goes back to the held drawing")
+	anim.smooth = null
+	player.smooth = true
+	player.advance()
+	expect(sprite.region_rect == Rect2(anim.frame_rects[1]), "without smooth frames the player shows the stepped ones")
+	player.queue_free()
+	sprite.free()
+
+	anim.smooth = frames
+	var data: Variant = JSON.parse_string(JSON.stringify(SFSpriteBaker.to_game_data(anim, "smooth_test.png")))
+	expect(data["smooth"]["sheet"] == "smooth_test_smooth.png" and int(data["smooth"]["steps_per_tick"]) == 2 and data["smooth"]["frames"].size() == 8, "the JSON carries the smooth frames and their own sheet")
+	expect(data["smooth"]["frames"][3]["right"]["rect"] == [30.0, 0.0, 10.0, 20.0] and not data["smooth"]["frames"][0].has("left"), "smooth frames have rects per facing")
+	anim.smooth = null
+	expect(not SFSpriteBaker.to_game_data(anim, "x.png").has("smooth"), "no smooth section when none were baked")
+	expect(SFSpriteBaker.smooth_sheet_path("res://baked/red/walk.png") == "res://baked/red/walk_smooth.png", "the smooth sheet sits next to the stepped one")
+
+
 func _check_bake() -> void:
 	var red := load("res://addons/stickframe/core/model/presets/red.tres") as SFCharacter
 	var clip: SFAnimation = _make_clip(red)
@@ -181,6 +233,73 @@ func _check_bake() -> void:
 	var written: String = await ws.bake_clip()
 	expect(written == OUT_DIR.path_join("button_test.tres") and FileAccess.file_exists(written) and FileAccess.file_exists(OUT_DIR.path_join("button_test.png")) and FileAccess.file_exists(OUT_DIR.path_join("button_test.json")), "the workspace's Bake writes <clip>.png, .tres and .json (got %s)" % written)
 	ws.queue_free()
+
+
+func _check_smooth_bake() -> void:
+	var red := load("res://addons/stickframe/core/model/presets/red.tres") as SFCharacter
+	var clip: SFAnimation = _make_clip(red)
+	var gaps: PackedInt32Array = SFSpriteBaker._drawing_gaps(clip, SFClipTiming.get_length_ticks(clip))
+	expect(gaps[0] == 5 and gaps[7] == 5 and gaps[12] == 5 and gaps[20] == 8 and gaps[30] == 7, "a smooth frame's smear reaches back as far as the stepped drawing's (got %s)" % gaps)
+	var profile := SFBakeProfile.new()
+	profile.effects_on = false
+	profile.smooth_steps_per_tick = 2
+	var baker := SFSpriteBaker.new()
+	root.add_child(baker)
+	var a: SFSpriteBaker.Result = await baker.bake(red, clip, profile)
+	var anim: SFGameAnimation = a.animation
+	expect(anim != null and anim.has_smooth_frames() and a.smooth_sheet != null, "the clip bakes with smooth frames (%s)" % "; ".join(a.warnings))
+	if anim == null or not anim.has_smooth_frames():
+		baker.queue_free()
+		return
+	var length: int = anim.get_length_ticks()
+	var sm: SFSmoothFrames = anim.smooth
+	expect(anim.frame_ticks == PackedInt32Array([5, 5, 8, 7, 15]), "the stepped frames stay as they were")
+	expect(sm.steps_per_tick == 2 and sm.frame_rects.size() == length * 2 and sm.frame_rects_left.size() == length * 2 and sm.pivots.size() == length * 2, "two smooth frames per tick, both facings (%d)" % sm.frame_rects.size())
+	var first_stepped: PackedByteArray = a.sheet.get_region(anim.frame_rects[0]).get_data()
+	expect(a.smooth_sheet.get_region(sm.frame_rects[0]).get_data() == first_stepped, "the first smooth frame is the first drawing: no pop when switching")
+	var distinct: Dictionary = {}
+	for i in 10:
+		distinct[a.smooth_sheet.get_region(sm.frame_rects[i]).get_data()] = true
+	expect(distinct.size() >= 8, "between two drawings the smooth frames keep moving (%d different in 10)" % distinct.size())
+	var feet := true
+	for i in sm.frame_rects.size():
+		var r: Rect2i = sm.frame_rects[i]
+		var p: Vector2 = sm.pivots[i]
+		feet = feet and p.y >= r.size.y - 4 and p.y <= r.size.y + 1
+	expect(feet, "smooth frames keep the pivot at the feet")
+	expect(sm.item_points[3].has(&"RightHand/tip"), "smooth frames carry weapon points")
+
+	var png: String = OUT_DIR.path_join("smooth.png")
+	var tres: String = OUT_DIR.path_join("smooth.tres")
+	var json: String = OUT_DIR.path_join("smooth.json")
+	var smooth_png: String = OUT_DIR.path_join("smooth_smooth.png")
+	expect(SFSpriteBaker.save(a, png, tres, json) == OK and FileAccess.file_exists(smooth_png), "the smooth sheet is written next to the stepped one")
+	var bytes: Array[PackedByteArray] = []
+	for path in [png, smooth_png, tres, json]:
+		bytes.append(FileAccess.get_file_as_bytes(path))
+		DirAccess.remove_absolute(path)
+	var b: SFSpriteBaker.Result = await baker.bake(red, clip, profile)
+	SFSpriteBaker.save(b, png, tres, json)
+	var same := true
+	var paths: Array[String] = [png, smooth_png, tres, json]
+	for i in paths.size():
+		same = same and bytes[i].size() > 0 and bytes[i] == FileAccess.get_file_as_bytes(paths[i])
+	expect(same, "re-bake with smooth frames: byte-identical files")
+	var back: SFGameAnimation = ResourceLoader.load(tres, "", ResourceLoader.CACHE_MODE_IGNORE) as SFGameAnimation
+	expect(back != null and back.has_smooth_frames() and back.smooth.sheet != null and back.smooth.sheet.resource_path == smooth_png, "the saved animation loads back with its smooth sheet")
+
+	# Smears stay on the smooth frames (Dawid 2026-12-20).
+	var fx := profile.duplicate() as SFBakeProfile
+	fx.effects_on = true
+	var c: SFSpriteBaker.Result = await baker.bake(red, clip, fx)
+	var smeared: int = 0
+	for i in sm.frame_rects.size():
+		var plain: Image = a.smooth_sheet.get_region(sm.frame_rects[i])
+		var with_fx: Image = c.smooth_sheet.get_region(c.animation.smooth.frame_rects[i])
+		if plain.get_size() != with_fx.get_size() or plain.get_data() != with_fx.get_data():
+			smeared += 1
+	expect(smeared > 0, "smooth frames of the fast swing have smears (%d frames)" % smeared)
+	baker.queue_free()
 
 
 ## Guard on 2s, sword raised on 3s, strike held: drawings on 0, 2, 4, 7, 10.

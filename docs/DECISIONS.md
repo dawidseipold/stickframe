@@ -2,6 +2,12 @@
 
 Owner: Dawid. Newest first. A newer line wins over an older one and over everything in [legacy/](legacy/). Add a line whenever Dawid decides something; never rewrite history, strike it through instead.
 
+## 2026-12-20: smooth inbetweens and live rendering (#138, #26)
+- **Smooth inbetween frames are a player's choice:** the bake can fill the gaps between drawings with the smooth motion (e.g. 120/s); the game lets each player pick stepped (anime timing, default) or smooth. They are baked into their own sheet so the game loads them only when needed.
+- **Smears stay on the smooth frames** (important for the style); they show on the same fast motion as on the stepped drawings. Fire stays too.
+- **Live rendering (#26) is postponed:** the inbetweens cover the frame rates and hit reactions are separate baked animations. It comes back only for a real ragdoll, when the game is ported onto Stickframe. If it does: a live fighter plays a clip on a tick (same sampler as the bake) or takes bones set from outside (ragdoll); camera, palette and scale come from the character's bake profile; a test compares bake and live frames pixel for pixel; Dawid checks 60 fps on his PC.
+- Left to Claude: smooth frames keep the stepped origin of their tick (shared root motion), 0 = off by default in the bake profile, the game reads them in a later small PR.
+
 ## 2026-12-20: integration with The Destroyers (#31)
 - **Stickframe is installed in the game as a plugin** (`addons/stickframe`), not copied in as loose code.
 - **Red, blue, purple and green are the game's characters.** They are in Stickframe only for testing animations on different bodies and will be removed; Stickframe's base character is the grey stickman. Animations of the game's characters live in the game project.

@@ -36,6 +36,8 @@ enum Facing { RIGHT, LEFT }
 ## moves on that tick (Y stays 0, up and down are in the drawing). On a loop, the loop's first tick
 ## carries the wrap. Empty when the clip stays in place. The integration (#31) may still change it.
 @export var root_motion: PackedVector2Array = PackedVector2Array()
+## Optional smooth inbetween frames in their own sheet (#138); null when the bake made none.
+@export var smooth: SFSmoothFrames
 
 
 var _warned_missing_left: bool = false
@@ -104,6 +106,10 @@ func get_pivot(frame: int, facing: Facing = Facing.RIGHT) -> Vector2:
 
 func has_left_frames() -> bool:
 	return not frame_rects_left.is_empty()
+
+
+func has_smooth_frames() -> bool:
+	return smooth != null and smooth.get_frame_count() > 0
 
 
 func _side(right: Array[Rect2i], left: Array[Rect2i], facing: Facing) -> Array[Rect2i]:

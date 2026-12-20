@@ -47,6 +47,13 @@ const CLIP_TAG: String = "{clip}"
 ## Fire power in the held weapons (null = none).
 @export var fire: SFFireSettings
 
+@export_group("Smooth frames")
+## Also bake smooth inbetween frames (#138): the motion without held drawings, this many frames per
+## gameplay tick (2 = 120 frames a second), into <name>_smooth.png. 0 = none. The stepped frames
+## stay the default; the game may show the smooth ones when the player picks smooth motion
+## (Dawid 2026-12-20). Smears are drawn on them too.
+@export_range(0, 4) var smooth_steps_per_tick: int = 0
+
 @export_group("Sheet")
 ## Empty art pixels kept around each cropped drawing.
 @export_range(0, 8) var margin: int = 1

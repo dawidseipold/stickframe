@@ -14,6 +14,10 @@ extends Node
 ## once in the sheet. Everything comes from the clip and the profile, never from the clock, so the
 ## same inputs give byte-identical files.
 ##
+## With [member SFBakeProfile.smooth_steps_per_tick] the bake also renders the smooth motion (no
+## held drawings) that many times per tick into a second sheet, [SFSmoothFrames] (#138). Those
+## frames keep the stepped origin of their tick, so root motion and events are shared.
+##
 ## Usage (inside the tree, a GPU or lavapipe is needed):
 ##   var baker := SFSpriteBaker.new(); add_child(baker)
 ##   var result: SFSpriteBaker.Result = await baker.bake(character, clip, profile)
@@ -36,6 +40,8 @@ class Result:
 	extends RefCounted
 	var animation: SFGameAnimation
 	var sheet: Image
+	## Sheet of the smooth inbetween frames (null when none were baked, #138).
+	var smooth_sheet: Image
 	## Things the animator should look at (drawings cut by the canvas, events that couldn't be
 	## placed). The bake still finishes.
 	var warnings: PackedStringArray = []
@@ -51,6 +57,8 @@ var _fx: SFFxView
 var _steps: SFStepSettings
 var _tuning: SFPhysicsTuning
 var _busy: bool = false
+var _done: int = 0
+var _total: int = 0
 
 
 ## Bakes [param clip] on [param character]. [param profile] null = the character's
@@ -91,9 +99,15 @@ func bake(character: SFCharacter, clip: SFAnimation, profile: SFBakeProfile = nu
 		facings.append(SFGameAnimation.Facing.LEFT)
 	var ground: PackedVector3Array = _ground_track(clip, length)
 	var travels: bool = _travels(ground, _pixel_size(profile))
+	var steps: int = maxi(profile.smooth_steps_per_tick, 0)
+	_done = 0
+	_total = length * facings.size() * (1 + steps)
 	var shots: Array = []  # per facing: Array[Dictionary] per tick
+	var smooth_shots: Array = []  # per facing: Array[Dictionary] per step
 	for facing in facings:
-		shots.append(await _render_facing(clip, profile, events, length, facing, ground, travels, result, facings.size()))
+		shots.append(await _render_facing(clip, profile, events, length, facing, ground, travels, result))
+		if steps > 0:
+			smooth_shots.append(await _render_smooth(clip, profile, events, length, facing, ground, travels, steps))
 	_teardown()
 
 	var anim := SFGameAnimation.new()
@@ -103,6 +117,11 @@ func bake(character: SFCharacter, clip: SFAnimation, profile: SFBakeProfile = nu
 	vars.merge(clip.variables, true)
 	anim.variables = vars
 	result.sheet = _assemble(anim, shots, length, loop_from_tick, profile, result)
+	if steps > 0:
+		var frames := SFSmoothFrames.new()
+		frames.steps_per_tick = steps
+		result.smooth_sheet = _assemble_smooth(frames, smooth_shots, profile)
+		anim.smooth = frames
 	if travels:
 		anim.root_motion = _root_motion(ground, length, loop_from_tick, loop_travel)
 	result.animation = anim
@@ -129,6 +148,17 @@ static func save(result: Result, png_path: String, tres_path: String, json_path:
 	# Fixed ids for everything the file refers to, so any bake of the same inputs writes the same
 	# bytes (Godot would otherwise pick random ids for a new file).
 	var anim: SFGameAnimation = result.animation
+	if anim.smooth != null and result.smooth_sheet != null:
+		var smooth_png: String = smooth_sheet_path(png_path)
+		err = result.smooth_sheet.save_png(smooth_png)
+		if err != OK:
+			return err
+		var smooth_texture := ImageTexture.create_from_image(result.smooth_sheet)
+		smooth_texture.take_over_path(smooth_png)
+		anim.smooth.sheet = smooth_texture
+		anim.smooth.resource_scene_unique_id = "smooth"
+		anim.smooth.get_script().set_id_for_path(tres_path, "smooth_script")
+		smooth_texture.set_id_for_path(tres_path, "smooth_sheet")
 	for i in anim.events.size():
 		anim.events[i].resource_scene_unique_id = "event_%d" % i
 	EVENT_SCRIPT.set_id_for_path(tres_path, "event_script")
@@ -138,6 +168,11 @@ static func save(result: Result, png_path: String, tres_path: String, json_path:
 	if saved != OK or json_path.is_empty():
 		return saved
 	return save_json(result, json_path, png_path.get_file())
+
+
+## Path of the smooth frames' sheet next to the stepped one: <name>_smooth.png.
+static func smooth_sheet_path(png_path: String) -> String:
+	return png_path.get_basename() + "_smooth." + png_path.get_extension()
 
 
 ## The game data as plain JSON (docs/DATA_FORMATS.md §3.1): everything [SFGameAnimation] holds,
@@ -172,11 +207,29 @@ static func to_game_data(anim: SFGameAnimation, sheet_file: String) -> Dictionar
 	var motion: Array = []
 	for v in anim.root_motion:
 		motion.append(v.x)
-	return {
+	var data: Dictionary = {
 		"format": "stickframe-game-animation", "version": 1, "id": String(anim.id), "sheet": sheet_file,
 		"ticks_per_second": SFClock.TICKS_PER_SECOND, "frames": frames, "loop_from_frame": anim.loop_from_frame,
 		"root_motion_x": motion, "events": events, "variables": _plain(anim.variables),
 	}
+	if anim.has_smooth_frames():
+		var sm: SFSmoothFrames = anim.smooth
+		var smooth_frames: Array = []
+		for i in sm.get_frame_count():
+			var frame: Dictionary = {"right": _smooth_side_data(sm, i, SFGameAnimation.Facing.RIGHT)}
+			if sm.has_left_frames():
+				frame["left"] = _smooth_side_data(sm, i, SFGameAnimation.Facing.LEFT)
+			smooth_frames.append(frame)
+		data["smooth"] = {"steps_per_tick": sm.steps_per_tick, "sheet": smooth_sheet_path(sheet_file), "frames": smooth_frames}
+	return data
+
+
+static func _smooth_side_data(frames: SFSmoothFrames, frame: int, facing: SFGameAnimation.Facing) -> Dictionary:
+	var r: Rect2i = frames.get_frame_rect(frame, facing)
+	var p: Vector2 = frames.get_pivot(frame, facing)
+	var points: Array[Dictionary] = frames.item_points_left if facing == SFGameAnimation.Facing.LEFT else frames.item_points
+	return {"rect": [r.position.x, r.position.y, r.size.x, r.size.y], "pivot": [p.x, p.y],
+		"points": _plain(points[frame]) if frame < points.size() else {}}
 
 
 static func _side_data(anim: SFGameAnimation, frame: int, facing: SFGameAnimation.Facing) -> Dictionary:
@@ -352,7 +405,7 @@ func _pixel_size(profile: SFBakeProfile) -> float:
 
 ## Renders every tick of one facing: {image, pivot, points} in canvas pixels.
 func _render_facing(clip: SFAnimation, profile: SFBakeProfile, events: Array[SFGameEvent], length: int,
-		facing: int, ground: PackedVector3Array, travels: bool, result: Result, facing_count: int) -> Array[Dictionary]:
+		facing: int, ground: PackedVector3Array, travels: bool, result: Result) -> Array[Dictionary]:
 	_make_fx(profile, events)
 	_stickman.transform = Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO) if facing == SFGameAnimation.Facing.LEFT else Transform3D.IDENTITY
 	await get_tree().process_frame
@@ -387,8 +440,74 @@ func _render_facing(clip: SFAnimation, profile: SFBakeProfile, events: Array[SFG
 				cut_warned = true
 				result.warnings.append("%s: tick %d touches the edge of the %dx%d canvas (facing %s); raise SFBakeProfile.canvas" % [clip.id, tick, profile.canvas.x, profile.canvas.y, "left" if facing == SFGameAnimation.Facing.LEFT else "right"])
 		out.append(shot)
-		progress.emit(facing * length + tick + 1, length * facing_count)
+		_done += 1
+		progress.emit(_done, _total)
 	return out
+
+
+## Renders the smooth motion of one facing (#138), [param steps] pictures per tick: the pose between
+## keys without holds, with smears measured per step. The camera stays on the stepped origin of
+## each tick so the frames share the stepped frames' root motion.
+func _render_smooth(clip: SFAnimation, profile: SFBakeProfile, events: Array[SFGameEvent], length: int,
+		facing: int, ground: PackedVector3Array, travels: bool, steps: int) -> Array[Dictionary]:
+	_make_fx(profile, events)
+	_fx.steps_per_tick = steps
+	await get_tree().process_frame
+	var gaps: PackedInt32Array = _drawing_gaps(clip, length)
+	var out: Array[Dictionary] = []
+	for step in length * steps:
+		var tick: int = floori(float(step) / steps)
+		var frame: float = SFClipTiming.tick_to_frame(float(step) / steps, clip.authoring_rate)
+		var pose: SFPose = _pose_smooth(clip, frame)
+		if pose != null:
+			_apply(pose)
+		var origin: Vector3 = _stickman.transform * (ground[tick] if travels else ground[0])
+		_place_camera(origin, profile)
+		# A smear reaches as far back in time as it does on the stepped drawing of this tick.
+		_fx.trail_span_scale = float(gaps[tick] * steps)
+		_fx.record(step, step > 0)
+		var image: Image = await _fx.render_image()
+		image.convert(Image.FORMAT_RGBA8)
+		out.append({&"image": image, &"pivot": _project(origin), &"points": _item_points()})
+		_done += 1
+		progress.emit(_done, _total)
+	return out
+
+
+## Per tick: ticks between the stepped drawing on screen and the drawing before it (the stepped
+## smear's reach), or the drawing's own hold for the first one.
+static func _drawing_gaps(clip: SFAnimation, length: int) -> PackedInt32Array:
+	var starts := PackedInt32Array()
+	var last: int = -1
+	for tick in length:
+		var drawn: int = SFClipTiming.get_drawn_frame(clip, floori(SFClipTiming.tick_to_frame(tick, clip.authoring_rate)))
+		if drawn != last:
+			last = drawn
+			starts.append(tick)
+	var out := PackedInt32Array()
+	out.resize(length)
+	var k: int = 0
+	for tick in length:
+		while k + 1 < starts.size() and starts[k + 1] <= tick:
+			k += 1
+		var gap: int
+		if k > 0:
+			gap = starts[k] - starts[k - 1]
+		else:
+			gap = (starts[1] if starts.size() > 1 else length) - starts[0]
+		out[tick] = maxi(gap, 1)
+	return out
+
+
+func _pose_smooth(clip: SFAnimation, frame: float) -> SFPose:
+	var point_of := func(pose: SFPose) -> Vector3:
+		_rig.apply(pose)
+		_grips.apply_from(pose)
+		return _statics.get_com()
+	var feet_of := func(pose: SFPose) -> Dictionary:
+		_rig.apply(pose)
+		return _statics.get_grounded_ankles()
+	return SFClipTiming.sample(clip, frame, false, _rig.skeleton, point_of, _tuning.get_gravity(), feet_of, _steps)
 
 
 ## Puts the camera so [param origin] lands on [member SFBakeProfile.ground_at] of the canvas,
@@ -465,6 +584,43 @@ func _assemble(anim: SFGameAnimation, shots: Array, length: int, loop_from_tick:
 	anim.frame_ticks = ticks
 	anim.loop_from_frame = starts.find(loop_from_tick) if loop_from_tick >= 0 else -1
 
+	var packed: Dictionary = _pack_sheet(shots, starts, profile)
+	for f in shots.size():
+		if f == 0:
+			anim.frame_rects = packed[&"rects"][f]
+			anim.pivots = packed[&"pivots"][f]
+			anim.item_points = packed[&"points"][f]
+		else:
+			anim.frame_rects_left = packed[&"rects"][f]
+			anim.pivots_left = packed[&"pivots"][f]
+			anim.item_points_left = packed[&"points"][f]
+	var sheet: Image = packed[&"sheet"]
+	if sheet.get_width() > profile.max_sheet_width:
+		result.warnings.append("%s: a drawing is wider than max_sheet_width (%d px)" % [anim.id, profile.max_sheet_width])
+	return sheet
+
+
+## The smooth frames: one per step, packed into their own sheet.
+func _assemble_smooth(frames: SFSmoothFrames, shots: Array, profile: SFBakeProfile) -> Image:
+	var picks := PackedInt32Array()
+	for i in (shots[0] as Array).size():
+		picks.append(i)
+	var packed: Dictionary = _pack_sheet(shots, picks, profile)
+	for f in shots.size():
+		if f == 0:
+			frames.frame_rects = packed[&"rects"][f]
+			frames.pivots = packed[&"pivots"][f]
+			frames.item_points = packed[&"points"][f]
+		else:
+			frames.frame_rects_left = packed[&"rects"][f]
+			frames.pivots_left = packed[&"pivots"][f]
+			frames.item_points_left = packed[&"points"][f]
+	return packed[&"sheet"]
+
+
+## Crops the pictures [param picks] of every facing in [param shots], stores each distinct one once
+## and packs them. Returns {sheet, rects, pivots, points}, the last three per facing per pick.
+static func _pack_sheet(shots: Array, picks: PackedInt32Array, profile: SFBakeProfile) -> Dictionary:
 	# Unique cropped pictures, in order of first use.
 	var crops: Array[Image] = []
 	var crop_of: Dictionary = {}  # picture bytes → index in crops
@@ -472,8 +628,8 @@ func _assemble(anim: SFGameAnimation, shots: Array, length: int, loop_from_tick:
 	var uses: Array = []  # per facing: crop index per frame
 	for facing_shots: Array in shots:
 		var per_frame: Array[int] = []
-		for start in starts:
-			var image: Image = facing_shots[start][&"image"]
+		for pick in picks:
+			var image: Image = facing_shots[pick][&"image"]
 			var used: Rect2i = image.get_used_rect()
 			var rect: Rect2i = used.grow(profile.margin) if used.size != Vector2i.ZERO else Rect2i(Vector2i.ZERO, Vector2i.ONE)
 			var crop: Image = Image.create_empty(rect.size.x, rect.size.y, false, Image.FORMAT_RGBA8)
@@ -497,13 +653,16 @@ func _assemble(anim: SFGameAnimation, shots: Array, length: int, loop_from_tick:
 	for i in crops.size():
 		sheet.blit_rect(crops[i], Rect2i(Vector2i.ZERO, crops[i].get_size()), placed[i].position)
 
+	var all_rects: Array = []
+	var all_pivots: Array = []
+	var all_points: Array = []
 	for f in uses.size():
 		var rects: Array[Rect2i] = []
 		var pivots := PackedVector2Array()
 		var points: Array[Dictionary] = []
-		for i in starts.size():
+		for i in picks.size():
 			var c: int = uses[f][i]
-			var shot: Dictionary = shots[f][starts[i]]
+			var shot: Dictionary = shots[f][picks[i]]
 			var crop_origin := Vector2(offsets[c])
 			rects.append(placed[c])
 			pivots.append((shot[&"pivot"] as Vector2) - crop_origin)
@@ -511,17 +670,10 @@ func _assemble(anim: SFGameAnimation, shots: Array, length: int, loop_from_tick:
 			for name: StringName in shot[&"points"]:
 				p[name] = (shot[&"points"][name] as Vector2) - crop_origin
 			points.append(p)
-		if f == 0:
-			anim.frame_rects = rects
-			anim.pivots = pivots
-			anim.item_points = points
-		else:
-			anim.frame_rects_left = rects
-			anim.pivots_left = pivots
-			anim.item_points_left = points
-	if crops.size() > 0 and size.x > profile.max_sheet_width:
-		result.warnings.append("%s: a drawing is wider than max_sheet_width (%d px)" % [anim.id, profile.max_sheet_width])
-	return sheet
+		all_rects.append(rects)
+		all_pivots.append(pivots)
+		all_points.append(points)
+	return {&"sheet": sheet, &"rects": all_rects, &"pivots": all_pivots, &"points": all_points}
 
 
 ## Shelf packing: tallest pictures first (ties keep their order), rows up to [param max_width].
