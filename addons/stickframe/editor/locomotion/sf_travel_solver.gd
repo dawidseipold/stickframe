@@ -54,6 +54,24 @@ const STEP_SPEED_POWER: float = 0.5
 ## Longest time a foot stays in the air on a slow walk, as a share of the cycle's own swing.
 const SLOW_SWING: float = 1.3
 const MAX_ROLL: float = 60.0
+## Jumps (#105 part 5), lengths in leg lengths, times in seconds.
+## Farthest a jump from standing goes; farther = an approach (walk or run) to the take-off first.
+const STAND_JUMP: float = 1.6
+## How deep the body crouches before the jump, and how long that takes.
+const JUMP_CROUCH: float = 0.22
+const JUMP_CROUCH_TIME: float = 0.2
+## Legs straightening and the heels coming up to push off.
+const JUMP_EXTEND_TIME: float = 0.1
+const JUMP_HEEL: float = 40.0
+## How much higher than the higher end the hips fly at the top.
+const JUMP_CLEAR: float = 0.25
+## Knees pulled up in the air (feet up towards the hips).
+const JUMP_TUCK: float = 0.3
+## Landing: how long the knees take the weight and come back up; deepest dip.
+const JUMP_ABSORB_TIME: float = 0.25
+const JUMP_ABSORB: float = 0.2
+## Free arms swing back in the crouch and forward on the push-off (degrees).
+const JUMP_ARMS: float = 55.0
 ## The last foot lands this long before the goal key at most (seconds).
 const SETTLE: float = 0.12
 
@@ -79,14 +97,24 @@ static func solve(anim: SFAnimation, travel: SFTravel, character: SFCharacter, r
 		return _fail(travel, "Needs at least one frame between the keys.")
 	if a.airborne or b.airborne:
 		return _fail(travel, "Both keys must stand on the ground (a jump comes later).")
-	var fa: Dictionary = SFFootStep.grounded_feet(a.pose, feet_of)
-	var fb: Dictionary = SFFootStep.grounded_feet(b.pose, feet_of)
+	var rate: int = maxi(anim.authoring_rate, 1)
+	if _wants_jump(travel, a.pose, b.pose, rig, feet_of):
+		return _jump(travel, a.pose, b.pose, a.frame, gap, rate, a.hold, character, rig, feet_of)
+	return _ground(travel, a.pose, b.pose, a.frame, gap, rate, a.hold, character, rig, feet_of)
+
+
+## Walks or runs from [param a_pose] to [param b_pose] over [param gap] frames, appending one
+## proposed drawing per frame (frames [param frame0] + 1 .. + gap - 1) to [param travel].
+static func _ground(travel: SFTravel, a_pose: SFPose, b_pose: SFPose, frame0: int, gap: int, rate: int, hold: int,
+		character: SFCharacter, rig: SFPoseRig, feet_of: Callable) -> bool:
+	var fa: Dictionary = SFFootStep.grounded_feet(a_pose, feet_of)
+	var fb: Dictionary = SFFootStep.grounded_feet(b_pose, feet_of)
 	for foot in FEET:
 		if not fa.has(foot) or not fb.has(foot):
 			return _fail(travel, "Both feet must stand on the ground in both keys.")
 
 	var leg: float = SFGaitGenerator.leg_length(rig)
-	var basis_a: Dictionary = _foot_bases(rig, a.pose)
+	var basis_a: Dictionary = _foot_bases(rig, a_pose)
 	var hips_a: Vector3 = rig.get_bone_transform(&"Hips").origin
 	# Ball of each foot (toe joint) in the foot's own space: the point a rising heel rolls over.
 	var ball_local: Dictionary = {}
@@ -94,7 +122,7 @@ static func solve(anim: SFAnimation, travel: SFTravel, character: SFCharacter, r
 		ball_local[foot] = (basis_a[foot] as Basis).inverse() * (rig.get_bone_transform(StringName(String(foot).replace("Foot", "Toes"))).origin - rig.get_bone_transform(foot).origin)
 	var fwd_a: Vector3 = _facing(rig)
 	var key_reach: Dictionary = _leg_reach(rig, leg)
-	var basis_b: Dictionary = _foot_bases(rig, b.pose)
+	var basis_b: Dictionary = _foot_bases(rig, b_pose)
 	var hips_b: Vector3 = rig.get_bone_transform(&"Hips").origin
 	var reach_b: Dictionary = _leg_reach(rig, leg)
 	for foot in FEET:
@@ -119,9 +147,9 @@ static func solve(anim: SFAnimation, travel: SFTravel, character: SFCharacter, r
 		travel.warnings.append("Walks backwards: back steps come later; the feet still land on the goal.")
 	var rise: float = ((fb[&"LeftFoot"] + fb[&"RightFoot"]) - (fa[&"LeftFoot"] + fa[&"RightFoot"])).y * 0.5
 	if absf(rise) > MAX_STEP_UP * leg:
-		travel.warnings.append("%.2f m %s is more than a step (%.2f m): a jump comes with the next part." % [absf(rise), "up" if rise > 0.0 else "down", MAX_STEP_UP * leg])
+		travel.warnings.append("%.2f m %s is more than a step (%.2f m): pick Jump." % [absf(rise), "up" if rise > 0.0 else "down", MAX_STEP_UP * leg])
 
-	var seconds: float = gap / float(maxi(anim.authoring_rate, 1))
+	var seconds: float = gap / float(maxi(rate, 1))
 	var need: float = maxf(dist, feet_move * 0.5) / seconds
 	var froude: float = need * need / (GRAVITY * leg)
 	var gait: StringName = travel.gait if not travel.gait.is_empty() else (&"walk" if froude < WALK_RUN_FROUDE else &"run")
@@ -192,10 +220,10 @@ static func solve(anim: SFAnimation, travel: SFTravel, character: SFCharacter, r
 	var lift_progress: Callable = support[&"height"]
 
 	for i in range(1, gap):
-		var t: float = i / float(maxi(anim.authoring_rate, 1))
+		var t: float = i / float(maxi(rate, 1))
 		var prog: float = progress.call(t)
 		var ramp: float = minf(smoothstep(t0, t0 + period, t), 1.0 - smoothstep(t1 - period, t1, t))
-		var pose: SFPose = SFPoseBlend.blend(a.pose, b.pose, prog, rig.skeleton)
+		var pose: SFPose = SFPoseBlend.blend(a_pose, b_pose, prog, rig.skeleton)
 		pose.pins.clear()
 		rig.apply(pose)
 		# Hips: along the way with the keys, lower by the crouch and the bob while walking.
@@ -211,79 +239,263 @@ static func solve(anim: SFAnimation, travel: SFTravel, character: SFCharacter, r
 		rig.move_figure(target - rig.get_bone_transform(&"Hips").origin)
 		# The body turns with the way (the keys' facing blended by the progress).
 		var fwd: Vector3 = fwd_a.rotated(UP, turn * prog)
-		var side: Vector3 = fwd.cross(UP).normalized()
 		# Feet first (the arms and the twist follow the legs).
 		var feet: Dictionary = {}
-		var standing: Array[StringName] = []
 		for foot in FEET:
-			var state: Dictionary = _foot_at(foot, t, steps, fa, basis_a, basis_b, params, lift_h, 2.0 * want, ramp)
-			feet[foot] = state
-			if not state[&"swing"]:
-				standing.append(foot)
+			feet[foot] = _foot_at(foot, t, steps, fa, basis_a, basis_b, params, lift_h, 2.0 * want, ramp)
 		var swing_amount: float = clampf((_along(feet[&"RightFoot"][&"pos"], hips_a, dir) - _along(feet[&"LeftFoot"][&"pos"], hips_a, dir)) / maxf(want, 0.05), -1.0, 1.0) * ramp
 		var tw: float = deg_to_rad(params.twist) * swing_amount
-		rig.rotate_bone_global(&"Hips", UP, tw)
-		rig.rotate_bone_global(&"Spine", UP, -2.0 * tw)
-		rig.rotate_bone_global(&"Spine", side, -deg_to_rad(params.lean) * ramp)
-		_swing_arm(rig, &"Right", arm_r, params, -swing_amount, side, ramp)
-		_swing_arm(rig, &"Left", arm_l, params, swing_amount, side, ramp)
-		# A standing foot rolls up over the ball when its leg can't reach it flat; then the hips
-		# ride lower for any foot still out of reach.
-		var drop: float = 0.0
+		_finish(travel, rig, feet, fwd, tw, deg_to_rad(params.lean) * ramp, -swing_amount, swing_amount,
+			arm_r, arm_l, params, ramp, ball_local, key_reach, frame0 + i, hold, a_pose.character, true)
+	return true
+
+
+## Turns the body on the rig (twist, lean, arms), puts the feet (heel roll, reach, orientation)
+## and appends the drawing to [param travel]. [param feet]: foot → state from [method _foot_at].
+## [param swing_r] / [param swing_l]: arm swing -1 (back) .. 1 (forward); [param elbow]: share of
+## the cycle's elbow bend. [param drop_hips]: the hips may ride lower for a standing foot out of
+## reach.
+static func _finish(travel: SFTravel, rig: SFPoseRig, feet: Dictionary, fwd: Vector3, tw: float, lean: float,
+		swing_r: float, swing_l: float, arm_r: SFGaitParams.Arm, arm_l: SFGaitParams.Arm, params: SFGaitParams,
+		elbow: float, ball_local: Dictionary, key_reach: Dictionary, frame: int, hold: int, character: StringName,
+		drop_hips: bool, arm_deg: float = -1.0) -> void:
+	var side: Vector3 = fwd.cross(UP).normalized()
+	rig.rotate_bone_global(&"Hips", UP, tw)
+	rig.rotate_bone_global(&"Spine", UP, -2.0 * tw)
+	rig.rotate_bone_global(&"Spine", side, -lean)
+	_swing_arm(rig, &"Right", arm_r, params, swing_r, side, elbow, arm_deg)
+	_swing_arm(rig, &"Left", arm_l, params, swing_l, side, elbow, arm_deg)
+	# A standing foot rolls up over the ball when its leg can't reach it flat; then the hips
+	# ride lower for any foot still out of reach.
+	var drop: float = 0.0
+	var standing: bool = false
+	for foot in FEET:
+		var state: Dictionary = feet[foot]
+		var hip_joint: Vector3 = rig.get_bone_transform(StringName(String(foot).replace("Foot", "UpperLeg"))).origin
+		var ball: Vector3 = (state[&"basis"] as Basis) * (ball_local[foot] as Vector3)
+		var foot_side: Vector3 = _flat(ball).normalized().cross(UP).normalized()
+		state[&"side"] = foot_side
+		var reach: float = key_reach[foot]
+		# Only a foot behind the hips rolls up; one in front lands on its heel and the hips drop.
+		if not state[&"swing"] and _flat(state[&"flat"] - hip_joint).dot(fwd) < 0.0:
+			var roll: float = maxf(state[&"roll"], _heel_for_reach(state[&"flat"], ball, hip_joint, reach, foot_side))
+			state[&"roll"] = roll
+			state[&"pos"] = _rolled(state[&"flat"], ball, roll, foot_side)
+		elif not state[&"swing"]:
+			state[&"pos"] = _rolled(state[&"flat"], ball, state[&"roll"], foot_side)
+		var p: Vector3 = state[&"pos"]
+		if state[&"swing"]:
+			# A swinging foot out of reach goes as far as the leg allows (the rig never
+			# over-stretches towards it).
+			if p.distance_to(hip_joint) > reach:
+				state[&"pos"] = hip_joint + (p - hip_joint).normalized() * reach
+			continue
+		standing = true
+		if not drop_hips:
+			continue
+		var horiz: float = Vector2(hip_joint.x - p.x, hip_joint.z - p.z).length()
+		if horiz < reach:
+			drop = maxf(drop, (hip_joint.y - p.y) - sqrt(reach * reach - horiz * horiz))
+		else:
+			drop = maxf(drop, hip_joint.y - p.y)
+	if drop > 0.0:
+		rig.move_figure(Vector3(0, -drop, 0))
+	for foot in FEET:
+		rig.skeleton.set_bone_pose_rotation(rig.skeleton.find_bone(foot), rig.skeleton.get_bone_rest(rig.skeleton.find_bone(foot)).basis.get_rotation_quaternion())
+	var out: SFPose = rig.capture()
+	out.pins.clear()
+	for foot in FEET:
+		var state: Dictionary = feet[foot]
+		var idx: int = rig.skeleton.find_bone(foot)
+		var parent: Basis = rig.get_bone_transform(rig.skeleton.get_bone_name(rig.skeleton.get_bone_parent(idx))).basis.orthonormalized()
+		var goal: Basis = Basis(state[&"side"], state[&"pitch"] - state[&"roll"]) * (state[&"basis"] as Basis)
+		var local: Quaternion = (parent.inverse() * goal).get_rotation_quaternion()
+		out.bone_rotations[foot] = (rig.skeleton.get_bone_rest(idx).basis.get_rotation_quaternion().inverse() * local).normalized()
+		out.pins[foot] = state[&"pos"]
+	rig.apply(out)
+	var key := SFKey.new()
+	key.frame = frame
+	key.kind = SFKey.Kind.BREAKDOWN
+	key.hold = hold
+	key.pose = rig.capture()
+	key.pose.character = character
+	key.airborne = not standing
+	travel.proposed.append(key)
+	var up := PackedStringArray()
+	for foot in FEET:
+		if feet[foot][&"swing"]:
+			up.append(String(foot))
+	travel.swinging.append(up)
+
+
+## Whether the travel jumps: picked on the card, or (Auto) the goal is higher or lower than a step.
+static func _wants_jump(travel: SFTravel, a_pose: SFPose, b_pose: SFPose, rig: SFPoseRig, feet_of: Callable) -> bool:
+	if travel.gait == &"jump":
+		return true
+	if not travel.gait.is_empty():
+		return false
+	var fa: Dictionary = SFFootStep.grounded_feet(a_pose, feet_of)
+	var fb: Dictionary = SFFootStep.grounded_feet(b_pose, feet_of)
+	if fa.size() < 2 or fb.size() < 2:
+		return false
+	var rise: float = ((fb[&"LeftFoot"] + fb[&"RightFoot"]) - (fa[&"LeftFoot"] + fa[&"RightFoot"])).y * 0.5
+	return absf(rise) > MAX_STEP_UP * SFGaitGenerator.leg_length(rig)
+
+
+## Jumps from [param a_pose] onto [param b_pose] (#105 part 5): when the goal is farther than a
+## jump from standing, a walk or run first brings the body to the take-off; then a crouch, the legs
+## straighten and the heels lift, the body flies on a ballistic arc (game gravity) high enough to
+## clear the higher end, the knees come up in the air, the feet land on the goal's footprints and
+## the knees take the weight. Too little time: the arc is faster (more gravity, warned); more time
+## than needed for a jump from standing: stands first.
+static func _jump(travel: SFTravel, a_pose: SFPose, b_pose: SFPose, frame0: int, gap: int, rate: int, hold: int,
+		character: SFCharacter, rig: SFPoseRig, feet_of: Callable) -> bool:
+	var fa: Dictionary = SFFootStep.grounded_feet(a_pose, feet_of)
+	var fb: Dictionary = SFFootStep.grounded_feet(b_pose, feet_of)
+	for foot in FEET:
+		if not fa.has(foot) or not fb.has(foot):
+			return _fail(travel, "Both feet must stand on the ground in both keys.")
+	var leg: float = SFGaitGenerator.leg_length(rig)
+	var basis_a: Dictionary = _foot_bases(rig, a_pose)
+	var hips_a: Vector3 = rig.get_bone_transform(&"Hips").origin
+	var ball_local: Dictionary = {}
+	for foot in FEET:
+		ball_local[foot] = (basis_a[foot] as Basis).inverse() * (rig.get_bone_transform(StringName(String(foot).replace("Foot", "Toes"))).origin - rig.get_bone_transform(foot).origin)
+	var fwd_a: Vector3 = _facing(rig)
+	var key_reach: Dictionary = _leg_reach(rig, leg)
+	var basis_b: Dictionary = _foot_bases(rig, b_pose)
+	var hips_b: Vector3 = rig.get_bone_transform(&"Hips").origin
+	var fwd_b: Vector3 = _facing(rig)
+	var reach_b: Dictionary = _leg_reach(rig, leg)
+	for foot in FEET:
+		key_reach[foot] = maxf(key_reach[foot], reach_b[foot])
+	var turn: float = _signed_turn(fwd_a, fwd_b)
+	var params: SFGaitParams = _params(character, &"walk", leg)
+	var arm_l: SFGaitParams.Arm = _arm(travel.left_arm, params.left_arm)
+	var arm_r: SFGaitParams.Arm = _arm(travel.right_arm, params.right_arm)
+
+	var center_a: Vector3 = (fa[&"LeftFoot"] + fa[&"RightFoot"]) * 0.5
+	var center_b: Vector3 = (fb[&"LeftFoot"] + fb[&"RightFoot"]) * 0.5
+	var way: Vector3 = _flat(center_b - center_a)
+	var dist: float = way.length()
+	var dir: Vector3 = way / dist if dist > 1e-4 else fwd_a
+	var seconds: float = gap / float(rate)
+	var g: float = SFFlight.default_gravity()
+
+	# Take-off: from where the body stands, or after an approach to a jump's length before the goal.
+	var flight_len: float = minf(dist, STAND_JUMP * leg)
+	var approach: bool = dist - flight_len > 2.0 * MIN_STEP
+	var shift: Vector3 = _flat(center_b - dir * flight_len - center_a) if approach else Vector3.ZERO
+	var take_pose: SFPose = a_pose.duplicate(true) as SFPose
+	take_pose.root.origin += shift
+	for end: StringName in take_pose.pins:
+		take_pose.pins[end] += shift
+	var hips_t: Vector3 = hips_a + shift
+	var feet_t: Dictionary = {}
+	for foot in FEET:
+		feet_t[foot] = (fa[foot] as Vector3) + shift
+
+	# The arc: leaves with the legs straight, lands with them nearly straight; the top clears the
+	# higher end by [constant JUMP_CLEAR].
+	var crouch: float = JUMP_CROUCH * leg
+	var p_off: Vector3 = hips_t + UP * 0.07 * leg + dir * 0.04 * leg
+	var p_land: Vector3 = hips_b + UP * 0.04 * leg
+	var apex: float = maxf(p_off.y, p_land.y) + JUMP_CLEAR * leg
+	var flight_time: float = sqrt(2.0 * (apex - p_off.y) / g) + sqrt(2.0 * (apex - p_land.y) / g)
+	var t_comp: float = JUMP_CROUCH_TIME
+	var t_ext: float = JUMP_EXTEND_TIME
+	var t_abs: float = JUMP_ABSORB_TIME
+	var jump_time: float = t_comp + t_ext + flight_time + t_abs
+	var min_approach: float = 0.0
+	if approach:
+		var fastest: float = _comfort_speed(character, &"run", _params(character, &"run", leg), leg)
+		min_approach = _flat(hips_t - hips_a).length() / (fastest * CHEAT_OVER)
+	var k: float = 1.0
+	if seconds - min_approach < jump_time:
+		k = clampf((seconds - min_approach) / jump_time, 0.3, 1.0)
+		travel.warnings.append("Too little time for the jump: anime cheat, the arc is %.1f× faster (gravity ×%.1f)." % [1.0 / k, 1.0 / (k * k)])
+	t_comp *= k
+	t_ext *= k
+	t_abs *= k
+	flight_time *= k
+	var g_eff: float = g / (k * k)
+	jump_time = t_comp + t_ext + flight_time + t_abs
+	var start_frame: int = maxi(floori((seconds - jump_time) * rate), 0)
+	if approach and start_frame >= 2:
+		var before: int = travel.proposed.size()
+		var ok: bool = _ground(travel, a_pose, take_pose, frame0, start_frame, rate, hold, character, rig, feet_of)
+		if not ok:
+			return false
+	elif approach:
+		travel.warnings.append("No time for a run-up: jumps from where it stands.")
+		approach = false
+		shift = Vector3.ZERO
+	travel.used_gait = &"jump"
+	var t_s: float = start_frame / float(rate)
+	var t_b: float = t_s + t_comp
+	var t_off: float = t_b + t_ext
+	var t_land: float = t_off + flight_time
+	t_abs = maxf(seconds - t_land, 1e-3)
+	var gvec := Vector3(0, -g_eff, 0)
+	var v: Vector3 = (p_land - p_off - 0.5 * gvec * flight_time * flight_time) / maxf(flight_time, 1e-3)
+	var depth: float = clampf(JUMP_ABSORB * leg * absf((v + gvec * flight_time).y) / 4.0, 0.06 * leg, 0.32 * leg)
+	travel.speed = _flat(v).length()
+	var bottom: Vector3 = hips_t - UP * crouch
+	var first: int = start_frame if approach else 1
+	for i in range(first, gap):
+		var t: float = i / float(rate)
+		var hips: Vector3
+		var prog: float = 0.0
+		var lean: float = 0.0
+		var arms: float = 0.0
+		var feet: Dictionary = {}
+		var on_ground_t: bool = t < t_off
+		if t <= t_s:
+			hips = hips_t
+		elif t < t_b:
+			var u: float = smoothstep(0.0, 1.0, (t - t_s) / t_comp)
+			hips = hips_t.lerp(bottom, u)
+			lean = deg_to_rad(18.0) * u
+			arms = -u
+		elif t < t_off:
+			var u: float = (t - t_b) / t_ext
+			hips = bottom.lerp(p_off, u * u)
+			lean = deg_to_rad(18.0 - 12.0 * u)
+			arms = -1.0 + 2.0 * u
+		elif t < t_land:
+			var tau: float = t - t_off
+			hips = p_off + v * tau + 0.5 * gvec * tau * tau
+			prog = tau / flight_time
+			lean = deg_to_rad(6.0)
+			arms = 1.0 - prog
+		else:
+			var u: float = clampf((t - t_land) / t_abs, 0.0, 1.0)
+			var dip: float = depth * (smoothstep(0.0, 0.3, u) if u < 0.3 else 1.0 - smoothstep(0.3, 1.0, u))
+			hips = hips_b + UP * (0.04 * leg * (1.0 - smoothstep(0.0, 0.2, u))) - UP * dip
+			prog = 1.0
+			lean = deg_to_rad(14.0) * dip / maxf(depth, 1e-4)
+		var pose: SFPose = SFPoseBlend.blend(take_pose, b_pose, prog, rig.skeleton)
+		pose.pins.clear()
+		rig.apply(pose)
+		rig.move_figure(hips - rig.get_bone_transform(&"Hips").origin)
+		var fwd: Vector3 = fwd_a.rotated(UP, turn * prog)
 		for foot in FEET:
-			var state: Dictionary = feet[foot]
-			var hip_joint: Vector3 = rig.get_bone_transform(StringName(String(foot).replace("Foot", "UpperLeg"))).origin
-			var ball: Vector3 = (state[&"basis"] as Basis) * (ball_local[foot] as Vector3)
-			var foot_side: Vector3 = _flat(ball).normalized().cross(UP).normalized()
-			state[&"side"] = foot_side
-			var reach: float = key_reach[foot]
-			# Only a foot behind the hips rolls up; one in front lands on its heel and the hips drop.
-			if not state[&"swing"] and _flat(state[&"flat"] - hip_joint).dot(fwd) < 0.0:
-				var roll: float = maxf(state[&"roll"], _heel_for_reach(state[&"flat"], ball, hip_joint, reach, foot_side))
-				state[&"roll"] = roll
-				state[&"pos"] = _rolled(state[&"flat"], ball, roll, foot_side)
-			elif not state[&"swing"]:
-				state[&"pos"] = _rolled(state[&"flat"], ball, state[&"roll"], foot_side)
-			var p: Vector3 = state[&"pos"]
-			if state[&"swing"]:
-				# A swinging foot out of reach goes as far as the leg allows (the rig never
-				# over-stretches towards it).
-				if p.distance_to(hip_joint) > reach:
-					state[&"pos"] = hip_joint + (p - hip_joint).normalized() * reach
-				continue
-			var horiz: float = Vector2(hip_joint.x - p.x, hip_joint.z - p.z).length()
-			if horiz < reach:
-				drop = maxf(drop, (hip_joint.y - p.y) - sqrt(reach * reach - horiz * horiz))
+			if on_ground_t:
+				var roll: float = deg_to_rad(JUMP_HEEL) * clampf((t - t_b) / maxf(t_ext, 1e-4), 0.0, 1.0)
+				feet[foot] = {&"pos": feet_t[foot], &"flat": feet_t[foot], &"basis": basis_a[foot], &"pitch": 0.0, &"roll": roll, &"swing": false}
+			elif t < t_land:
+				var s2: float = (t - t_off) / flight_time
+				var ball: Vector3 = (basis_a[foot] as Basis) * (ball_local[foot] as Vector3)
+				var side_f: Vector3 = _flat(ball).normalized().cross(UP).normalized()
+				var off_pos: Vector3 = _rolled(feet_t[foot], ball, deg_to_rad(JUMP_HEEL), side_f)
+				var rel: Vector3 = (off_pos - p_off).lerp((fb[foot] as Vector3) - p_land, smoothstep(0.0, 1.0, s2))
+				rel += UP * JUMP_TUCK * leg * sin(PI * s2)
+				var q: Quaternion = (basis_a[foot] as Basis).get_rotation_quaternion().slerp((basis_b[foot] as Basis).get_rotation_quaternion(), s2)
+				feet[foot] = {&"pos": hips + rel, &"flat": hips + rel, &"basis": Basis(q), &"pitch": -deg_to_rad(JUMP_HEEL) * (1.0 - smoothstep(0.0, 0.8, s2)), &"roll": 0.0, &"swing": true}
 			else:
-				drop = maxf(drop, hip_joint.y - p.y)
-		if drop > 0.0:
-			rig.move_figure(Vector3(0, -drop, 0))
-		for foot in FEET:
-			rig.skeleton.set_bone_pose_rotation(rig.skeleton.find_bone(foot), rig.skeleton.get_bone_rest(rig.skeleton.find_bone(foot)).basis.get_rotation_quaternion())
-		var out: SFPose = rig.capture()
-		out.pins.clear()
-		for foot in FEET:
-			var state: Dictionary = feet[foot]
-			var idx: int = rig.skeleton.find_bone(foot)
-			var parent: Basis = rig.get_bone_transform(rig.skeleton.get_bone_name(rig.skeleton.get_bone_parent(idx))).basis.orthonormalized()
-			var goal: Basis = Basis(state[&"side"], state[&"pitch"] - state[&"roll"]) * (state[&"basis"] as Basis)
-			var local: Quaternion = (parent.inverse() * goal).get_rotation_quaternion()
-			out.bone_rotations[foot] = (rig.skeleton.get_bone_rest(idx).basis.get_rotation_quaternion().inverse() * local).normalized()
-			out.pins[foot] = state[&"pos"]
-		rig.apply(out)
-		var key := SFKey.new()
-		key.frame = a.frame + i
-		key.kind = SFKey.Kind.BREAKDOWN
-		key.hold = a.hold
-		key.pose = rig.capture()
-		key.pose.character = a.pose.character
-		key.airborne = standing.is_empty()
-		travel.proposed.append(key)
-		var up := PackedStringArray()
-		for foot in FEET:
-			if feet[foot][&"swing"]:
-				up.append(String(foot))
-		travel.swinging.append(up)
+				feet[foot] = {&"pos": fb[foot], &"flat": fb[foot], &"basis": basis_b[foot], &"pitch": 0.0, &"roll": 0.0, &"swing": false}
+		_finish(travel, rig, feet, fwd, 0.0, lean, arms, arms, arm_r, arm_l, params, absf(arms), ball_local, key_reach,
+			frame0 + i, hold, a_pose.character, false, JUMP_ARMS)
 	return true
 
 
@@ -513,11 +725,11 @@ static func _heel_for_reach(flat: Vector3, ball: Vector3, hip_joint: Vector3, re
 
 # --- Body -----------------------------------------------------------------------------------------
 
-static func _swing_arm(rig: SFPoseRig, arm: StringName, mode: SFGaitParams.Arm, params: SFGaitParams, amount: float, side: Vector3, ramp: float) -> void:
+static func _swing_arm(rig: SFPoseRig, arm: StringName, mode: SFGaitParams.Arm, params: SFGaitParams, amount: float, side: Vector3, elbow: float, swing_deg: float = -1.0) -> void:
 	if mode != SFGaitParams.Arm.SWING:
 		return
-	rig.rotate_bone_global(StringName(arm + "UpperArm"), side, deg_to_rad(params.arm_swing) * amount)
-	rig.rotate_bone_global(StringName(arm + "LowerArm"), side, deg_to_rad(params.elbow_bend) * ramp)
+	rig.rotate_bone_global(StringName(arm + "UpperArm"), side, deg_to_rad(params.arm_swing if swing_deg < 0.0 else swing_deg) * amount)
+	rig.rotate_bone_global(StringName(arm + "LowerArm"), side, deg_to_rad(params.elbow_bend) * elbow)
 
 
 static func _arm(choice: SFTravel.Arm, cycle: SFGaitParams.Arm) -> SFGaitParams.Arm:

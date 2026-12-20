@@ -28,6 +28,7 @@ func _initialize() -> void:
 	_check_start_stop()
 	_check_turns()
 	_check_step_up()
+	_check_jumps()
 	model.free()
 	await _check_workspace()
 	finish()
@@ -232,7 +233,80 @@ func _check_step_up() -> void:
 	high.keys[1].pose.root.origin.y += 1.0
 	for foot in FEET:
 		high.keys[1].pose.pins[foot] += Vector3(0, 1.0, 0)
-	expect(_has(_travel(high), "more than a step"), "a 1 m rise warns that it needs a jump")
+	var forced := SFTravel.new()
+	forced.from_key = high.keys[0].id
+	forced.gait = &"walk"
+	SFTravelSolver.solve(high, forced, character, rig)
+	expect(_has(forced, "more than a step"), "a walk forced up 1 m warns that it needs a jump")
+
+
+## A clip whose goal is [param distance] ahead and [param rise] higher.
+func _raised(distance: float, rise: float, frames: int) -> SFAnimation:
+	var anim: SFAnimation = _clip(distance, frames)
+	anim.keys[1].pose.root.origin.y += rise
+	for foot in FEET:
+		anim.keys[1].pose.pins[foot] += Vector3(0, rise, 0)
+	return anim
+
+
+func _hips(pose: SFPose) -> Vector3:
+	rig.apply(pose)
+	return rig.get_bone_transform(&"Hips").origin
+
+
+func _check_jumps() -> void:
+	var up: SFAnimation = _raised(0.6, 0.8, 30)
+	var travel: SFTravel = _travel(up)
+	expect(travel.used_gait == &"jump", "0.8 m up is a jump (%s)" % travel.used_gait)
+	_expect_goal(up, travel, "jump up")
+	var air: Array[int] = []
+	for i in travel.proposed.size():
+		if travel.proposed[i].airborne:
+			air.append(i)
+	expect(air.size() >= 5, "the jump has airborne drawings (%d)" % air.size())
+	var top: float = -INF
+	for i in air:
+		top = maxf(top, _hips(travel.proposed[i].pose).y)
+	expect(top > _hips(up.keys[1].pose).y + 0.1, "the arc's top is above the landing (%.2f m over)" % (top - _hips(up.keys[1].pose).y))
+	# Ballistic: equal vertical acceleration on every airborne drawing in a row.
+	var acc: Array[float] = []
+	for j in range(1, air.size() - 1):
+		if air[j - 1] == air[j] - 1 and air[j + 1] == air[j] + 1:
+			var y0: float = _hips(travel.proposed[air[j - 1]].pose).y
+			var y1: float = _hips(travel.proposed[air[j]].pose).y
+			var y2: float = _hips(travel.proposed[air[j + 1]].pose).y
+			acc.append(y2 - 2.0 * y1 + y0)
+	var spread: float = 0.0
+	for x in acc:
+		spread = maxf(spread, absf(x - acc[0]))
+	expect(acc.size() >= 3 and acc[0] < 0.0 and spread < 0.004, "in the air the hips fall with constant gravity (spread %.4f m/frame²)" % spread)
+	var crouched: bool = false
+	var h0: float = _hips(stand).y
+	for i in air[0]:
+		crouched = crouched or _hips(travel.proposed[i].pose).y < h0 - 0.1
+	expect(crouched, "it crouches before take-off")
+	var slow: SFAnimation = _raised(0.4, 0.8, 72)
+	var wait: SFTravel = _travel(slow)
+	expect(_hips(wait.proposed[3].pose).distance_to(_hips(stand)) < 0.01, "more time than a jump needs: stands first")
+	var quick: SFTravel = _travel(_raised(0.4, 0.8, 12))
+	expect(_has(quick, "anime cheat"), "too little time: the arc cheats and says so (%s)" % ", ".join(quick.warnings))
+	var far: SFAnimation = _clip(3.5, 60)
+	var long := SFTravel.new()
+	long.from_key = far.keys[0].id
+	long.gait = &"jump"
+	far.travels.append(long)
+	SFTravelSolver.solve(far, long, character, rig)
+	var stepped: bool = false
+	var flew: bool = false
+	for i in long.proposed.size():
+		stepped = stepped or (long.swinging[i].size() == 1 and not flew)
+		flew = flew or long.proposed[i].airborne
+	expect(long.used_gait == &"jump" and stepped and flew, "a far jump runs up first, then flies")
+	_expect_goal(far, long, "jump after a run-up")
+	var down: SFAnimation = _raised(0.8, -0.8, 30)
+	var drop: SFTravel = _travel(down)
+	expect(drop.used_gait == &"jump", "0.8 m down jumps too")
+	_expect_goal(down, drop, "jump down")
 
 
 func _expect_goal(anim: SFAnimation, travel: SFTravel, name: String) -> void:
