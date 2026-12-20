@@ -56,6 +56,9 @@ var _view: SFPixelView
 var _fx: SFFxView
 var _steps: SFStepSettings
 var _tuning: SFPhysicsTuning
+var _posing: SFPosingSettings
+## The clip's physics layer run once before rendering (#21, #173), or null without one.
+var _physics: SFPhysicsPass
 var _busy: bool = false
 var _done: int = 0
 var _total: int = 0
@@ -277,7 +280,8 @@ func _build(character: SFCharacter, clip: SFAnimation, profile: SFBakeProfile) -
 	_stickman.character = character
 	_stickman.rebuild_now()
 	var model: Node3D = _stickman.get_model()
-	_rig = SFPoseRig.for_model(model, character.body, SFPosingSettings.new())
+	_posing = SFPosingSettings.new()
+	_rig = SFPoseRig.for_model(model, character.body, _posing)
 	_rig.limits = SFJointLimits.make_default()
 	_rig.contacts = clip.contacts
 	_grips = SFGripRig.new(_rig, model)
@@ -287,6 +291,10 @@ func _build(character: SFCharacter, clip: SFAnimation, profile: SFBakeProfile) -
 		if key != null and key.pose != null:
 			_apply(key.pose)
 			key.airborne = _statics.get_grounded_feet().is_empty()
+	# The physics layer (springs, balance, assists) simulated over the clip, as the workspace does.
+	_physics = null
+	if clip.physics != null and clip.physics.has_work():
+		_physics = SFPhysicsRunner.run(clip, _rig, _grips, _statics, func(frame: float) -> SFPose: return _pose_smooth(clip, frame), _posing.surface_depth)
 
 	var look: SFPixelLook = (profile.look.duplicate() as SFPixelLook) if profile.look != null else SFPixelLook.new()
 	look.render_layer = PIXEL_LAYER
@@ -344,6 +352,7 @@ func _teardown() -> void:
 	_rig = null
 	_grips = null
 	_statics = null
+	_physics = null
 
 
 ## Shows [param pose] the way the Pose workspace does (bones, pins, grips, weapon lengths), without
@@ -373,7 +382,16 @@ func _pose_at(clip: SFAnimation, tick: int) -> SFPose:
 	var feet_of := func(pose: SFPose) -> Dictionary:
 		_rig.apply(pose)
 		return _statics.get_grounded_ankles()
-	return SFClipTiming.sample(clip, frame, true, _rig.skeleton, point_of, _tuning.get_gravity(), feet_of, _steps)
+	var pose: SFPose = SFClipTiming.sample(clip, frame, true, _rig.skeleton, point_of, _tuning.get_gravity(), feet_of, _steps)
+	# A held drawing holds its physics too (the workspace's stepped playback does the same).
+	return _with_physics(pose, float(SFClipTiming.get_drawn_frame(clip, floori(frame))))
+
+
+## [param pose] with the physics layer at [param frame] mixed in (the same pose without one).
+func _with_physics(pose: SFPose, frame: float) -> SFPose:
+	if _physics == null or pose == null:
+		return pose
+	return _physics.apply(pose, frame)
 
 
 # --- Rendering ------------------------------------------------------------------------------------
@@ -477,7 +495,7 @@ func _render_smooth(clip: SFAnimation, profile: SFBakeProfile, events: Array[SFG
 	for step in length * steps:
 		var tick: int = floori(float(step) / steps)
 		var frame: float = SFClipTiming.tick_to_frame(float(step) / steps, clip.authoring_rate)
-		var pose: SFPose = _pose_smooth(clip, frame)
+		var pose: SFPose = _with_physics(_pose_smooth(clip, frame), frame)
 		if pose != null:
 			_show(clip, pose, frame)
 		var origin: Vector3 = _stickman.transform * (ground[tick] if travels else ground[0])
