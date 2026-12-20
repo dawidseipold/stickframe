@@ -443,33 +443,45 @@ func _check_spark_direction() -> void:
 	expect(glow_rect.size.x < star_rect.size.x, "sparks: the glow is smaller than the old star (%d < %d px)" % [glow_rect.size.x, star_rect.size.x])
 
 
-## Ice (#182): seeded crystals that grow, hold, shatter or melt, shaded in flat facet colours.
+## Ice (#208): faceted crystal blades that grow, crack from the bottom, break into real pieces and
+## fall, with mist, frost and powder, shaded in flat bands; six attacks.
 func _check_ice() -> void:
 	var s := SFIceSettings.new()
+	s.steps = 3
+	s.density = 0.5
+	s.hold_ticks = 20
 	var pixel: float = 1.0 / 39.1
 	var bounds: Rect2 = SFIceSim.get_bounds(s, pixel)
 	var size := Vector2i(ceili(bounds.size.x), ceili(bounds.size.y))
 	var origin := -bounds.position
+	var p: Dictionary = SFIceSim.plan(s)
+	expect(s.length_ticks == int(p[&"total"]) and s.length_ticks > int(p[&"hold_end"]), "ice: the length comes from the plan (%d ticks)" % s.length_ticks)
 	var a := SFIceSim.new(s)
 	var b := SFIceSim.new(s)
-	a.run_to(14)
-	b.run_to(14)
-	var a14: PackedByteArray = a.render(size, pixel, origin).get_data()
-	expect(a14 == b.render(size, pixel, origin).get_data(), "ice: same seed, same pixels")
+	a.run_to(16)
+	b.run_to(16)
+	var a16: PackedByteArray = a.render(size, pixel, origin).get_data()
+	expect(a16 == b.render(size, pixel, origin).get_data(), "ice: same seed, same pixels")
 	var other := s.duplicate() as SFIceSettings
 	other.rng_seed += 1
 	var c := SFIceSim.new(other)
-	c.run_to(14)
-	expect(c.render(size, pixel, origin).get_data() != a14, "ice: another seed, other crystals")
+	c.run_to(16)
+	expect(c.render(size, pixel, origin).get_data() != a16, "ice: another seed, other crystals")
+	var clear := s.duplicate() as SFIceSettings
+	clear.mist = 0.0
+	var flat_sim := SFIceSim.new(clear)
 	var sim := SFIceSim.new(s)
-	var grown: int = (s.count - 1) * s.stagger_ticks + s.grow_ticks
 	sim.run_to(2)
-	var early: Rect2i = sim.render(size, pixel, origin).get_used_rect()
+	var early: Rect2i = _opaque_rect(sim.render(size, pixel, origin))
+	var grown: int = int(p[&"last"]) + s.grow_ticks
 	sim.run_to(grown)
 	var full_image: Image = sim.render(size, pixel, origin)
-	var full: Rect2i = full_image.get_used_rect()
-	expect(full.size.x > early.size.x and full.size.y > early.size.y, "ice: the crystals grow (%s -> %s)" % [early.size, full.size])
-	expect(full.position.x > int(origin.x), "ice: the spike wave bursts out in front of the anchor")
+	var full: Rect2i = _opaque_rect(full_image)
+	expect(full.size.x > early.size.x and full.size.y > early.size.y, "ice: the wave grows (%s -> %s)" % [early.size, full.size])
+	expect(full.end.x > int(origin.x + 6.0 * s.world_scale / pixel), "ice: the wave reaches far forward (%d px)" % (full.end.x - int(origin.x)))
+	expect(full.size.y > int(2.0 * 1.7 / pixel), "ice: the biggest crystals are about twice the stickman (%d px)" % full.size.y)
+	flat_sim.run_to(grown)
+	var flat_image: Image = flat_sim.render(size, pixel, origin)
 	var allowed: Dictionary = {}
 	for col in s.get_colours():
 		allowed[col.to_html()] = true
@@ -477,28 +489,126 @@ func _check_ice() -> void:
 	var shades: Dictionary = {}
 	for y in range(full.position.y, full.end.y):
 		for x in range(full.position.x, full.end.x):
-			var px: Color = full_image.get_pixel(x, y)
+			var px: Color = flat_image.get_pixel(x, y)
 			if px.a > 0.0:
 				flat = flat and allowed.has(px.to_html())
 				shades[px.to_html()] = true
-	expect(flat and shades.size() >= 4, "ice: only the flat ice colours, facets in several shades (%d)" % shades.size())
-	var end_start: int = grown + s.hold_ticks
-	sim.run_to(end_start + 4)
-	var flying: Rect2i = sim.render(size, pixel, origin).get_used_rect()
-	sim.run_to(end_start + s.end_ticks - 2)
-	var landed: Rect2i = sim.render(size, pixel, origin).get_used_rect()
-	expect(landed.position.y > full.position.y and landed.end.y <= int(origin.y) + 3, "ice: shattered pieces fall to the ground")
-	expect(flying.size != Vector2i.ZERO, "ice: the pieces fly when it shatters")
+	expect(flat and shades.size() >= 5, "ice: without mist only the seven ice colours, in several bands (%d)" % shades.size())
+	expect(s.get_colours().size() == 7, "ice: seven colours, the last the glint")
+	# Cracking: the crystals split into real pieces with white fracture faces.
+	var first_break: int = 1 << 30
+	for d: Dictionary in p[&"clusters"]:
+		first_break = mini(first_break, int(d[&"brk"]))
+	sim.run_to(first_break - 1)  # the crack runs before the break
+	expect(not sim._pieces.is_empty(), "ice: cracking splits the crystals into pieces (%d)" % sim._pieces.size())
+	var cracked: Image = sim.render(size, pixel, origin)
+	expect(_count_colour(cracked, s.get_colours()[5]) > 0, "ice: the cracks show white fracture faces")
+	var top_before: int = _opaque_rect(cracked).position.y
+	sim.run_to(first_break + 50)
+	var falling: Rect2i = _opaque_rect(sim.render(size, pixel, origin))
+	expect(falling.size == Vector2i.ZERO or falling.position.y > top_before, "ice: the pieces come down (top %d -> %d)" % [top_before, falling.position.y])
 	sim.run_to(s.length_ticks)
-	expect(sim.render(size, pixel, origin).get_used_rect().size == Vector2i.ZERO, "ice: gone at the end of the effect")
-	var m := s.duplicate() as SFIceSettings
+	expect(sim.render(size, pixel, origin).get_used_rect().size == Vector2i.ZERO and not sim.is_alive(), "ice: gone at the end of the effect")
+	# Melting sinks the ice instead of breaking it.
+	var m := clear.duplicate() as SFIceSettings
 	m.ending = SFIceSettings.Ending.MELT
 	var melt := SFIceSim.new(m)
-	melt.run_to(end_start + m.end_ticks / 2)
-	var half: Rect2i = melt.render(size, pixel, origin).get_used_rect()
-	expect(half.size.y < full.size.y and half.size.y > 0, "ice: melting shrinks it")
-	s.colour = SFIceSettings.Colour.DARK_ICE
-	expect(s.get_colours() == SFIceSettings.preset_colours(SFIceSettings.Colour.DARK_ICE) and s.colours == s.get_colours(), "ice: a colour preset fills the colours")
+	var last_break: int = 0
+	for d: Dictionary in p[&"clusters"]:
+		last_break = maxi(last_break, int(d[&"brk"]))
+	melt.run_to(last_break + 30)
+	expect(melt._pieces.is_empty(), "ice: melting ice does not break")
+	var solid_full: int = _count_opaque(flat_image)
+	var solid_melt: int = _count_opaque(melt.render(size, pixel, origin))
+	expect(solid_melt < solid_full / 3, "ice: melting sinks it (%d < %d px)" % [solid_melt, solid_full])
+	# The side push shoves the pieces forward.
+	var side := s.duplicate() as SFIceSettings
+	side.push = SFIceSettings.Push.SIDE
+	var pushed := SFIceSim.new(side)
+	var plan_side: Dictionary = SFIceSim.plan(side)
+	var side_break: int = 0
+	for d: Dictionary in plan_side[&"clusters"]:
+		side_break = maxi(side_break, int(d[&"brk"]))
+	pushed.run_to(side_break + 3)
+	var vx: float = 0.0
+	var moving: int = 0
+	for piece: Dictionary in pushed._pieces:
+		if int(piece[&"state"]) == 1:
+			vx += (piece[&"vel"] as Vector3).x
+			moving += 1
+	expect(moving > 0 and vx / moving > 0.5, "ice: the side push throws the pieces forward (%.2f m/s)" % (vx / maxf(moving, 1)))
+	# Every attack draws something and is deterministic.
+	for attack in SFIceSettings.Attack.values():
+		var t := SFIceSettings.new()
+		t.attack = attack
+		t.density = 0.4
+		t.charge_ticks = 40
+		var tp: Dictionary = SFIceSim.plan(t)
+		var at: int = int(tp[&"last"])
+		var tb: Rect2 = SFIceSim.get_bounds(t, pixel)
+		var ts := Vector2i(ceili(tb.size.x), ceili(tb.size.y))
+		var one := SFIceSim.new(t)
+		one.run_to(at)
+		var img: Image = one.render(ts, pixel, -tb.position)
+		var two := SFIceSim.new(t)
+		two.run_to(at)
+		var name: String = SFIceSettings.Attack.keys()[attack]
+		expect(img.get_used_rect().size != Vector2i.ZERO, "ice: %s draws ice" % name)
+		expect(img.get_data() == two.render(ts, pixel, -tb.position).get_data(), "ice: %s is deterministic" % name)
+	# The lance charges high above the head, then flies far and shatters on impact.
+	var lance := SFIceSettings.new()
+	lance.attack = SFIceSettings.Attack.LANCE
+	lance.charge_ticks = 60
+	var lb: Rect2 = SFIceSim.get_bounds(lance, pixel)
+	var ls := Vector2i(ceili(lb.size.x), ceili(lb.size.y))
+	var lsim := SFIceSim.new(lance)
+	lsim.run_to(50)
+	var lance_at: Vector3 = (lsim._clusters[0][&"charge_xf"] as Transform3D).origin
+	expect(lance_at.y > 4.0 and lsim.render(ls, pixel, -lb.position).get_used_rect().size != Vector2i.ZERO, "ice: the lance charges high above the head (%.1f m)" % lance_at.y)
+	lsim.run_to(lance.charge_ticks + 5 + 6)
+	var after: Rect2i = lsim.render(ls, pixel, -lb.position).get_used_rect()
+	expect(after.end.x > int(-lb.position.x + (lance.lance_distance - 1.5) * lance.world_scale / pixel), "ice: the lance hits far away")
+	expect(not lsim._pieces.is_empty(), "ice: the lance shatters on impact")
+	# Colours and the old format.
+	s.palette = SFIceSettings.Palette.CURSED
+	expect(s.get_colours() == SFIceSettings.preset_colours(SFIceSettings.Palette.CURSED) and s.colours == s.get_colours(), "ice: a palette preset fills the colours")
+	expect(SFIceSettings.new().get_colours() == SFIceSettings.preset_colours(SFIceSettings.Palette.CYAN), "ice: cyan by default")
+	var old := SFIceSettings.new()
+	old.format_version = 1
+	old.set(&"layout", 2)
+	old.set(&"count", 12)
+	old.set(&"end_ticks", 30)
+	old.reach = 3.0
+	expect(old.upgrade() == OK and old.attack == SFIceSettings.Attack.CROWN and old.reach == 1.0 and old.legacy_properties.is_empty(), "ice: a v1 ring becomes the crown, old controls dropped")
+
+
+static func _opaque_rect(img: Image) -> Rect2i:
+	var lo := Vector2i(1 << 30, 1 << 30)
+	var hi := Vector2i(-1, -1)
+	for y in img.get_height():
+		for x in img.get_width():
+			if img.get_pixel(x, y).a >= 1.0:
+				lo = lo.min(Vector2i(x, y))
+				hi = hi.max(Vector2i(x, y))
+	return Rect2i() if hi.x < 0 else Rect2i(lo, hi - lo + Vector2i.ONE)
+
+
+static func _count_opaque(img: Image) -> int:
+	var n: int = 0
+	for y in img.get_height():
+		for x in img.get_width():
+			if img.get_pixel(x, y).a >= 1.0:
+				n += 1
+	return n
+
+
+static func _count_colour(img: Image, col: Color) -> int:
+	var n: int = 0
+	for y in img.get_height():
+		for x in img.get_width():
+			if img.get_pixel(x, y).is_equal_approx(col):
+				n += 1
+	return n
 
 
 ## Water (#184): seeded drops joined into one smooth body in flat colours, splashing on the ground.

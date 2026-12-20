@@ -1,86 +1,68 @@
 extends SceneTree
-## Ice variants (#182) side by side: one row per variant, its growth, hold and ending across, with
-## a baked drawing of the character for scale. CPU ice; the figure needs a renderer.
-##   xvfb-run -a godot --path . --rendering-driver vulkan --script res://tools/fx/ice_preview.gd -- [out.png]
-
-const NAMES: Array[String] = ["A spike wave, shatter", "B cluster", "C ring (prison), melt", "D frost, big spikes", "E dark ice cluster in the air"]
+## Ice attack preview (#208): renders one attack frame by frame (on its step ticks) as PNGs, the
+## anchor's ground point a little in from the left, with a baked drawing of a test character for
+## scale when a renderer is available. CPU ice; the figure needs a renderer.
+##   xvfb-run -a godot --path . --rendering-driver vulkan --script res://tools/fx/ice_preview.gd -- <out_dir> [attack] [push] [palette] [seed]
+## attack: wave | stepped | crown | wall | rain | lance | barrage (default wave); push: fall | side;
+## palette: cyan | natural | glacier | dark_teal | frost | cursed.
 
 
 func _initialize() -> void:
 	var args: PackedStringArray = OS.get_cmdline_user_args()
-	var out_path: String = args[0] if args.size() > 0 else "user://ice_preview.png"
+	var out_dir: String = args[0] if args.size() > 0 else "user://ice_preview"
+	var attack: String = args[1] if args.size() > 1 else "wave"
 	await process_frame
+	var s := SFIceSettings.new()
+	match attack:
+		"stepped":
+			s.rhythm = SFIceSettings.Rhythm.STEPPED
+		"crown":
+			s.attack = SFIceSettings.Attack.CROWN
+		"wall":
+			s.attack = SFIceSettings.Attack.WALL
+		"rain":
+			s.attack = SFIceSettings.Attack.RAIN
+		"lance":
+			s.attack = SFIceSettings.Attack.LANCE
+		"barrage":
+			s.attack = SFIceSettings.Attack.BARRAGE
+	if args.size() > 2 and args[2] == "side":
+		s.push = SFIceSettings.Push.SIDE
+	if args.size() > 3:
+		s.palette = SFIceSettings.Palette.keys().find(args[3].to_upper()) as SFIceSettings.Palette
+	if args.size() > 4:
+		s.rng_seed = int(args[4])
 	var pixel: float = 1.0 / SFPixelLook.new().pixels_per_metre
 	var figure: Dictionary = {}
 	if DisplayServer.get_name() != "headless":
 		figure = await _bake_figure(load("res://addons/stickframe/core/model/presets/red.tres") as SFCharacter)
-	var variants: Array[SFIceSettings] = _variants()
-	var cols: int = 7
-	var cell := Vector2i(230, 130)
-	var gap: int = 4
-	var sheet := Image.create_empty(cols * (cell.x + gap) + gap, variants.size() * (cell.y + gap) + gap, false, Image.FORMAT_RGBA8)
-	sheet.fill(Color8(20, 20, 24))
-	var feet := Vector2(40, cell.y - 10)
-	for row in variants.size():
-		var s: SFIceSettings = variants[row]
-		var sim := SFIceSim.new(s)
-		var e: int = (s.count - 1) * s.stagger_ticks + s.grow_ticks + s.hold_ticks
-		var grown: int = (s.count - 1) * s.stagger_ticks + s.grow_ticks
-		var ticks: Array[int] = [1, grown / 3, grown * 2 / 3, grown + 4, e + 3, e + s.end_ticks / 3, e + s.end_ticks * 2 / 3]
-		for n in cols:
-			sim.run_to(ticks[n])
-			var frame := Image.create_empty(cell.x, cell.y, false, Image.FORMAT_RGBA8)
-			frame.fill(Color8(36, 37, 43))
-			var ice: Image = sim.render(cell, pixel, feet)
-			if not s.in_front:
-				frame.blend_rect(ice, Rect2i(Vector2i.ZERO, cell), Vector2i.ZERO)
-			if not figure.is_empty():
-				var img: Image = figure[&"image"]
-				frame.blend_rect(img, Rect2i(Vector2i.ZERO, img.get_size()), Vector2i((feet - (figure[&"pivot"] as Vector2)).round()))
-			if s.in_front:
-				frame.blend_rect(ice, Rect2i(Vector2i.ZERO, cell), Vector2i.ZERO)
-			sheet.blit_rect(frame, Rect2i(Vector2i.ZERO, cell), Vector2i(gap + n * (cell.x + gap), gap + row * (cell.y + gap)))
-	sheet.resize(sheet.get_width() * 2, sheet.get_height() * 2, Image.INTERPOLATE_NEAREST)
-	sheet.save_png(out_path)
-	print("rows ", NAMES, ", wrote ", ProjectSettings.globalize_path(out_path))
+	var bounds: Rect2 = SFIceSim.get_bounds(s, pixel)
+	# Show from a little behind the caster to the far end, full height.
+	var size := Vector2i(int(bounds.end.x + 60.0), int(-bounds.position.y + 24.0))
+	var feet := Vector2(60.0, size.y - 12.0)
+	if s.attack == SFIceSettings.Attack.CROWN:
+		size.x = int(bounds.size.x)
+		feet.x = size.x * 0.5
+	var view := Basis.from_euler(Vector3(deg_to_rad(-14.0), 0.0, 0.0))
+	DirAccess.make_dir_recursive_absolute(out_dir)
+	var sim := SFIceSim.new(s)
+	var frame: int = 0
+	var started: int = Time.get_ticks_msec()
+	for t in range(0, s.length_ticks, s.step_ticks):
+		sim.run_to(t)
+		var img := Image.create_empty(size.x, size.y, false, Image.FORMAT_RGBA8)
+		var ice: Image = sim.render(size, pixel, feet, 1, view)
+		if not s.in_front:
+			img.blend_rect(ice, Rect2i(Vector2i.ZERO, size), Vector2i.ZERO)
+		if not figure.is_empty():
+			var fig: Image = figure[&"image"]
+			img.blend_rect(fig, Rect2i(Vector2i.ZERO, fig.get_size()), Vector2i((feet - (figure[&"pivot"] as Vector2)).round()))
+		if s.in_front:
+			img.blend_rect(ice, Rect2i(Vector2i.ZERO, size), Vector2i.ZERO)
+		img.save_png("%s/%03d.png" % [out_dir, frame])
+		frame += 1
+	print("%s: %d frames %s in %.1f s, wrote %s" % [attack, frame, size, (Time.get_ticks_msec() - started) / 1000.0, ProjectSettings.globalize_path(out_dir)])
 	quit()
-
-
-func _variants() -> Array[SFIceSettings]:
-	var a := SFIceSettings.new()
-	var b := SFIceSettings.new()
-	b.layout = SFIceSettings.Layout.CLUSTER
-	b.count = 14
-	b.start_distance = 1.6
-	b.length_range = Vector2(0.4, 1.3)
-	b.stagger_ticks = 1
-	b.lean_degrees = 20.0
-	var c := SFIceSettings.new()
-	c.layout = SFIceSettings.Layout.RING
-	c.count = 10
-	c.start_distance = 2.2
-	c.radius = 0.6
-	c.length_range = Vector2(1.2, 1.9)
-	c.lean_degrees = 12.0
-	c.lean_spread = 6.0
-	c.ending = SFIceSettings.Ending.MELT
-	c.stagger_ticks = 1
-	var d := SFIceSettings.new()
-	d.colour = SFIceSettings.Colour.FROST
-	d.count = 6
-	d.length_range = Vector2(0.9, 2.2)
-	d.thickness = 0.18
-	d.reach = 3.2
-	d.stagger_ticks = 3
-	var e := SFIceSettings.new()
-	e.layout = SFIceSettings.Layout.CLUSTER
-	e.colour = SFIceSettings.Colour.DARK_ICE
-	e.cluster_height = 1.3
-	e.start_distance = 1.8
-	e.count = 16
-	e.length_range = Vector2(0.3, 0.9)
-	e.stagger_ticks = 1
-	return [a, b, c, d, e]
 
 
 func _bake_figure(character: SFCharacter) -> Dictionary:
@@ -94,7 +76,7 @@ func _bake_figure(character: SFCharacter) -> Dictionary:
 	var key := SFKey.new()
 	key.pose = rig.capture()
 	var clip := SFAnimation.new()
-	clip.id = &"explosion_preview"
+	clip.id = &"ice_preview"
 	clip.add_key(key)
 	stickman.queue_free()
 	var profile := SFBakeProfile.new()
