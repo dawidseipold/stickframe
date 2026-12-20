@@ -570,19 +570,19 @@ static func _explosion_events(events: Array[SFGameEvent]) -> Array[SFGameEvent]:
 	return out
 
 
-## The clip's `fx` events whose effect is simulated (an explosion or sparks).
+## The clip's `fx` events whose effect is simulated (an explosion, sparks or ice).
 static func _effect_events(events: Array[SFGameEvent]) -> Array[SFGameEvent]:
 	var out: Array[SFGameEvent] = []
 	for e in events:
 		var effect: Variant = e.payload.get(&"effect")
-		if e.type == &"fx" and (effect is SFExplosionSettings or effect is SFSparkSettings):
+		if e.type == &"fx" and (effect is SFExplosionSettings or effect is SFSparkSettings or effect is SFIceSettings):
 			out.append(e)
 	return out
 
 
 ## One simulation per effect event, in world space for this facing, at the event's tick. An
 ## explosion starts on the ground under its `anchor_bone` (the point between the feet without
-## one); sparks start at the `anchor_point` (a weapon point such as "RightHand/tip"), else at the
+## one), ice too; sparks start at the `anchor_point` (a weapon point such as "RightHand/tip"), else at the
 ## anchor bone, else at the chest.
 func _start_explosions(clip: SFAnimation, events: Array[SFGameEvent], facing: int) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
@@ -610,9 +610,30 @@ func _start_explosions(clip: SFAnimation, events: Array[SFGameEvent], facing: in
 				var f: int = skeleton.find_bone(foot)
 				local += (skeleton.get_bone_global_pose(f).origin if f >= 0 else Vector3.ZERO) / FEET.size()
 		var source: Vector3 = _stickman.transform * Vector3(local.x, 0.0, local.z)
+		if s is SFIceSettings:
+			out.append({&"event": e, &"sim": SFIceSim.new(s as SFIceSettings), &"source": source, &"facing": mirror, &"front": (s as SFIceSettings).in_front})
+			continue
 		var sim := SFExplosionSim.new(s as SFExplosionSettings, _draft_effects)
 		out.append({&"event": e, &"sim": sim, &"source": source, &"facing": mirror, &"front": false})
 	return out
+
+
+## The effect tick drawn at [param t] ticks after the event (on twos etc.).
+static func _effect_shown(sim: Variant, t: int) -> int:
+	if sim is SFSparkSim:
+		return SFSparkSim.shown_tick(t, sim.settings)
+	if sim is SFIceSim:
+		return SFIceSim.shown_tick(t, sim.settings)
+	return SFExplosionSim.shown_tick(t, sim.settings)
+
+
+## The pixels an effect can cover around its anchor.
+static func _effect_bounds(sim: Variant, pixel: float) -> Rect2:
+	if sim is SFSparkSim:
+		return SFSparkSim.get_bounds(sim.settings, pixel)
+	if sim is SFIceSim:
+		return SFIceSim.get_bounds(sim.settings, pixel)
+	return SFExplosionSim.get_bounds(sim.settings, pixel)
 
 
 ## World position of a spark burst: the event's weapon point ("<Hand>/tip", "/grip", "/grip_2",
@@ -702,13 +723,13 @@ func _add_explosions(shot: Dictionary, blasts: Array[Dictionary], tick: int, pro
 		var sim: Variant = b[&"sim"]
 		if tick < e.tick or tick >= e.tick + int(sim.settings.length_ticks):
 			continue
-		var sparks: bool = sim is SFSparkSim
-		var shown: int = SFSparkSim.shown_tick(tick - e.tick, sim.settings) if sparks else SFExplosionSim.shown_tick(tick - e.tick, sim.settings)
-		var bounds: Rect2 = SFSparkSim.get_bounds(sim.settings, pixel) if sparks else SFExplosionSim.get_bounds(sim.settings, pixel)
+		var gas: bool = sim is SFExplosionSim
+		var shown: int = _effect_shown(sim, tick - e.tick)
+		var bounds: Rect2 = _effect_bounds(sim, pixel)
 		var size := Vector2i(ceili(bounds.size.x), ceili(bounds.size.y))
 		var origin := -bounds.position
 		if int(b.get(&"shown", -1)) != shown:
-			if not sparks:
+			if gas:
 				var body: Array = _body_capsules(b, b.get(&"body", {}), shown - int(b.get(&"shown", shown)))
 				sim.set_body(body[0])
 				b[&"body"] = body[1]

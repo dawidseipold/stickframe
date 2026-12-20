@@ -9,6 +9,7 @@ Smear, impact-frame, fire and particle generators (seeded). Runtime-safe (the ex
 - `sf_fire_settings.gd`, `sf_fire_sim.gd`: `SFFireSettings`, `SFFireSim`, simulated fire on a held weapon.
 - `sf_explosion_settings.gd`, `sf_explosion_sim.gd`: `SFExplosionSettings`, `SFExplosionSim`, a 3D GPU fluid explosion (particle bursts, burning, mushroom, smoke, pushed by the character) shaded into flat bands (#34, #174). Needs a GPU.
 - `sf_spark_settings.gd`, `sf_spark_sim.gd`: `SFSparkSettings`, `SFSparkSim`, a seeded spark burst drawn as pixel streaks in flat colours (#180).
+- `sf_ice_settings.gd`, `sf_ice_sim.gd`: `SFIceSettings`, `SFIceSim`, seeded 3D ice crystals that grow, hold and shatter or melt, rasterised into flat facet colours (#182).
 - `sf_fx_view.gd`: `SFFxView`, trails + character + body smear on top of an `SFPixelView`.
 - `shaders/`: the composite (body smear), the trail styles, and the explosion's compute shaders (fluid and render).
 
