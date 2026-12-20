@@ -46,7 +46,7 @@ Built in #6 (Dawid approved the mockup on 2026-12-19). Panels are docked to the 
 
 ## Modes
 1. **Animate:** pose, key, time, curves, physics layer, exaggeration, FX, events.
-2. **Direct:** place cameras and shots, filters, cuts, second actor, background (see [CAMERA_DIRECTOR.md](CAMERA_DIRECTOR.md)). Built in #35 as the third workspace (Pose · Weapon · Direct): scene panel (actor cards, camera list) | stage | camera card (Lens, Follow, Look at, Rail, Shake, Pixels folded), transport with Key / Auto key, and a scene timeline with one lane per camera. #36 adds Cut / Slow-mo / Hold in the transport, Shots and Time lanes on the timeline, shot and time-span cards above the camera card, and Program (the edited picture).
+2. **Direct:** place cameras and shots, filters, cuts, second actor, background (see [CAMERA_DIRECTOR.md](CAMERA_DIRECTOR.md)). Built in #35 as the third workspace (Pose · Weapon · Direct): scene panel (actor cards, camera list) | stage | camera card (Lens, Follow, Look at, Rail, Shake, Pixels folded), transport with Key / Auto key, and a scene timeline with one lane per camera. #36 adds Cut / Slow-mo / Hold in the transport, Shots and Time lanes on the timeline, shot and time-span cards above the camera card, and Program (the edited picture). #37 adds the camera card's Film group (filters, style flags) and Shutter end with a shutter card.
 3. **Bake:** choose outputs (angles/directions, resolution, palette), preview the sheet and the game animation, export (see [RENDERING.md](RENDERING.md)).
 
 ## Feature list (carried over from v45 and extended)

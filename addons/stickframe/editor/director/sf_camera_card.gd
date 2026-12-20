@@ -3,7 +3,7 @@ class_name SFCameraCard
 extends VBoxContainer
 ## The selected camera in the Direct inspector (#35), as groups (docs/EDITOR_UI.md): Lens (projection
 ## icons, field of view or size, fisheye, letterbox), Follow and Look at ([SFTargetCard]), Rail,
-## Shake and, folded away, Pixels. Lens values are keyed: changing one writes it into the key on the
+## Shake, Film (filters, #37) and, folded away, Pixels. Lens values are keyed: changing one writes it into the key on the
 ## playhead (made from what the camera shows there when there is none).
 
 ## A camera-wide value changed (projection, targets, rail, shakes, pixels).
@@ -16,6 +16,8 @@ signal rail_cleared
 ## Add a shake on the playhead.
 signal shake_requested
 signal remove_requested
+## Key [param filter]'s strength [param value] on the playhead.
+signal filter_key_requested(filter: SFFilter, value: float)
 
 const PROJECTIONS: Array = [
 	[&"persp", "Perspective", "Perspective: a real lens with a field of view."],
@@ -33,6 +35,9 @@ var _rail_t: HSlider
 var _rail_info: Label
 var _shakes_box: VBoxContainer
 var _keyed: Label
+var _filters_box: VBoxContainer
+var _filter_rows: Array[SFFilterRow] = []
+var _tick: int = 0
 var _syncing: bool = false
 
 
@@ -52,6 +57,7 @@ func _ready() -> void:
 	_add_target(camera.look_at, "Look at", &"look", false)
 	_build_rail()
 	_build_shakes()
+	_build_film()
 	_build_pixels()
 
 
@@ -172,7 +178,7 @@ func _build_shakes() -> void:
 
 func _sync_shakes() -> void:
 	for c in _shakes_box.get_children():
-		c.queue_free()
+		_drop(c)
 	if camera.shakes.is_empty():
 		_shakes_box.add_child(SFUiKit.label("No shakes. + shakes from the playhead.", &"SFDimLabel"))
 		return
@@ -198,6 +204,59 @@ func _sync_shakes() -> void:
 		SFUiKit.slider_row(row, "Fade", 0.5, 20.0, 0.1, shake.decay, edit.call(&"decay"), "/s").tooltip_text = "How fast it dies away (halves this many times a second)."
 
 
+func _build_film() -> void:
+	var box: VBoxContainer = _well()
+	var head: HBoxContainer = _group_head(box, &"filter", "Film")
+	var add := SFUiKit.menu_button("", &"plus", "Add a film filter. ⚠ = breaks the house style (preview only).")
+	add.name = "AddFilter"
+	var popup: PopupMenu = add.get_popup()
+	for k in SFFilter.NAMES.size():
+		popup.add_item(("⚠ " if SFFilter.kind_breaks_style(k) else "") + SFFilter.NAMES[k], k)
+		if SFFilter.kind_breaks_style(k):
+			popup.set_item_tooltip(popup.item_count - 1, SFFilter.style_reason(k))
+	popup.id_pressed.connect(func(id: int) -> void: add_filter(id as SFFilter.Kind))
+	head.add_child(add)
+	_filters_box = VBoxContainer.new()
+	_filters_box.add_theme_constant_override(&"separation", SFUiKit.px(6))
+	box.add_child(_filters_box)
+	_sync_filters()
+
+
+## Adds a filter of [param kind] (the + menu).
+func add_filter(kind: SFFilter.Kind) -> SFFilter:
+	var f := SFFilter.new()
+	f.kind = kind
+	f.strength = 1.0 if kind in [SFFilter.Kind.NEGATIVE, SFFilter.Kind.THRESHOLD, SFFilter.Kind.SPEED_LINES] else 0.5
+	camera.filters.append(f)
+	_sync_filters()
+	changed.emit()
+	return f
+
+
+func _sync_filters() -> void:
+	for c in _filters_box.get_children():
+		_drop(c)
+	_filter_rows.clear()
+	if camera.filters.is_empty():
+		_filters_box.add_child(SFUiKit.label("No filters. + adds one.", &"SFDimLabel"))
+		return
+	for f in camera.filters:
+		var row := SFFilterRow.new(f)
+		row.changed.connect(func() -> void: changed.emit())
+		row.key_requested.connect(func() -> void: filter_key_requested.emit(f, row.get_strength_slider().value))
+		row.remove_requested.connect(func() -> void:
+			camera.filters.erase(f)
+			_sync_filters()
+			changed.emit())
+		_filters_box.add_child(row)
+		_filter_rows.append(row)
+		row.sync.call_deferred(_tick)
+
+
+func get_filter_rows() -> Array[SFFilterRow]:
+	return _filter_rows
+
+
 func _build_pixels() -> void:
 	var fold := SFUiKit.button("Pixels", &"fold", "This camera's own pixel scale: a close-up gets finer pixels than a wide shot.", Callable(), &"SFRowButton")
 	fold.toggle_mode = true
@@ -218,7 +277,8 @@ func _build_pixels() -> void:
 
 ## Shows the lens values of [param state] (what the camera shows on the playhead); [param keyed] =
 ## there is a key on the playhead.
-func sync(state: SFCameraState, keyed: bool, rail_t: float = 0.0) -> void:
+func sync(state: SFCameraState, keyed: bool, rail_t: float = 0.0, tick: int = 0) -> void:
+	_tick = tick
 	if camera == null or _fov == null:
 		return
 	_syncing = true
@@ -229,9 +289,18 @@ func sync(state: SFCameraState, keyed: bool, rail_t: float = 0.0) -> void:
 	_rail_t.value = rail_t
 	_keyed.text = "◆ key" if keyed else "◇ between keys"
 	_syncing = false
+	for row in _filter_rows:
+		row.sync(_tick)
 	_sync_rail()
 
 
 ## Rebuilds the shake rows (after one was added).
 func refresh_shakes() -> void:
 	_sync_shakes()
+
+
+## Takes [param node] out of the tree now and frees it later, so a rebuilt node can reuse its name.
+static func _drop(node: Node) -> void:
+	if node.get_parent() != null:
+		node.get_parent().remove_child(node)
+	node.queue_free()
