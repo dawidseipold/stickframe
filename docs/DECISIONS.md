@@ -5,6 +5,9 @@ Owner: Dawid. Newest first. A newer line wins over an older one and over everyth
 ## 2026-12-20: effects queue
 - **Order:** sparks, ice, then lightning, plasma, other magic, weapon coatings; also water and air (wind, whirlwinds). Claude makes basic variants on its own first; Dawid gives feedback and sends references when something is off. A list of ability ideas for the characters is wanted too.
 
+## 2026-12-20: spark method (#202)
+- Dawid confirmed that clashing blades throw sparks two ways; from his Blender reference: a second spray on clashes (on by default, 40 %), an optional bounce off a struck surface, and cooling with distance as well as age. "We're close, those look a bit better": the method matters more than the count.
+
 ## 2026-12-20: spark direction (#200)
 - Dawid: sparks look fine, but their direction must follow the striking blade, not be random, and the burst must grow out of nothing instead of a cross. Agreed (his answers 2, 3, 4 "spoko"): impact and scrape modes; a small ragged glow instead of the star (star kept as an option, off); streaks start as a dot and stretch; long streaks mixed with short dots, falling a little. Aim comes from the anchor point's motion in the bake.
 - Dawid: the first takes on ice, water and wind (#182, #184, #186) are wrong; each is redone from scratch, one by one, starting from his references.

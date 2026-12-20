@@ -33,7 +33,7 @@ enum Mode {
 @export_group("Burst")
 @export var mode: Mode = Mode.IMPACT
 ## Number of sparks, and the ticks over which they leave.
-@export_range(1, 2000) var count: int = 60
+@export_range(1, 2000) var count: int = 90
 @export_range(1, 30) var burst_ticks: int = 3
 ## In a bake, aim the sparks along the motion of the event's anchor point (the striking weapon) at
 ## that tick; [member direction_degrees] is used when it barely moves or this is off.
@@ -44,6 +44,15 @@ enum Mode {
 @export_range(-180.0, 180.0, 0.5, "suffix:°") var direction_degrees: float = 60.0
 @export_range(0.0, 180.0, 0.5, "suffix:°") var cone_degrees: float = 100.0
 @export_range(0.0, 90.0, 0.5, "suffix:°") var depth_degrees: float = 20.0
+## Share of the sparks thrown the opposite way (the other blade's spray when two blades clash;
+## 0 = one spray), and their speed relative to the main spray.
+@export_range(0.0, 1.0, 0.01) var second_spray: float = 0.4
+@export_range(0.0, 2.0, 0.01) var second_speed: float = 0.8
+## Bounce the spray off a struck surface (a wall, the ground): the motion is mirrored on the
+## surface and no spark flies into it. The surface's normal: degrees from straight up towards the
+## front (0 = the ground, -90 = a wall in front).
+@export var reflect: bool = false
+@export_range(-180.0, 180.0, 0.5, "suffix:°") var surface_degrees: float = 0.0
 ## Launch speed, and how much slower the slowest sparks are (0 = all the same).
 @export_range(0.0, 60.0, 0.1, "suffix:m/s") var speed: float = 11.0
 @export_range(0.0, 1.0, 0.01) var speed_spread: float = 0.6
@@ -68,6 +77,9 @@ enum Mode {
 @export var colours: PackedColorArray = [
 	Color8(255, 250, 228), Color8(255, 214, 92), Color8(246, 128, 28), Color8(150, 34, 10),
 ]
+## Distance at which a spark has cooled fully, metres: it takes its colour by age or by distance,
+## whichever is cooler (0 = by age only).
+@export_range(0.0, 10.0, 0.01, "suffix:m") var cool_distance: float = 2.4
 ## Share of its life at which a spark takes each colour (same count as the colours).
 @export var colour_stops: PackedFloat32Array = [0.0, 0.3, 0.6, 0.85]
 ## Length of the streak: how many ticks of travel it shows (motion blur in pixels), and how much

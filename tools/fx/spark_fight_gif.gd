@@ -31,10 +31,18 @@ func _initialize() -> void:
 		else:
 			s.count = rng.randi_range(30, 70)
 			s.speed = rng.randf_range(8.0, 13.0)
+		s.second_spray = 0.0 if rng.randf() < 0.3 else rng.randf_range(0.3, 0.5)
 		var at := Vector2(rng.randf_range(60.0, CANVAS.x - 60.0), rng.randf_range(50.0, GROUND_Y - 40.0))
 		var angle: float = rng.randf_range(-PI, PI)
 		var aim := Vector2(sin(angle), cos(angle))
 		var ground_below: float = (GROUND_Y - at.y) * pixel
+		if rng.randf() < 0.2:
+			# A blade striking the floor: the spray bounces off the ground.
+			at.y = GROUND_Y - 1
+			ground_below = pixel
+			aim = Vector2(rng.randf_range(-1.0, 1.0), -1.0).normalized()
+			s.reflect = true
+			s.second_spray = 0.0
 		clashes.append({&"tick": int(next), &"at": at, &"sim": SFSparkSim.new(s, ground_below, aim)})
 		next += rng.randf_range(0.4, 1.6) * 60.0 / CLASHES_PER_SECOND
 	for t in ticks:
