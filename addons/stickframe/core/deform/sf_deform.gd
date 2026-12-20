@@ -50,6 +50,22 @@ static func stretch_at(clip: SFAnimation, frame: float) -> Dictionary[StringName
 	return out
 
 
+## Whether the stretch at [param frame] keeps volume: the setting of the last mark at or before it.
+static func keep_volume_at(clip: SFAnimation, frame: float) -> bool:
+	var mark: SFExaggeration = null
+	if clip != null:
+		for m in clip.exaggeration:
+			if m != null and m.frame <= frame and (mark == null or m.frame > mark.frame):
+				mark = m
+	return mark.keep_volume if mark != null else true
+
+
+## Puts the 2D cheats of [param clip] at [param frame] on [param skeleton] (after the pose), or
+## undoes them where there are none. The Pose workspace and the bake both show a frame this way.
+static func show_at(skeleton: Skeleton3D, clip: SFAnimation, frame: float) -> void:
+	apply(skeleton, stretch_at(clip, frame), keep_volume_at(clip, frame))
+
+
 ## The mark on [param frame] of [param clip], or null.
 static func mark_at(clip: SFAnimation, frame: int) -> SFExaggeration:
 	for mark in clip.exaggeration:

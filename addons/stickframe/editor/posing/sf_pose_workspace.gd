@@ -990,12 +990,10 @@ func _exaggeration_bone() -> StringName:
 func _apply_exaggeration() -> void:
 	if _rig == null or _clip == null:
 		return
-	var frame: float = _sample_frame()
-	var mark: SFExaggeration = null
-	for m in _clip.exaggeration:
-		if m != null and m.frame <= frame and (mark == null or m.frame > mark.frame):
-			mark = m
-	SFDeform.apply(_rig.skeleton, SFDeform.stretch_at(_clip, frame), mark.keep_volume if mark != null else true)
+	# On held drawings the cheat holds too (its drawn frame), as the bake draws it (#164).
+	var f: float = _sample_frame()
+	var at: float = float(SFClipTiming.get_drawn_frame(_clip, floori(f))) if _stepped_box.button_pressed else f
+	SFDeform.show_at(_rig.skeleton, _clip, at)
 
 
 ## Turns the exaggeration layer on or off (the marks stay in the clip).

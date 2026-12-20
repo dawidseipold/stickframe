@@ -346,15 +346,25 @@ func _teardown() -> void:
 	_statics = null
 
 
-## Shows [param pose] the way the Pose workspace does (bones, pins, grips, weapon lengths).
+## Shows [param pose] the way the Pose workspace does (bones, pins, grips, weapon lengths), without
+## the exaggeration layer: a stretch from an earlier frame is undone first.
 func _apply(pose: SFPose) -> void:
+	SFDeform.clear(_rig.skeleton)
 	_grips.drop_follows()
 	_rig.apply(pose)
 	_grips.apply_from(pose)
 	_statics.reload_weapons()
 
 
+## [param pose] with the clip's 2D cheats (#17, #164) at [param frame] on top, as the workspace
+## shows it. The cheats are drawing-only: the origin, events and root motion come from the pose.
+func _show(clip: SFAnimation, pose: SFPose, frame: float) -> void:
+	_apply(pose)
+	SFDeform.show_at(_rig.skeleton, clip, frame)
+
+
 func _pose_at(clip: SFAnimation, tick: int) -> SFPose:
+	SFDeform.clear(_rig.skeleton)
 	var frame: float = SFClipTiming.tick_to_frame(tick, clip.authoring_rate)
 	var point_of := func(pose: SFPose) -> Vector3:
 		_rig.apply(pose)
@@ -427,7 +437,8 @@ func _render_facing(clip: SFAnimation, profile: SFBakeProfile, events: Array[SFG
 			drawn_at = tick
 			var pose: SFPose = _pose_at(clip, tick)
 			if pose != null:
-				_apply(pose)
+				# A held drawing keeps the cheat of its drawn frame, like the rest of the drawing.
+				_show(clip, pose, float(drawn))
 		var origin: Vector3 = _stickman.transform * (ground[tick] if travels else ground[0])
 		_place_camera(origin, profile)
 		_fx.record(tick, tick > 0)
@@ -468,7 +479,7 @@ func _render_smooth(clip: SFAnimation, profile: SFBakeProfile, events: Array[SFG
 		var frame: float = SFClipTiming.tick_to_frame(float(step) / steps, clip.authoring_rate)
 		var pose: SFPose = _pose_smooth(clip, frame)
 		if pose != null:
-			_apply(pose)
+			_show(clip, pose, frame)
 		var origin: Vector3 = _stickman.transform * (ground[tick] if travels else ground[0])
 		_place_camera(origin, profile)
 		# A smear reaches as far back in time as it does on the stepped drawing of this tick.
@@ -511,6 +522,7 @@ static func _drawing_gaps(clip: SFAnimation, length: int) -> PackedInt32Array:
 
 
 func _pose_smooth(clip: SFAnimation, frame: float) -> SFPose:
+	SFDeform.clear(_rig.skeleton)
 	var point_of := func(pose: SFPose) -> Vector3:
 		_rig.apply(pose)
 		_grips.apply_from(pose)
@@ -544,7 +556,7 @@ func _start_explosions(clip: SFAnimation, events: Array[SFGameEvent], facing: in
 			s.rng_seed = seed_override
 		var pose: SFPose = _pose_at(clip, e.tick)
 		if pose != null:
-			_apply(pose)
+			_show(clip, pose, float(SFClipTiming.get_drawn_frame(clip, floori(SFClipTiming.tick_to_frame(e.tick, clip.authoring_rate)))))
 		var skeleton: Skeleton3D = _rig.skeleton
 		var bone: int = skeleton.find_bone(String(e.payload.get(&"anchor_bone", "")))
 		var local := Vector3.ZERO
