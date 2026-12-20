@@ -261,6 +261,8 @@ var _hips_mode: HipsMode = HipsMode.WHOLE_FIGURE
 var _shift_held: bool = false
 ## Inbetween modes of the key that starts the section under the playhead (#96).
 var _ease_whole: OptionButton
+## Spacing chart of the transition from the playhead's key (#15).
+var _spacing_card: SFSpacingCard
 var _ease_parts: Dictionary[StringName, OptionButton] = {}
 var _release_slider: HSlider
 var _release_label: Label
@@ -815,6 +817,10 @@ func _build_inbetween_pane() -> VBoxContainer:
 	_inbetween_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var panel: VBoxContainer = SFUiKit.section(pane, "Inbetweens: this key to the next", [])
 	panel.add_child(_inbetween_label)
+	_spacing_card = SFSpacingCard.new()
+	_spacing_card.name = "SpacingCard"
+	_spacing_card.chart_changed.connect(set_spacing_chart)
+	panel.add_child(_spacing_card)
 	var grid := GridContainer.new()
 	grid.columns = 2
 	panel.add_child(grid)
@@ -824,8 +830,13 @@ func _build_inbetween_pane() -> VBoxContainer:
 	_ease_whole.focus_mode = Control.FOCUS_NONE
 	for mode: StringName in SFEasing.MODES:
 		_ease_whole.add_item(SFEasing.MODE_NAMES[mode])
-	_ease_whole.tooltip_text = "How the inbetweens move to the next key: even steps, slow at both keys, starting slow, or ending slow."
-	_ease_whole.item_selected.connect(func(i: int) -> void: set_spacing(&"", SFEasing.MODES[i]))
+	_ease_whole.add_item("Spacing chart (above)")
+	_ease_whole.tooltip_text = "How the inbetweens move to the next key: even steps, slow at both keys, starting slow, ending slow, or the spacing chart above."
+	_ease_whole.item_selected.connect(func(i: int) -> void:
+		if i >= SFEasing.MODES.size():
+			set_spacing_chart(_spacing_card.chart_line.chart)
+		else:
+			set_spacing(&"", SFEasing.MODES[i]))
 	grid.add_child(_ease_whole)
 	for part: StringName in SFEasing.PARTS:
 		grid.add_child(SFUiKit.label(SFEasing.PART_NAMES[part], &"SFDimLabel"))
@@ -906,6 +917,31 @@ func set_spacing(part: StringName, mode: StringName) -> void:
 	_show_frame()
 
 
+## The transition from [param key] to the next: frames between them (0 = no next key).
+func _span_after(key: SFKey) -> int:
+	var b: SFKey = SFClipTiming.get_segment(_clip, key.frame)[&"b"] if _clip != null and key != null else null
+	return b.frame - key.frame if b != null else 0
+
+
+func _sync_spacing_card(key: SFKey) -> void:
+	if _spacing_card == null or not _spacing_card.is_node_ready():
+		return
+	var span: int = _span_after(key) if key != null else 0
+	_spacing_card.set_chart(SFSpacing.chart_of(key, span) if span > 0 else PackedFloat32Array(), span > 0)
+
+
+## Gives the playhead's key its own spacing chart to the next key (#15): the whole pose follows
+## [param chart] (positions of the drawn inbetweens, 0..1). Body parts with their own mode keep it.
+func set_spacing_chart(chart: PackedFloat32Array) -> void:
+	var key: SFKey = _section_key()
+	if key == null or _span_after(key) <= 0:
+		return
+	key.spacing = SFEasing.CHART
+	key.spacing_chart = SFSpacing.tidy(chart)
+	_clip_changed()
+	_show_frame()
+
+
 ## How feet that change place on the ground move from the playhead's key to the next (#102). Going
 ## from Auto to Custom starts from what the automatic step does.
 func set_step_mode(mode: SFKey.StepMode) -> void:
@@ -966,8 +1002,11 @@ func _sync_inbetween_panel() -> void:
 			(c as Range).editable = key != null
 	_inbetween_label.text = "Frames %d → next key." % key.frame if key != null else "Put a key first."
 	if key == null:
+		_sync_spacing_card(null)
 		return
-	_ease_whole.select(maxi(SFEasing.MODES.find(SFEasing.mode_of(key, &"")), 0))
+	var whole: StringName = SFEasing.mode_of(key, &"")
+	_ease_whole.select(SFEasing.MODES.size() if whole == SFEasing.CHART else maxi(SFEasing.MODES.find(whole), 0))
+	_sync_spacing_card(key)
 	for part: StringName in _ease_parts:
 		var own: StringName = key.part_spacing.get(part, &"")
 		_ease_parts[part].select(SFEasing.MODES.find(own) + 1 if SFEasing.MODES.has(own) else 0)

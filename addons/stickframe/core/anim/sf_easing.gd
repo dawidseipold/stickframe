@@ -17,6 +17,8 @@ const SMOOTH: StringName = &"smooth"
 const EASE_IN: StringName = &"ease_in"
 const EASE_OUT: StringName = &"ease_out"
 const MODES: Array[StringName] = [EVEN, SMOOTH, EASE_IN, EASE_OUT]
+## The whole pose follows the key's own spacing chart ([member SFKey.spacing_chart], [SFSpacing], #15).
+const CHART: StringName = &"chart"
 const MODE_NAMES: Dictionary[StringName, String] = {
 	EVEN: "Even", SMOOTH: "Smooth (slow at both keys)", EASE_IN: "Ease in (starts slow)", EASE_OUT: "Ease out (ends slow)",
 }
@@ -67,13 +69,19 @@ static func mode_of(key: SFKey, part: StringName) -> StringName:
 	if key == null:
 		return EVEN
 	var mode: StringName = key.part_spacing.get(part, key.spacing)
+	if mode == CHART:
+		return CHART
 	return mode if MODES.has(mode) else EVEN
 
 
-## The eased t of every part from [param key] to the next one at raw [param t]: part → t.
-static func part_times(key: SFKey, t: float) -> Dictionary[StringName, float]:
+## The eased t of every part from [param key] to the next one, [param span] frames later, at raw
+## [param t]: part → t. Parts on the key's spacing chart read it ([SFSpacing.map]).
+static func part_times(key: SFKey, t: float, span: int = 0) -> Dictionary[StringName, float]:
 	var out: Dictionary[StringName, float] = {}
+	var chart_t: float = SFSpacing.map(SFSpacing.chart_of(key, span), t, span, key.hold) if key != null and key.spacing == CHART and span > 0 else t
 	for part: StringName in PARTS:
-		out[part] = apply(mode_of(key, part), t)
-	out[&""] = apply(mode_of(key, &""), t)
+		var mode: StringName = mode_of(key, part)
+		out[part] = chart_t if mode == CHART else apply(mode, t)
+	var whole: StringName = mode_of(key, &"")
+	out[&""] = chart_t if whole == CHART else apply(whole, t)
 	return out
