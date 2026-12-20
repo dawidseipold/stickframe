@@ -12,6 +12,8 @@ signal remove_requested
 signal gait_changed(gait: StringName)
 signal slack_changed(slack: SFTravel.Slack)
 signal arm_changed(left: bool, mode: SFTravel.Arm)
+## The problems chip was pressed: go to the first problem on the way.
+signal problems_requested
 
 const GAITS: Array = [[&"", "Auto", "Walk or run by the speed the two keys ask for (the leg decides where a walk turns into a run)."],
 	[&"walk", "Walk", "Always walk, even when it gets fast."],
@@ -27,6 +29,7 @@ const ARMS: Array = [[SFTravel.Arm.CHARACTER, "Character", "As the character's w
 var fill_button: Button
 var keep_button: Button
 var remove_button: Button
+var problems_button: Button
 var _readout: Label
 var _warnings: Label
 var _gait_strip: PanelContainer
@@ -68,6 +71,10 @@ func _ready() -> void:
 	remove_button = SFUiKit.icon_button(&"trash", "Remove the proposed drawings: back to the plain inbetweens.", func() -> void: remove_requested.emit())
 	actions.add_child(remove_button)
 	SFUiKit.center_row(actions)
+	problems_button = SFUiKit.button("", &"warn", "Problems the forces check found on the way (balance, strength, slipping feet). Click: go to the first one.", func() -> void: problems_requested.emit(), &"SFChipButton")
+	problems_button.visible = false
+	problems_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	box.add_child(problems_button)
 	_warnings = SFUiKit.label("", &"SFDimLabel")
 	_warnings.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_warnings.add_theme_color_override(&"font_color", Color(1.0, 0.8, 0.3))
@@ -108,6 +115,12 @@ func _arm_row(text: String, left: bool) -> PanelContainer:
 	row.add_child(strip)
 	SFUiKit.center_row(row)
 	return strip
+
+
+## How many problems the forces check (#106) found between the two keys; 0 hides the chip.
+func show_problems(count: int) -> void:
+	problems_button.visible = count > 0
+	problems_button.text = "%d problem%s on the way" % [count, "" if count == 1 else "s"]
 
 
 ## Shows the state for the playhead's key: [param can] = there is a next key to walk to,

@@ -112,17 +112,41 @@ static func _sample_keys(anim: SFAnimation, frame: float, stepped: bool, skeleto
 	return pose
 
 
-## The pose at [param at] inside a travel: its drawing on whole frames, a blend of the two drawings
-## around it between frames.
+## The pose at [param at] inside a travel: its drawing on whole frames; between frames the two
+## drawings around it blend, with the body's place and the feet on a smooth curve through the
+## drawings (Catmull-Rom), so speed has no kinks at the frames (the forces check measures it).
 static func _sample_travel(travel: SFTravel, a: SFKey, b: SFKey, at: float, skeleton: Skeleton3D) -> SFPose:
-	var local: float = clampf(at - a.frame, 0.0, float(b.frame - a.frame))
-	var i: int = mini(floori(local), b.frame - a.frame - 1)
+	var span: int = b.frame - a.frame
+	var local: float = clampf(at - a.frame, 0.0, float(span))
+	var i: int = mini(floori(local), span - 1)
 	var f: float = local - i
-	var from: SFPose = a.pose if i == 0 else travel.proposed[i - 1].pose
+	var from: SFPose = _travel_pose(travel, a, b, i)
 	if f < 1e-4:
 		return from.duplicate(true) as SFPose
-	var to: SFPose = b.pose if i + 1 >= b.frame - a.frame else travel.proposed[i].pose
-	return SFPoseBlend.blend(from, to, f, skeleton)
+	var to: SFPose = _travel_pose(travel, a, b, i + 1)
+	var out: SFPose = SFPoseBlend.blend(from, to, f, skeleton)
+	var before: SFPose = _travel_pose(travel, a, b, maxi(i - 1, 0))
+	var after: SFPose = _travel_pose(travel, a, b, mini(i + 2, span))
+	out.root.origin = _catmull(before.root.origin, from.root.origin, to.root.origin, after.root.origin, f)
+	for end: StringName in out.pins:
+		if before.pins.has(end) and from.pins.has(end) and to.pins.has(end) and after.pins.has(end):
+			out.pins[end] = _catmull(before.pins[end], from.pins[end], to.pins[end], after.pins[end], f)
+	return out
+
+
+## Drawing [param i] of a travel counted from its first key (0 = [param a], span = [param b]).
+static func _travel_pose(travel: SFTravel, a: SFKey, b: SFKey, i: int) -> SFPose:
+	if i <= 0:
+		return a.pose
+	if i >= b.frame - a.frame:
+		return b.pose
+	return travel.proposed[i - 1].pose
+
+
+static func _catmull(p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, t: float) -> Vector3:
+	var t2: float = t * t
+	var t3: float = t2 * t
+	return 0.5 * ((2.0 * p1) + (p2 - p0) * t + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2 + (3.0 * p1 - p0 - 3.0 * p2 + p3) * t3)
 
 
 static func _first_key(anim: SFAnimation) -> SFKey:

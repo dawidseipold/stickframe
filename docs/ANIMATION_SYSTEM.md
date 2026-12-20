@@ -93,7 +93,13 @@ Every layer can be muted to compare (A/B), and every layer is deterministic.
   - Phases: crouch (0.22 leg, 0.2 s, torso leans in, free arms swing back), push-off (legs straighten, heels come up 40°, arms swing forward, 0.1 s), flight on a ballistic arc with game gravity (`SFFlight.default_gravity()`) whose top clears the higher end by 0.25 leg (knees pulled up, toes pointing down at first), landing on the goal's footprints, then the knees take the weight (a dip that scales with the landing speed) and come back up to the goal pose. Facing and posture blend from the start key's to the goal's during the flight, so a turn happens in the air.
   - Too little time: every phase is faster and the arc uses more gravity (anime cheat, warned with the factor). More time than a jump from standing needs: it stands first, then jumps.
   - Not yet: one-foot take-off and keeping speed from a run into the jump (the run-up stops, then jumps), a run-out after landing, jumps decided by the body's strength.
-  - Not yet (all): the physics pass (part 6), steps on real stage geometry (the edge comes from the keys only).
+- **Built (part 6): physics pass.**
+  - Step limit from the body: the highest step up is how far the thigh can lift (thigh × (1 − cos of the hip's bend limit, at most 95°)), capped at 0.6 leg (red: 42 cm). Higher → the card warns and Auto picks a jump.
+  - Balance pass (on by default, `SFTravel.balance`): after the steps are planned, the hips move sideways and along the way so the balance point stays inside the standing feet. Model: the body is a mass at its centre (cart-table, balance point = centre − height/g × acceleration); the wanted balance point is pushed into the standing feet (2 cm margin) and the hips path is solved for all frames at once with both keys fixed (twice, at most 15 cm shift per frame).
+  - Playback between proposed drawings follows a smooth curve (Catmull-Rom through the neighbouring drawings) for the root and the pinned feet, so the forces check doesn't see corners at every drawing.
+  - The card's problems chip counts the forces check's warnings between the two keys and jumps to the first one.
+  - Limits: the model ignores the swinging leg's momentum and up/down acceleration, so the forces check can still flag small tips, mostly when a foot lands (red's 1.5 m walk: worst 16 cm with the pass, 25 cm without).
+  - Not yet (all): steps on real stage geometry (the edge comes from the keys only), a full-body balance solve.
 - **Jump** (later part): chosen when the goal is higher than the character can step up, computed from the body (leg length, height, strength, balance), not a fixed height; the flight itself is `SFFlight`.
 - Works in the animation editor only; the game may reuse it later.
 - Current preset numbers and the tool that writes them: `tools/locomotion/make_presets.gd`.

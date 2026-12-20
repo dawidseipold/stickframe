@@ -39,6 +39,9 @@ enum Arm {
 @export var slack: Slack = Slack.SLOWER
 @export var left_arm: Arm = Arm.CHARACTER
 @export var right_arm: Arm = Arm.CHARACTER
+## The hips move so the balance point stays over the standing feet (#105 part 6): sway over the
+## standing foot, no tipping.
+@export var balance: bool = true
 
 @export_group("Result")
 ## One proposed drawing per frame strictly between the two keys, in order (kind BREAKDOWN).
