@@ -5,6 +5,9 @@ shader_type canvas_item;
 // Deterministic: grain and speed lines come from seeds and the scene tick.
 
 uniform sampler2D screen_texture : hint_screen_texture, filter_nearest;
+// Read the drawn item's own texture instead of the screen (the renderer: keeps a transparent render's
+// alpha, which a screen read loses).
+uniform bool from_texture = false;
 uniform float aspect = 1.7777;
 uniform float tick = 0.0;
 uniform float chromatic = 0.0;
@@ -45,19 +48,22 @@ vec3 apply_lut(vec3 c) {
 }
 
 void fragment() {
-	vec2 uv = SCREEN_UV;
+	vec2 uv = from_texture ? UV : SCREEN_UV;
 	vec2 centred = (UV - 0.5) * vec2(aspect, 1.0);
-	vec4 base = texture(screen_texture, uv);
+	vec4 base = from_texture ? texture(TEXTURE, uv) : texture(screen_texture, uv);
 	vec3 c = base.rgb;
+	// Transparent (green-screen) renders keep their alpha; only a closed shutter covers it.
+	float alpha = base.a;
 	if (chromatic > 0.001) {
 		vec2 dir = (UV - 0.5) * chromatic * 0.012;
-		c.r = texture(screen_texture, uv + dir).r;
-		c.b = texture(screen_texture, uv - dir).b;
+		c.r = from_texture ? texture(TEXTURE, uv + dir).r : texture(screen_texture, uv + dir).r;
+		c.b = from_texture ? texture(TEXTURE, uv - dir).b : texture(screen_texture, uv - dir).b;
 	}
 	if (radial_blur > 0.001) {
 		vec3 sum = c;
 		for (int i = 1; i <= 10; i++) {
-			sum += texture(screen_texture, mix(uv, vec2(0.5) + (uv - vec2(0.5)) * 0.85, float(i) / 10.0 * radial_blur)).rgb;
+			vec2 p = mix(uv, vec2(0.5) + (uv - vec2(0.5)) * 0.85, float(i) / 10.0 * radial_blur);
+			sum += from_texture ? texture(TEXTURE, p).rgb : texture(screen_texture, p).rgb;
 		}
 		c = sum / 11.0;
 	}
@@ -112,6 +118,7 @@ void fragment() {
 			closed = 1.0;
 		}
 		c = mix(c, shutter_colour.rgb, closed);
+		alpha = max(alpha, closed);
 	}
-	COLOR = vec4(c, 1.0);
+	COLOR = vec4(c, alpha);
 }

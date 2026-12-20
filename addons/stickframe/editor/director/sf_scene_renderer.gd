@@ -16,6 +16,10 @@ signal progress(done: int, total: int)
 @export_range(1, 12) var ticks_per_frame: int = 2
 ## Render the actors in the pixel look (each actor's palette, the camera's pixel scale). Off = clay.
 @export var pixel_look: bool = true
+## Green screen (docs/ULTS.md, decided 2026-12-20): no ground, grid or background, only the actors and
+## effects on a transparent background, and each frame's camera stored so the game can draw its own
+## map behind the frames through the same camera. Letterbox bars and a closed shutter stay opaque.
+@export var transparent_background: bool = true
 
 var _outer: SubViewport
 var _inner: SubViewport
@@ -48,6 +52,9 @@ func render(ws: SFDirectWorkspace, out_dir: String) -> SFCinematic:
 	cinematic.size = size
 	cinematic.ticks_per_frame = ticks_per_frame
 	cinematic.pixel_look = pixel_look
+	cinematic.transparent = transparent_background
+	if transparent_background:
+		ws.set_backdrop_visible(false)
 	var keep_tick: int = ws.get_tick()
 	var total: int = ceili(shown.size() / float(ticks_per_frame))
 	var views: Array[SFPixelView] = ws.get_pixel_views()
@@ -75,6 +82,7 @@ func render(ws: SFDirectWorkspace, out_dir: String) -> SFCinematic:
 		_lens.set_shader_parameter(&"flash", picture[&"flash"])
 		var film: Dictionary = SFFilm.uniforms(cam, scene, time)
 		SFFilm.apply(_film, film)
+		_film.set_shader_parameter(&"from_texture", true)
 		_film.set_shader_parameter(&"aspect", size.x / float(size.y))
 		for v in views:
 			if pixel_look:
@@ -83,6 +91,10 @@ func render(ws: SFDirectWorkspace, out_dir: String) -> SFCinematic:
 		for _f in 3:
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw
+		cinematic.camera_transforms.append(_camera.transform)
+		var ortho: bool = _camera.projection == Camera3D.PROJECTION_ORTHOGONAL
+		cinematic.camera_fovs.append(0.0 if ortho else _camera.fov)
+		cinematic.camera_sizes.append(_camera.size if ortho else 0.0)
 		var image: Image = _outer.get_texture().get_image()
 		_letterbox(image, _camera.letterbox)
 		var file: String = "frame_%04d.png" % n
@@ -98,6 +110,8 @@ func render(ws: SFDirectWorkspace, out_dir: String) -> SFCinematic:
 		cinematic.end_positions.append(at)
 		cinematic.end_facings.append(1 if p.actor.transform.basis.x.x >= 0.0 else -1)
 	_teardown()
+	if transparent_background:
+		ws.set_backdrop_visible(true)
 	ws.set_tick(keep_tick)
 	if _cancel:
 		return null
@@ -121,32 +135,45 @@ func _build(ws: SFDirectWorkspace) -> void:
 	_outer = SubViewport.new()
 	_outer.name = "RenderOut"
 	_outer.size = size
-	_outer.transparent_bg = false
+	_outer.transparent_bg = transparent_background
 	_outer.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(_outer)
+	# The picture is drawn into its own viewport and the film pass reads that texture, so a transparent
+	# render keeps its alpha (a screen read would come back opaque).
+	var content := SubViewport.new()
+	content.name = "RenderContent"
+	content.size = size
+	content.transparent_bg = transparent_background
+	content.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	_outer.add_child(content)
 	var container := SubViewportContainer.new()
 	container.stretch = true
 	container.size = Vector2(size)
 	_lens = ShaderMaterial.new()
 	_lens.shader = SFCamera.FISHEYE_SHADER
 	container.material = _lens
-	_outer.add_child(container)
+	content.add_child(container)
 	_inner = SubViewport.new()
 	_inner.world_3d = ws.get_stage_world()
 	_inner.size = size
 	_inner.msaa_3d = Viewport.MSAA_4X
+	_inner.transparent_bg = transparent_background
 	container.add_child(_inner)
 	_camera = SFCamera.new()
 	_camera.name = "RenderCamera"
 	_camera.cull_mask &= ~(ws.pixel_look.layer_bit() | SFDirectWorkspace.GIZMO_LAYER_BIT)
 	_inner.add_child(_camera)
 	_camera.make_current()
+	if pixel_look and transparent_background:
+		# The pixel views carry the actors; the 3D picture under them is only backdrop.
+		container.visible = false
 	if pixel_look:
 		_back = ColorRect.new()
 		_back.color = ws.background_colour
 		_back.size = Vector2(size)
 		_back.material = _lens
-		_outer.add_child(_back)
+		_back.visible = not transparent_background
+		content.add_child(_back)
 		for v in ws.get_pixel_views():
 			var rect := TextureRect.new()
 			rect.texture = v.get_texture()
@@ -155,12 +182,16 @@ func _build(ws: SFDirectWorkspace) -> void:
 			rect.stretch_mode = TextureRect.STRETCH_SCALE
 			rect.size = Vector2(size)
 			rect.material = _lens
-			_outer.add_child(rect)
+			content.add_child(rect)
 			_pixel_rects.append(rect)
 			v.process_mode = Node.PROCESS_MODE_INHERIT
 	_film = ShaderMaterial.new()
 	_film.shader = SFFilm.SHADER
-	var film_rect := ColorRect.new()
+	var film_rect := TextureRect.new()
+	film_rect.texture = content.get_texture()
+	film_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	film_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	film_rect.stretch_mode = TextureRect.STRETCH_SCALE
 	film_rect.material = _film
 	film_rect.size = Vector2(size)
 	film_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE

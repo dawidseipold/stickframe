@@ -12,7 +12,11 @@ Dawid's example for red:
 
 So an ult is three parts: a gameplay lead-in (an ordinary animation with events: the launch), the cutscene (a directed scene with its own cameras), and a gameplay follow-up (an ordinary animation: the fall and the landing impact). The cutscene starts from where the lead-in left both fighters and ends where the follow-up picks them up (end positions and facing are stored with the cutscene, see `SFCinematic`).
 
-Still open ([OPEN_QUESTIONS.md](OPEN_QUESTIONS.md#ults)): whether the cutscene part is pre-rendered frames (then: a generic background or per-map backgrounds, and a stand-in opponent) or played live in the engine on the real map with the real opponent.
+**The cutscene is pre-rendered on a green screen** (Dawid 2026-12-20 20:52): the render has only the actors and effects on a transparent background, and the game draws it over the map the fight is on. So one render works on every map.
+
+How it works (built, #38): the Render panel's **Transparent background** (on by default) hides the stage's ground, grid and background colour, and stores each frame's camera in the `SFCinematic` (v2). In the game, `SFCinematicPlayer` shows the frames over the game view and, given the game's `camera` and the ult's `origin` on the stage, moves that camera to each frame's camera, so the real map behind is seen from the same place. Letterbox bars, a closed shutter and a smash flash stay opaque. The map does not get the lens bend (fisheye) of the cutscene, so keep the fisheye low in ult shots; keep the game view's aspect the same as the render's size.
+
+Still open ([OPEN_QUESTIONS.md](OPEN_QUESTIONS.md#ults)): how the opponent appears in the cutscene (a stand-in in the opponent's colours?).
 
 ~~Working approach (owner, 2026-12-15, not final): probably pre-rendered per character; open problem: the background (generic ult space, per-map plates, or hybrid).~~ Replaced by the hybrid strategy above.
 

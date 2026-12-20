@@ -4,7 +4,7 @@ Undecided points. When Dawid decides one, move it to [DECISIONS.md](DECISIONS.md
 
 ## Ults
 - ~~**Strategy and backgrounds** (to be discussed later, Dawid 2026-12-15). Pre-rendered per character (likely), live, or hybrid.~~ Decided 2026-12-20 (#39): hybrid, a cutscene cut into live play ([DECISIONS.md](DECISIONS.md)).
-- **How the cutscene part is made:** pre-rendered frames (then: one generic background or per-map backgrounds?) or played live in the engine on the real map ([ULTS.md](ULTS.md)).
+- ~~**How the cutscene part is made:** pre-rendered frames (then: one generic background or per-map backgrounds?) or played live in the engine on the real map.~~ Decided 2026-12-20: pre-rendered on a green screen, drawn over the current map ([ULTS.md](ULTS.md)).
 - How the opponent appears in a pre-rendered cutscene (stand-in model in the opponent's colours? per matchup renders are too many).
 
 ## Rendering

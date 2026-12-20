@@ -12,6 +12,7 @@ var _ws: SFDirectWorkspace
 func _initialize() -> void:
 	_check_cinematic_data()
 	_check_cinematic_player()
+	_check_green_screen_data()
 	_check_track_player()
 	DisplayServer.window_set_size(Vector2i(1400, 820))
 	_ws = SFDirectWorkspace.new()
@@ -62,6 +63,41 @@ func _check_cinematic_player() -> void:
 	player.advance(10)
 	expect(done[0] and not player.is_playing() and player.texture.get_image().get_pixel(0, 0).r > 0.98, "it ends on the last frame and says so once")
 	player.free()
+
+
+func _check_green_screen_data() -> void:
+	var dir := "user://cinematic_green"
+	DirAccess.make_dir_recursive_absolute(dir)
+	var c := SFCinematic.new()
+	c.transparent = true
+	for i in 2:
+		var img := Image.create_empty(8, 4, false, Image.FORMAT_RGBA8)
+		img.save_png(dir.path_join("f%d.png" % i))
+		c.frame_paths.append("f%d.png" % i)
+		c.camera_transforms.append(Transform3D(Basis(), Vector3(i * 3, 1, 5)))
+	c.camera_fovs = PackedFloat32Array([40.0, 0.0])
+	c.camera_sizes = PackedFloat32Array([0.0, 6.0])
+	expect(c.has_cameras(), "a green-screen cinematic carries a camera per frame")
+	SFData.save_resource(c, dir.path_join("green.tres"))
+	var loaded := SFData.load_resource(dir.path_join("green.tres")) as SFCinematic
+	expect(loaded.transparent and loaded.has_cameras() and loaded.camera_transforms[1].origin == Vector3(3, 1, 5), "transparency and cameras survive a save")
+	var camera := Camera3D.new()
+	root.add_child(camera)
+	var player := SFCinematicPlayer.new()
+	player.autoplay = false
+	player.camera = camera
+	player.origin = Transform3D(Basis(), Vector3(10, 0, 0))
+	root.add_child(player)
+	player.cinematic = loaded
+	expect(camera.transform.origin == Vector3(10, 1, 5) and camera.projection == Camera3D.PROJECTION_PERSPECTIVE and absf(camera.fov - 40.0) < 1e-4, "the game's camera stands where the first frame's camera stood, moved to the ult's place")
+	player.advance(1)
+	expect(camera.transform.origin == Vector3(13, 1, 5) and camera.projection == Camera3D.PROJECTION_ORTHOGONAL and absf(camera.size - 6.0) < 1e-4, "and follows the next frame's camera, orthographic included")
+	player.free()
+	camera.free()
+	# A v1 cinematic (before green screen) upgrades as opaque, without cameras.
+	var v1 := SFCinematic.new()
+	v1.format_version = 1
+	expect(v1.upgrade() == OK and v1.format_version == 2 and not v1.transparent and not v1.has_cameras(), "a v1 cinematic upgrades to v2 as opaque, without cameras")
 
 
 func _check_track_player() -> void:
@@ -125,6 +161,7 @@ func _check_render() -> void:
 	_ws.add_shot()
 	_ws.get_renderer().size = Vector2i(160, 90)
 	_ws.get_renderer().ticks_per_frame = 2
+	_ws.get_renderer().transparent_background = false
 	var c: SFCinematic = await _ws.render_scene("user://render_test")
 	expect(c != null and c.frame_paths.size() == 20, "40 ticks on 2s render 20 frames")
 	if c == null:
@@ -141,6 +178,20 @@ func _check_render() -> void:
 	expect(Image.load_from_file(again.frame_path(10)).get_data() == f10.get_data(), "the same scene renders the same pixels")
 	var loaded := SFData.load_resource("user://render_test/scene.tres") as SFCinematic
 	expect(loaded != null and loaded.frame_paths.size() == 20, "the cinematic resource is written next to the frames")
+	expect(not c.transparent and c.has_cameras(), "an opaque render still stores its cameras")
+	# Green screen: only the actors, on a transparent background, the backdrop back afterwards.
+	_ws.get_renderer().transparent_background = true
+	var g: SFCinematic = await _ws.render_scene("user://render_green")
+	expect(g != null and g.transparent and g.has_cameras() and g.camera_transforms[0] == c.camera_transforms[0], "a green-screen render stores the same cameras")
+	var g0 := Image.load_from_file(g.frame_path(0))
+	expect(g0.get_pixel(0, 0).a < 0.01 and g0.get_pixel(g0.get_width() - 1, g0.get_height() - 1).a < 0.01, "the background is transparent")
+	var solid: int = 0
+	for y in g0.get_height():
+		for x in g0.get_width():
+			if g0.get_pixel(x, y).a > 0.99:
+				solid += 1
+	expect(solid > 20 and solid < g0.get_width() * g0.get_height() / 3, "the fighters stay solid (%d px)" % solid)
+	expect(_ws._ground.visible and _ws._environment.background_mode == Environment.BG_COLOR, "the stage gets its ground and background back")
 
 
 func _has_colour_besides(img: Image, back: Color) -> bool:
