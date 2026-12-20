@@ -3,14 +3,16 @@ class_name SFDirectWorkspace
 extends VBoxContainer
 ## The Direct workspace (#35, docs/CAMERA_DIRECTOR.md, docs/EDITOR_UI.md "Modes"): a film set
 ## inside the 3D world. Actors play their clips, cameras are placed, piloted and keyed over the
-## scene's game ticks.
+## scene's game ticks, and cut into shots with a time track (#36).
 ##
 ## Layout: tool bar (moves into the main top bar) · Scene panel (actors, cameras) | stage |
 ## inspector (the selected camera's card) · transport · scene timeline · hints and messages.
 ## Stage: the free view (same controls as the Pose workspace) or the view through a camera.
 ## Piloting a camera moves it with those controls; Key (K) writes what it shows into a key on the
 ## playhead, Auto key does it on every move. The distance between the first two actors is shown on
-## the stage. Camera shots are a creative decision: nothing here adds keys or cameras on its own.
+## the stage. Shots (Cut) pick the camera from a tick on, with a cut, blend, whip or smash; the time
+## track slows, speeds or holds the scene. Program shows the edited picture and plays it in shown
+## ticks. Camera shots are a creative decision: nothing here adds keys, cameras or shots on its own.
 
 const SCENE_DIR: String = "res://stickframe/scenes"
 const PRESET_DIR: String = "res://addons/stickframe/core/model/presets"
@@ -52,6 +54,18 @@ var _show_thirds: bool = false
 var _pixels_on: bool = false
 var _playing: bool = false
 var _play_time: float = 0.0
+## Program: the stage shows the edited picture (shots, transitions, time track).
+var _program: bool = false
+## Scene time shown in Program (fraction allowed: slow-mo shows between ticks).
+var _program_time: float = 0.0
+## Index into [member _shown] while Program plays.
+var _shown_index: int = 0
+var _shown := PackedFloat32Array()
+var _selected_shot: int = -1
+var _selected_span: int = -1
+var _shot_card: SFShotCard
+var _span_card: SFTimeSpanCard
+var _program_button: Button
 ## Solved states per camera: with shakes (shown) and without (what keys are made from).
 var _states: Array = []
 var _base_states: Array = []
@@ -145,6 +159,9 @@ func _build_layout() -> void:
 	_timeline.tick_changed.connect(func(t: int) -> void: set_tick(t))
 	_timeline.camera_selected.connect(func(i: int) -> void: select_camera(i))
 	_timeline.key_moved.connect(_on_key_moved)
+	_timeline.shot_selected.connect(func(i: int) -> void: select_shot(i))
+	_timeline.shot_moved.connect(move_shot)
+	_timeline.span_selected.connect(func(i: int) -> void: select_span(i))
 	add_child(_timeline)
 
 	var status := PanelContainer.new()
@@ -185,6 +202,10 @@ func _build_toolbar() -> void:
 	_toolbar.add_child(SFUiKit.separator())
 	_free_button = SFUiKit.button("Free view", &"eye", "Leave the camera and fly freely (Esc).", func() -> void: look_through(-1), &"SFToolButton")
 	_toolbar.add_child(_free_button)
+	_program_button = SFUiKit.button("Program", &"program", "Show the edited picture: the shots with their transitions; Play runs the time track (P).", Callable(), &"SFToolButton")
+	_program_button.toggle_mode = true
+	_program_button.toggled.connect(func(on: bool) -> void: set_program(on))
+	_toolbar.add_child(_program_button)
 	_pixels_button = SFUiKit.icon_button(&"pixel", "Pixel look through the camera, at the camera's own pixel scale (Tab).", func() -> void: set_pixels(_pixels_button.button_pressed), true)
 	_toolbar.add_child(_pixels_button)
 	_thirds_button = SFUiKit.icon_button(&"grid", "Rule-of-thirds lines.", func() -> void:
@@ -346,6 +367,10 @@ func _build_transport() -> Control:
 	_auto_button.toggled.connect(func(on: bool) -> void: _auto_key = on)
 	row.add_child(_auto_button)
 	row.add_child(SFUiKit.icon_button(&"trash", "Delete the selected camera's key on the playhead (Delete).", func() -> void: delete_key()))
+	row.add_child(SFUiKit.separator())
+	row.add_child(SFUiKit.button("Cut", &"cut", "New shot from the playhead showing the selected camera (C).", func() -> void: add_shot(), &"SFChipButton"))
+	row.add_child(SFUiKit.button("Slow-mo", &"slowmo", "Slow the scene from the playhead (half a second at a quarter speed; change it in its card).", func() -> void: add_speed_span(), &"SFChipButton"))
+	row.add_child(SFUiKit.button("Hold", &"pause", "Stop the scene on the playhead for half a second.", func() -> void: add_hold(), &"SFChipButton"))
 	row.add_child(SFUiKit.spacer())
 	row.add_child(SFUiKit.label("Length", &"SFDimLabel"))
 	_length_spin = SpinBox.new()
@@ -443,6 +468,8 @@ func set_scene(scene: SFScene) -> void:
 	_selected = -1
 	_through = -1
 	_piloting = false
+	_selected_shot = -1
+	_selected_span = -1
 	_tick = 0
 	_length_spin.set_value_no_signal(scene.length_ticks)
 	_timeline.scene = scene
@@ -728,6 +755,7 @@ func _sync_camera_rows() -> void:
 
 
 func _rebuild_card() -> void:
+	_rebuild_edit_cards()
 	if _card != null:
 		_card.queue_free()
 		_card = null
@@ -758,6 +786,32 @@ func _rebuild_card() -> void:
 	_inspector_box.add_child(_card)
 
 
+## The selected shot's and time span's cards, above the camera card.
+func _rebuild_edit_cards() -> void:
+	for card: Control in [_shot_card, _span_card]:
+		if card != null:
+			card.queue_free()
+	_shot_card = null
+	_span_card = null
+	if _selected_shot >= 0 and _selected_shot < _scene.shots.size():
+		_shot_card = SFShotCard.new(_scene.shots[_selected_shot], _scene)
+		_shot_card.changed.connect(func() -> void:
+			_timeline.queue_redraw()
+			_show_tick())
+		_shot_card.remove_requested.connect(func() -> void: remove_shot(_selected_shot))
+		_inspector_box.add_child(_shot_card)
+		_inspector_box.move_child(_shot_card, 0)
+	if _selected_span >= 0 and _selected_span < _scene.time_spans.size():
+		_span_card = SFTimeSpanCard.new(_scene.time_spans[_selected_span])
+		_span_card.changed.connect(func() -> void:
+			_shown_dirty()
+			_timeline.queue_redraw()
+			_show_tick())
+		_span_card.remove_requested.connect(func() -> void: remove_span(_selected_span))
+		_inspector_box.add_child(_span_card)
+		_inspector_box.move_child(_span_card, 0)
+
+
 func _rebuild_camera_names() -> void:
 	var i: int = 0
 	for row in _cameras_box.get_children():
@@ -773,6 +827,11 @@ func _rebuild_camera_names() -> void:
 
 func _mark_dirty() -> void:
 	_states_dirty = true
+	_shown_dirty()
+
+
+func _shown_dirty() -> void:
+	_shown = PackedFloat32Array()
 
 
 func _solve() -> void:
@@ -800,6 +859,22 @@ func _shown_state(index: int) -> SFCameraState:
 	if _piloting and index == _through and _pilot_state != null:
 		return _pilot_state
 	return get_state(index, _tick)
+
+
+## Scene time of every shown tick (the time track applied).
+func get_shown_times() -> PackedFloat32Array:
+	if _shown.is_empty():
+		_shown = SFShotSolver.shown_times(_scene, _scene.get_length())
+	return _shown
+
+
+## The edited picture at scene [param time] ([method SFShotSolver.picture]).
+func get_picture(time: float) -> Dictionary:
+	_solve()
+	var by_id: Dictionary = {}
+	for i in _scene.scene_cameras.size():
+		by_id[_scene.scene_cameras[i].id] = _states[i]
+	return SFShotSolver.picture(_scene, by_id, time)
 
 
 ## The solved state of camera [param index] on [param tick] (shakes included).
@@ -943,13 +1018,145 @@ func add_shake() -> SFCameraShake:
 	return shake
 
 
+# --- Shots and time (#36) -------------------------------------------------------------------------
+
+## True when the stage shows the edited picture.
+func _is_program_view() -> bool:
+	return _program and _through < 0
+
+
+## Shows the edited picture (leaves any camera looked through).
+func set_program(on: bool) -> void:
+	_program = on
+	_program_button.set_pressed_no_signal(on)
+	if on:
+		look_through(-1)
+	_program_time = float(_tick)
+	_show_tick()
+
+
+func is_program() -> bool:
+	return _program
+
+
+## A new shot from the playhead showing the selected camera (or the first one). On a tick that
+## already starts a shot, that shot takes the camera instead.
+func add_shot() -> SFShot:
+	var cam: SFCameraData = get_selected_camera()
+	if cam == null and not _scene.scene_cameras.is_empty():
+		cam = _scene.scene_cameras[0]
+	if cam == null:
+		_message("Place a camera first (+ under Cameras).")
+		return null
+	_push_undo()
+	var shot: SFShot = null
+	for existing in _scene.shots:
+		if existing.tick == _tick:
+			shot = existing
+	if shot == null:
+		shot = SFShot.new()
+		shot.tick = _tick
+		_scene.shots.append(shot)
+		_scene.sort_shots()
+	shot.camera = cam.id
+	select_shot(_scene.shots.find(shot))
+	_message("Shot of %s from tick %d." % [cam.label, _tick])
+	return shot
+
+
+func remove_shot(index: int) -> void:
+	if index < 0 or index >= _scene.shots.size():
+		return
+	_push_undo()
+	_scene.shots.remove_at(index)
+	select_shot(-1)
+
+
+## Moves the start of shot [param index] to [param to]; refused onto another shot's start.
+func move_shot(index: int, to: int) -> void:
+	if index < 0 or index >= _scene.shots.size():
+		return
+	for i in _scene.shots.size():
+		if i != index and _scene.shots[i].tick == to:
+			_message("Another shot already starts on tick %d." % to)
+			_timeline.queue_redraw()
+			return
+	_push_undo()
+	var shot: SFShot = _scene.shots[index]
+	shot.tick = maxi(to, 0)
+	_scene.sort_shots()
+	select_shot(_scene.shots.find(shot))
+
+
+func select_shot(index: int) -> void:
+	_selected_shot = index if index < _scene.shots.size() else -1
+	_timeline.selected_shot = _selected_shot
+	_rebuild_edit_cards()
+	_timeline.queue_redraw()
+	_show_tick()
+
+
+func get_selected_shot() -> SFShot:
+	return _scene.shots[_selected_shot] if _selected_shot >= 0 and _selected_shot < _scene.shots.size() else null
+
+
+## Slows the scene from the playhead: half a second at a quarter speed, eased in and out.
+func add_speed_span(speed: float = 0.25, length: int = 30) -> SFTimeSpan:
+	_push_undo()
+	var span := SFTimeSpan.new()
+	span.kind = SFTimeSpan.Kind.SPEED
+	span.tick = _tick
+	span.end_tick = _tick + length
+	span.speed = speed
+	_scene.time_spans.append(span)
+	_shown_dirty()
+	select_span(_scene.time_spans.size() - 1)
+	return span
+
+
+## Stops the scene on the playhead for [param ticks] shown ticks.
+func add_hold(ticks: int = 30) -> SFTimeSpan:
+	_push_undo()
+	var span := SFTimeSpan.new()
+	span.kind = SFTimeSpan.Kind.HOLD
+	span.tick = _tick
+	span.hold_ticks = ticks
+	_scene.time_spans.append(span)
+	_shown_dirty()
+	select_span(_scene.time_spans.size() - 1)
+	return span
+
+
+func remove_span(index: int) -> void:
+	if index < 0 or index >= _scene.time_spans.size():
+		return
+	_push_undo()
+	_scene.time_spans.remove_at(index)
+	_shown_dirty()
+	select_span(-1)
+
+
+func select_span(index: int) -> void:
+	_selected_span = index if index < _scene.time_spans.size() else -1
+	_timeline.selected_span = _selected_span
+	_rebuild_edit_cards()
+	_timeline.queue_redraw()
+	_show_tick()
+
+
 # --- Undo -----------------------------------------------------------------------------------------
 
 func _snapshot() -> Array:
-	var out: Array = []
+	var cams: Array = []
 	for cam in _scene.scene_cameras:
-		out.append(cam.duplicate(true))
-	return out
+		cams.append(cam.duplicate(true))
+	var shots: Array = []
+	for shot in _scene.shots:
+		shots.append(shot.duplicate(true))
+	var spans: Array = []
+	for span in _scene.time_spans:
+		spans.append(span.duplicate(true))
+	return [cams, shots, spans]
 
 
 func _push_undo() -> void:
@@ -973,17 +1180,30 @@ func redo() -> void:
 	_restore(_redo.pop_back())
 
 
-func _restore(cams: Array) -> void:
+func _restore(snapshot: Array) -> void:
 	var typed: Array[SFCameraData] = []
-	for c in cams:
+	for c in snapshot[0]:
 		typed.append(c)
 	_scene.scene_cameras = typed
+	var shots: Array[SFShot] = []
+	for shot in snapshot[1]:
+		shots.append(shot)
+	_scene.shots = shots
+	var spans: Array[SFTimeSpan] = []
+	for span in snapshot[2]:
+		spans.append(span)
+	_scene.time_spans = spans
+	_selected_shot = mini(_selected_shot, shots.size() - 1)
+	_selected_span = mini(_selected_span, spans.size() - 1)
+	_timeline.selected_shot = _selected_shot
+	_timeline.selected_span = _selected_span
 	if _through >= typed.size():
 		_through = -1
 		_piloting = false
 	_rebuild_cameras()
 	_mark_dirty()
 	select_camera(mini(_selected, typed.size() - 1))
+	_timeline.queue_redraw()
 
 
 # --- Time -----------------------------------------------------------------------------------------
@@ -1001,6 +1221,7 @@ func set_tick(t: int) -> void:
 		_pilot_unkeyed = false
 		_pilot_state = get_state(_through, _tick)
 		_pilot_from(_pilot_state.transform)
+	_program_time = float(_tick)
 	_timeline.tick = _tick
 	_show_tick()
 
@@ -1008,6 +1229,12 @@ func set_tick(t: int) -> void:
 func set_playing(on: bool) -> void:
 	_playing = on
 	_play_time = 0.0
+	if on and _program:
+		# Start from the shown tick nearest the playhead.
+		var times: PackedFloat32Array = get_shown_times()
+		_shown_index = 0
+		while _shown_index + 1 < times.size() and times[_shown_index] < _tick - 1e-4:
+			_shown_index += 1
 	_play_button.icon = SFUiKit.icon(&"pause" if on else &"play")
 
 
@@ -1019,8 +1246,29 @@ func _process(delta: float) -> void:
 	var step: int = floori(_play_time * SFClock.TICKS_PER_SECOND)
 	if step > 0:
 		_play_time -= step / float(SFClock.TICKS_PER_SECOND)
-		var length: int = _scene.get_length()
-		set_tick((_tick + step) % maxi(length, 1))
+		if _program:
+			step_program(step)
+		else:
+			var length: int = _scene.get_length()
+			set_tick((_tick + step) % maxi(length, 1))
+
+
+## Program playback: [param step] shown ticks on (the time track decides which scene time each
+## shows; slow-mo shows times between ticks, a hold repeats one).
+func step_program(step: int = 1) -> void:
+	var times: PackedFloat32Array = get_shown_times()
+	if times.is_empty():
+		return
+	_shown_index = (_shown_index + step) % times.size()
+	var time: float = times[_shown_index]
+	_tick = clampi(floori(time + 1e-4), 0, maxi(_scene.get_length() - 1, 0))
+	_program_time = time
+	_timeline.tick = _tick
+	_show_tick()
+
+
+func get_program_time() -> float:
+	return _program_time
 
 
 func _show_tick() -> void:
@@ -1041,7 +1289,17 @@ func _sync_view() -> void:
 	if _scene == null or _camera == null:
 		return
 	var aspect: float = _stage.size.x / maxf(_stage.size.y, 1.0) if _stage.size.y > 0 else 16.0 / 9.0
-	if _through >= 0:
+	var smear: float = 0.0
+	var flash: float = 0.0
+	var picture: Dictionary = get_picture(_program_time) if _program and _through < 0 else {}
+	if not picture.is_empty() and picture[&"state"] != null:
+		var cam: SFCameraData = _scene.find_camera(picture[&"camera"])
+		_camera.show_data(cam)
+		_camera.apply_state(picture[&"state"])
+		_camera.cull_mask &= ~GIZMO_LAYER_BIT
+		smear = picture[&"smear"]
+		flash = picture[&"flash"]
+	elif _through >= 0:
 		var cam: SFCameraData = _scene.scene_cameras[_through]
 		_camera.show_data(cam)
 		_camera.apply_state(_shown_state(_through))
@@ -1059,12 +1317,19 @@ func _sync_view() -> void:
 		else:
 			_camera.transform = _free.get_transform()
 		_camera.cull_mask |= GIZMO_LAYER_BIT
+	var program_cam: int = -1
+	if not picture.is_empty():
+		for i in _scene.scene_cameras.size():
+			if _scene.scene_cameras[i].id == picture[&"camera"]:
+				program_cam = i
 	for i in _gizmos.size():
-		_gizmos[i].visible = i != _through
+		_gizmos[i].visible = i != _through and i != program_cam
 		if i != _through:
 			_gizmos[i].show_state(get_state(i, _tick), aspect, i == _selected)
 	_fisheye_material.set_shader_parameter(&"strength", _camera.fisheye)
 	_fisheye_material.set_shader_parameter(&"aspect", aspect)
+	_fisheye_material.set_shader_parameter(&"smear", smear)
+	_fisheye_material.set_shader_parameter(&"flash", flash)
 	_sync_pixels()
 
 
@@ -1144,7 +1409,7 @@ func _to_screen(world: Vector3) -> Vector2:
 	if vp.x <= 0 or vp.y <= 0:
 		return p
 	var uv: Vector2 = p / vp
-	if _through >= 0 and _camera.fisheye > 0.0:
+	if (_through >= 0 or _is_program_view()) and _camera.fisheye > 0.0:
 		# Overlays follow the bent image.
 		uv = SFCamera.fisheye_screen(uv, _camera.fisheye, vp.x / vp.y)
 	return uv * _stage.size
@@ -1155,7 +1420,7 @@ func _draw_overlay() -> void:
 	var fs: int = _overlay.get_theme_default_font_size()
 	var w: float = _overlay.size.x
 	var h: float = _overlay.size.y
-	if _through >= 0:
+	if _through >= 0 or _is_program_view():
 		var bar: float = SFCamera.letterbox_bar(_camera.letterbox) * h
 		if bar > 0.5:
 			_overlay.draw_rect(Rect2(0, 0, w, bar), Color.BLACK)
@@ -1181,7 +1446,11 @@ func _draw_overlay() -> void:
 			_overlay.draw_string(font, mid - Vector2(tw * 0.5, 2), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, distance_colour)
 	# What the stage shows, top left.
 	var chip: String = "Free view"
-	if _through >= 0:
+	if _is_program_view():
+		var pic: Dictionary = get_picture(_program_time)
+		var pcam: SFCameraData = _scene.find_camera(pic[&"camera"])
+		chip = "Program" + ("  ·  " + (pcam.label if not pcam.label.is_empty() else String(pcam.id)) if pcam != null else "  ·  no shots yet (Cut)")
+	elif _through >= 0:
 		var cam: SFCameraData = _scene.scene_cameras[_through]
 		chip = ("Piloting " if _piloting else "Through ") + (cam.label if not cam.label.is_empty() else String(cam.id))
 		if _piloting and _pilot_unkeyed:
@@ -1231,6 +1500,10 @@ func _on_key(key: InputEventKey) -> void:
 		handled = false
 	elif key.keycode == KEY_K:
 		key_camera()
+	elif key.keycode == KEY_C:
+		add_shot()
+	elif key.keycode == KEY_P:
+		set_program(not _program)
 	elif key.keycode == KEY_SPACE:
 		set_playing(not _playing)
 	elif key.keycode == KEY_LEFT:
@@ -1394,4 +1667,6 @@ func _update_hints() -> void:
 		_hint("MMB", "orbit")
 		_hint("Shift + MMB", "pan")
 		_hint("Click", "pick a camera")
+		_hint("C", "cut")
+		_hint("P", "program")
 		_hint("Space", "play")

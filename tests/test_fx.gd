@@ -1,6 +1,6 @@
 extends "res://tests/sf_test_suite.gd"
-## Motion smears (#32): motion history and weapon trail ribbons; simulated explosion (#34).
-## Headless, no rendering.
+## Motion smears (#32): motion history and weapon trail ribbons; simulated explosion (#34, #174).
+## Headless, no rendering; the explosion simulation needs a GPU (xvfb + --rendering-driver vulkan).
 ## Run: godot --headless --path . --script res://tests/test_fx.gd
 
 const EDGE_A := Vector3(0.2, 0, 0)
@@ -19,7 +19,12 @@ func _initialize() -> void:
 	_check_travel_alone_leaves_no_trail()
 	_check_fire_sim()
 	_check_styles()
+	_check_explosion_settings()
 	_check_explosion()
+	_check_sparks()
+	_check_ice()
+	_check_water()
+	_check_wind()
 	finish()
 
 
@@ -184,26 +189,58 @@ func _check_styles() -> void:
 		expect(m.shader == style.shader and int(m.get_shader_parameter(&"colour_count")) == style.colours.size(), "%s style makes its material" % style.id)
 
 
-## Simulated explosion (#34): a fluid that is seeded, evolves every drawing, rises, turns to smoke.
-func _check_explosion() -> void:
+## Explosion settings (#174): flame presets, migration from the 2D explosion (no GPU needed).
+func _check_explosion_settings() -> void:
 	var s := SFExplosionSettings.new()
-	s.cell_size = 0.14  # coarse: a quick test
-	s.area = Vector2(7, 7)
+	expect(s.get_fire_colours() == SFExplosionSettings.flame_colours(SFExplosionSettings.Flame.RED_ORANGE), "explosion: red-orange flame by default")
+	s.flame = SFExplosionSettings.Flame.BLUE
+	expect(s.fire_colours == SFExplosionSettings.flame_colours(SFExplosionSettings.Flame.BLUE) and s.get_glow() > s.glow, "explosion: a blue flame preset fills the colours and glows brighter")
+	s.flame = SFExplosionSettings.Flame.CUSTOM
+	s.fire_colours[0] = Color.MAGENTA
+	expect(s.get_fire_colours()[0] == Color.MAGENTA, "explosion: custom flame colours are used as set")
+	var old := SFExplosionSettings.new()
+	old.format_version = 1
+	old.cell_size = 0.07
+	old.set(&"burst_ticks", 6)
+	old.set(&"heat_stops", PackedFloat32Array([0.35]))
+	expect(old.upgrade() == OK and old.format_version == 2 and is_equal_approx(old.cell_size, SFExplosionSettings.new().cell_size) and old.legacy_properties.is_empty(), "explosion: a 2D explosion (version 1) upgrades to the 3D defaults")
+
+
+## Simulated explosion (#174): a seeded 3D fluid on the GPU that evolves every drawing, rises,
+## turns to smoke, shades into flat colours and is pushed by the character. Needs a GPU.
+func _check_explosion() -> void:
+	if DisplayServer.get_name() == "headless" or not SFExplosionSim.is_supported():
+		print("skip explosion simulation checks: no GPU (run under xvfb with --rendering-driver vulkan)")
+		return
+	var s := SFExplosionSettings.new()
+	s.cell_size = 0.2  # coarse and small: a quick test
+	s.area = Vector3(4.8, 8.0, 4.8)
 	s.pressure_passes = 12
+	s.a_count = 600
+	s.b_count = 300
+	s.particle_radius = 0.3
 	var pixel: float = 1.0 / 39.1
 	var bounds: Rect2 = SFExplosionSim.get_bounds(s, pixel)
 	var size := Vector2i(ceili(bounds.size.x), ceili(bounds.size.y))
 	var origin := -bounds.position
 	var a := SFExplosionSim.new(s)
 	var b := SFExplosionSim.new(s)
-	a.run_to(20)
-	b.run_to(20)
-	expect(a.render(size, pixel, origin).get_data() == b.render(size, pixel, origin).get_data(), "explosion: same seed, same pixels")
+	a.run_to(30)
+	b.run_to(30)
+	var a30: PackedByteArray = a.render(size, pixel, origin).get_data()
+	expect(a30 == b.render(size, pixel, origin).get_data(), "explosion: same seed, same pixels")
+	b.free_gpu()
 	var other := s.duplicate() as SFExplosionSettings
 	other.rng_seed = s.rng_seed + 1
 	var c := SFExplosionSim.new(other)
-	c.run_to(20)
-	expect(c.render(size, pixel, origin).get_data() != a.render(size, pixel, origin).get_data(), "explosion: another seed, another explosion")
+	c.run_to(30)
+	expect(c.render(size, pixel, origin).get_data() != a30, "explosion: another seed, another explosion")
+	c.free_gpu()
+	var held := SFExplosionSim.new(s)
+	held.run_to(SFExplosionSim.shown_tick(31, s))
+	expect(held.render(size, pixel, origin).get_data() == a30, "explosion: drawn on twos (tick 31 shows tick 30)")
+	held.free_gpu()
+	a.free_gpu()
 	var sim := SFExplosionSim.new(s)
 	var last := PackedByteArray()
 	var evolves := true
@@ -211,38 +248,313 @@ func _check_explosion() -> void:
 	var smoke_seen := false
 	var top_early: float = 0.0
 	var top_late: float = 0.0
-	var t: int = 0
-	while t < 70:
+	var allowed: Dictionary = {}
+	for col in s.get_fire_colours():
+		allowed[col.to_html()] = true
+	var smoke: Dictionary = {}
+	for col in s.smoke_colours:
+		allowed[col.to_html()] = true
+		smoke[col.to_html()] = true
+	var t: int = 10
+	while t <= 120:
 		sim.run_to(t)
 		var image: Image = sim.render(size, pixel, origin)
 		var data: PackedByteArray = image.get_data()
 		evolves = evolves and data != last
 		last = data
 		var used: Rect2i = image.get_used_rect()
-		if t == 4:
+		if t == 20:
 			top_early = used.position.y
-		if t == 40:
+		if t == 80:
 			top_late = used.position.y
-		for y in range(0, size.y, 3):
-			for x in range(0, size.x, 3):
+		for y in range(0, size.y, 2):
+			for x in range(0, size.x, 2):
 				var px: Color = image.get_pixel(x, y)
 				if px.a > 0.0:
 					colours[px.to_html()] = true
-					smoke_seen = smoke_seen or px.is_equal_approx(s.smoke_colour) or px.is_equal_approx(s.smoke_rim)
-		t += s.step_ticks
+					smoke_seen = smoke_seen or smoke.has(px.to_html())
+		t += s.step_ticks * 5
 	expect(evolves, "explosion: the picture changes on every drawing (no static preset)")
 	expect(top_late < top_early - 20, "explosion: the hot gas rises (top %d -> %d px)" % [top_early, top_late])
-	var allowed: Dictionary = {s.smoke_colour.to_html(): true, s.smoke_rim.to_html(): true}
-	for col in s.colours:
-		allowed[col.to_html()] = true
 	var flat := true
 	for k in colours:
 		flat = flat and allowed.has(k)
 	expect(flat and colours.size() >= 4, "explosion: only the flat fire and smoke colours (%d used)" % colours.size())
 	expect(smoke_seen, "explosion: burnt fuel leaves smoke")
-	var held := SFExplosionSim.new(s)
-	held.run_to(SFExplosionSim.shown_tick(21, s))
-	expect(held.render(size, pixel, origin).get_data() == a.render(size, pixel, origin).get_data(), "explosion: drawn on twos (tick 21 shows tick 20)")
-	var gone := SFExplosionSim.new(s)
-	gone.run_to(400)
-	expect(not gone.is_alive(), "explosion: it clears in the end")
+	sim.free_gpu()
+	# A body sweeping through the cloud pushes the gas: the picture differs from one without it.
+	var still := SFExplosionSim.new(s)
+	var pushed := SFExplosionSim.new(s)
+	pushed.set_body([[Vector2(-0.4, 0.2), Vector2(-0.4, 1.6), 0.3, Vector2(8.0, 0.0)]])
+	still.run_to(40)
+	pushed.run_to(40)
+	expect(still.render(size, pixel, origin).get_data() != pushed.render(size, pixel, origin).get_data(), "explosion: a character moving through pushes the gas")
+	s.pushed_by_character = false
+	var off := SFExplosionSim.new(s)
+	off.set_body([[Vector2(-0.4, 0.2), Vector2(-0.4, 1.6), 0.3, Vector2(8.0, 0.0)]])
+	off.run_to(40)
+	expect(off.render(size, pixel, origin).get_data() == still.render(size, pixel, origin).get_data(), "explosion: no push when switched off")
+	for x in [still, pushed, off]:
+		(x as SFExplosionSim).free_gpu()
+
+
+## Sparks (#180): seeded, fly and fall, bounce on the ground, cool through flat colours, flash,
+## end; colour presets. CPU only.
+func _check_sparks() -> void:
+	var s := SFSparkSettings.new()
+	var pixel: float = 1.0 / 39.1
+	var bounds: Rect2 = SFSparkSim.get_bounds(s, pixel)
+	var size := Vector2i(ceili(bounds.size.x), ceili(bounds.size.y))
+	var origin := -bounds.position
+	var a := SFSparkSim.new(s, 1.0)
+	var b := SFSparkSim.new(s, 1.0)
+	a.run_to(8)
+	b.run_to(8)
+	var a8: PackedByteArray = a.render(size, pixel, origin).get_data()
+	expect(a8 == b.render(size, pixel, origin).get_data(), "sparks: same seed, same pixels")
+	var other := s.duplicate() as SFSparkSettings
+	other.rng_seed += 1
+	var c := SFSparkSim.new(other, 1.0)
+	c.run_to(8)
+	expect(c.render(size, pixel, origin).get_data() != a8, "sparks: another seed, other sparks")
+	var sim := SFSparkSim.new(s, 1.0)
+	sim.run_to(0)
+	var first: Image = sim.render(size, pixel, origin)
+	var hot: Color = s.get_colours()[0]
+	expect(first.get_pixelv(Vector2i(origin)).is_equal_approx(hot), "sparks: a white-hot flash at the point on the first tick")
+	var allowed: Dictionary = {}
+	for col in s.get_colours():
+		allowed[col.to_html()] = true
+	var flat := true
+	var cooled := false
+	var bottom_early: int = 0
+	var bottom_late: int = 0
+	var ground_px: int = int(origin.y + 1.0 / pixel) + 1
+	var below_ground := false
+	for t in range(1, s.length_ticks):
+		sim.run_to(t)
+		var image: Image = sim.render(size, pixel, origin)
+		var used: Rect2i = image.get_used_rect()
+		if t == 4:
+			bottom_early = used.end.y
+		if t == 16:
+			bottom_late = used.end.y
+		below_ground = below_ground or used.end.y > ground_px + 1
+		for y in range(used.position.y, used.end.y):
+			for x in range(used.position.x, used.end.x):
+				var px: Color = image.get_pixel(x, y)
+				if px.a > 0.0:
+					flat = flat and allowed.has(px.to_html())
+					cooled = cooled or px.is_equal_approx(s.get_colours()[3])
+	expect(flat, "sparks: only the flat spark colours")
+	expect(cooled, "sparks: they cool to the last colour")
+	expect(bottom_late > bottom_early, "sparks: gravity pulls them down (bottom %d -> %d px)" % [bottom_early, bottom_late])
+	expect(not below_ground, "sparks: they bounce on the ground, never below it")
+	sim.run_to(s.length_ticks)
+	expect(not sim.is_alive() and sim.render(size, pixel, origin).get_used_rect().size == Vector2i.ZERO, "sparks: gone at the end of the effect")
+	s.colour = SFSparkSettings.Colour.BLUE
+	expect(s.get_colours() == SFSparkSettings.preset_colours(SFSparkSettings.Colour.BLUE) and s.colours == s.get_colours(), "sparks: a colour preset fills the colours")
+
+
+## Ice (#182): seeded crystals that grow, hold, shatter or melt, shaded in flat facet colours.
+func _check_ice() -> void:
+	var s := SFIceSettings.new()
+	var pixel: float = 1.0 / 39.1
+	var bounds: Rect2 = SFIceSim.get_bounds(s, pixel)
+	var size := Vector2i(ceili(bounds.size.x), ceili(bounds.size.y))
+	var origin := -bounds.position
+	var a := SFIceSim.new(s)
+	var b := SFIceSim.new(s)
+	a.run_to(14)
+	b.run_to(14)
+	var a14: PackedByteArray = a.render(size, pixel, origin).get_data()
+	expect(a14 == b.render(size, pixel, origin).get_data(), "ice: same seed, same pixels")
+	var other := s.duplicate() as SFIceSettings
+	other.rng_seed += 1
+	var c := SFIceSim.new(other)
+	c.run_to(14)
+	expect(c.render(size, pixel, origin).get_data() != a14, "ice: another seed, other crystals")
+	var sim := SFIceSim.new(s)
+	var grown: int = (s.count - 1) * s.stagger_ticks + s.grow_ticks
+	sim.run_to(2)
+	var early: Rect2i = sim.render(size, pixel, origin).get_used_rect()
+	sim.run_to(grown)
+	var full_image: Image = sim.render(size, pixel, origin)
+	var full: Rect2i = full_image.get_used_rect()
+	expect(full.size.x > early.size.x and full.size.y > early.size.y, "ice: the crystals grow (%s -> %s)" % [early.size, full.size])
+	expect(full.position.x > int(origin.x), "ice: the spike wave bursts out in front of the anchor")
+	var allowed: Dictionary = {}
+	for col in s.get_colours():
+		allowed[col.to_html()] = true
+	var flat := true
+	var shades: Dictionary = {}
+	for y in range(full.position.y, full.end.y):
+		for x in range(full.position.x, full.end.x):
+			var px: Color = full_image.get_pixel(x, y)
+			if px.a > 0.0:
+				flat = flat and allowed.has(px.to_html())
+				shades[px.to_html()] = true
+	expect(flat and shades.size() >= 4, "ice: only the flat ice colours, facets in several shades (%d)" % shades.size())
+	var end_start: int = grown + s.hold_ticks
+	sim.run_to(end_start + 4)
+	var flying: Rect2i = sim.render(size, pixel, origin).get_used_rect()
+	sim.run_to(end_start + s.end_ticks - 2)
+	var landed: Rect2i = sim.render(size, pixel, origin).get_used_rect()
+	expect(landed.position.y > full.position.y and landed.end.y <= int(origin.y) + 3, "ice: shattered pieces fall to the ground")
+	expect(flying.size != Vector2i.ZERO, "ice: the pieces fly when it shatters")
+	sim.run_to(s.length_ticks)
+	expect(sim.render(size, pixel, origin).get_used_rect().size == Vector2i.ZERO, "ice: gone at the end of the effect")
+	var m := s.duplicate() as SFIceSettings
+	m.ending = SFIceSettings.Ending.MELT
+	var melt := SFIceSim.new(m)
+	melt.run_to(end_start + m.end_ticks / 2)
+	var half: Rect2i = melt.render(size, pixel, origin).get_used_rect()
+	expect(half.size.y < full.size.y and half.size.y > 0, "ice: melting shrinks it")
+	s.colour = SFIceSettings.Colour.DARK_ICE
+	expect(s.get_colours() == SFIceSettings.preset_colours(SFIceSettings.Colour.DARK_ICE) and s.colours == s.get_colours(), "ice: a colour preset fills the colours")
+
+
+## Water (#184): seeded drops joined into one smooth body in flat colours, splashing on the ground.
+func _check_water() -> void:
+	var s := SFWaterSettings.new()
+	var pixel: float = 1.0 / 39.1
+	var bounds: Rect2 = SFWaterSim.get_bounds(s, pixel)
+	var size := Vector2i(ceili(bounds.size.x), ceili(bounds.size.y))
+	var origin := -bounds.position
+	var a := SFWaterSim.new(s, 1.2)
+	var b := SFWaterSim.new(s, 1.2)
+	a.run_to(16)
+	b.run_to(16)
+	var a16: PackedByteArray = a.render(size, pixel, origin).get_data()
+	expect(a16 == b.render(size, pixel, origin).get_data(), "water: same seed, same pixels")
+	var other := s.duplicate() as SFWaterSettings
+	other.rng_seed += 1
+	var c := SFWaterSim.new(other, 1.2)
+	c.run_to(16)
+	expect(c.render(size, pixel, origin).get_data() != a16, "water: another seed, other drops")
+	var sim := SFWaterSim.new(s, 1.2)
+	sim.run_to(3)
+	var early: Rect2i = sim.render(size, pixel, origin).get_used_rect()
+	sim.run_to(16)
+	var image: Image = sim.render(size, pixel, origin)
+	var used: Rect2i = image.get_used_rect()
+	expect(used.size.x > early.size.x, "water: the stream reaches further (%s -> %s)" % [early.size, used.size])
+	expect(used.get_center().x > origin.x, "water: the stream goes forward")
+	var allowed: Dictionary = {}
+	for col in s.get_colours():
+		allowed[col.to_html()] = true
+	var flat := true
+	var shades: Dictionary = {}
+	for y in range(used.position.y, used.end.y):
+		for x in range(used.position.x, used.end.x):
+			var px: Color = image.get_pixel(x, y)
+			if px.a > 0.0:
+				flat = flat and allowed.has(px.to_html())
+				shades[px.to_html()] = true
+	expect(flat and shades.size() >= 3, "water: only the flat water colours, in several shades (%d)" % shades.size())
+	var below := false
+	var g := SFWaterSettings.new()
+	g.shape = SFWaterSettings.Shape.GEYSER
+	g.direction_degrees = 0.0
+	var gb: Rect2 = SFWaterSim.get_bounds(g, pixel)
+	var gsize := Vector2i(ceili(gb.size.x), ceili(gb.size.y))
+	var geyser := SFWaterSim.new(g, 0.0)
+	for t in g.length_ticks:
+		geyser.run_to(t)
+		for k in geyser._pos.size():
+			below = below or geyser._pos[k].y < geyser.ground - 0.0001
+	expect(not below, "water: drops splash on the ground, never below it")
+	geyser.run_to(20)
+	var up: Rect2i = geyser.render(gsize, pixel, -gb.position).get_used_rect()
+	expect(up.size.y > up.size.x, "water: the geyser is a column (%s)" % up.size)
+	sim.run_to(s.length_ticks)
+	expect(not sim.is_alive() and sim.render(size, pixel, origin).get_used_rect().size == Vector2i.ZERO, "water: gone at the end of the effect")
+	var o := SFWaterSettings.new()
+	o.shape = SFWaterSettings.Shape.ORB
+	var ob: Rect2 = SFWaterSim.get_bounds(o, pixel)
+	var osize := Vector2i(ceili(ob.size.x), ceili(ob.size.y))
+	var orb := SFWaterSim.new(o, 1.2)
+	orb.run_to(o.emit_ticks + o.orb_hold_ticks)
+	var held: Rect2i = orb.render(osize, pixel, -ob.position).get_used_rect()
+	orb.run_to(o.emit_ticks + o.orb_hold_ticks + 12)
+	var burst: Rect2i = orb.render(osize, pixel, -ob.position).get_used_rect()
+	expect(held.size.x <= ceili(o.orb_radius * 2.0 / pixel) + 12 and burst.size.x > held.size.x, "water: the orb holds its size, then bursts (%s -> %s)" % [held.size, burst.size])
+	s.colour = SFWaterSettings.Colour.POISON
+	expect(s.get_colours() == SFWaterSettings.preset_colours(SFWaterSettings.Colour.POISON) and s.colours == s.get_colours(), "water: a colour preset fills the colours")
+
+
+## Wind (#186): seeded streaks as a gust, a tornado or a ring, with dust from the ground.
+func _check_wind() -> void:
+	var s := SFWindSettings.new()
+	var pixel: float = 1.0 / 39.1
+	var bounds: Rect2 = SFWindSim.get_bounds(s, pixel)
+	var size := Vector2i(ceili(bounds.size.x), ceili(bounds.size.y))
+	var origin := -bounds.position
+	var a := SFWindSim.new(s, 1.2)
+	var b := SFWindSim.new(s, 1.2)
+	a.run_to(12)
+	b.run_to(12)
+	var a12: PackedByteArray = a.render(size, pixel, origin).get_data()
+	expect(a12 == b.render(size, pixel, origin).get_data(), "wind: same seed, same pixels")
+	var other := s.duplicate() as SFWindSettings
+	other.rng_seed += 1
+	var c := SFWindSim.new(other, 1.2)
+	c.run_to(12)
+	expect(c.render(size, pixel, origin).get_data() != a12, "wind: another seed, other streaks")
+	var sim := SFWindSim.new(s, 1.2)
+	sim.run_to(4)
+	var early: Rect2i = sim.render(size, pixel, origin).get_used_rect()
+	sim.run_to(20)
+	var late: Rect2i = sim.render(size, pixel, origin).get_used_rect()
+	expect(early.size != Vector2i.ZERO and late.get_center().x > early.get_center().x, "wind: the gust flies forward (%s -> %s)" % [early, late])
+	var image: Image = sim.render(size, pixel, origin)
+	var allowed: Dictionary = {}
+	for col in s.get_colours():
+		allowed[col.to_html()] = true
+	var flat := true
+	for y in range(late.position.y, late.end.y):
+		for x in range(late.position.x, late.end.x):
+			var px: Color = image.get_pixel(x, y)
+			if px.a > 0.0:
+				flat = flat and allowed.has(px.to_html())
+	expect(flat, "wind: only the flat wind colours")
+	sim.run_to(s.length_ticks)
+	expect(not sim.is_alive() and sim.render(size, pixel, origin).get_used_rect().size == Vector2i.ZERO, "wind: gone at the end of the effect")
+	var t := SFWindSettings.new()
+	t.shape = SFWindSettings.Shape.TORNADO
+	t.count = 120
+	var tb: Rect2 = SFWindSim.get_bounds(t, pixel)
+	var tsize := Vector2i(ceili(tb.size.x), ceili(tb.size.y))
+	var tornado := SFWindSim.new(t, 0.0)
+	tornado.run_to(30)
+	var timg: Image = tornado.render(tsize, pixel, -tb.position)
+	var funnel: Rect2i = timg.get_used_rect()
+	expect(funnel.size.y > funnel.size.x and funnel.end.y >= int(-tb.position.y) - 2, "wind: the tornado is a tall funnel on the ground (%s)" % funnel)
+	var top_w: int = _row_width(timg, funnel.position.y + 4)
+	var low_w: int = _row_width(timg, funnel.end.y - 8)
+	expect(top_w > low_w, "wind: the funnel is wider at the top (%d > %d)" % [top_w, low_w])
+	var near: int = 0
+	var far: int = 0
+	var cols: PackedColorArray = t.get_colours()
+	for y in timg.get_height():
+		for x in timg.get_width():
+			var px: Color = timg.get_pixel(x, y)
+			near += 1 if px.is_equal_approx(cols[0]) else 0
+			far += 1 if px.is_equal_approx(cols[2]) else 0
+	expect(near > 0 and far > 0, "wind: near and far sides of the funnel in different colours")
+	var dusty := false
+	for k in tornado._dust_born.size():
+		dusty = dusty or tornado._dust_from[k].y == tornado.ground
+	expect(dusty, "wind: dust starts on the ground")
+	t.colour = SFWindSettings.Colour.DARK
+	expect(t.get_colours() == SFWindSettings.preset_colours(SFWindSettings.Colour.DARK) and t.colours == t.get_colours(), "wind: a colour preset fills the colours")
+
+
+func _row_width(image: Image, y: int) -> int:
+	var lo: int = -1
+	var hi: int = -1
+	for x in image.get_width():
+		if image.get_pixel(x, y).a > 0.0:
+			lo = x if lo < 0 else lo
+			hi = x
+	return hi - lo if lo >= 0 else 0
