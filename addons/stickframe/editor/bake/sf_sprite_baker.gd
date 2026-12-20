@@ -160,10 +160,12 @@ func _build(character: SFCharacter, clip: SFAnimation, profile: SFBakeProfile) -
 
 	var look: SFPixelLook = (profile.look.duplicate() as SFPixelLook) if profile.look != null else SFPixelLook.new()
 	look.render_layer = PIXEL_LAYER
-	_camera = Camera3D.new()
+	var camera := SFCamera.new()
+	camera.pixels_per_metre = profile.pixels_per_metre
+	_camera = camera
 	_camera.name = "BakeCamera"
 	_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
-	_camera.size = profile.canvas.y / look.pixels_per_metre
+	_camera.size = profile.canvas.y / camera.get_pixels_per_metre(look.pixels_per_metre)
 	_camera.near = 0.05
 	_camera.far = profile.distance * 2.0
 	_camera.cull_mask = 0
@@ -271,7 +273,7 @@ static func _travels(ground: PackedVector3Array, pixel: float) -> bool:
 
 func _pixel_size(profile: SFBakeProfile) -> float:
 	var ppm: float = profile.look.pixels_per_metre if profile.look != null else SFPixelLook.new().pixels_per_metre
-	return 1.0 / ppm
+	return 1.0 / (profile.pixels_per_metre if profile.pixels_per_metre > 0.0 else ppm)
 
 
 ## Renders every tick of one facing: {image, pivot, points} in canvas pixels.

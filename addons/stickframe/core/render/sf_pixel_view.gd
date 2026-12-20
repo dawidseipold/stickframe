@@ -52,6 +52,13 @@ const PART_ITEM: float = 1.0
 		_apply_settings()
 ## Orthographic cameras move in whole art pixels, so a still character never shimmers.
 @export var snap_to_pixels: bool = true
+## Size [member resolution] from the followed camera's pixel scale (#24): the view's height at the
+## camera's focus plane × [method get_pixels_per_metre], the width from the camera viewport's
+## aspect. Off = [member resolution] is set by hand.
+@export var fit_to_camera: bool = false
+## Largest height [member fit_to_camera] may give, art pixels (a close-up with very fine pixels
+## would otherwise ask for a huge render).
+@export_range(8, 4096) var max_fit_height: int = 1024
 
 var _light_viewport: SubViewport
 var _camera: Camera3D
@@ -108,8 +115,29 @@ func get_camera() -> Camera3D:
 ## Metres per art pixel at the camera's focus plane (orthographic: exact).
 func get_pixel_size() -> float:
 	if _camera == null:
-		return 1.0 / look.pixels_per_metre
-	return _camera.size / float(resolution.y)
+		return 1.0 / get_pixels_per_metre()
+	var distance: float = (follow_camera as SFCamera).focus_distance if follow_camera is SFCamera else 3.0
+	return SFCamera.view_height(_camera, distance) / float(resolution.y)
+
+
+## Art pixels per metre of this view: the followed [SFCamera]'s own scale, else the look's (#24).
+func get_pixels_per_metre() -> float:
+	var fallback: float = look.pixels_per_metre if look != null else SFPixelLook.new().pixels_per_metre
+	return (follow_camera as SFCamera).get_pixels_per_metre(fallback) if follow_camera is SFCamera else fallback
+
+
+## The resolution [member fit_to_camera] gives for the followed camera.
+func get_fitted_resolution() -> Vector2i:
+	if follow_camera == null:
+		return resolution
+	var distance: float = (follow_camera as SFCamera).focus_distance if follow_camera is SFCamera else 3.0
+	var h: int = clampi(roundi(SFCamera.view_height(follow_camera, distance) * get_pixels_per_metre()), 1, max_fit_height)
+	var aspect: float = float(resolution.x) / float(resolution.y)
+	if follow_camera.is_inside_tree():
+		var area: Vector2 = follow_camera.get_viewport().get_visible_rect().size
+		if area.y > 0.0:
+			aspect = area.x / area.y
+	return Vector2i(maxi(roundi(h * aspect), 1), h)
 
 
 ## Copies the followed camera and the subject's facing into the passes. Runs every frame; call it
@@ -117,6 +145,10 @@ func get_pixel_size() -> float:
 func sync() -> void:
 	if _camera == null:
 		return
+	if follow_camera != null and fit_to_camera:
+		var fitted: Vector2i = get_fitted_resolution()
+		if fitted != resolution:
+			resolution = fitted
 	if follow_camera != null:
 		_camera.projection = follow_camera.projection
 		_camera.fov = follow_camera.fov
@@ -126,7 +158,7 @@ func sync() -> void:
 		_camera.keep_aspect = Camera3D.KEEP_HEIGHT
 		var xform: Transform3D = follow_camera.global_transform
 		if snap_to_pixels and _camera.projection == Camera3D.PROJECTION_ORTHOGONAL:
-			xform.origin = snap_position(xform, _camera.size / float(resolution.y))
+			xform.origin = snap_position(xform, get_pixel_size())
 		_camera.global_transform = xform
 	var forward := Vector3(1, 0, 0)
 	var right := Vector3(0, 0, 1)
@@ -241,6 +273,8 @@ func _apply_settings() -> void:
 	_post_material.set_shader_parameter(&"levels", look.levels)
 	_post_material.set_shader_parameter(&"light_power", look.light_power)
 	_post_material.set_shader_parameter(&"light_scale", look.light_scale)
+	_post_material.set_shader_parameter(&"outline_enabled", look.outline_enabled)
+	_post_material.set_shader_parameter(&"outline_colour", look.outline_colour if look.outline_colour.a > 0.0 else colours[0])
 
 
 # --- Twins ----------------------------------------------------------------------------------------

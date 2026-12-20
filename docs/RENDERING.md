@@ -25,7 +25,8 @@ Implemented in `core/render/` (#23): `SFPixelView` renders one character, `SFPix
 ## 3. Pixelation
 - The light pass renders at 4× the art resolution; each art pixel is one 4×4 block: empty unless at least half is covered, an item or eye pixel wins when it covers more than half of the covered part, otherwise the mean light picks a ramp step. Edges come out as clean stair steps, never anti-aliased. Show the result upscaled with nearest filtering only.
 - Pixel density: **39.1 art pixels per metre** at the character (`SFPixelLook.pixels_per_metre`, the v44/v45 cell: 112 pixels for 2.86 m). Red is about 56 pixels tall in his hunched idle.
-- **Per camera**: each camera has its own pixel scale. A close-up renders the face with finer pixels than a wide shot; within one shot the scale is constant.
+- **Per camera** (#24): each camera has its own pixel scale. A close-up renders the face with finer pixels than a wide shot; within one shot the scale is constant. `SFCamera.pixels_per_metre` (0 = the look's 39.1) sets it, measured at `focus_distance` for perspective cameras; `SFPixelView.fit_to_camera` sizes the render from it (view height × scale, width from the viewport's aspect, capped by `max_fit_height`). The bake's camera takes `SFBakeProfile.pixels_per_metre`.
+- **Outline** (#24): optional one-pixel outline around the silhouette (`SFPixelLook.outline_enabled`, colour or the darkest ramp colour). Off in the approved look.
 - **Same pixel density for all characters** in game (from the game's design notes). Stages are pixelated too, at a higher resolution for readability.
 - Pixel snapping: camera and character root snap to the pixel grid in orthographic views to avoid shimmering.
 

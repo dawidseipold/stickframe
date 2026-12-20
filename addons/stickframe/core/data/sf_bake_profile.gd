@@ -23,9 +23,9 @@ const CLIP_TAG: String = "{clip}"
 
 @export_group("Look")
 ## Pixel look of the bake (null = the approved defaults, [SFPixelLook]).
-## TODO(#24): a per-camera pixel scale comes from the camera once #24 lands; until then the bake
-## uses [member SFPixelLook.pixels_per_metre].
 @export var look: SFPixelLook
+## Pixel scale of the bake camera, art pixels per metre (#24). 0 = the look's (39.1, the game's).
+@export_range(0.0, 2000.0, 0.1, "or_greater", "suffix:px/m") var pixels_per_metre: float = 0.0
 ## Palette (null = made from the character, [method SFPalette.for_character]).
 @export var palette: SFPalette
 ## Mirror-match colours (the palette's negative, game rule).
