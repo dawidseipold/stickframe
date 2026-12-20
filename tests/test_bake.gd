@@ -23,6 +23,7 @@ func _initialize() -> void:
 		await _check_bake()
 		await _check_smooth_bake()
 		await _check_explosion_bake()
+		await _check_exaggeration_bake()
 	finish()
 
 
@@ -361,6 +362,59 @@ func _check_explosion_bake() -> void:
 
 
 ## Guard on 2s, sword raised on 3s, strike held: drawings on 0, 2, 4, 7, 10.
+## #164: the exaggeration layer (#17) is in the sheet. A neck mark on drawing 4 settling over six
+## frames: drawing 4 has the full stretch, drawing 7 half of it, the others none; ticks, the pivot
+## at the feet and root motion stay; the layer switched off bakes the plain keys.
+func _check_exaggeration_bake() -> void:
+	var red := load("res://addons/stickframe/core/model/presets/red.tres") as SFCharacter
+	var clip: SFAnimation = _make_clip(red)
+	var profile := SFBakeProfile.new()
+	profile.effects_on = false
+	profile.both_facings = false
+	var baker := SFSpriteBaker.new()
+	root.add_child(baker)
+	var plain: SFSpriteBaker.Result = await baker.bake(red, clip, profile)
+	var mark := SFExaggeration.new()
+	mark.frame = 4
+	mark.stretch[&"Neck"] = 1.8
+	mark.settle = 6
+	clip.exaggeration.append(mark)
+	var cheat: SFSpriteBaker.Result = await baker.bake(red, clip, profile)
+	expect(plain.animation != null and cheat.animation != null, "both clips bake (%s)" % "; ".join(cheat.warnings))
+	if plain.animation == null or cheat.animation == null:
+		baker.queue_free()
+		return
+	var a: SFGameAnimation = plain.animation
+	var b: SFGameAnimation = cheat.animation
+	expect(a.frame_ticks == b.frame_ticks and b.root_motion.is_empty(), "the cheat changes no timing and no root motion (%s)" % b.frame_ticks)
+	var extra: Array[int] = []
+	var same: Array[bool] = []
+	var feet := true
+	for i in b.frame_rects.size():
+		var before: Image = plain.sheet.get_region(a.frame_rects[i])
+		var after: Image = cheat.sheet.get_region(b.frame_rects[i])
+		extra.append(_opaque(after) - _opaque(before))
+		same.append(before.get_data() == after.get_data())
+		feet = feet and is_equal_approx(b.frame_rects[i].size.y - b.pivots[i].y, a.frame_rects[i].size.y - a.pivots[i].y)
+	expect(same[0] and same[1] and same[4], "drawings before the mark and after it settles are the plain keys (%s)" % [same])
+	expect(extra[2] > 0 and extra[3] > 0 and extra[3] < extra[2], "the neck is longest on its drawing and half settled on the next (extra pixels %s)" % [extra])
+	expect(feet, "the pivot stays at the feet")
+	clip.use_exaggeration = false
+	var off: SFSpriteBaker.Result = await baker.bake(red, clip, profile)
+	expect(off.sheet != null and off.sheet.get_data() == plain.sheet.get_data(), "layer off: the sheet is the plain keys")
+	baker.queue_free()
+
+
+## Pixels of [param image] that aren't transparent.
+static func _opaque(image: Image) -> int:
+	var n: int = 0
+	for y in image.get_height():
+		for x in image.get_width():
+			if image.get_pixel(x, y).a > 0.0:
+				n += 1
+	return n
+
+
 func _make_clip(red: SFCharacter) -> SFAnimation:
 	var stickman := SFStickman.new()
 	root.add_child(stickman)
