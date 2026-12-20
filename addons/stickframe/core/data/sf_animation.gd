@@ -26,12 +26,16 @@ const DEFAULT_AUTHORING_RATE: int = 24
 @export_multiline var notes: String = ""
 ## Things hands and feet hold on to or stand on (#118): floor, walls, bars, points.
 @export var contacts: Array[SFContact] = []
+## Exaggeration layer (#17): 2D cheats (bone stretch) on top of the keys, never part of them.
+@export var exaggeration: Array[SFExaggeration] = []
+## The exaggeration layer is shown (and baked). Off: the keys as they are.
+@export var use_exaggeration: bool = true
 ## Id the next key added with [method add_key] gets.
 @export var next_key_id: int = 1
 
 
 func get_current_version() -> int:
-	return 5
+	return 6
 
 
 ## Adds [param key] with a fresh [member SFKey.id] and keeps [member keys] sorted by frame.
@@ -160,6 +164,9 @@ func _migrate_step(from: int) -> bool:
 			return true
 		4:
 			# v5: contacts (#118). Older clips have none.
+			return true
+		5:
+			# v6: exaggeration layer (#17). Older clips have none.
 			return true
 	return super(from)
 
