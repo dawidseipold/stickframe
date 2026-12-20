@@ -2,6 +2,9 @@
 
 Owner: Dawid. Newest first. A newer line wins over an older one and over everything in [legacy/](legacy/). Add a line whenever Dawid decides something; never rewrite history, strike it through instead.
 
+## 2026-12-20: ult cutscenes on a green screen (#38)
+- **The cutscene is pre-rendered with a transparent background** (Dawid 2026-12-20 20:52: "best would be a green screen, and the game renders it onto the map you're on"). The game draws the frames over the current map; the render stores each frame's camera so the game camera shows the map from the same place ([ULTS.md](ULTS.md#1-strategy-hybrid-dawid-2026-12-20)).
+
 ## 2026-12-20: ult strategy, hip abduction, test characters (#39, #75, #165)
 - **Ults are hybrid: the fight stays on the stage, a cutscene is cut into the action** (Dawid 2026-12-20 20:23, #39). Example: red hits the opponent with a powerful attack and the opponent flies up in game; then a cutscene: red jumping up seen close, then from above over the opponent while he charges the sword and strikes down; the cutscene ends and the game shows red falling and hitting the ground. Gameplay before and after the cutscene is the real game (real map, real opponent); the cutscene hands back to play at its end positions ([ULTS.md](ULTS.md#1-strategy-hybrid-dawid-2026-12-20)).
 - **Hip abduction limit raised from 100° to 120°** (Dawid 2026-12-20: not tested yet; lower it again if it looks wrong).

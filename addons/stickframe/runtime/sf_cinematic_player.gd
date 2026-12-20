@@ -4,6 +4,11 @@ extends TextureRect
 ## .ticks_per_frame] gameplay ticks, nearest filtered, stretched to its rect keeping the aspect.
 ## Drive it from the game's tick ([method advance]) so hitstop and pause behave like everything else,
 ## or let it run on its own clock ([member autoplay]). Missing frames warn and show nothing.
+##
+## Green screen (ults, docs/ULTS.md): a transparent cinematic shows only the actors and effects. Give
+## the player the game's [member camera] and the scene's [member origin] in the game world, and every
+## frame moves that camera to the frame's own camera, so the map the game draws behind the overlay is
+## seen from the same place. Keep the game view's aspect the same as the cinematic's size.
 
 signal finished
 
@@ -14,6 +19,11 @@ signal finished
 		restart()
 ## Advance by itself at 60 ticks/s in _process. Off = the game calls [method advance].
 @export var autoplay: bool = true
+## The game's camera to move with each frame's camera (transparent cinematics with cameras). Empty =
+## the camera is left alone.
+@export var camera: Camera3D
+## Where the rendered scene's origin is in the game's world (e.g. the ult's anchor on the stage).
+var origin: Transform3D = Transform3D.IDENTITY
 
 var _tick: int = 0
 var _playing: bool = false
@@ -74,6 +84,8 @@ func _show() -> void:
 		return
 	var i: int = cinematic.frame_at(_tick)
 	texture = _frame(i) if i >= 0 else null
+	if i >= 0 and camera != null:
+		cinematic.apply_camera(i, camera, origin)
 
 
 func _frame(i: int) -> Texture2D:

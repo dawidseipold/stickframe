@@ -97,6 +97,10 @@ var _stage: Control
 var _container: SubViewportContainer
 var _fisheye_material: ShaderMaterial
 var _viewport: SubViewport
+## The stage's backdrop (ground plane, grid, background colour), hidden for a transparent render.
+var _ground: MeshInstance3D
+var _grid: Node3D
+var _environment: Environment
 var _camera: SFCamera
 var _overlay: Control
 var _pixel_back: ColorRect
@@ -311,6 +315,7 @@ func _build_stage() -> void:
 	_container.add_child(_viewport)
 	var env := WorldEnvironment.new()
 	env.environment = Environment.new()
+	_environment = env.environment
 	env.environment.background_mode = Environment.BG_COLOR
 	env.environment.background_color = background_colour
 	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
@@ -331,9 +336,11 @@ func _build_stage() -> void:
 	ground.material_override = mat
 	ground.position.y = -0.002
 	_viewport.add_child(ground)
+	_ground = ground
 	var grid := SFStageGrid.new()
 	grid.name = "Grid"
 	_viewport.add_child(grid)
+	_grid = grid
 	_camera = SFCamera.new()
 	_camera.name = "StageCamera"
 	_camera.cull_mask &= ~pixel_look.layer_bit()
@@ -1397,6 +1404,17 @@ func get_renderer() -> SFSceneRenderer:
 	return _renderer
 
 
+## Shows or hides the stage's backdrop: the ground plane, the grid and the background colour (hidden =
+## the world clears to transparent). The renderer hides it for a green-screen render (docs/ULTS.md).
+func set_backdrop_visible(on: bool) -> void:
+	if _ground != null:
+		_ground.visible = on
+	if _grid != null:
+		_grid.visible = on
+	if _environment != null:
+		_environment.background_mode = Environment.BG_COLOR if on else Environment.BG_CLEAR_COLOR
+
+
 ## Folder a render of the scene goes to: next to the scene file, else res://stickframe/renders/<id>.
 func render_folder() -> String:
 	var id: String = String(_scene.id) if not String(_scene.id).is_empty() else "scene"
@@ -1438,6 +1456,12 @@ func _build_render_panel() -> void:
 	look.tooltip_text = "Each actor in its palette at the camera's pixel scale; off = clay."
 	look.toggled.connect(func(on: bool) -> void: _renderer.pixel_look = on)
 	box.add_child(look)
+	var clear := CheckButton.new()
+	clear.text = "Transparent background"
+	clear.button_pressed = _renderer.transparent_background
+	clear.tooltip_text = "Green screen: only the actors and effects, no ground or background. The game draws the frames over its own map, seen through the same cameras."
+	clear.toggled.connect(func(on: bool) -> void: _renderer.transparent_background = on)
+	box.add_child(clear)
 	box.add_child(SFUiKit.button("Render", &"bake", "Write the frames and the cinematic.", func() -> void:
 		_render_panel.hide()
 		render_scene(), &"SFAccentButton"))

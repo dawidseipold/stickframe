@@ -36,5 +36,7 @@ void fragment() {
 		c = sum / 17.0;
 	}
 	c.rgb = mix(c.rgb, flash_colour.rgb, clamp(flash, 0.0, 1.0));
+	// A flash covers a transparent (green-screen) render too.
+	c.a = mix(c.a, 1.0, clamp(flash, 0.0, 1.0));
 	COLOR = c;
 }
