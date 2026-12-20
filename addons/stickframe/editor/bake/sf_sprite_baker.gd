@@ -111,8 +111,9 @@ func bake(character: SFCharacter, clip: SFAnimation, profile: SFBakeProfile = nu
 
 
 ## Writes the sheet PNG and the game animation next to it (folders are made). The animation
-## refers to the PNG, so the game imports it like any texture. Returns the first error.
-static func save(result: Result, png_path: String, tres_path: String) -> Error:
+## refers to the PNG, so the game imports it like any texture. A [param json_path] also writes the
+## plain JSON copy ([method save_json]). Returns the first error.
+static func save(result: Result, png_path: String, tres_path: String, json_path: String = "") -> Error:
 	if result == null or result.animation == null or result.sheet == null:
 		return ERR_INVALID_DATA
 	for path in [png_path, tres_path]:
@@ -133,7 +134,80 @@ static func save(result: Result, png_path: String, tres_path: String) -> Error:
 	EVENT_SCRIPT.set_id_for_path(tres_path, "event_script")
 	anim.get_script().set_id_for_path(tres_path, "animation_script")
 	texture.set_id_for_path(tres_path, "sheet")
-	return ResourceSaver.save(anim, tres_path)
+	var saved: Error = ResourceSaver.save(anim, tres_path)
+	if saved != OK or json_path.is_empty():
+		return saved
+	return save_json(result, json_path, png_path.get_file())
+
+
+## The game data as plain JSON (docs/DATA_FORMATS.md §3.1): everything [SFGameAnimation] holds,
+## readable by a game without Stickframe. Keys are sorted and nothing depends on the clock, so a
+## re-bake writes the same bytes. [param sheet_file] is the sheet's file name next to it.
+static func save_json(result: Result, json_path: String, sheet_file: String) -> Error:
+	if result == null or result.animation == null:
+		return ERR_INVALID_DATA
+	var err: Error = DirAccess.make_dir_recursive_absolute(json_path.get_base_dir())
+	if err != OK and err != ERR_ALREADY_EXISTS:
+		return err
+	var file := FileAccess.open(json_path, FileAccess.WRITE)
+	if file == null:
+		return FileAccess.get_open_error()
+	file.store_string(JSON.stringify(to_game_data(result.animation, sheet_file), "\t", true) + "\n")
+	file.close()
+	return OK
+
+
+## [param anim] as plain data: numbers, strings, arrays and dictionaries only.
+static func to_game_data(anim: SFGameAnimation, sheet_file: String) -> Dictionary:
+	var frames: Array = []
+	for i in anim.get_frame_count():
+		var frame: Dictionary = {"ticks": anim.frame_ticks[i], "right": _side_data(anim, i, SFGameAnimation.Facing.RIGHT)}
+		if anim.has_left_frames():
+			frame["left"] = _side_data(anim, i, SFGameAnimation.Facing.LEFT)
+		frames.append(frame)
+	var events: Array = []
+	for e in anim.events:
+		events.append({"type": String(e.type), "tick": e.tick, "end_tick": e.end_tick, "persist": e.persist,
+			"handler": String(e.handler), "payload": _plain(e.payload)})
+	var motion: Array = []
+	for v in anim.root_motion:
+		motion.append(v.x)
+	return {
+		"format": "stickframe-game-animation", "version": 1, "id": String(anim.id), "sheet": sheet_file,
+		"ticks_per_second": SFClock.TICKS_PER_SECOND, "frames": frames, "loop_from_frame": anim.loop_from_frame,
+		"root_motion_x": motion, "events": events, "variables": _plain(anim.variables),
+	}
+
+
+static func _side_data(anim: SFGameAnimation, frame: int, facing: SFGameAnimation.Facing) -> Dictionary:
+	var r: Rect2i = anim.get_frame_rect(frame, facing)
+	var p: Vector2 = anim.get_pivot(frame, facing)
+	var points: Array[Dictionary] = anim.item_points_left if facing == SFGameAnimation.Facing.LEFT else anim.item_points
+	return {"rect": [r.position.x, r.position.y, r.size.x, r.size.y], "pivot": [p.x, p.y],
+		"points": _plain(points[frame]) if frame < points.size() else {}}
+
+
+## Godot values as JSON values: vectors become arrays, resources their path, names strings.
+static func _plain(value: Variant) -> Variant:
+	match typeof(value):
+		TYPE_DICTIONARY:
+			var out: Dictionary = {}
+			for k in value:
+				out[String(k)] = _plain(value[k])
+			return out
+		TYPE_ARRAY:
+			return (value as Array).map(func(v: Variant) -> Variant: return _plain(v))
+		TYPE_STRING_NAME:
+			return String(value)
+		TYPE_VECTOR2, TYPE_VECTOR2I:
+			return [value.x, value.y]
+		TYPE_VECTOR3, TYPE_VECTOR3I:
+			return [value.x, value.y, value.z]
+		TYPE_COLOR:
+			return [value.r, value.g, value.b, value.a]
+		TYPE_OBJECT:
+			return (value as Resource).resource_path if value is Resource else null
+	return value
 
 
 # --- Setup ----------------------------------------------------------------------------------------

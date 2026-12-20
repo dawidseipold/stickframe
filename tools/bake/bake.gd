@@ -53,7 +53,7 @@ func _initialize() -> void:
 		return
 	var png: String = profile.get_output_path(character.id, clip.id, "png")
 	var tres: String = profile.get_output_path(character.id, clip.id, "tres")
-	var err: Error = SFSpriteBaker.save(result, png, tres)
+	var err: Error = SFSpriteBaker.save(result, png, tres, profile.get_output_path(character.id, clip.id, "json") if profile.write_json else "")
 	if err != OK:
 		printerr("could not write %s: %s" % [tres, error_string(err)])
 		quit(1)
