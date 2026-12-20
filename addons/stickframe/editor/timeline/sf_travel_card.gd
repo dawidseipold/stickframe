@@ -15,7 +15,8 @@ signal arm_changed(left: bool, mode: SFTravel.Arm)
 
 const GAITS: Array = [[&"", "Auto", "Walk or run by the speed the two keys ask for (the leg decides where a walk turns into a run)."],
 	[&"walk", "Walk", "Always walk, even when it gets fast."],
-	[&"run", "Run", "Always run."]]
+	[&"run", "Run", "Always run."],
+	[&"jump", "Jump", "Jump onto the next key's feet (a walk or run to the take-off first when it is far). Auto jumps when the goal is higher or lower than a step."]]
 const SLACKS: Array = [[SFTravel.Slack.SLOWER, "Slower", "More time than a walk needs: walk slower so the whole time is used."],
 	[SFTravel.Slack.WALK_THEN_STAND, "Walk, stand", "Walk at the usual speed, then stand in the goal pose."],
 	[SFTravel.Slack.STAND_THEN_WALK, "Stand, walk", "Stand in the start pose, then walk at the usual speed."]]
@@ -47,7 +48,7 @@ func _ready() -> void:
 	add_child(box)
 	var header := HBoxContainer.new()
 	box.add_child(header)
-	header.add_child(SFUiKit.label("Walk / run to the next key", &"SFSectionLabel"))
+	header.add_child(SFUiKit.label("Walk / run / jump to the next key", &"SFSectionLabel"))
 	header.add_child(SFUiKit.spacer())
 	_readout = SFUiKit.label("", &"SFDimLabel")
 	header.add_child(_readout)
@@ -128,7 +129,12 @@ func show_travel(can: bool, travel: SFTravel, current: bool) -> void:
 		SFUiKit.select_segment(_left_strip, 0)
 		SFUiKit.select_segment(_right_strip, 0)
 		return
-	_readout.text = "%s · %.1f m/s · %d step%s" % [String(travel.used_gait).capitalize(), travel.speed, travel.steps, "" if travel.steps == 1 else "s"] if not travel.proposed.is_empty() else "nothing filled"
+	if travel.proposed.is_empty():
+		_readout.text = "nothing filled"
+	elif travel.used_gait == &"jump":
+		_readout.text = "Jump · %.1f m/s in the air" % travel.speed
+	else:
+		_readout.text = "%s · %.1f m/s · %d step%s" % [String(travel.used_gait).capitalize(), travel.speed, travel.steps, "" if travel.steps == 1 else "s"]
 	_warnings.text = "\n".join(travel.warnings)
 	_warnings.visible = not travel.warnings.is_empty()
 	_slack_row.visible = travel.used_gait == &"walk"

@@ -77,7 +77,7 @@ Every layer can be muted to compare (A/B), and every layer is deterministic.
 - **Presets for every character** (decided): generated from a few parameters (`SFGaitParams`): speed as a Froude number of the leg (walk 0.25, run ~1.4; same number = same-looking gait on any leg), step length and foot lift in leg lengths, time on the ground, hip bob, lean, pelvis/chest twist, stance width, heel strike and roll over the ball. Cadence uses real gravity (red's v44 walk, ~0.5 s a step, matches it); game gravity (1.8 g) acts only in flights. A standing foot never slides; the heel lifts whenever the trailing leg couldn't reach the ground otherwise.
 - **Arms** (decided): a hand that holds something doesn't swing. Each arm swings against the leg on its side or keeps the base pose; default per character (red: the sword arm holds, the free arm swings; green swings both blades a little), to be overridable per segment.
 - **Choosing:** speed = distance / time; walk/run thresholds follow from the leg (Froude). Too little time: anime cheat (longer, faster steps) plus a warning. Too much time: the animator chooses (slower walk, walk then stand, stand then walk).
-- **Built (part 3): filling the way between two keys** (`SFTravel` in the clip, solver `editor/locomotion/sf_travel_solver.gd`, Key tab card **Walk / run to the next key**):
+- **Built (part 3): filling the way between two keys** (`SFTravel` in the clip, solver `editor/locomotion/sf_travel_solver.gd`, Key tab card **Walk / run / jump to the next key**):
   - Both keys stand on both feet. Speed = the hips' distance / the time. Below Froude 0.5 of the leg a walk, above it a run, unless the card picks one. The gait's numbers come from the character's library (the cycle's parameters, or what was measured on a hand-made cycle).
   - Footsteps: the step count and the first foot are chosen so the steps come closest to the gait's step length at that speed (longer when faster, step ∝ √speed). The last two steps land exactly on the goal key's feet, the ones before are spaced evenly, each foot in its own lane. A standing foot never slides: the heel strikes with the toes up, a trailing foot rolls up over the ball.
   - Timing: the steps share the time, each foot in the air for the gait's swing share (capped on slow walks, so the foot doesn't float); the last foot lands a moment before the goal key.
@@ -88,7 +88,12 @@ Every layer can be muted to compare (A/B), and every layer is deterministic.
   - Starting from standing the first steps are shorter (55 %, then 85 % of a full step); the step before the goal's last two is 80 %. The hips speed up and slow down with them because they follow the feet.
   - Turns: the body's facing turns with the progress from the start key's to the goal key's; each foot turns a share per step, at most 100° a step, so a bigger turn takes more steps. Turning on the spot (the hips stay within ~12 cm) takes as few steps as the turn allows and the feet may shuffle any way. A heel rolls about its own foot's axis.
   - Steps up and down: when the goal's feet are higher or lower and the rise is steeper than 1 in 10, it is a step with its edge half-way: footprints before it stay at the start's height, the ones after at the goal's. The swinging foot rises early to clear the edge going up and drops late going down; the hips follow the feet's height. A rise over 55 % of the leg is a jump (part 5) and is warned about.
-  - Not yet: jumps (part 5), the physics pass (part 6), steps on real stage geometry (the edge comes from the keys only).
+- **Built (part 5): jumps.** Chosen on the card (Jump) or by Auto when the goal is higher or lower than a step (over 55 % of the leg).
+  - Farther than a jump from standing (1.6 leg lengths): a walk or run (the same solver) brings the body to the take-off spot first, a jump's length before the goal.
+  - Phases: crouch (0.22 leg, 0.2 s, torso leans in, free arms swing back), push-off (legs straighten, heels come up 40°, arms swing forward, 0.1 s), flight on a ballistic arc with game gravity (`SFFlight.default_gravity()`) whose top clears the higher end by 0.25 leg (knees pulled up, toes pointing down at first), landing on the goal's footprints, then the knees take the weight (a dip that scales with the landing speed) and come back up to the goal pose. Facing and posture blend from the start key's to the goal's during the flight, so a turn happens in the air.
+  - Too little time: every phase is faster and the arc uses more gravity (anime cheat, warned with the factor). More time than a jump from standing needs: it stands first, then jumps.
+  - Not yet: one-foot take-off and keeping speed from a run into the jump (the run-up stops, then jumps), a run-out after landing, jumps decided by the body's strength.
+  - Not yet (all): the physics pass (part 6), steps on real stage geometry (the edge comes from the keys only).
 - **Jump** (later part): chosen when the goal is higher than the character can step up, computed from the body (leg length, height, strength, balance), not a fixed height; the flight itself is `SFFlight`.
 - Works in the animation editor only; the game may reuse it later.
 - Current preset numbers and the tool that writes them: `tools/locomotion/make_presets.gd`.
@@ -110,6 +115,12 @@ Every layer can be muted to compare (A/B), and every layer is deterministic.
 ## Clips, sequences and recipes
 - A clip is one move or state. Sequences (combos, transitions, ult scenes) are **recipes** that reference clips with repeats, blend lengths and markers; editing a clip updates every recipe that uses it.
 - Clips have markers: in, out, air cut, return, cancel windows, apex, contacts (see [EDITOR_UI.md](EDITOR_UI.md)).
+- **Built (#18): recipes and how they play.** An `SFRecipe` is a list of steps (`SFRecipeStep`: clip path, repeats, transition frames into the next step); `core/anim/sf_recipe_timing.gd` (`SFRecipeTiming`) plays it:
+  - A clip plays from its IN marker to its OUT marker (both included), else whole. OUT lets a loop leave out the drawing that repeats its first one.
+  - Each clip starts where the one before left the figure: its root is moved along the ground and turned about the vertical onto the previous end, plus the way the root travels in the frames between them at the speed it had (the mean of the old and new speed). A run ×3 keeps running at an even speed; a stance stays put. Height stays the clip's own.
+  - A transition of N drawings blends the last drawing of one step into the first of the next (slow in and out); between repeats of one clip there is none.
+  - Frames are at the first clip's rate; other rates are sampled at the same time.
+  - Nothing is copied, so the result is rebuilt from the clips as they are now. Editor: the Chain tab ([EDITOR_UI.md](EDITOR_UI.md#transitions-tester-from-v45)).
 
 ## Storyboard keys and motion between keys
 (Dawid, 2026-12-15.) A storyboard in Stickframe is a row of keys, each with a **between-note**: what happens from this key to the next ("jumps up and back", "steps in and swings", "falls and rolls"). The note is the hint for the user or the AI.
