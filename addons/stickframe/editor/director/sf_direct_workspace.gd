@@ -66,6 +66,11 @@ var _selected_span: int = -1
 var _shot_card: SFShotCard
 var _span_card: SFTimeSpanCard
 var _program_button: Button
+var _selected_shutter: int = -1
+var _shutter_card: SFShutterCard
+## The film pass over the stage (#37): the shown camera's filters and the scene's shutter.
+var _film_rect: ColorRect
+var _film_material: ShaderMaterial
 ## Solved states per camera: with shakes (shown) and without (what keys are made from).
 var _states: Array = []
 var _base_states: Array = []
@@ -162,6 +167,7 @@ func _build_layout() -> void:
 	_timeline.shot_selected.connect(func(i: int) -> void: select_shot(i))
 	_timeline.shot_moved.connect(move_shot)
 	_timeline.span_selected.connect(func(i: int) -> void: select_span(i))
+	_timeline.shutter_selected.connect(func(i: int) -> void: select_shutter(i))
 	add_child(_timeline)
 
 	var status := PanelContainer.new()
@@ -330,6 +336,16 @@ func _build_stage() -> void:
 	_pixel_back.visible = false
 	_stage.add_child(_pixel_back)
 
+	_film_material = ShaderMaterial.new()
+	_film_material.shader = SFFilm.SHADER
+	_film_rect = ColorRect.new()
+	_film_rect.name = "Film"
+	_film_rect.material = _film_material
+	_film_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_film_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_film_rect.visible = false
+	_stage.add_child(_film_rect)
+
 	_overlay = Control.new()
 	_overlay.name = "Overlay"
 	_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -371,6 +387,7 @@ func _build_transport() -> Control:
 	row.add_child(SFUiKit.button("Cut", &"cut", "New shot from the playhead showing the selected camera (C).", func() -> void: add_shot(), &"SFChipButton"))
 	row.add_child(SFUiKit.button("Slow-mo", &"slowmo", "Slow the scene from the playhead (half a second at a quarter speed; change it in its card).", func() -> void: add_speed_span(), &"SFChipButton"))
 	row.add_child(SFUiKit.button("Hold", &"pause", "Stop the scene on the playhead for half a second.", func() -> void: add_hold(), &"SFChipButton"))
+	row.add_child(SFUiKit.button("Shutter end", &"shutter", "End the scene with a shutter closing (change it in its card).", func() -> void: add_shutter_end(), &"SFChipButton"))
 	row.add_child(SFUiKit.spacer())
 	row.add_child(SFUiKit.label("Length", &"SFDimLabel"))
 	_length_spin = SpinBox.new()
@@ -470,6 +487,7 @@ func set_scene(scene: SFScene) -> void:
 	_piloting = false
 	_selected_shot = -1
 	_selected_span = -1
+	_selected_shutter = -1
 	_tick = 0
 	_length_spin.set_value_no_signal(scene.length_ticks)
 	_timeline.scene = scene
@@ -555,10 +573,10 @@ func get_posers() -> Array[SFActorPoser]:
 
 func _rebuild_actors() -> void:
 	for p in _posers:
-		p.queue_free()
+		_drop(p)
 	_posers.clear()
 	for c in _actors_box.get_children():
-		c.queue_free()
+		_drop(c)
 	for i in _scene.actors.size():
 		var actor: SFActor = _scene.actors[i]
 		var poser := SFActorPoser.new(actor)
@@ -698,10 +716,10 @@ func _pilot_from(t: Transform3D) -> void:
 
 func _rebuild_cameras() -> void:
 	for g in _gizmos:
-		g.queue_free()
+		_drop(g)
 	_gizmos.clear()
 	for c in _cameras_box.get_children():
-		c.queue_free()
+		_drop(c)
 	for i in _scene.scene_cameras.size():
 		var gizmo := SFCameraGizmo.new()
 		gizmo.name = "Gizmo%d" % (i + 1)
@@ -757,11 +775,11 @@ func _sync_camera_rows() -> void:
 func _rebuild_card() -> void:
 	_rebuild_edit_cards()
 	if _card != null:
-		_card.queue_free()
+		_drop(_card)
 		_card = null
 	for c in _inspector_box.get_children():
 		if c.name == &"NoCamera":
-			c.queue_free()
+			_drop(c)
 	var cam: SFCameraData = get_selected_camera()
 	if cam == null:
 		var l: Label = SFUiKit.label("Select or place a camera to set its lens, what it follows and looks at, its rail and shakes.", &"SFDimLabel")
@@ -782,17 +800,30 @@ func _rebuild_card() -> void:
 		_mark_dirty()
 		_show_tick())
 	_card.shake_requested.connect(add_shake)
+	_card.filter_key_requested.connect(func(f: SFFilter, value: float) -> void:
+		_push_undo()
+		f.set_key(_tick, value)
+		_show_tick())
 	_card.remove_requested.connect(remove_camera.bind(_selected))
 	_inspector_box.add_child(_card)
 
 
 ## The selected shot's and time span's cards, above the camera card.
 func _rebuild_edit_cards() -> void:
-	for card: Control in [_shot_card, _span_card]:
+	for card: Control in [_shot_card, _span_card, _shutter_card]:
 		if card != null:
-			card.queue_free()
+			_drop(card)
 	_shot_card = null
 	_span_card = null
+	_shutter_card = null
+	if _selected_shutter >= 0 and _selected_shutter < _scene.shutters.size():
+		_shutter_card = SFShutterCard.new(_scene.shutters[_selected_shutter])
+		_shutter_card.changed.connect(func() -> void:
+			_timeline.queue_redraw()
+			_show_tick())
+		_shutter_card.remove_requested.connect(func() -> void: remove_shutter(_selected_shutter))
+		_inspector_box.add_child(_shutter_card)
+		_inspector_box.move_child(_shutter_card, 0)
 	if _selected_shot >= 0 and _selected_shot < _scene.shots.size():
 		_shot_card = SFShotCard.new(_scene.shots[_selected_shot], _scene)
 		_shot_card.changed.connect(func() -> void:
@@ -1156,7 +1187,10 @@ func _snapshot() -> Array:
 	var spans: Array = []
 	for span in _scene.time_spans:
 		spans.append(span.duplicate(true))
-	return [cams, shots, spans]
+	var shutters: Array = []
+	for shutter in _scene.shutters:
+		shutters.append(shutter.duplicate(true))
+	return [cams, shots, spans, shutters]
 
 
 func _push_undo() -> void:
@@ -1193,6 +1227,12 @@ func _restore(snapshot: Array) -> void:
 	for span in snapshot[2]:
 		spans.append(span)
 	_scene.time_spans = spans
+	var shutters: Array[SFShutter] = []
+	for shutter in snapshot[3]:
+		shutters.append(shutter)
+	_scene.shutters = shutters
+	_selected_shutter = mini(_selected_shutter, shutters.size() - 1)
+	_timeline.selected_shutter = _selected_shutter
 	_selected_shot = mini(_selected_shot, shots.size() - 1)
 	_selected_span = mini(_selected_span, spans.size() - 1)
 	_timeline.selected_shot = _selected_shot
@@ -1279,7 +1319,7 @@ func _show_tick() -> void:
 	_tick_label.text = "%d  ·  %.2f s" % [_tick, _tick / float(SFClock.TICKS_PER_SECOND)]
 	var cam: SFCameraData = get_selected_camera()
 	if _card != null and cam != null:
-		_card.sync(_shown_state(_selected), cam.key_at(_tick) != null, _rail_t_at(cam, _tick))
+		_card.sync(_shown_state(_selected), cam.key_at(_tick) != null, _rail_t_at(cam, _tick), _tick)
 	_sync_view()
 	_overlay.queue_redraw()
 
@@ -1330,7 +1370,64 @@ func _sync_view() -> void:
 	_fisheye_material.set_shader_parameter(&"aspect", aspect)
 	_fisheye_material.set_shader_parameter(&"smear", smear)
 	_fisheye_material.set_shader_parameter(&"flash", flash)
+	_sync_film(picture, aspect)
 	_sync_pixels()
+
+
+# --- Film (#37) ------------------------------------------------------------------------------------
+
+## The camera whose picture the stage shows (Program's shot camera or the one looked through), or
+## null in the free view.
+func get_shown_camera() -> SFCameraData:
+	if _is_program_view():
+		return _scene.find_camera(get_picture(_program_time)[&"camera"])
+	return _scene.scene_cameras[_through] if _through >= 0 and _through < _scene.scene_cameras.size() else null
+
+
+## Film uniforms shown now ([method SFFilm.uniforms]); empty in the free view.
+func get_film() -> Dictionary:
+	var cam: SFCameraData = get_shown_camera()
+	if cam == null and not _is_program_view():
+		return {}
+	return SFFilm.uniforms(cam, _scene, _program_time if _is_program_view() else float(_tick))
+
+
+func _sync_film(_picture: Dictionary, aspect: float) -> void:
+	if _film_rect == null:
+		return
+	var u: Dictionary = get_film()
+	_film_rect.visible = not u.is_empty() and SFFilm.is_active(u)
+	if _film_rect.visible:
+		SFFilm.apply(_film_material, u)
+		_film_material.set_shader_parameter(&"aspect", aspect)
+
+
+## Ends the scene with a shutter closing ([member SFShutter.duration] ticks before the end).
+func add_shutter_end() -> SFShutter:
+	_push_undo()
+	var shutter := SFShutter.new()
+	shutter.closing = true
+	shutter.tick = maxi(_scene.get_length() - 1 - shutter.duration, 0)
+	_scene.shutters.append(shutter)
+	select_shutter(_scene.shutters.size() - 1)
+	_message("Shutter closes from tick %d to the end." % shutter.tick)
+	return shutter
+
+
+func remove_shutter(index: int) -> void:
+	if index < 0 or index >= _scene.shutters.size():
+		return
+	_push_undo()
+	_scene.shutters.remove_at(index)
+	select_shutter(-1)
+
+
+func select_shutter(index: int) -> void:
+	_selected_shutter = index if index < _scene.shutters.size() else -1
+	_timeline.selected_shutter = _selected_shutter
+	_rebuild_edit_cards()
+	_timeline.queue_redraw()
+	_show_tick()
 
 
 # --- Pixel look -----------------------------------------------------------------------------------
@@ -1348,9 +1445,9 @@ func get_pixel_views() -> Array[SFPixelView]:
 
 func _rebuild_pixel_views() -> void:
 	for v in _pixel_views:
-		v.queue_free()
+		_drop(v)
 	for r in _pixel_rects:
-		r.queue_free()
+		_drop(r)
 	_pixel_views.clear()
 	_pixel_rects.clear()
 	for poser in _posers:
@@ -1372,7 +1469,7 @@ func _rebuild_pixel_views() -> void:
 		rect.material = _fisheye_material
 		rect.texture = view.get_texture()
 		_stage.add_child(rect)
-		_stage.move_child(rect, _overlay.get_index())
+		_stage.move_child(rect, _film_rect.get_index())
 		_pixel_rects.append(rect)
 	_sync_pixels()
 
@@ -1652,7 +1749,7 @@ func _update_hints() -> void:
 	if _hints == null:
 		return
 	for c in _hints.get_children():
-		c.queue_free()
+		_drop(c)
 	if _piloting:
 		_hint("RMB + WASD", "fly the camera")
 		_hint("MMB", "orbit")
@@ -1670,3 +1767,10 @@ func _update_hints() -> void:
 		_hint("C", "cut")
 		_hint("P", "program")
 		_hint("Space", "play")
+
+
+## Takes [param node] out of the tree now and frees it later, so a rebuilt node can reuse its name.
+static func _drop(node: Node) -> void:
+	if node.get_parent() != null:
+		node.get_parent().remove_child(node)
+	node.queue_free()

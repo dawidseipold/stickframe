@@ -3,7 +3,8 @@ extends SceneTree
 ## piloted closer, in the free view and through the camera. Needs a GPU (or lavapipe under xvfb):
 ##   xvfb-run -a godot --path . --rendering-driver vulkan --script res://tests/manual/render_direct_workspace.gd
 ## Writes user://direct_free.png, user://direct_through.png and user://direct_program.png (two shots,
-## a slow-mo, the edited picture in the middle of a whip).
+## a slow-mo, the edited picture in the middle of a whip) and user://direct_film.png (speed lines and a
+## vignette through camera 2, the shutter half closed).
 
 
 func _initialize() -> void:
@@ -43,6 +44,12 @@ func _initialize() -> void:
 	ws.set_program(true)
 	ws.set_tick(77)
 	await _shot("direct_program")
+	ws.select_camera(1)
+	ws._card.add_filter(SFFilter.Kind.SPEED_LINES)
+	ws._card.add_filter(SFFilter.Kind.VIGNETTE)
+	var shutter: SFShutter = ws.add_shutter_end()
+	ws.set_tick(shutter.tick + shutter.duration / 2)
+	await _shot("direct_film")
 	quit()
 
 

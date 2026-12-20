@@ -80,6 +80,8 @@ const _BODIES: Dictionary[StringName, String] = {
 	&"blend": '<path d="M3 18h6l6-12h6"/><path d="M3 6h6l6 12h6" opacity="0.5"/>',
 	&"slowmo": '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M10 2h4"/>',
 	&"program": '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M10 9l5 3-5 3z" fill="currentColor"/>',
+	&"shutter": '<circle cx="12" cy="12" r="9"/><path d="M12 3l3 7M21 12l-7 3M12 21l-3-7M3 12l7-3M18.4 5.6L14 10M18.4 18.4L14 14M5.6 18.4L10 14M5.6 5.6L10 10"/>',
+	&"filter": '<circle cx="9" cy="12" r="6"/><circle cx="15" cy="12" r="6"/>',
 	&"onion": '<circle cx="12" cy="12" r="4" fill="currentColor"/><circle cx="7" cy="12" r="4" opacity="0.6"/><circle cx="17" cy="12" r="4" opacity="0.6"/>',
 }
 

@@ -9,6 +9,7 @@ Camera rigs, shots, cuts, filters (docs/CAMERA_DIRECTOR.md).
 - `sf_actor_card.gd`: `SFActorCard`, one actor (character, clip, place, facing).
 - `sf_scene_timeline.gd`: `SFSceneTimeline`, ruler in seconds and ticks, a lane of keys and shakes per camera.
 - `sf_shot_card.gd`, `sf_time_span_card.gd`: `SFShotCard` (camera chips, transition icons, length) and `SFTimeSpanCard` (speed presets, length, ease; hold length) (#36).
+- `sf_filter_row.gd`, `sf_shutter_card.gd`: `SFFilterRow` (one film filter: strength, key, style flag) and `SFShutterCard` (#37).
 - `sf_camera_gizmo.gd`: `SFCameraGizmo`, a placed camera drawn on the stage.
 
 Layout and rules: [docs/ARCHITECTURE.md](../../../../docs/ARCHITECTURE.md).

@@ -21,6 +21,8 @@ enum ProjectionKind { PERSPECTIVE, ORTHOGRAPHIC }
 ## space. Used when it has at least two points.
 @export var rail: Curve3D
 @export var shakes: Array[SFCameraShake] = []
+## Film filters drawn over this camera's picture, in order (#37).
+@export var filters: Array[SFFilter] = []
 ## Art pixels per metre at the focus plane (#24); 0 = the pixel look's value.
 @export_range(0.0, 2000.0, 0.1, "or_greater", "suffix:px/m") var pixels_per_metre: float = 0.0
 ## Distance of the plane the pixel scale is measured at, metres.
@@ -79,6 +81,15 @@ func remove_key(tick: int) -> bool:
 		return false
 	keys.erase(key)
 	return true
+
+
+## Filters of this camera that break the house style (previewed, flagged for a final bake).
+func style_warnings() -> Array[SFFilter]:
+	var out: Array[SFFilter] = []
+	for f in filters:
+		if f != null and f.enabled and f.breaks_style():
+			out.append(f)
+	return out
 
 
 ## True when the camera rides [member rail].

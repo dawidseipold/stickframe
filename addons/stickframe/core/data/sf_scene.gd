@@ -17,6 +17,8 @@ extends SFVersionedResource
 ## Speed spans and holds (#36). Named `time_spans` because v2 files used `time_track` for an untyped
 ## placeholder (and `shot_track` for the shots).
 @export var time_spans: Array[SFTimeSpan] = []
+## Shutters closing or opening over the picture (#37).
+@export var shutters: Array[SFShutter] = []
 @export var fx: Array[Dictionary] = []
 @export var audio_cues: Array[Dictionary] = []
 
@@ -52,6 +54,23 @@ func get_length() -> int:
 		if actor != null and actor.animation != null:
 			longest = maxi(longest, SFClipTiming.get_length_ticks(actor.animation))
 	return longest
+
+
+## How closed the shutter is on scene [param tick] (0 open … 1 closed) and the shutter doing it
+## (the last one started); {amount, shutter}.
+func shutter_at(tick: float) -> Dictionary:
+	var best: SFShutter = null
+	for s in shutters:
+		if s != null and s.tick <= tick and (best == null or s.tick >= best.tick):
+			best = s
+	if best == null:
+		# Before any shutter: an opening one keeps the picture closed until it starts.
+		for s in shutters:
+			if s != null and not s.closing and (best == null or s.tick < best.tick):
+				best = s
+		if best == null:
+			return {&"amount": 0.0, &"shutter": null}
+	return {&"amount": best.amount_at(tick), &"shutter": best}
 
 
 ## Keeps [member shots] sorted by tick.

@@ -18,6 +18,7 @@ signal shot_selected(index: int)
 ## The start of shot [param index] was dragged to [param to] (not moved yet).
 signal shot_moved(index: int, to: int)
 signal span_selected(index: int)
+signal shutter_selected(index: int)
 
 ## Gap between the labels and tick 0, so a key on tick 0 shows whole.
 const PAD: float = 10.0
@@ -59,6 +60,10 @@ var selected_shot: int = -1:
 var selected_span: int = -1:
 	set(value):
 		selected_span = value
+		queue_redraw()
+var selected_shutter: int = -1:
+	set(value):
+		selected_shutter = value
 		queue_redraw()
 var scroll: float = 0.0
 var _drag_shot: int = -1
@@ -152,6 +157,18 @@ func shot_at(pos: Vector2) -> int:
 	return found
 
 
+## The shutter drawn under [param pos] on the time lane, or -1.
+func shutter_at(pos: Vector2) -> int:
+	if scene == null or pos.y < _time_top() or pos.y >= _cameras_top():
+		return -1
+	var t: float = (pos.x - label_width - PAD + scroll) / tick_width
+	for i in scene.shutters.size():
+		var sh: SFShutter = scene.shutters[i]
+		if t >= sh.tick - 2 and t <= sh.tick + sh.duration:
+			return i
+	return -1
+
+
 ## The time span under [param pos] on the time lane, or -1.
 func span_at(pos: Vector2) -> int:
 	if scene == null or pos.y < _time_top() or pos.y >= _cameras_top():
@@ -195,7 +212,11 @@ func _gui_input(event: InputEvent) -> void:
 			if on_shot >= 0:
 				selected_shot = on_shot
 				shot_selected.emit(on_shot)
-			var on_span: int = span_at(mb.position)
+			var on_shutter: int = shutter_at(mb.position)
+			if on_shutter >= 0:
+				selected_shutter = on_shutter
+				shutter_selected.emit(on_shutter)
+			var on_span: int = span_at(mb.position) if on_shutter < 0 else -1
 			if on_span >= 0:
 				selected_span = on_span
 				span_selected.emit(on_span)
@@ -253,7 +274,7 @@ func _get_tooltip(at_position: Vector2) -> String:
 	if at_position.y < _time_top():
 		return "Shots: click one to set its camera and transition; drag its start to move the cut."
 	if at_position.y < _cameras_top():
-		return "Time: slow-mo, fast and hold spans. Click one to change it."
+		return "Time: slow-mo, fast and hold spans, shutters. Click one to change it."
 	return "Click a lane to select its camera."
 
 
@@ -373,6 +394,16 @@ func _draw_time(font: Font, fs: int) -> void:
 			draw_rect(Rect2(x - 4, top + 4, 3, time_lane_height - 8), c)
 			draw_rect(Rect2(x + 1, top + 4, 3, time_lane_height - 8), c)
 			draw_string(font, Vector2(x + 7, top + time_lane_height * 0.5 + fs * 0.3), "hold %d" % span.hold_ticks, HORIZONTAL_ALIGNMENT_LEFT, -1, fs - 2, c)
+	for i in scene.shutters.size():
+		var sh: SFShutter = scene.shutters[i]
+		var x0: float = tick_to_x(sh.tick)
+		var x1: float = tick_to_x(sh.tick + sh.duration)
+		var y0: float = top + 3
+		var y1: float = top + time_lane_height - 3
+		var c: Color = Color(0.85, 0.85, 0.9) if i == selected_shutter else Color(0.55, 0.55, 0.6)
+		var pts := PackedVector2Array([Vector2(x0, y1), Vector2(x1, y0), Vector2(x1, y1)] if sh.closing else [Vector2(x0, y0), Vector2(x0, y1), Vector2(x1, y1)])
+		draw_colored_polygon(pts, Color(c, 0.6))
+		draw_string(font, Vector2(x1 + 4, top + time_lane_height * 0.5 + fs * 0.3), "shutter", HORIZONTAL_ALIGNMENT_LEFT, -1, fs - 2, c)
 
 
 func _diamond(c: Vector2, r: float, colour: Color) -> void:
