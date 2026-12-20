@@ -55,6 +55,9 @@ extends Resource
 ## Effort stage (#54): the weapon arm turns (shoulder, elbow, wrist; shorter lever) until no joint
 ## needs more than this share of its strength, without losing balance.
 @export_range(0.5, 1.5, 0.01) var assist_effort_limit: float = 1.0
+## Weapon against a plane contact (#53): a point more than this far behind a plane (m) is past a
+## thin wall, not in it.
+@export_range(0.01, 1.0, 0.01, "suffix:m") var surface_depth: float = 0.2
 ## Stabilise clip (#54): frames where the centre of mass moves faster than this (m/s) count as an
 ## intended move (a lunge, a run) and are left alone; slower ones must stand balanced.
 @export_range(0.0, 3.0, 0.05, "suffix:m/s") var stabilise_speed: float = 0.35

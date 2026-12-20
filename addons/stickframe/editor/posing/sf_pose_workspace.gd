@@ -2750,7 +2750,11 @@ func run_physics() -> void:
 			var out: Dictionary = {}
 			for hand: StringName in _grips.get_hands():
 				var ends: Array[Vector3] = _grips.get_weapon_ends(hand)
-				out[hand] = minf(ends[0].y, ends[1].y)
+				var clear: float = minf(ends[0].y, ends[1].y)
+				# Walls and other planes placed as contacts (#118) stop it too.
+				for end in ends:
+					clear = minf(clear, _plane_clearance(end))
+				out[hand] = clear
 			return out
 	var point_of: Callable = _flight_point()
 	var feet_of: Callable = _feet_of()
@@ -2833,6 +2837,27 @@ func set_weapon_pull(value: float) -> void:
 	_physics_layer().weapon_pull = clampf(value, 0.0, 2.0)
 	_clip_changed()
 	_show_frame()
+
+
+## How far [param p] is in front of the clip's plane contacts (m; negative = behind one, inside the
+## wall). Only planes it is over (within their size) and less than
+## [member SFPosingSettings.surface_depth] behind count, so the far side of a thin wall is free.
+func _plane_clearance(p: Vector3) -> float:
+	var clear: float = INF
+	if _clip == null:
+		return clear
+	for c in _clip.contacts:
+		if c == null or c.kind != SFContact.Kind.PLANE:
+			continue
+		var local: Vector3 = c.transform.affine_inverse() * p
+		if c.size.x > 0.0 and absf(local.x) > c.size.x * 0.5:
+			continue
+		if c.size.y > 0.0 and absf(local.z) > c.size.y * 0.5:
+			continue
+		var d: float = (p - c.transform.origin).dot(c.normal_at(p))
+		if d > -settings.surface_depth:
+			clear = minf(clear, d)
+	return clear
 
 
 ## Whether the floor stops the weapon, and how much it bounces (#53).

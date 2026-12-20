@@ -572,6 +572,13 @@ func _check_physics_layer() -> void:
 	_ws.set_weapon_floor(false, 0.5)
 	expect(not clip.physics.weapon_hits_floor and is_equal_approx(clip.physics.blade_bounce, 0.5) and not card.floor_toggle.button_pressed, "Floor stops weapon and its bounce are set from the card")
 	_ws.set_weapon_floor(true, 0.3)
+	# A wall placed as a plane contact counts as a surface for the weapon (#53).
+	var wall := SFContact.make(SFContact.Kind.PLANE, Transform3D(Basis(Vector3(0, 0, 1), deg_to_rad(90.0)), Vector3(1.0, 1.0, 0)), "wall", Vector2(2.0, 2.0))
+	clip.contacts.append(wall)
+	var n: Vector3 = wall.normal_at(Vector3.ZERO)
+	expect(is_equal_approx(_ws._plane_clearance(Vector3(1.0, 1.0, 0) + n * 0.1), 0.1) and is_equal_approx(_ws._plane_clearance(Vector3(1.0, 1.0, 0) - n * 0.05), -0.05), "a point 10 cm in front of the wall is clear, 5 cm behind it is inside")
+	expect(_ws._plane_clearance(Vector3(1.0, 1.0, 0) - n * 0.5) == INF and _ws._plane_clearance(Vector3(1.0, 3.5, 0) + n * 0.05) == INF, "past the wall's depth or beside it, the wall doesn't count")
+	clip.contacts.erase(wall)
 	expect(_ws._physics_pass == null or _ws._physics_pass.weapon_strength.get(&"Hand", 0.0) > 0.0 or _ws._statics.weapon_mass.is_empty(), "the pass gets the wrist's strength")
 	_ws.set_frame(6)
 	var range_frames: Vector2 = _ws.add_strength_cheat()
