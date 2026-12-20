@@ -100,7 +100,7 @@ func _check_drag_outside() -> void:
 func _check_pin_click() -> void:
 	var rig: SFPoseRig = _ws.get_rig()
 	_press(_screen(&"LeftFoot"), MOUSE_BUTTON_RIGHT)
-	expect(rig.is_pinned(&"LeftFoot") and _ws._pin_figure.is_pinned(&"LeftFoot"), "right click pins a foot and the pin figure shows it")
+	expect(rig.is_pinned(&"LeftFoot") and _ws._pose_pane.pin_figure.is_pinned(&"LeftFoot"), "right click pins a foot and the pin figure shows it")
 	var foot: Vector3 = rig.get_handle_position(&"LeftFoot")
 	var hips: Vector2 = _screen(&"Hips")
 	_press(hips)
@@ -297,11 +297,11 @@ func _check_stretch_keys() -> void:
 	red.right_hand = sword
 	_ws.set_character(red)
 	_ws.new_clip()
-	expect(_ws._stretch_sliders.has([&"RightHand", "Blade"]), "the weapon panel has a length slider for the blade")
+	expect(_ws._pose_pane.stretch_sliders.has([&"RightHand", "Blade"]), "the weapon panel has a length slider for the blade")
 	_ws.set_frame(0)
 	_ws.set_key()
 	_ws.set_frame(12)
-	var slider: HSlider = _ws._stretch_sliders[[&"RightHand", "Blade"]][0]
+	var slider: HSlider = _ws._pose_pane.stretch_sliders[[&"RightHand", "Blade"]][0]
 	slider.value = 1.1
 	_ws.set_key()
 	var model: Node3D = _ws._stickman.get_model()
@@ -500,11 +500,11 @@ func _check_spacing_card() -> void:
 	_ws._edit(func() -> void: rig.rotate_bone(&"RightUpperArm", Vector3(0, 0, 1), 1.0))
 	_ws.set_key()
 	_ws.set_frame(0)
-	var card: SFSpacingCard = _ws._spacing_card
+	var card: SFSpacingCard = _ws._timing_pane.spacing_card
 	expect(card.chart_line.chart.size() == 3 and card.chart_line.editable, "the card shows the three drawn inbetweens on 2s")
 	card.pick_preset(SFSpacing.FAVOUR_END, 3)
 	expect(a.spacing == SFEasing.CHART and a.spacing_chart == SFSpacing.halves(SFSpacing.FAVOUR_END, 3, 3), "a preset becomes the key's chart")
-	expect(_ws._ease_whole.selected == SFEasing.MODES.size(), "the whole-pose list says it follows the chart")
+	expect(_ws._timing_pane.ease_whole.selected == SFEasing.MODES.size(), "the whole-pose list says it follows the chart")
 	card.chart_line.drag_tick(0, 0.1)
 	expect(is_equal_approx(a.spacing_chart[0], 0.1), "dragging a tick moves that drawing")
 	card.chart_line.drag_tick(1, 0.95)
@@ -512,12 +512,12 @@ func _check_spacing_card() -> void:
 	_ws.set_spacing(&"", SFEasing.SMOOTH)
 	expect(card.chart_line.chart.size() == 3 and card.chart_line.chart[0] < 0.2, "a mode shows its own chart (smooth starts slow)")
 	# #196: a body part's own mode is picked on the figure.
-	_ws._part_figure.pick(&"left_leg")
-	SFUiKit.segment_buttons(_ws._part_strip)[1 + SFEasing.MODES.find(SFEasing.EASE_IN)].pressed.emit()
+	_ws._timing_pane.part_figure.pick(&"left_leg")
+	SFUiKit.segment_buttons(_ws._timing_pane.part_strip)[1 + SFEasing.MODES.find(SFEasing.EASE_IN)].pressed.emit()
 	expect(a.part_spacing.get(&"left_leg", &"") == SFEasing.EASE_IN, "picking the left leg and Ease in gives it its own mode")
-	expect(_ws._part_figure.is_marked(&"left_leg") and not _ws._part_figure.is_marked(&"right_arm"), "the figure marks the leg as having its own mode")
-	expect(_ws._parts_card.get_summary() == "1 with their own", "the folded card says one part has its own mode")
-	SFUiKit.segment_buttons(_ws._part_strip)[0].pressed.emit()
+	expect(_ws._timing_pane.part_figure.is_marked(&"left_leg") and not _ws._timing_pane.part_figure.is_marked(&"right_arm"), "the figure marks the leg as having its own mode")
+	expect(_ws._timing_pane.parts_card.get_summary() == "1 with their own", "the folded card says one part has its own mode")
+	SFUiKit.segment_buttons(_ws._timing_pane.part_strip)[0].pressed.emit()
 	expect(not a.part_spacing.has(&"left_leg") or a.part_spacing[&"left_leg"] == &"", "Like pose takes the own mode away")
 	_ws.set_frame(8)
 	expect(not card.chart_line.editable, "the last key has no transition to chart")
@@ -543,7 +543,7 @@ func _check_physics_layer() -> void:
 	var clip: SFAnimation = _ws.get_clip()
 	_ws.set_frame(6)
 	var keyed: Quaternion = rig.capture().bone_rotations.get(&"RightUpperArm", Quaternion.IDENTITY)
-	var card: SFPhysicsCard = _ws._physics_card
+	var card: SFPhysicsCard = _ws._physics_pane.physics_card
 	expect(clip.physics == null and is_zero_approx(card.blend_slider.value) and not card.share_sliders[SFPhysicsLayer.PART_ARMS].editable, "a new clip has no physics: the card shows 0 % and its parts are off")
 	_ws.set_frame(0)
 	card.blend_slider.value = 1.0
@@ -683,7 +683,7 @@ func _check_stabilise_clip() -> void:
 	expect(clip.keys[2].pose.bone_rotations.get(&"RightUpperLeg", Quaternion.IDENTITY).get_angle() > 1.0, "the keys are not changed")
 	var again: Dictionary = _ws.stabilise_clip()
 	expect((again[&"corrected"] as Array).size() == corrected.size() and clip.physics.assists.size() == corrected.size() + 1, "a second run replaces its own corrections")
-	expect(not _ws._physics_card._stabilise_clear.disabled, "the card can remove them")
+	expect(not _ws._physics_pane.physics_card._stabilise_clear.disabled, "the card can remove them")
 	_ws.clear_stabilise()
 	expect(clip.physics.assists.size() == 1 and clip.physics.assists[0] == manual, "removing keeps only the hand-made one")
 	# Frames no correction can balance become step proposals on the timeline: one marker per
@@ -738,7 +738,7 @@ func _check_stabilise_clip() -> void:
 		var spot_at: Vector3 = mark.position
 		_ws.set_frame(mark.frame)
 		var stays: Vector3 = rig.get_bone_transform(other_foot).origin
-		expect(not _ws._physics_card.step_button.disabled, "Key the step is offered on the marker")
+		expect(not _ws._physics_pane.physics_card.step_button.disabled, "Key the step is offered on the marker")
 		var stepped: SFKey = _ws.key_step()
 		var landed: Vector3 = rig.get_bone_transform(foot).origin
 		expect(stepped != null and Vector2(landed.x - spot_at.x, landed.z - spot_at.z).length() < 0.1 and _ws.step_marker_at(mark.frame) == null, "Key the step keys the foot on its ring (%.2f m off) and takes the marker away" % Vector2(landed.x - spot_at.x, landed.z - spot_at.z).length())
@@ -781,7 +781,7 @@ func _check_balance_assist() -> void:
 	expect(result.get(&"balanced", false) and not _ws._assist_lines.is_empty(), "Suggest finds a balanced pose and draws it as a ghost (%s)" % str(result.get(&"used", [])))
 	expect((result.get(&"used", []) as Array).has("free_leg") or (result.get(&"used", []) as Array).has("torso"), "the free leg or the torso counter the weight")
 	expect(absf(statics.get_balance_margin() - off) < 1e-4, "the figure still shows the keys")
-	expect(not _ws._physics_card.apply_button.disabled and _ws._physics_card._assist_note.text.begins_with("Balanced by"), "the card offers Apply and says what changed (%s)" % _ws._physics_card._assist_note.text)
+	expect(not _ws._physics_pane.physics_card.apply_button.disabled and _ws._physics_pane.physics_card._assist_note.text.begins_with("Balanced by"), "the card offers Apply and says what changed (%s)" % _ws._physics_pane.physics_card._assist_note.text)
 	var assist: SFBalanceAssist = _ws.apply_balance_assist()
 	expect(assist != null and clip.physics.assist_at(6) == assist and _ws._assist_lines.is_empty(), "Apply keeps the correction on the frame and the ghost goes")
 	expect(statics.get_balance_margin() >= -0.005, "the frame now shows the balanced pose (%.3f)" % statics.get_balance_margin())
@@ -929,7 +929,7 @@ func _check_exaggeration() -> void:
 	expect(clip.exaggeration.size() == 1, "and the mark stays saved")
 	_ws.set_exaggeration_layer(true)
 	_ws._sync_exaggeration_card()
-	expect(_ws._exaggeration_card.layer_button.button_pressed, "the card shows the layer on")
+	expect(_ws._pose_pane.exaggeration_card.layer_button.button_pressed, "the card shows the layer on")
 	_ws.set_exaggeration(&"Neck", 1.0)
 	expect(clip.exaggeration.is_empty(), "back to 100 % removes the empty mark")
 	_ws.new_clip()
@@ -1035,7 +1035,7 @@ func _check_limit_view() -> void:
 	rig.put_on_ground()
 	_ws._selected = &"RightLowerLeg"
 	_ws.set_show_limits(true)
-	expect(_ws._limits_view_button.button_pressed, "the Show limits chip shows it is on")
+	expect(_ws._pose_pane.limits_view_button.button_pressed, "the Show limits chip shows it is on")
 	var readout: Dictionary = _ws.get_limit_readout()
 	expect(readout.get(&"bone") == &"RightLowerLeg", "the knee's limits are shown")
 	var rows: Array = readout.get(&"rows", [])

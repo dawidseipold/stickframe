@@ -146,7 +146,7 @@ func _check_workspace_tab() -> void:
 	var clip: SFAnimation = _make_animation()
 	ws.set_clip(clip)
 	ws.set_frame(6)
-	var panel: SFEventsPanel = ws._events_panel
+	var panel: SFEventsPanel = ws._events_pane.events_panel
 	expect(panel != null and panel.get_node_or_null("AddEventSection") != null, "the Events tab has an Add event section")
 	var add_phase: Button = panel.find_child("Add_phase", true, false) as Button
 	expect(add_phase != null, "there is an add button per type")
