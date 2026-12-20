@@ -11,8 +11,6 @@ const _DEFS: Dictionary = {
 	&"cancel_window": [true, Color(0.3, 0.8, 0.4), [
 		[&"into", P.ENUM, "any", ["normals", "specials", "jump", "any"]],
 		[&"condition", P.ENUM, "always", ["on_hit", "on_block", "always"]]]],
-	&"move": [true, Color(0.6, 0.6, 0.6), [
-		[&"curve", P.RESOURCE, null], [&"impulse", P.VECTOR, Vector2.ZERO]]],
 	&"fx": [false, Color(1.0, 0.5, 0.0), [
 		[&"effect", P.RESOURCE, null], [&"anchor_bone", P.STRING, ""], [&"seed", P.INT, 0]]],
 	&"smear": [true, Color(0.85, 0.85, 0.95), [
@@ -28,8 +26,6 @@ const _DEFS: Dictionary = {
 		[&"phase", P.ENUM, "startup", ["startup", "active", "recovery", "loop_start", "loop_end"]]]],
 	&"projectile": [false, Color(0.9, 0.3, 0.6), [
 		[&"scene", P.RESOURCE, null], [&"spawn_bone", P.STRING, ""], [&"velocity", P.VECTOR, Vector2.ZERO]]],
-	&"status": [false, Color(0.9, 0.4, 0.2), [
-		[&"status", P.STRING, ""], [&"duration", P.INT, 0], [&"stacks", P.INT, 1]]],
 }
 
 ## Types that were built in and are gone, with the reason (#123, Dawid 2026-12-19: the game owns
@@ -39,6 +35,8 @@ const REMOVED: Dictionary[StringName, String] = {
 	&"hitbox": "hitboxes and damage stay in the game (MoveData / HitboxData)",
 	&"hurtbox_override": "hurtboxes stay in the game",
 	&"launch": "launches stay in the game (MoveData knockback)",
+	&"status": "status effects (burn...) are game mechanics",
+	&"move": "the fighter's travel comes from the baked root motion; impulses stay in the game",
 }
 
 static var _cache: Dictionary[StringName, SFEventType] = {}

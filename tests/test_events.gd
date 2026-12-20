@@ -47,9 +47,9 @@ func _check_frame_to_tick() -> void:
 
 func _check_builtin_types() -> void:
 	var names: Array = SFBuiltinEvents.get_types().map(func(t: SFEventType) -> StringName: return t.name)
-	expect(names == [&"cancel_window", &"move", &"fx", &"smear", &"impact", &"sound", &"camera", &"phase", &"projectile", &"status"], "the 10 built-in types from EVENTS.md exist")
+	expect(names == [&"cancel_window", &"fx", &"smear", &"impact", &"sound", &"camera", &"phase", &"projectile"], "the 8 built-in types from EVENTS.md exist")
 	expect(SFBuiltinEvents.get_type(&"cancel_window").is_range and not SFBuiltinEvents.get_type(&"camera").is_range, "cancel_window is a range, camera a marker")
-	expect(SFBuiltinEvents.get_type(&"hitbox") == null and SFBuiltinEvents.get_type(&"hurtbox_override") == null and SFBuiltinEvents.get_type(&"launch") == null, "hitbox, hurtbox_override and launch are gone: the game owns them (#123)")
+	expect(SFBuiltinEvents.get_type(&"hitbox") == null and SFBuiltinEvents.get_type(&"hurtbox_override") == null and SFBuiltinEvents.get_type(&"launch") == null and SFBuiltinEvents.get_type(&"status") == null and SFBuiltinEvents.get_type(&"move") == null, "hitbox, hurtbox_override, launch, status and move are gone: the game owns them (#123)")
 	expect(SFBuiltinEvents.get_type(&"nope") == null, "unknown type is not built in")
 
 

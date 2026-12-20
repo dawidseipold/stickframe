@@ -25,7 +25,6 @@ Built in code as `SFBuiltinEvents` (positions in facing space, +X = forward; tim
 | Type | Payload (examples) | Game meaning |
 |---|---|---|
 | `cancel_window` (range) | into: normals / specials / jump / any, condition: on hit / on block / always | When the move may be cancelled. |
-| `move` (range) | root motion curve or impulse | Fighter displacement owned by gameplay. |
 | `fx` | effect id, anchor bone, seed | Spawns an effect ([FX.md](FX.md)). |
 | `smear` (range) | mode: auto / force / off, size, trail size, parts (bone names or `item:<hand>`, empty = all), trail style | Hand control of the motion smears over its ticks ([FX.md §2](FX.md#2-smears-from-motion-automatic)): force them on a motion too slow to smear (a staff twirl), scale them, limit them to parts, or switch them off. Editor and bake only. |
 | `impact` | strength (or auto from the motion) | Impact frame sequence + hitstop + shake. |
@@ -33,9 +32,8 @@ Built in code as `SFBuiltinEvents` (positions in facing space, +X = forward; tim
 | `camera` | shake / zoom / shot switch | Only in cinematics and skills with a director track ([CAMERA_DIRECTOR.md](CAMERA_DIRECTOR.md)). |
 | `phase` | startup / active / recovery / loop start / loop end | Labels used by the game's state machine (charge loops, hang). |
 | `projectile` | scene/resource id, spawn bone, velocity | For skills that shoot. |
-| `status` | status id, duration, stacks | Applies burn etc. (red: burn). |
 
-~~`hitbox`, `hurtbox_override`, `launch`~~ were removed (#123): the game owns them. An old clip that still has such events loads; `SFEventResolver` reports each one and skips it, so delete them from the clip. The game reads `phase` for its startup/active/recovery frame data. Anything the game doesn't know yet is still stored and forwarded by name.
+~~`hitbox`, `hurtbox_override`, `launch`, `status`, `move`~~ were removed (#123; status effects are game mechanics, travel comes from the baked root motion): the game owns them. An old clip that still has such events loads; `SFEventResolver` reports each one and skips it, so delete them from the clip. The game reads `phase` for its startup/active/recovery frame data. Anything the game doesn't know yet is still stored and forwarded by name.
 
 ## 3. Custom events, variables and functions
 The owner wants to define new mechanics without changing the plugin.
