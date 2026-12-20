@@ -363,6 +363,7 @@ func _check_spark_direction() -> void:
 	var s := SFSparkSettings.new()
 	s.gravity = 0.0
 	s.bounce = 0.0
+	s.second_spray = 0.0
 	var right := SFSparkSim.new(s, 100.0, Vector2(1.0, 0.0))
 	right.run_to(s.burst_ticks + 4)
 	var ahead := true
@@ -391,10 +392,38 @@ func _check_spark_direction() -> void:
 	off.direction_degrees = -90.0
 	var fixed := SFSparkSim.new(off, 100.0, Vector2(1.0, 0.0))
 	expect(fixed._vel[0].x < 0.0 or absf(fixed._vel[0].x) < absf(fixed._vel[0].y), "sparks: follow_motion off uses the set angle")
+	var two_s := s.duplicate() as SFSparkSettings
+	two_s.second_spray = 0.4
+	var two := SFSparkSim.new(two_s, 100.0, Vector2(1.0, 0.0))
+	var back: int = 0
+	for v in two._vel:
+		back += 1 if v.x < 0.0 else 0
+	var share: float = float(back) / two._vel.size()
+	expect(share > 0.25 and share < 0.55, "sparks: a clash throws a second spray the other way (%.2f of them)" % share)
+	var wall_s := s.duplicate() as SFSparkSettings
+	wall_s.reflect = true
+	wall_s.surface_degrees = -90.0  # a wall in front, facing back
+	var wall := SFSparkSim.new(wall_s, 100.0, Vector2(1.0, -0.3))
+	var bounced := true
+	for v in wall._vel:
+		bounced = bounced and v.x <= 0.0001
+	expect(bounced, "sparks: hitting a wall bounces every spark back off it")
+	var cool_s := s.duplicate() as SFSparkSettings
+	cool_s.cool_distance = 0.3
+	cool_s.life = 200
+	cool_s.drag = 0.0
+	var cool := SFSparkSim.new(cool_s, 100.0, Vector2(1.0, 0.0))
+	cool.run_to(20)
 	var pixel: float = 1.0 / 39.1
 	var bounds: Rect2 = SFSparkSim.get_bounds(s, pixel)
 	var size := Vector2i(ceili(bounds.size.x), ceili(bounds.size.y))
 	var origin := -bounds.position
+	var far_img: Image = cool.render(size, pixel, origin)
+	var hot_left := false
+	for y in far_img.get_height():
+		for x in far_img.get_width():
+			hot_left = hot_left or far_img.get_pixel(x, y).is_equal_approx(cool_s.get_colours()[0])
+	expect(not hot_left, "sparks: far from the point they have cooled, though young")
 	var grow_s := s.duplicate() as SFSparkSettings
 	grow_s.flash_radius = 0.0
 	grow_s.burst_ticks = 1

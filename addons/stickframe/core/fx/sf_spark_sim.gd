@@ -48,18 +48,32 @@ func reset() -> void:
 	var angle: float = deg_to_rad(s.direction_degrees)
 	if s.follow_motion and _aim.length() > 0.001:
 		angle = atan2(_aim.x, _aim.y)
+	var normal := Vector3.ZERO
+	if s.reflect:
+		# The spray bounces off the struck surface: the incoming motion mirrored on it.
+		var n2 := Vector2(sin(deg_to_rad(s.surface_degrees)), cos(deg_to_rad(s.surface_degrees)))
+		var incoming := Vector2(sin(angle), cos(angle))
+		if incoming.dot(n2) < 0.0:
+			incoming = incoming - 2.0 * incoming.dot(n2) * n2
+		angle = atan2(incoming.x, incoming.y)
+		normal = Vector3(n2.x, n2.y, 0.0)
 	var fan: float = deg_to_rad(s.cone_degrees) * 0.5
 	var depth: float = deg_to_rad(s.depth_degrees)
 	for k in s.count:
+		# A share of the sparks leaves the other way: the second blade's spray in a clash.
+		var second: bool = rng.randf() < s.second_spray
+		var speed_factor: float = s.second_speed if second else 1.0
 		# In the side view: across the whole fan for a hit, bunched along the slide for a scrape.
 		var across: float = rng.randf_range(-1.0, 1.0)
 		if s.mode == SFSparkSettings.Mode.SCRAPE:
 			across = clampf(rng.randfn(0.0, 0.35), -1.0, 1.0)
-		var a: float = angle + across * fan
+		var a: float = angle + (PI if second else 0.0) + across * fan
 		var out: float = rng.randfn(0.0, 0.5) * depth
 		var d := Vector3(sin(a) * cos(out), cos(a) * cos(out), sin(out))
+		if normal != Vector3.ZERO and d.dot(normal) < 0.0:
+			d -= 2.0 * d.dot(normal) * normal  # nothing flies into the surface
 		_pos.append(Vector3.ZERO)
-		_vel.append(d * s.speed * (1.0 - s.speed_spread * rng.randf()))
+		_vel.append(d * s.speed * speed_factor * (1.0 - s.speed_spread * rng.randf()))
 		_born.append(int(rng.randf() * s.burst_ticks))
 		_life.append(maxi(2, int(s.life * (1.0 - s.life_spread * rng.randf()))))
 		_streak.append(1.0 - s.streak_spread * rng.randf())
@@ -134,6 +148,9 @@ func render(image_size: Vector2i, pixel_size: float, origin: Vector2, facing: in
 		if age < 0 or age >= _life[k]:
 			continue
 		var f: float = float(age) / float(_life[k])
+		if s.cool_distance > 0.0:
+			# Sparks also cool with the distance flown: white near the point, red far out.
+			f = maxf(f, _pos[k].length() / s.cool_distance)
 		var band: int = 0
 		for j in bands:
 			if f >= s.colour_stops[j]:
