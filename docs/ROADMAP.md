@@ -54,3 +54,9 @@ Stages, not dates. Each stage is a GitHub milestone; its work is in issues with 
 
 **Stage 9: Animating the roster**
 - Red first, then blue, purple, green, following [ANIMATION_STATUS.md](ANIMATION_STATUS.md).
+
+**Stage 10: Other model types** (later, epic [#170](https://github.com/dawidseipold/stickframe/issues/170))
+- Decide the model kinds besides the stickman (rigged 3D import, 2D cut-out from turnaround drawings).
+- Model interface so every tool works on any humanoid model; import of stylised characters.
+- Render style per model: bake without pixelation (cel/ink, flat); the stickman keeps the pixel look.
+- Editor UI for several models: model library, per-kind panels, style preview.

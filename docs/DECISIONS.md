@@ -2,6 +2,9 @@
 
 Owner: Dawid. Newest first. A newer line wins over an older one and over everything in [legacy/](legacy/). Add a line whenever Dawid decides something; never rewrite history, strike it through instead.
 
+## 2026-12-20: other model kinds (#170), later
+- **Later, other models than the stickman:** Dawid wants to animate other kinds of models too, e.g. stylised drawn characters ([reference turnaround](references/models/stylized_turnaround_02.png)), baked in their own look instead of the pixelated bake, with the editor UI rebuilt for several models. Planned as epic [#170](https://github.com/dawidseipold/stickframe/issues/170) (Stage 10), not started; the model kind is decided first (#165). The stickman's pixel look stays as it is.
+
 ## 2026-12-20: impact frames (#33), shader studio (#143)
 - **The game asks, Stickframe answers:** the game passes what it knows about a hit (combo, damage, strong attack, velocity, distance, force) and Stickframe generates the impact frames from it: more or fewer, more or less aggressive, different every hit. Hitstop and screen shake are suggested by Stickframe and decided by the game.
 - **Shader studio later:** after #115, our own FX shaders built from the approved ones, in a studio next to the weapon creator (#143).
