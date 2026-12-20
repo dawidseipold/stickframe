@@ -51,6 +51,12 @@ extends Resource
 ## Hip turns tried to lift the free leg off the ground, and how much the knee bends with it.
 @export var assist_lift_angles: PackedFloat32Array = [15.0, 30.0, 45.0, 60.0]
 @export_range(0.0, 2.0, 0.05) var assist_knee_share: float = 1.2
+## Stabilise clip (#54): frames where the centre of mass moves faster than this (m/s) count as an
+## intended move (a lunge, a run) and are left alone; slower ones must stand balanced.
+@export_range(0.0, 3.0, 0.05, "suffix:m/s") var stabilise_speed: float = 0.35
+## Stabilise clip: one correction every this many frames over an unbalanced stretch; they blend
+## into each other in between.
+@export_range(1, 12) var stabilise_spacing: int = 2
 ## Each radian of change costs this much margin (m), so the smallest change wins.
 @export_range(0.0, 0.1, 0.001) var assist_change_cost: float = 0.01
 ## How a torso twist (ring about a spine bone's own up axis) spreads over Hips, Spine, Chest,

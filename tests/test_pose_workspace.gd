@@ -38,6 +38,7 @@ func _initialize() -> void:
 	_check_exaggeration()
 	_check_physics_layer()
 	_check_balance_assist()
+	_check_stabilise_clip()
 	_check_ragdoll()
 	_check_undo_on_keys()
 	_check_still_keys()
@@ -588,6 +589,48 @@ func _check_physics_layer() -> void:
 	rig.pin(&"LeftFoot")
 	rig.move_figure(shift)
 	expect(statics.get_balance_margin() > off + 0.07, "and moving them by it brings the centre of mass towards the foot, as far as the hip limits allow (%.3f -> %.3f)" % [off, statics.get_balance_margin()])
+	_ws.new_clip()
+
+
+## #54: Stabilise clip balances every standing frame that falls, keeps hand-made corrections, and
+## its own are replaced by a new run or removed.
+func _check_stabilise_clip() -> void:
+	_ws.new_clip()
+	var rig: SFPoseRig = _ws.get_rig()
+	var statics: SFPoseStatics = _ws._statics
+	rig.reset_all()
+	rig.put_on_ground()
+	_ws.set_frame(0)
+	_ws.set_key()
+	_ws.set_frame(4)
+	_ws._edit(func() -> void: rig.rotate_bone(&"RightUpperLeg", Vector3(0, 0, 1), 1.2))
+	_ws.set_key()
+	_ws.set_frame(16)
+	_ws.set_key()
+	var clip: SFAnimation = _ws.get_clip()
+	_ws.set_frame(10)
+	_ws.suggest_balance()
+	var manual: SFBalanceAssist = _ws.apply_balance_assist()
+	var result: Dictionary = _ws.stabilise_clip()
+	var corrected: Array = result[&"corrected"]
+	expect(corrected.size() >= 3 and corrected.has(SFClipTiming.get_length_frames(clip)) and not corrected.has(0) and not corrected.has(10), "corrections on the standing one-foot frames, none where it is balanced or already corrected (%s)" % [corrected])
+	var all: Array = corrected.duplicate()
+	all.append(10)
+	all.sort()
+	var gaps_ok: bool = true
+	for i in range(1, all.size()):
+		gaps_ok = gaps_ok and all[i] - all[i - 1] <= _ws.settings.stabilise_spacing
+	expect(gaps_ok, "one every %d frames" % _ws.settings.stabilise_spacing)
+	expect(clip.physics.assists.has(manual) and clip.physics.assists.size() == corrected.size() + 1, "the hand-made correction stays")
+	_ws.set_frame(14)
+	var margin: float = statics.get_balance_margin()
+	expect(margin > -0.01, "between corrections the shown figure stands balanced (%.3f)" % margin)
+	expect(clip.keys[2].pose.bone_rotations.get(&"RightUpperLeg", Quaternion.IDENTITY).get_angle() > 1.0, "the keys are not changed")
+	var again: Dictionary = _ws.stabilise_clip()
+	expect((again[&"corrected"] as Array).size() == corrected.size() and clip.physics.assists.size() == corrected.size() + 1, "a second run replaces its own corrections")
+	expect(not _ws._physics_card._stabilise_clear.disabled, "the card can remove them")
+	_ws.clear_stabilise()
+	expect(clip.physics.assists.size() == 1 and clip.physics.assists[0] == manual, "removing keeps only the hand-made one")
 	_ws.new_clip()
 
 

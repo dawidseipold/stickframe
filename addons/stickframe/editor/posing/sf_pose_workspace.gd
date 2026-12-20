@@ -185,6 +185,8 @@ var _physics_shown: bool = false
 ## The balance assist's last suggestion (#20): {frame, keyed, suggested, result}; empty = none.
 var _assist_suggestion: Dictionary = {}
 var _assist_lines := PackedVector3Array()
+## What the last Stabilise clip did (#54), shown on the card.
+var _stabilise_note: String = ""
 var _ragdoll_card: SFRagdollCard
 ## Simulated ragdoll poses, one per tick from the start frame (#22); rebuilt after a change.
 var _ragdoll_frames: Array[SFPose] = []
@@ -784,6 +786,8 @@ func _build_forces_pane() -> VBoxContainer:
 	_physics_card.assist_removed.connect(remove_balance_assist)
 	_physics_card.assist_amount_changed.connect(set_balance_assist_amount)
 	_physics_card.weapon_pull_changed.connect(set_weapon_pull)
+	_physics_card.stabilise_requested.connect(stabilise_clip)
+	_physics_card.stabilise_cleared.connect(clear_stabilise)
 	_physics_card.strength_limit_toggled.connect(set_weapon_strength_limit)
 	_physics_card.cheat_added.connect(add_strength_cheat)
 	_physics_card.cheat_removed.connect(remove_strength_cheat)
@@ -2803,6 +2807,12 @@ func _sync_physics_card() -> void:
 		_physics_card.show_layer(_clip.physics, _timeline.frame)
 		var kept: SFBalanceAssist = _clip.physics.assist_at(_timeline.frame) if _clip.physics != null else null
 		_physics_card.show_assist(not _assist_suggestion.is_empty(), _assist_note(), kept)
+		var autos: int = 0
+		if _clip.physics != null:
+			for a in _clip.physics.assists:
+				if a != null and a.auto:
+					autos += 1
+		_physics_card.show_stabilise(autos, _stabilise_note)
 		_physics_card.show_cheat(_clip.physics.cheat_at(_timeline.frame) if _clip.physics != null else Vector2(-1, -1))
 
 
@@ -2870,6 +2880,121 @@ func suggest_balance() -> Dictionary:
 	_show_frame()
 	_status.text = _assist_note()
 	return result
+
+
+## Automatic stabilisation, first version (#54, docs/PHYSICS.md §4): looks at every frame of the
+## clip; where the figure stands on the ground, moves slower than
+## [member SFPosingSettings.stabilise_speed] and its centre of mass is outside the feet, the balance
+## assist's correction is kept in the physics layer (every [member SFPosingSettings.stabilise_spacing]
+## frames, blending into each other). Hand-made corrections stay; earlier automatic ones are
+## replaced. Frames it can't balance without moving a foot come back as step proposals. Returns
+## {&"corrected": [frames], &"steps": [frames still unbalanced]}.
+func stabilise_clip() -> Dictionary:
+	var out: Dictionary = {&"corrected": [] as Array[int], &"steps": [] as Array[int]}
+	if _rig == null or _statics == null or _clip == null or _clip.keys.is_empty():
+		return out
+	_clear_assist_suggestion()
+	var kept: SFPose = _capture()
+	var layer: SFPhysicsLayer = _physics_layer()
+	var manual: Array[SFBalanceAssist] = []
+	for a in layer.assists:
+		if a != null and not a.auto:
+			manual.append(a)
+	layer.assists = manual
+	var length: int = SFClipTiming.get_length_frames(_clip)
+	var poses: Array[SFPose] = []
+	var coms := PackedVector3Array()
+	var needs: Array[bool] = []
+	var tolerance: float = settings.balance_tolerance
+	for f in length + 1:
+		var pose: SFPose = SFClipTiming.sample(_clip, float(f), false, _rig.skeleton, _flight_point(), _gravity(), _feet_of(), step_settings)
+		poses.append(pose)
+		_apply(pose)
+		coms.append(_statics.get_com())
+		needs.append(not _statics.get_grounded_feet().is_empty() and _statics.get_balance_margin() < -tolerance)
+	var spacing: int = maxi(settings.stabilise_spacing, 1)
+	var limit: float = settings.stabilise_speed
+	var fps: float = float(_clip.authoring_rate)
+	var wanted: Array[int] = []
+	for f in length + 1:
+		if not needs[f]:
+			continue
+		var a: int = maxi(f - 1, 0)
+		var b: int = mini(f + 1, length)
+		var v: Vector3 = (coms[b] - coms[a]) * fps / float(maxi(b - a, 1))
+		v.y = 0.0
+		if v.length() <= limit:
+			wanted.append(f)
+	# One correction every `spacing` frames over each stretch, always on its first and last frame.
+	# A hand-made correction on a frame counts as one of them.
+	var chosen: Array[int] = []
+	var last_at: int = -1000000
+	for i in wanted.size():
+		var f: int = wanted[i]
+		var first: bool = i == 0 or wanted[i - 1] != f - 1
+		var last: bool = i == wanted.size() - 1 or wanted[i + 1] != f + 1
+		if layer.assist_at(f) != null:
+			last_at = f
+		elif first or last or f - last_at >= spacing:
+			chosen.append(f)
+			last_at = f
+	for f in chosen:
+		_apply(poses[f])
+		var holds: Dictionary = _statics.get_grounded_ankles()
+		var result: Dictionary = _statics.suggest_balance()
+		var suggested: SFPose = _capture()
+		var assist := SFBalanceAssist.new()
+		assist.frame = f
+		assist.auto = true
+		assist.fade = maxi(spacing - 1, 0)
+		assist.root_offset = suggested.root.origin - poses[f].root.origin
+		for bone: StringName in suggested.bone_rotations:
+			var from: Quaternion = poses[f].bone_rotations.get(bone, Quaternion.IDENTITY)
+			var turn: Quaternion = (from.inverse() * suggested.bone_rotations[bone]).normalized()
+			if turn.get_angle() > 1e-4:
+				assist.rotations[bone] = turn
+		var released: Array = result.get(&"released", [])
+		assist.released.assign(released)
+		for foot: StringName in released:
+			holds.erase(foot)
+		assist.holds.assign(holds)
+		layer.assists.append(assist)
+		(out[&"corrected"] as Array[int]).append(f)
+		if not result.get(&"balanced", false):
+			(out[&"steps"] as Array[int]).append(f)
+	_apply(kept)
+	_stabilise_note = _stabilise_text(out, wanted.size())
+	layer.emit_changed()
+	_clip_changed()
+	_show_frame()
+	return out
+
+
+func _stabilise_text(result: Dictionary, unbalanced: int) -> String:
+	var corrected: Array = result[&"corrected"]
+	var steps: Array = result[&"steps"]
+	if unbalanced == 0:
+		return "Every standing frame is balanced: nothing to correct."
+	var text: String = "%d standing frames were off balance; %d corrections kept." % [unbalanced, corrected.size()]
+	if not steps.is_empty():
+		text += " A step is proposed around frame %s: no balanced pose there without moving a foot." % ", ".join(PackedStringArray(steps.map(func(f: int) -> String: return str(f))))
+	return text
+
+
+## Removes the corrections Stabilise clip made; hand-made ones stay.
+func clear_stabilise() -> void:
+	if _clip == null or _clip.physics == null:
+		return
+	var kept: Array[SFBalanceAssist] = []
+	for a in _clip.physics.assists:
+		if a != null and not a.auto:
+			kept.append(a)
+	if kept.size() == _clip.physics.assists.size():
+		return
+	_clip.physics.assists = kept
+	_stabilise_note = ""
+	_clip_changed()
+	_show_frame()
 
 
 ## Keeps the suggestion as a correction in the physics layer on this frame (the keys stay).
