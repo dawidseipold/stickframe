@@ -1,5 +1,6 @@
 extends "res://tests/sf_test_suite.gd"
-## Motion smears (#32): motion history and weapon trail ribbons. Headless, no rendering.
+## Motion smears (#32): motion history and weapon trail ribbons; simulated explosion (#34).
+## Headless, no rendering.
 ## Run: godot --headless --path . --script res://tests/test_fx.gd
 
 const EDGE_A := Vector3(0.2, 0, 0)
@@ -18,6 +19,7 @@ func _initialize() -> void:
 	_check_travel_alone_leaves_no_trail()
 	_check_fire_sim()
 	_check_styles()
+	_check_explosion()
 	finish()
 
 
@@ -180,3 +182,59 @@ func _check_styles() -> void:
 	for style: SFTrailStyle in [SFTrailStyle.make_wind(), SFTrailStyle.make_fire()]:
 		var m: ShaderMaterial = style.make_material()
 		expect(m.shader == style.shader and int(m.get_shader_parameter(&"colour_count")) == style.colours.size(), "%s style makes its material" % style.id)
+
+
+## Simulated explosion (#34): seeded, evolving every step, nothing clipped, fire turns to smoke.
+func _check_explosion() -> void:
+	var s := SFExplosionSettings.new()
+	var pixel: float = 1.0 / 39.1
+	var bounds: Rect2 = SFExplosionSim.get_bounds(s, pixel)
+	var size := Vector2i(ceili(bounds.size.x) + 4, ceili(bounds.size.y) + 4)
+	var origin := Vector2(-bounds.position.x + 2, -bounds.position.y + 2)
+	var a := SFExplosionSim.new(s)
+	var b := SFExplosionSim.new(s)
+	a.run_to(20)
+	b.run_to(20)
+	expect(a.render(size, pixel, origin).get_data() == b.render(size, pixel, origin).get_data(), "explosion: same seed, same pixels")
+	var other := s.duplicate() as SFExplosionSettings
+	other.rng_seed = s.rng_seed + 1
+	var c := SFExplosionSim.new(other)
+	c.run_to(20)
+	expect(c.render(size, pixel, origin).get_data() != a.render(size, pixel, origin).get_data(), "explosion: another seed, another explosion")
+	var sim := SFExplosionSim.new(s)
+	var last := PackedByteArray()
+	var evolves := true
+	var clipped := false
+	var colours: Dictionary = {}
+	var smoke_seen := false
+	var t: int = 0
+	while t < 90:
+		sim.run_to(t)
+		var image: Image = sim.render(size, pixel, origin)
+		var data: PackedByteArray = image.get_data()
+		evolves = evolves and data != last
+		last = data
+		var used: Rect2i = image.get_used_rect()
+		clipped = clipped or (used.size != Vector2i.ZERO and (used.position.x == 0 or used.position.y == 0 or used.end.x == size.x or used.end.y == size.y))
+		for y in range(0, size.y, 4):
+			for x in range(0, size.x, 4):
+				var px: Color = image.get_pixel(x, y)
+				if px.a > 0.0:
+					colours[px.to_html()] = true
+					smoke_seen = smoke_seen or px.is_equal_approx(s.smoke_colour)
+		t += s.step_ticks
+	expect(evolves, "explosion: the picture changes on every drawing (no static preset)")
+	expect(not clipped, "explosion: the bounds hold it for its whole life (nothing clipped)")
+	var allowed: Dictionary = {s.smoke_colour.to_html(): true, s.smoke_rim.to_html(): true}
+	for col in s.colours:
+		allowed[col.to_html()] = true
+	var flat := true
+	for k in colours:
+		flat = flat and allowed.has(k)
+	expect(flat and colours.size() >= 4, "explosion: only the flat fire and smoke colours (%d used)" % colours.size())
+	expect(smoke_seen, "explosion: the fire turns into smoke")
+	sim.run_to(s.length_ticks + 400)
+	expect(not sim.is_alive(), "explosion: it clears in the end")
+	var held := SFExplosionSim.new(s)
+	held.run_to(21)
+	expect(held.render(size, pixel, origin).get_data() == a.render(size, pixel, origin).get_data(), "explosion: drawn on twos (tick 21 shows tick 20)")
