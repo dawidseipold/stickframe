@@ -12,19 +12,19 @@ Dawid looks at this UI for hours. If it is ugly or annoying, nobody wants to ani
 - Shortcuts must not fire while typing in a text field.
 
 ## Layout (main screen)
-Built in #6 (Dawid approved the mockup on 2026-12-19). Panels are docked to the edges, never floating over the stage.
+Built in #6 (Dawid approved the mockup on 2026-12-19); this is the Pose workspace, the Direct and Bake workspaces are under [Modes](#modes). Panels are docked to the edges, never floating over the stage.
 ```
 ┌──────────────────────────────────────────────────────────────────────────────┐
-│ Top bar: Pose|Weapon · undo/redo · Side Other-side Front Back 3D Top ·       │
-│ frame · grid · forces · pixel look ▾ ·················· clip · Red · save open│
+│ Top bar: Pose|Weapon|Direct|Bake · undo/redo · Side Other-side Front Back 3D │
+│ Top · frame · grid · forces · pixel look ▾ · problems ····· clip · save open │
 ├───────────────┬───────────────────────────────────────────┬──────────────────┤
 │ Library       │                 Stage                     │ Inspector         │
 │ Clips | Poses │  3D set (free view) or a 2D view,         │ character ▾ ·     │
 │ search, ▾ who │  styled preview toggle (3D ↔ pixel bake), │ joint · frame     │
 │ +             │  gizmos, onion skin, trajectories         │ Pose · Timing ·   │
 │ flat list,    │                                           │ Motion · Physics ·│
-│ character tag │                                           │ (ultrawide: Forces│
-│               │                                           │ is a 2nd column)  │
+│ character tag │                                           │ Events · Chain    │
+│               │                                           │ (wide: 2 columns) │
 ├───────────────┴───────────────────────────────────────────┴──────────────────┤
 │ Transport (icons) · frame / tick · Key ▾ · Hold ▾ · Marker ▾ · Frames ▾ ·    │
 │ zoom · ⚙ (drawings/s, holds)                                                  │

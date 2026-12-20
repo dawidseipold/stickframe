@@ -1,7 +1,7 @@
 # locomotion
 
-Walk, run and later jump cycles per character, and (next parts of #105) filling the way between
-two keys with them. Decisions: docs/ANIMATION_SYSTEM.md "Locomotion".
+Walk and run cycles per character, and filling the way between two keys with a walk, run or jump
+(#105; the jump's arc is `core/anim/sf_flight.gd`). Decisions: docs/ANIMATION_SYSTEM.md "Locomotion".
 
 - `sf_gait_generator.gd` (SFGaitGenerator): one cycle from `SFGaitParams` on the character's body:
   footprints, foot arcs with heel strike and roll over the ball, hip bob, pelvis/chest twist,

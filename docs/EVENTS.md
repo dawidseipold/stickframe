@@ -47,7 +47,7 @@ Built in code as `SFBuiltinEvents` (positions in facing space, +X = forward; tim
 ## 3. Custom events, variables and functions
 The owner wants to define new mechanics without changing the plugin.
 
-- **Event types are resources** (`SFEventType`): name, colour, icon, typed parameter list (int, float, bool, vector, enum, string, resource), optional range flag. Created in the editor UI; saved in the project.
+- **Event types are resources** (`SFEventType`): name, colour, icon, typed parameter list (int, float, bool, vector, enum, string, resource), optional range flag. Saved in the project as `.tres` files; for now they are made by hand or in Godot's inspector, the Stickframe UI to make one is still to come (#28).
 - **Variables**: an animation (and a character) can declare variables (e.g. `heat_gain: int = 1`, `can_ignite: bool`). Events can read them in payload fields as `$heat_gain`. The game can override them at runtime.
 - **Functions**: an event type can name a **handler** method. At runtime `SFEventBus` emits `event_fired(type, payload, fighter)`; the game connects handlers by type name. In the editor preview, a handler can be a small preview script so the effect is visible without the game.
 - No code is executed from animation files themselves (safety and determinism): files only name handlers, game code implements them.
