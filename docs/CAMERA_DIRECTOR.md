@@ -47,8 +47,12 @@ A per-camera stack of post-process passes, each with keyable strength:
 - outline (pixel outline pass).
 The house style ([STYLE.md](STYLE.md)) limits what is allowed in a final bake: no soft blur on characters, flat colour bands only. Filters that break the style can be previewed but are flagged.
 
+**Built (#37).** `SFCameraData.filters` (`SFFilter`: kind grain / vignette / grade (tint or LUT strip) / negative / threshold / chromatic / radial blur / speed lines, on/off, strength or keyed strength over scene ticks, tint, LUT, cut, seed, line colour). Grain, vignette, grade, chromatic and radial blur break the style (`SFFilter.breaks_style()`, `SFCameraData.style_warnings()`): their rows carry a **Preview only** flag with the reason. `SFFilm` (runtime) turns a camera's filters and the scene's shutter into the uniforms of `sf_film.gdshader`, a screen pass over the picture (order: chromatic, radial blur, grade, threshold, negative, speed lines, grain, vignette, shutter). In the Direct workspace the camera card has a **Film** group (+ menu, one row per filter with strength, key button, colour or cut); the stage draws the pass when looking through a camera or in Program, never in the free view. The pixel outline stays in the pixel look (#24).
+
 ## 5. Shutter
 A camera-shutter close / open: iris or blade shape, number of blades, duration, easing, colour. Used as an ending (the owner's ult idea: "he stands, looks, and the shutter closes").
+
+**Built (#37).** `SFScene.shutters` (`SFShutter`: tick, closing or opening, iris or blades, blade count, duration, ease, colour). A closing shutter stays closed after it; an opening one keeps the picture closed before it. **Shutter end** in the transport is the ending preset (closes on the last tick); shutters show on the Time lane and open a card (Close/Open, Iris/Blades, blades, length, ease, colour).
 
 ## 6. Framing helpers
 - Rule-of-thirds and safe-area overlays; the game's screen size and HUD safe zones as a preset.
