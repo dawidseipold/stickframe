@@ -186,7 +186,7 @@ func _check_workspace() -> void:
 	ws._on_pin_toggled(true, &"LeftFoot")
 	expect(not key.attach_off.has(&"LeftFoot") and rig.get_attached(&"LeftFoot") != null, "switching it on again lets it attach")
 	await process_frame
-	var cards: Array = ws._contacts_box.get_children().filter(func(n: Node) -> bool: return n is SFContactCard)
+	var cards: Array = ws._pose_pane.contacts_box.get_children().filter(func(n: Node) -> bool: return n is SFContactCard)
 	expect(cards.size() == 1, "the contact shows as one card (#124)")
 	if cards.size() == 1:
 		var card: SFContactCard = cards[0]
