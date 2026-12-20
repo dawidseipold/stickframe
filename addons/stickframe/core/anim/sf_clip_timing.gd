@@ -100,12 +100,29 @@ static func _sample_keys(anim: SFAnimation, frame: float, stepped: bool, skeleto
 		return first.pose.duplicate(true) as SFPose if first != null else null
 	if b == null:
 		return a.pose.duplicate(true) as SFPose
+	# A walk or run fills the way (#105): its proposed drawings play instead of the inbetweens.
+	var travel: SFTravel = anim.find_travel(a.id)
+	if travel != null and travel.is_current(a, b):
+		return _sample_travel(travel, a, b, at, skeleton)
 	# Inbetween modes per body part (#96). TODO(#15): custom spacing curves bend t here too.
 	var t: float = seg[&"t"]
 	var pose: SFPose = SFPoseBlend.blend(a.pose, b.pose, t, skeleton, SFEasing.part_times(a, t, b.frame - a.frame), a.release_at, a.catch_at)
 	if t > 0.0 and t < 1.0:
 		SFFootStep.apply(pose, SFFootStep.plan(a, b, anim.authoring_rate, feet_of, steps), t, a, steps)
 	return pose
+
+
+## The pose at [param at] inside a travel: its drawing on whole frames, a blend of the two drawings
+## around it between frames.
+static func _sample_travel(travel: SFTravel, a: SFKey, b: SFKey, at: float, skeleton: Skeleton3D) -> SFPose:
+	var local: float = clampf(at - a.frame, 0.0, float(b.frame - a.frame))
+	var i: int = mini(floori(local), b.frame - a.frame - 1)
+	var f: float = local - i
+	var from: SFPose = a.pose if i == 0 else travel.proposed[i - 1].pose
+	if f < 1e-4:
+		return from.duplicate(true) as SFPose
+	var to: SFPose = b.pose if i + 1 >= b.frame - a.frame else travel.proposed[i].pose
+	return SFPoseBlend.blend(from, to, f, skeleton)
 
 
 static func _first_key(anim: SFAnimation) -> SFKey:

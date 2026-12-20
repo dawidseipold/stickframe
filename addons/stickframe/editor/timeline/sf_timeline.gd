@@ -79,6 +79,9 @@ var loop_range: Vector2i = Vector2i(-1, -1):
 @export var physics_colour: Color = Color(0.35, 0.85, 0.75)
 ## Colour of exaggeration marks (#17) on the markers lane.
 @export var exaggeration_colour: Color = Color(0.85, 0.5, 1.0)
+## Colour of walks and runs between keys (#105): a band on the markers lane, a ring per proposed
+## drawing on the keys lane.
+@export var travel_colour: Color = Color(0.55, 0.85, 1.0)
 ## Colour of the loop band on the ruler.
 @export var loop_colour: Color = Color(0.45, 0.7, 1.0)
 
@@ -366,6 +369,26 @@ func _draw_keys(font: Font) -> void:
 			draw_circle(Vector2(x, cy + r + 3), 1.8, event_colour)
 
 
+## Walks and runs between keys (#105): a band with the gait on the markers lane and a small ring
+## per proposed drawing on the keys lane. Proposals that no longer fit their keys draw dim.
+func _draw_travels(font: Font, top: float) -> void:
+	for travel in animation.travels:
+		if travel == null or travel.proposed.is_empty():
+			continue
+		var a: SFKey = animation.find_key(travel.from_key)
+		var b: SFKey = animation.find_key(travel.to_key)
+		if a == null or b == null:
+			continue
+		var colour := Color(travel_colour, 1.0 if travel.is_current(a, b) else 0.35)
+		var x0: float = frame_to_x(a.frame)
+		var x1: float = frame_to_x(b.frame)
+		draw_rect(Rect2(Vector2(x0, top + lane_height - 6), Vector2(maxf(x1 - x0, 2.0), 3)), colour)
+		draw_string(font, Vector2(x0 + 4, top + lane_height - 8), String(travel.used_gait), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, colour)
+		var key_y: float = _keys_top() + lane_height * 0.5
+		for k in travel.proposed:
+			draw_arc(Vector2(frame_to_x(k.frame), key_y), 2.5, 0.0, TAU, 8, colour, 1.0)
+
+
 func _draw_markers(font: Font) -> void:
 	var top: float = _markers_top()
 	for marker in animation.markers:
@@ -378,6 +401,7 @@ func _draw_markers(font: Font) -> void:
 		draw_line(Vector2(x, top + 2), Vector2(x, top + lane_height - 2), marker_colour, 2.0)
 		draw_string(font, Vector2(x + 3, top + lane_height * 0.5 + 4), String(marker.kind), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, marker_colour)
 	_draw_physics_blend(top)
+	_draw_travels(font, top)
 	# Ragdoll (#22): a band from the frame physics takes over, for the simulated frames.
 	var rd: SFRagdollSettings = animation.ragdoll
 	if rd != null and rd.enabled:
