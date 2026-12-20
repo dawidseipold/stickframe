@@ -24,6 +24,7 @@ func _initialize() -> void:
 		await _check_smooth_bake()
 		await _check_explosion_bake()
 		await _check_spark_bake()
+		await _check_ice_bake()
 		await _check_exaggeration_bake()
 		await _check_physics_bake()
 	finish()
@@ -410,6 +411,52 @@ func _check_spark_bake() -> void:
 				near_tip = near_tip or img.get_pixelv(Vector2i(tip.round()).clamp(Vector2i.ZERO, img.get_size() - Vector2i.ONE)).is_equal_approx(sparks.get_colours()[0])
 	expect(spark_frames >= 5, "the sparks are in the frames after their event (%d frames)" % spark_frames)
 	expect(near_tip, "the flash is at the sword tip, drawn over the character")
+	baker.queue_free()
+
+
+## An `fx` event with ice (#182) is baked behind the character, in front of it.
+func _check_ice_bake() -> void:
+	var red := load("res://addons/stickframe/core/model/presets/red.tres") as SFCharacter
+	var clip: SFAnimation = _make_clip(red)
+	var ice := SFIceSettings.new()
+	ice.hold_ticks = 6
+	ice.end_ticks = 10
+	var lane := SFEventTrack.new()
+	var e := SFEvent.new()
+	e.type = &"fx"
+	e.start = SFEventAnchor.on_frame(2)
+	e.payload = {&"effect": ice, &"anchor_bone": "", &"seed": 0}
+	lane.events.append(e)
+	clip.event_lanes.append(lane)
+	var profile := SFBakeProfile.new()
+	profile.effects_on = false
+	var baker := SFSpriteBaker.new()
+	root.add_child(baker)
+	var a: SFSpriteBaker.Result = await baker.bake(red, clip, profile)
+	var anim: SFGameAnimation = a.animation
+	expect(anim != null, "a clip with ice bakes (%s)" % "; ".join(a.warnings))
+	if anim == null:
+		baker.queue_free()
+		return
+	var event_tick: int = SFClipTiming.frame_to_tick(2, clip.authoring_rate)
+	expect(anim.get_length_ticks() == maxi(SFClipTiming.get_length_ticks(clip), event_tick + ice.length_ticks), "the bake runs until the ice is gone (%d ticks)" % anim.get_length_ticks())
+	var ice_frames: int = 0
+	var ahead: bool = false
+	for i in anim.get_frame_count():
+		var img: Image = a.sheet.get_region(anim.frame_rects[i])
+		var feet: Vector2 = anim.pivots[i]
+		var found := false
+		for y in img.get_height():
+			for x in img.get_width():
+				var px: Color = img.get_pixel(x, y)
+				for col in ice.get_colours():
+					if px.is_equal_approx(col):
+						found = true
+						ahead = ahead or x > int(feet.x) + 20
+		if found:
+			ice_frames += 1
+	expect(ice_frames >= 4, "the ice is in the frames after its event (%d frames)" % ice_frames)
+	expect(ahead, "the spike wave is in front of the character")
 	baker.queue_free()
 
 

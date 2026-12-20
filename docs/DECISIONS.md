@@ -5,6 +5,9 @@ Owner: Dawid. Newest first. A newer line wins over an older one and over everyth
 ## 2026-12-20: effects queue
 - **Order:** sparks, ice, then lightning, plasma, other magic, weapon coatings; also water and air (wind, whirlwinds). Claude makes basic variants on its own first; Dawid gives feedback and sends references when something is off. A list of ability ideas for the characters is wanted too.
 
+## 2026-12-20: ice (#182)
+- Left to Claude: ice is real 3D geometry (seeded pointed prisms) rasterised on the CPU into flat facet colours with a glint and an outline, so it is deterministic and needs no GPU. Layouts: spike wave, cluster, ring (prison); endings: shatter or melt; colour presets ice, frost, deep, dark ice, or custom. Behind the character by default.
+
 ## 2026-12-20: 3D explosion (#174)
 - **The explosion is a 3D fluid simulation on the GPU**, the look Dawid picked after five rounds of prototypes (round R4): two bursts of fast particles from an emitter carry velocity, heat and fuel into the gas (which gives the mushroom), the fuel burns for about 6 s, soot wraps the fire and stays as smoke. The 2D grid explosion of #34 is removed ("it was terrible").
 - **Not every explosion goes up:** the emitter's shape (disc or sphere), tilt and offset are settings, so a blast can go sideways or all around.

@@ -22,6 +22,7 @@ func _initialize() -> void:
 	_check_explosion_settings()
 	_check_explosion()
 	_check_sparks()
+	_check_ice()
 	finish()
 
 
@@ -351,3 +352,61 @@ func _check_sparks() -> void:
 	expect(not sim.is_alive() and sim.render(size, pixel, origin).get_used_rect().size == Vector2i.ZERO, "sparks: gone at the end of the effect")
 	s.colour = SFSparkSettings.Colour.BLUE
 	expect(s.get_colours() == SFSparkSettings.preset_colours(SFSparkSettings.Colour.BLUE) and s.colours == s.get_colours(), "sparks: a colour preset fills the colours")
+
+
+## Ice (#182): seeded crystals that grow, hold, shatter or melt, shaded in flat facet colours.
+func _check_ice() -> void:
+	var s := SFIceSettings.new()
+	var pixel: float = 1.0 / 39.1
+	var bounds: Rect2 = SFIceSim.get_bounds(s, pixel)
+	var size := Vector2i(ceili(bounds.size.x), ceili(bounds.size.y))
+	var origin := -bounds.position
+	var a := SFIceSim.new(s)
+	var b := SFIceSim.new(s)
+	a.run_to(14)
+	b.run_to(14)
+	var a14: PackedByteArray = a.render(size, pixel, origin).get_data()
+	expect(a14 == b.render(size, pixel, origin).get_data(), "ice: same seed, same pixels")
+	var other := s.duplicate() as SFIceSettings
+	other.rng_seed += 1
+	var c := SFIceSim.new(other)
+	c.run_to(14)
+	expect(c.render(size, pixel, origin).get_data() != a14, "ice: another seed, other crystals")
+	var sim := SFIceSim.new(s)
+	var grown: int = (s.count - 1) * s.stagger_ticks + s.grow_ticks
+	sim.run_to(2)
+	var early: Rect2i = sim.render(size, pixel, origin).get_used_rect()
+	sim.run_to(grown)
+	var full_image: Image = sim.render(size, pixel, origin)
+	var full: Rect2i = full_image.get_used_rect()
+	expect(full.size.x > early.size.x and full.size.y > early.size.y, "ice: the crystals grow (%s -> %s)" % [early.size, full.size])
+	expect(full.position.x > int(origin.x), "ice: the spike wave bursts out in front of the anchor")
+	var allowed: Dictionary = {}
+	for col in s.get_colours():
+		allowed[col.to_html()] = true
+	var flat := true
+	var shades: Dictionary = {}
+	for y in range(full.position.y, full.end.y):
+		for x in range(full.position.x, full.end.x):
+			var px: Color = full_image.get_pixel(x, y)
+			if px.a > 0.0:
+				flat = flat and allowed.has(px.to_html())
+				shades[px.to_html()] = true
+	expect(flat and shades.size() >= 4, "ice: only the flat ice colours, facets in several shades (%d)" % shades.size())
+	var end_start: int = grown + s.hold_ticks
+	sim.run_to(end_start + 4)
+	var flying: Rect2i = sim.render(size, pixel, origin).get_used_rect()
+	sim.run_to(end_start + s.end_ticks - 2)
+	var landed: Rect2i = sim.render(size, pixel, origin).get_used_rect()
+	expect(landed.position.y > full.position.y and landed.end.y <= int(origin.y) + 3, "ice: shattered pieces fall to the ground")
+	expect(flying.size != Vector2i.ZERO, "ice: the pieces fly when it shatters")
+	sim.run_to(s.length_ticks)
+	expect(sim.render(size, pixel, origin).get_used_rect().size == Vector2i.ZERO, "ice: gone at the end of the effect")
+	var m := s.duplicate() as SFIceSettings
+	m.ending = SFIceSettings.Ending.MELT
+	var melt := SFIceSim.new(m)
+	melt.run_to(end_start + m.end_ticks / 2)
+	var half: Rect2i = melt.render(size, pixel, origin).get_used_rect()
+	expect(half.size.y < full.size.y and half.size.y > 0, "ice: melting shrinks it")
+	s.colour = SFIceSettings.Colour.DARK_ICE
+	expect(s.get_colours() == SFIceSettings.preset_colours(SFIceSettings.Colour.DARK_ICE) and s.colours == s.get_colours(), "ice: a colour preset fills the colours")
