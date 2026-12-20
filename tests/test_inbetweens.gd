@@ -359,6 +359,31 @@ func _check_weapon_momentum() -> void:
 	free.run(clip, sample)
 	expect(is_equal_approx(angle_at.call(free, 6.0), angle_at.call(armed, 6.0)), "limit off: strength doesn't matter")
 	clip.physics.weapon_strength_limit = true
+	# The floor: here the blade's lowest point is 1.25 rad of hand turn above it (the keys stop at
+	# 1.2, the follow-through would pass 1.25).
+	var low := func(p: SFPose) -> Dictionary:
+		var r: Quaternion = p.bone_rotations.get(&"RightHand", Quaternion.IDENTITY)
+		return {&"RightHand": 1.25 - r.get_angle() * signf(r.get_axis().z)}
+	var floored := SFPhysicsPass.new(clip.physics)
+	floored.weapons[&"RightHand"] = 1.2
+	floored.weapon_low = low
+	floored.run(clip, sample)
+	var floor_peak: float = -INF
+	var hit_at: int = -1
+	for f in range(4, 40):
+		var turn: float = angle_at.call(floored, float(f))
+		if turn > floor_peak:
+			floor_peak = turn
+			hit_at = f
+	expect(floor_peak <= 1.26 and peak + 1.2 > 1.3, "the floor stops the blade (%.2f rad, free it reached %.2f)" % [floor_peak, peak + 1.2])
+	expect(angle_at.call(floored, float(hit_at + 3)) < floor_peak - 0.02, "and it bounces back off it")
+	clip.physics.weapon_hits_floor = false
+	var through := SFPhysicsPass.new(clip.physics)
+	through.weapons[&"RightHand"] = 1.2
+	through.weapon_low = low
+	through.run(clip, sample)
+	expect(is_equal_approx(angle_at.call(through, 8.0), angle_at.call(armed, 8.0)), "switched off: it passes through")
+	clip.physics.weapon_hits_floor = true
 	clip.physics.weapon_pull = 0.0
 	var still := SFPhysicsPass.new(clip.physics)
 	still.weapons[&"RightHand"] = 1.2
