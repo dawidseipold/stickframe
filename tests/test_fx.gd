@@ -22,6 +22,7 @@ func _initialize() -> void:
 	_check_explosion_settings()
 	_check_explosion()
 	_check_sparks()
+	_check_spark_direction()
 	_check_ice()
 	_check_water()
 	_check_wind()
@@ -354,6 +355,63 @@ func _check_sparks() -> void:
 	expect(not sim.is_alive() and sim.render(size, pixel, origin).get_used_rect().size == Vector2i.ZERO, "sparks: gone at the end of the effect")
 	s.colour = SFSparkSettings.Colour.BLUE
 	expect(s.get_colours() == SFSparkSettings.preset_colours(SFSparkSettings.Colour.BLUE) and s.colours == s.get_colours(), "sparks: a colour preset fills the colours")
+
+
+## #200: sparks fly along the striking edge's motion (all on one side), a scrape bunches them,
+## streaks start as a dot at the point, and the glow replaces the star.
+func _check_spark_direction() -> void:
+	var s := SFSparkSettings.new()
+	s.gravity = 0.0
+	s.bounce = 0.0
+	var right := SFSparkSim.new(s, 100.0, Vector2(1.0, 0.0))
+	right.run_to(s.burst_ticks + 4)
+	var ahead := true
+	for k in right._pos.size():
+		if right.tick > right._born[k]:
+			ahead = ahead and right._pos[k].x > 0.0
+	expect(ahead, "sparks: an impact to the front throws every spark forward")
+	var down := SFSparkSim.new(s, 100.0, Vector2(0.0, -1.0))
+	down.run_to(s.burst_ticks + 4)
+	var below := true
+	for k in down._pos.size():
+		if down.tick > down._born[k]:
+			below = below and down._pos[k].y < 0.0
+	expect(below, "sparks: they follow the aim, also downwards")
+	var spread := func(sim: SFSparkSim) -> float:
+		var sum: float = 0.0
+		for v in sim._vel:
+			sum += absf(Vector2(v.x, v.y).angle_to(Vector2(1.0, 0.0)))
+		return sum / sim._vel.size()
+	var scrape_s := s.duplicate() as SFSparkSettings
+	scrape_s.mode = SFSparkSettings.Mode.SCRAPE
+	var scrape := SFSparkSim.new(scrape_s, 100.0, Vector2(1.0, 0.0))
+	expect(float(spread.call(scrape)) < float(spread.call(right)) * 0.7, "sparks: a scrape is a narrower spray than an impact")
+	var off := s.duplicate() as SFSparkSettings
+	off.follow_motion = false
+	off.direction_degrees = -90.0
+	var fixed := SFSparkSim.new(off, 100.0, Vector2(1.0, 0.0))
+	expect(fixed._vel[0].x < 0.0 or absf(fixed._vel[0].x) < absf(fixed._vel[0].y), "sparks: follow_motion off uses the set angle")
+	var pixel: float = 1.0 / 39.1
+	var bounds: Rect2 = SFSparkSim.get_bounds(s, pixel)
+	var size := Vector2i(ceili(bounds.size.x), ceili(bounds.size.y))
+	var origin := -bounds.position
+	var grow_s := s.duplicate() as SFSparkSettings
+	grow_s.flash_radius = 0.0
+	grow_s.burst_ticks = 1
+	var grow := SFSparkSim.new(grow_s, 100.0, Vector2(1.0, 0.0))
+	grow.run_to(1)
+	var first: Rect2i = grow.render(size, pixel, origin).get_used_rect()
+	expect(first.position.x >= int(origin.x) - 1, "sparks: streaks never reach back past the point (start %d, point %d)" % [first.position.x, int(origin.x)])
+	var star_s := s.duplicate() as SFSparkSettings
+	star_s.flash_radius = 0.12
+	var glow := SFSparkSim.new(star_s, 100.0, Vector2(1.0, 0.0))
+	glow.run_to(0)
+	var glow_rect: Rect2i = glow.render(size, pixel, origin).get_used_rect()
+	star_s.flash_star = true
+	var star := SFSparkSim.new(star_s, 100.0, Vector2(1.0, 0.0))
+	star.run_to(0)
+	var star_rect: Rect2i = star.render(size, pixel, origin).get_used_rect()
+	expect(glow_rect.size.x < star_rect.size.x, "sparks: the glow is smaller than the old star (%d < %d px)" % [glow_rect.size.x, star_rect.size.x])
 
 
 ## Ice (#182): seeded crystals that grow, hold, shatter or melt, shaded in flat facet colours.

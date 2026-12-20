@@ -30,6 +30,10 @@ signal progress(done: int, total: int)
 const FEET: Array[StringName] = [&"LeftFoot", &"RightFoot"]
 ## Hands that can hold weapons.
 const HANDS: Array[StringName] = [&"RightHand", &"LeftHand"]
+## Sparks aim along the anchor point's motion over this many ticks before the clash (#188), unless
+## it moved less than SPARK_AIM_MIN_MOVE metres (then the settings' angle is used).
+const SPARK_AIM_TICKS: int = 3
+const SPARK_AIM_MIN_MOVE: float = 0.02
 ## Half the width of a limb where the body pushes an explosion's gas, metres (#174).
 const BODY_PUSH_RADIUS: float = 0.07
 ## Render layers of the bake's views, away from the editor's (pixel 20, trails 19).
@@ -602,7 +606,20 @@ func _start_explosions(clip: SFAnimation, events: Array[SFGameEvent], facing: in
 		var mirror: float = -1.0 if facing == SFGameAnimation.Facing.LEFT else 1.0
 		if s is SFSparkSettings:
 			var point: Vector3 = _spark_point(e, bone)
-			out.append({&"event": e, &"sim": SFSparkSim.new(s as SFSparkSettings, point.y), &"source": point, &"facing": mirror, &"front": (s as SFSparkSettings).in_front})
+			var aim := Vector2.ZERO
+			if (s as SFSparkSettings).follow_motion and e.tick > 0:
+				# The striking edge's motion over the ticks before the clash (sparks fly that way).
+				var back_tick: int = maxi(e.tick - SPARK_AIM_TICKS, 0)
+				var before: SFPose = _pose_at(clip, back_tick)
+				if before != null:
+					_show(clip, before, float(SFClipTiming.get_drawn_frame(clip, floori(SFClipTiming.tick_to_frame(back_tick, clip.authoring_rate)))))
+					var moved: Vector3 = point - _spark_point(e, bone)
+					aim = Vector2(moved.x * mirror, moved.y)
+					if aim.length() < SPARK_AIM_MIN_MOVE:
+						aim = Vector2.ZERO
+					if pose != null:
+						_show(clip, pose, float(SFClipTiming.get_drawn_frame(clip, floori(SFClipTiming.tick_to_frame(e.tick, clip.authoring_rate)))))
+			out.append({&"event": e, &"sim": SFSparkSim.new(s as SFSparkSettings, point.y, aim), &"source": point, &"facing": mirror, &"front": (s as SFSparkSettings).in_front})
 			continue
 		if s is SFWaterSettings and not (s as SFWaterSettings).starts_on_ground():
 			var at: Vector3 = _spark_point(e, bone)

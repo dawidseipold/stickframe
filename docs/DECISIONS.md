@@ -5,6 +5,10 @@ Owner: Dawid. Newest first. A newer line wins over an older one and over everyth
 ## 2026-12-20: effects queue
 - **Order:** sparks, ice, then lightning, plasma, other magic, weapon coatings; also water and air (wind, whirlwinds). Claude makes basic variants on its own first; Dawid gives feedback and sends references when something is off. A list of ability ideas for the characters is wanted too.
 
+## 2026-12-20: spark direction (#200)
+- Dawid: sparks look fine, but their direction must follow the striking blade, not be random, and the burst must grow out of nothing instead of a cross. Agreed (his answers 2, 3, 4 "spoko"): impact and scrape modes; a small ragged glow instead of the star (star kept as an option, off); streaks start as a dot and stretch; long streaks mixed with short dots, falling a little. Aim comes from the anchor point's motion in the bake.
+- Dawid: the first takes on ice, water and wind (#182, #184, #186) are wrong; each is redone from scratch, one by one, starting from his references.
+
 ## 2026-12-20: air and wind (#186)
 - Left to Claude: wind is seeded speed-line streaks on closed-form 3D paths, one pixel wide by default, in near/middle/far flat colours, plus optional two-tone dust from the ground; CPU and deterministic. Shapes: gust (wind blade), tornado (whirlwind), ring (shockwave); colour presets wind, storm, nature, dark, or custom. Behind the character by default. Dawid gives feedback on the variants later.
 

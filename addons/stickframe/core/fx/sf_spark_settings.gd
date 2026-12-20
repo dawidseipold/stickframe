@@ -24,24 +24,36 @@ const _PRESETS: Dictionary = {
 	Colour.VIOLET: [[252, 240, 255], [236, 160, 255], [160, 60, 220], [70, 16, 120]],
 }
 
+## How the blades meet (Dawid 2026-12-20: sparks fly where the striking edge moves, not at random).
+enum Mode {
+	IMPACT, ## A hit: a wide fan out of the contact point, all on one side.
+	SCRAPE, ## Edges sliding: a narrow spray along the slide, thick in the middle.
+}
+
 @export_group("Burst")
+@export var mode: Mode = Mode.IMPACT
 ## Number of sparks, and the ticks over which they leave.
 @export_range(1, 2000) var count: int = 60
 @export_range(1, 30) var burst_ticks: int = 3
+## In a bake, aim the sparks along the motion of the event's anchor point (the striking weapon) at
+## that tick; [member direction_degrees] is used when it barely moves or this is off.
+@export var follow_motion: bool = true
 ## Main direction: degrees from straight up towards the front (90 = forward, mirrored with the
-## character's facing), and the width of the spray around it (180 = every direction).
+## character's facing), the width of the fan around it in the side view (180 = every direction),
+## and how far sparks leave that plane, towards or away from the camera.
 @export_range(-180.0, 180.0, 0.5, "suffix:°") var direction_degrees: float = 60.0
-@export_range(0.0, 180.0, 0.5, "suffix:°") var cone_degrees: float = 70.0
+@export_range(0.0, 180.0, 0.5, "suffix:°") var cone_degrees: float = 100.0
+@export_range(0.0, 90.0, 0.5, "suffix:°") var depth_degrees: float = 20.0
 ## Launch speed, and how much slower the slowest sparks are (0 = all the same).
-@export_range(0.0, 60.0, 0.1, "suffix:m/s") var speed: float = 7.0
-@export_range(0.0, 1.0, 0.01) var speed_spread: float = 0.7
+@export_range(0.0, 60.0, 0.1, "suffix:m/s") var speed: float = 11.0
+@export_range(0.0, 1.0, 0.01) var speed_spread: float = 0.6
 
 @export_group("Flight")
 ## Gravity on the sparks, m/s², and the share of speed lost per tick to the air.
 @export_range(0.0, 40.0, 0.1, "suffix:m/s²") var gravity: float = 9.81
-@export_range(0.0, 0.3, 0.001) var drag: float = 0.03
+@export_range(0.0, 0.3, 0.001) var drag: float = 0.015
 ## Ticks a spark lives, and how much shorter the shortest lives are.
-@export_range(2, 240) var life: int = 22
+@export_range(2, 240) var life: int = 18
 @export_range(0.0, 1.0, 0.01) var life_spread: float = 0.6
 ## Share of vertical speed kept when a spark hits the ground (0 = it dies there).
 @export_range(0.0, 1.0, 0.01) var bounce: float = 0.3
@@ -57,12 +69,17 @@ const _PRESETS: Dictionary = {
 	Color8(255, 250, 228), Color8(255, 214, 92), Color8(246, 128, 28), Color8(150, 34, 10),
 ]
 ## Share of its life at which a spark takes each colour (same count as the colours).
-@export var colour_stops: PackedFloat32Array = [0.0, 0.18, 0.45, 0.75]
-## Length of the streak: how many ticks of travel it shows (motion blur in pixels).
-@export_range(0.0, 6.0, 0.05) var streak_ticks: float = 1.5
-## A flat flash at the point for the first ticks, and its radius in metres (0 = none).
+@export var colour_stops: PackedFloat32Array = [0.0, 0.3, 0.6, 0.85]
+## Length of the streak: how many ticks of travel it shows (motion blur in pixels), and how much
+## shorter the shortest are (a mix of long streaks and short dots). A streak starts as a dot at the
+## point and stretches as it flies.
+@export_range(0.0, 6.0, 0.05) var streak_ticks: float = 3.0
+@export_range(0.0, 1.0, 0.01) var streak_spread: float = 0.7
+## A small, ragged glow at the point for the first ticks, and its radius in metres (0 = none).
 @export_range(0, 10) var flash_ticks: int = 2
-@export_range(0.0, 1.0, 0.005, "suffix:m") var flash_radius: float = 0.12
+@export_range(0.0, 1.0, 0.005, "suffix:m") var flash_radius: float = 0.05
+## The old four-pointed star instead of the glow.
+@export var flash_star: bool = false
 ## Drawn in front of the character (a clash) or behind it.
 @export var in_front: bool = true
 ## The pixels change every this many ticks (sparks are fast: on ones by default).
