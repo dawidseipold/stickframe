@@ -23,6 +23,10 @@ func _initialize() -> void:
 		await _check_bake()
 		await _check_smooth_bake()
 		await _check_explosion_bake()
+		await _check_spark_bake()
+		await _check_ice_bake()
+		await _check_water_bake()
+		await _check_wind_bake()
 		await _check_exaggeration_bake()
 		await _check_physics_bake()
 	finish()
@@ -305,15 +309,21 @@ func _check_smooth_bake() -> void:
 	baker.queue_free()
 
 
-## An `fx` event with a simulated explosion (#34) is baked behind the character.
+## An `fx` event with a simulated explosion (#34, #174) is baked behind the character.
 func _check_explosion_bake() -> void:
+	if not SFExplosionSim.is_supported():
+		print("skip explosion bake: no GPU")
+		return
 	var red := load("res://addons/stickframe/core/model/presets/red.tres") as SFCharacter
 	var clip: SFAnimation = _make_clip(red)
 	var boom := SFExplosionSettings.new()
-	boom.cell_size = 0.14  # coarse and short: a quick test
-	boom.area = Vector2(6, 6)
+	boom.cell_size = 0.2  # coarse, small and short: a quick test
+	boom.area = Vector3(4.8, 6.4, 4.8)
 	boom.length_ticks = 30
 	boom.pressure_passes = 10
+	boom.a_count = 600
+	boom.b_count = 300
+	boom.particle_radius = 0.3
 	var lane := SFEventTrack.new()
 	var e := SFEvent.new()
 	e.type = &"fx"
@@ -343,7 +353,7 @@ func _check_explosion_bake() -> void:
 		for y in range(0, img.get_height(), 2):
 			for x in range(0, img.get_width(), 2):
 				var px: Color = img.get_pixel(x, y)
-				for c in boom.colours:
+				for c in boom.get_fire_colours():
 					hot = hot or px.is_equal_approx(c)
 		if hot:
 			fire_frames += 1
@@ -351,7 +361,7 @@ func _check_explosion_bake() -> void:
 			# The pixel just above the feet is the character's, not the fire's.
 			var feet: Vector2 = anim.pivots[i]
 			var px: Color = img.get_pixel(clampi(int(feet.x), 0, img.get_width() - 1), clampi(int(feet.y) - 6, 0, img.get_height() - 1))
-			for c in boom.colours:
+			for c in boom.get_fire_colours():
 				on_top = on_top and not px.is_equal_approx(c)
 	expect(fire_frames >= 5, "the explosion's fire is in the frames after its event (%d frames)" % fire_frames)
 	expect(bigger, "frames with the explosion grow to hold it")
@@ -359,6 +369,191 @@ func _check_explosion_bake() -> void:
 	expect(anim.get_frame_count() > 5 and anim.frame_rects_left.size() == anim.get_frame_count(), "both facings get the explosion frames")
 	var b: SFSpriteBaker.Result = await baker.bake(red, clip, profile)
 	expect(b.sheet.get_data() == a.sheet.get_data() and b.animation.frame_ticks == anim.frame_ticks, "re-bake with an explosion: the same sheet")
+	baker.queue_free()
+
+
+## An `fx` event with sparks (#180) at the sword tip is baked in front of the character.
+func _check_spark_bake() -> void:
+	var red := load("res://addons/stickframe/core/model/presets/red.tres") as SFCharacter
+	var clip: SFAnimation = _make_clip(red)
+	var sparks := SFSparkSettings.new()
+	var lane := SFEventTrack.new()
+	var e := SFEvent.new()
+	e.type = &"fx"
+	e.start = SFEventAnchor.on_frame(4)
+	e.payload = {&"effect": sparks, &"anchor_bone": "", &"anchor_point": "RightHand/tip", &"seed": 0}
+	lane.events.append(e)
+	clip.event_lanes.append(lane)
+	var profile := SFBakeProfile.new()
+	profile.effects_on = false
+	var baker := SFSpriteBaker.new()
+	root.add_child(baker)
+	var a: SFSpriteBaker.Result = await baker.bake(red, clip, profile)
+	var anim: SFGameAnimation = a.animation
+	expect(anim != null, "a clip with sparks bakes (%s)" % "; ".join(a.warnings))
+	if anim == null:
+		baker.queue_free()
+		return
+	var event_tick: int = SFClipTiming.frame_to_tick(4, clip.authoring_rate)
+	expect(anim.get_length_ticks() == maxi(SFClipTiming.get_length_ticks(clip), event_tick + sparks.length_ticks), "the bake runs until the last spark is gone (%d ticks)" % anim.get_length_ticks())
+	var spark_frames: int = 0
+	var near_tip: bool = false
+	for i in anim.get_frame_count():
+		var img: Image = a.sheet.get_region(anim.frame_rects[i])
+		var found := false
+		for y in img.get_height():
+			for x in img.get_width():
+				var px: Color = img.get_pixel(x, y)
+				for col in sparks.get_colours():
+					found = found or px.is_equal_approx(col)
+		if found:
+			spark_frames += 1
+			if anim.get_frame_start_tick(i) <= event_tick + 1 and anim.item_points[i].has(&"RightHand/tip"):
+				var tip: Vector2 = anim.item_points[i][&"RightHand/tip"]
+				near_tip = near_tip or img.get_pixelv(Vector2i(tip.round()).clamp(Vector2i.ZERO, img.get_size() - Vector2i.ONE)).is_equal_approx(sparks.get_colours()[0])
+	expect(spark_frames >= 5, "the sparks are in the frames after their event (%d frames)" % spark_frames)
+	expect(near_tip, "the flash is at the sword tip, drawn over the character")
+	baker.queue_free()
+
+
+## An `fx` event with ice (#182) is baked behind the character, in front of it.
+func _check_ice_bake() -> void:
+	var red := load("res://addons/stickframe/core/model/presets/red.tres") as SFCharacter
+	var clip: SFAnimation = _make_clip(red)
+	var ice := SFIceSettings.new()
+	ice.hold_ticks = 6
+	ice.end_ticks = 10
+	var lane := SFEventTrack.new()
+	var e := SFEvent.new()
+	e.type = &"fx"
+	e.start = SFEventAnchor.on_frame(2)
+	e.payload = {&"effect": ice, &"anchor_bone": "", &"seed": 0}
+	lane.events.append(e)
+	clip.event_lanes.append(lane)
+	var profile := SFBakeProfile.new()
+	profile.effects_on = false
+	var baker := SFSpriteBaker.new()
+	root.add_child(baker)
+	var a: SFSpriteBaker.Result = await baker.bake(red, clip, profile)
+	var anim: SFGameAnimation = a.animation
+	expect(anim != null, "a clip with ice bakes (%s)" % "; ".join(a.warnings))
+	if anim == null:
+		baker.queue_free()
+		return
+	var event_tick: int = SFClipTiming.frame_to_tick(2, clip.authoring_rate)
+	expect(anim.get_length_ticks() == maxi(SFClipTiming.get_length_ticks(clip), event_tick + ice.length_ticks), "the bake runs until the ice is gone (%d ticks)" % anim.get_length_ticks())
+	var ice_frames: int = 0
+	var ahead: bool = false
+	for i in anim.get_frame_count():
+		var img: Image = a.sheet.get_region(anim.frame_rects[i])
+		var feet: Vector2 = anim.pivots[i]
+		var found := false
+		for y in img.get_height():
+			for x in img.get_width():
+				var px: Color = img.get_pixel(x, y)
+				for col in ice.get_colours():
+					if px.is_equal_approx(col):
+						found = true
+						ahead = ahead or x > int(feet.x) + 20
+		if found:
+			ice_frames += 1
+	expect(ice_frames >= 4, "the ice is in the frames after its event (%d frames)" % ice_frames)
+	expect(ahead, "the spike wave is in front of the character")
+	baker.queue_free()
+
+
+## An `fx` event with water (#184) at the chest: a stream in front of the character.
+func _check_water_bake() -> void:
+	var red := load("res://addons/stickframe/core/model/presets/red.tres") as SFCharacter
+	var clip: SFAnimation = _make_clip(red)
+	var water := SFWaterSettings.new()
+	water.life = 24
+	water.in_front = true
+	var lane := SFEventTrack.new()
+	var e := SFEvent.new()
+	e.type = &"fx"
+	e.start = SFEventAnchor.on_frame(2)
+	e.payload = {&"effect": water, &"anchor_bone": "", &"seed": 0}
+	lane.events.append(e)
+	clip.event_lanes.append(lane)
+	var profile := SFBakeProfile.new()
+	profile.effects_on = false
+	var baker := SFSpriteBaker.new()
+	root.add_child(baker)
+	var a: SFSpriteBaker.Result = await baker.bake(red, clip, profile)
+	var anim: SFGameAnimation = a.animation
+	expect(anim != null, "a clip with water bakes (%s)" % "; ".join(a.warnings))
+	if anim == null:
+		baker.queue_free()
+		return
+	var event_tick: int = SFClipTiming.frame_to_tick(2, clip.authoring_rate)
+	expect(anim.get_length_ticks() == maxi(SFClipTiming.get_length_ticks(clip), event_tick + water.length_ticks), "the bake runs until the water is gone (%d ticks)" % anim.get_length_ticks())
+	var water_frames: int = 0
+	var ahead: bool = false
+	var colours: PackedColorArray = water.get_colours()
+	for i in anim.get_frame_count():
+		var img: Image = a.sheet.get_region(anim.frame_rects[i])
+		var feet: Vector2 = anim.pivots[i]
+		var found := false
+		for y in img.get_height():
+			for x in img.get_width():
+				var px: Color = img.get_pixel(x, y)
+				if px.a > 0.0 and (px.is_equal_approx(colours[2]) or px.is_equal_approx(colours[3])):
+					found = true
+					ahead = ahead or x > int(feet.x) + 20
+		if found:
+			water_frames += 1
+	expect(water_frames >= 4, "the water is in the frames after its event (%d frames)" % water_frames)
+	expect(ahead, "the stream is in front of the character")
+	baker.queue_free()
+
+
+## An `fx` event with a tornado (#186): on the ground in front of the character.
+func _check_wind_bake() -> void:
+	var red := load("res://addons/stickframe/core/model/presets/red.tres") as SFCharacter
+	var clip: SFAnimation = _make_clip(red)
+	var wind := SFWindSettings.new()
+	wind.shape = SFWindSettings.Shape.TORNADO
+	wind.start_distance = 1.2
+	wind.count = 80
+	wind.active_ticks = 20
+	wind.dust_life = 10
+	var lane := SFEventTrack.new()
+	var e := SFEvent.new()
+	e.type = &"fx"
+	e.start = SFEventAnchor.on_frame(2)
+	e.payload = {&"effect": wind, &"anchor_bone": "", &"seed": 0}
+	lane.events.append(e)
+	clip.event_lanes.append(lane)
+	var profile := SFBakeProfile.new()
+	profile.effects_on = false
+	var baker := SFSpriteBaker.new()
+	root.add_child(baker)
+	var a: SFSpriteBaker.Result = await baker.bake(red, clip, profile)
+	var anim: SFGameAnimation = a.animation
+	expect(anim != null, "a clip with wind bakes (%s)" % "; ".join(a.warnings))
+	if anim == null:
+		baker.queue_free()
+		return
+	var event_tick: int = SFClipTiming.frame_to_tick(2, clip.authoring_rate)
+	expect(anim.get_length_ticks() == maxi(SFClipTiming.get_length_ticks(clip), event_tick + wind.length_ticks), "the bake runs until the wind is gone (%d ticks)" % anim.get_length_ticks())
+	var wind_frames: int = 0
+	var ahead: bool = false
+	var colours: PackedColorArray = wind.get_colours()
+	for i in anim.get_frame_count():
+		var img: Image = a.sheet.get_region(anim.frame_rects[i])
+		var feet: Vector2 = anim.pivots[i]
+		var found := false
+		for y in img.get_height():
+			for x in img.get_width():
+				var px: Color = img.get_pixel(x, y)
+				if px.a > 0.0 and (px.is_equal_approx(colours[0]) or px.is_equal_approx(colours[2])):
+					found = true
+					ahead = ahead or x > int(feet.x) + 20
+		if found:
+			wind_frames += 1
+	expect(wind_frames >= 4, "the wind is in the frames after its event (%d frames)" % wind_frames)
+	expect(ahead, "the tornado is in front of the character")
 	baker.queue_free()
 
 

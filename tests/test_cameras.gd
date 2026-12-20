@@ -165,7 +165,7 @@ func _check_data() -> void:
 	expect(c != null and c.follow.enabled and c.follow.part == &"head" and c.rail.point_count == 1 and c.shakes[0].tick == 9 and c.pixels_per_metre == 80.0, "targets, rail, shakes and pixel scale load back")
 	expect(back.next_camera_id() == &"cam_2", "the next camera id is free")
 	var old := SFData.load_resource("res://tests/data/scene_v1.tres") as SFScene
-	expect(old != null and old.format_version == 2 and old.scene_cameras.is_empty() and old.actors.size() == 1, "a format 1 scene upgrades (placeholder cameras dropped with a warning)")
+	expect(old != null and old.format_version == old.get_current_version() and old.scene_cameras.is_empty() and old.actors.size() == 1, "a format 1 scene upgrades (placeholder cameras dropped with a warning)")
 
 
 func _check_new_scene() -> void:
