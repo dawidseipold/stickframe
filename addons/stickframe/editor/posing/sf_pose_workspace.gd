@@ -789,6 +789,7 @@ func _build_forces_pane() -> VBoxContainer:
 	_physics_card.stabilise_requested.connect(stabilise_clip)
 	_physics_card.stabilise_cleared.connect(clear_stabilise)
 	_physics_card.strength_limit_toggled.connect(set_weapon_strength_limit)
+	_physics_card.floor_changed.connect(set_weapon_floor)
 	_physics_card.cheat_added.connect(add_strength_cheat)
 	_physics_card.cheat_removed.connect(remove_strength_cheat)
 	_forces_pane.add_child(_physics_card)
@@ -2742,6 +2743,15 @@ func run_physics() -> void:
 		# The wrist's weaker (radial) side and the elbow, with the character's strength multiplier.
 		_physics_pass.weapon_strength[&"Hand"] = _statics.tuning.get_strength(&"wrist")
 		_physics_pass.weapon_strength[&"LowerArm"] = _statics.tuning.get_strength(&"elbow")
+	if _grips != null and not _grips.get_hands().is_empty():
+		_physics_pass.weapon_low = func(pose: SFPose) -> Dictionary:
+			_rig.apply(pose)
+			_grips.apply_from(pose)
+			var out: Dictionary = {}
+			for hand: StringName in _grips.get_hands():
+				var ends: Array[Vector3] = _grips.get_weapon_ends(hand)
+				out[hand] = minf(ends[0].y, ends[1].y)
+			return out
 	var point_of: Callable = _flight_point()
 	var feet_of: Callable = _feet_of()
 	var sample := func(frame: float) -> SFPose:
@@ -2821,6 +2831,17 @@ func set_weapon_pull(value: float) -> void:
 	if _clip == null:
 		return
 	_physics_layer().weapon_pull = clampf(value, 0.0, 2.0)
+	_clip_changed()
+	_show_frame()
+
+
+## Whether the floor stops the weapon, and how much it bounces (#53).
+func set_weapon_floor(on: bool, bounce: float) -> void:
+	if _clip == null:
+		return
+	var layer: SFPhysicsLayer = _physics_layer()
+	layer.weapon_hits_floor = on
+	layer.blade_bounce = clampf(bounce, 0.0, 1.0)
 	_clip_changed()
 	_show_frame()
 

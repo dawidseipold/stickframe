@@ -43,6 +43,11 @@ const PARTS: Array[StringName] = [PART_SPINE, PART_ARMS, PART_PELVIS, PART_WEAPO
 ## The wrist's and elbow's strength limits how fast they can turn the weapon (and stop it), so a
 ## heavy blade runs on past the key instead of stopping dead.
 @export var weapon_strength_limit: bool = true
+## The floor stops the weapon (#53): a blade the follow-through would push into the ground stops on
+## it and bounces back with this share of its speed. Off: it passes through. Keys that put it in the
+## ground are left as they are.
+@export var weapon_hits_floor: bool = true
+@export_range(0.0, 1.0, 0.05) var blade_bounce: float = 0.3
 ## Frame ranges (start, end) where a joint may need more than its strength on purpose ("anime
 ## cheat", #53): motion analysis doesn't warn about strength there. Sorted, not overlapping;
 ## the end frame is included whole.

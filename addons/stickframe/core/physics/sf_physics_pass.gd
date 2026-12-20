@@ -30,6 +30,11 @@ var weapons: Dictionary[StringName, float] = {}
 ## Strongest torque each weapon arm bone can put on its weapon (N·m; "LowerArm" = elbow, "Hand" =
 ## wrist), when [member SFPhysicsLayer.weapon_strength_limit] is on. Missing = unlimited.
 var weapon_strength: Dictionary[StringName, float] = {}
+## Lowest point of each held weapon for a pose: (SFPose) -> {hand: height above the floor (m)}.
+## With it the floor stops the weapon's follow-through (#53).
+var weapon_low: Callable = Callable()
+## How many halvings the floor stop uses to find where the blade touches.
+const FLOOR_STEPS: int = 8
 var authoring_rate: int = SFAnimation.DEFAULT_AUTHORING_RATE
 ## Per tick: {&"rot": {bone: Quaternion (keys → physics, local)}, &"root": Vector3, &"pins": {foot: Vector3}}.
 var _ticks: Array[Dictionary] = []
@@ -113,6 +118,8 @@ func run(anim: SFAnimation, sample: Callable, balance_of: Callable = Callable())
 				cur = (Quaternion(step.normalized(), step.length()) * cur).normalized()
 			q[bone] = cur
 			rot[bone] = (target.inverse() * cur).normalized()
+		if layer.weapon_hits_floor and weapon_low.is_valid() and not weapon_bones.is_empty():
+			_stop_on_floor(keyed, rot, q, w, weapon_bones)
 		# Forearm and hand turns add up to the weapon's own turn, so their reactions add up too.
 		pull = reaction * layer.weapon_pull / maxf(layer.trunk_inertia, 1e-3)
 		var pins: Dictionary = {}
@@ -175,6 +182,63 @@ func apply(pose: SFPose, frame: float) -> SFPose:
 		for foot: StringName in pins:
 			if not out.pins.has(foot):
 				out.pins[foot] = pins[foot]
+	return out
+
+
+## When the follow-through pushes a weapon into the floor (and the keys don't), takes back as much of
+## the weapon arm's lag as it needs to rest on the floor, and bounces its turn back.
+func _stop_on_floor(keyed: SFPose, rot: Dictionary, q: Dictionary, w: Dictionary, weapon_bones: Dictionary) -> void:
+	var low: Dictionary = weapon_low.call(_lagged(keyed, rot, {}, 1.0))
+	var hit: Array[StringName] = []
+	for hand: StringName in low:
+		if float(low[hand]) < 0.0:
+			hit.append(hand)
+	if hit.is_empty():
+		return
+	var at_keys: Dictionary = weapon_low.call(keyed)
+	var bones: Array[StringName] = []
+	for bone: StringName in weapon_bones:
+		var side: String = "Left" if String(bone).begins_with("Left") else "Right"
+		for hand in hit:
+			if String(hand).begins_with(side) and float(at_keys.get(hand, 0.0)) >= 0.0 and not bones.has(bone):
+				bones.append(bone)
+	if bones.is_empty():
+		return
+	# Largest share of the lag that keeps every hit weapon above the floor.
+	var lo: float = 0.0
+	var hi: float = 1.0
+	for _i in FLOOR_STEPS:
+		var mid: float = (lo + hi) * 0.5
+		var check: Dictionary = weapon_low.call(_lagged(keyed, rot, _only(bones), mid))
+		var above: bool = true
+		for hand in hit:
+			above = above and float(check.get(hand, 0.0)) >= 0.0
+		if above:
+			lo = mid
+		else:
+			hi = mid
+	for bone in bones:
+		var target: Quaternion = keyed.bone_rotations.get(bone, Quaternion.IDENTITY)
+		rot[bone] = Quaternion.IDENTITY.slerp(rot[bone], lo)
+		q[bone] = (target * rot[bone]).normalized()
+		w[bone] = -(w[bone] as Vector3) * layer.blade_bounce
+
+
+static func _only(bones: Array[StringName]) -> Dictionary:
+	var out: Dictionary = {}
+	for b in bones:
+		out[b] = true
+	return out
+
+
+## [param keyed] with the lag [param rot] on it; bones in [param scaled] get only [param share] of it.
+static func _lagged(keyed: SFPose, rot: Dictionary, scaled: Dictionary, share: float) -> SFPose:
+	var out: SFPose = keyed.duplicate(true) as SFPose
+	for bone: StringName in rot:
+		var r: Quaternion = rot[bone]
+		if scaled.has(bone):
+			r = Quaternion.IDENTITY.slerp(r, share)
+		out.bone_rotations[bone] = keyed.bone_rotations.get(bone, Quaternion.IDENTITY) * r
 	return out
 
 

@@ -20,6 +20,8 @@ var _info: Dictionary = {}
 var _fists: Dictionary = {}
 ## Hand → how far the weapon reaches along its handle axis from the rest grip (metres).
 var _tips: Dictionary = {}
+## Hand → the near end of its weapon along the handle axis (the butt, the pommel), like _tips.
+var _butts: Dictionary = {}
 ## Hand → its "Grip" node.
 var _nodes: Dictionary[StringName, Node3D] = {}
 ## Hand → grip origin in the hand bone's frame (rest).
@@ -59,10 +61,13 @@ func _init(p_rig: SFPoseRig, model: Node3D) -> void:
 		var weapon: MeshInstance3D = grip.get_node_or_null(^"Weapon") as MeshInstance3D
 		var axis: Vector3 = info[hand][&"axis"]
 		var far: float = 0.0
+		var near: float = 0.0
 		if weapon != null and weapon.mesh != null and weapon.mesh.get_surface_count() > 0:
 			for v: Vector3 in weapon.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
 				far = maxf(far, v.dot(axis))
+				near = minf(near, v.dot(axis))
 		_tips[hand] = far
+		_butts[hand] = near
 
 
 ## Hands that hold a weapon with a grip zone.
@@ -163,6 +168,11 @@ func get_grip_transform(hand: StringName) -> Transform3D:
 ## A point of the zone (metres along the handle from the rest grip) in skeleton space.
 func get_zone_point(hand: StringName, at: float) -> Vector3:
 	return get_grip_transform(hand) * (get_handle_axis(hand) * (at - get_slide(hand)))
+
+
+## Both ends of the weapon along its axis, in rig space: [near end (butt, pommel), far end (tip)].
+func get_weapon_ends(hand: StringName) -> Array[Vector3]:
+	return [get_zone_point(hand, _butts.get(hand, 0.0)), get_zone_point(hand, _tips.get(hand, 0.0))]
 
 
 ## Where the drag handle of the weapon sits: on its axis, [param inset] metres short of the far end
@@ -273,7 +283,7 @@ func _move_weapon(from: StringName, to: StringName) -> void:
 		skeleton.add_child(holder)
 	grip.get_parent().remove_child(grip)
 	holder.add_child(grip)
-	for d: Dictionary in [_info, _tips, _rotations, _slides, _home]:
+	for d: Dictionary in [_info, _tips, _butts, _rotations, _slides, _home]:
 		d[to] = d[from]
 		d.erase(from)
 	_nodes[to] = grip
@@ -364,10 +374,13 @@ func _reshape(hand: StringName) -> void:
 	var node: MeshInstance3D = SFWeaponMount.get_weapon_node(_model, hand)
 	var axis: Vector3 = _info[hand][&"axis"]
 	var far: float = 0.0
+	var near: float = 0.0
 	if node != null and node.mesh != null and node.mesh.get_surface_count() > 0:
 		for v: Vector3 in node.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
 			far = maxf(far, v.dot(axis))
+			near = minf(near, v.dot(axis))
 	_tips[hand] = far
+	_butts[hand] = near
 	var zone_range: Vector2 = get_zone(hand)
 	_slides[hand] = clampf(_slides[hand], zone_range.x, zone_range.y)
 	if _supports.has(hand):

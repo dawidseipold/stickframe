@@ -14,6 +14,7 @@ signal assist_removed
 signal assist_amount_changed(value: float)
 signal weapon_pull_changed(value: float)
 signal strength_limit_toggled(on: bool)
+signal floor_changed(on: bool, bounce: float)
 signal stabilise_requested
 signal stabilise_cleared
 signal cheat_added
@@ -37,6 +38,8 @@ var _assist_remove: Button
 var _assist_note: Label
 var pull_slider: HSlider
 var strength_toggle: CheckBox
+var floor_toggle: CheckBox
+var bounce_slider: HSlider
 var stabilise_button: Button
 var _stabilise_clear: Button
 var _stabilise_note: Label
@@ -120,6 +123,22 @@ func _ready() -> void:
 			strength_limit_toggled.emit(on))
 	pull_row.add_child(strength_toggle)
 	SFUiKit.center_row(pull_row)
+	var floor_row := HBoxContainer.new()
+	box.add_child(floor_row)
+	floor_toggle = CheckBox.new()
+	floor_toggle.text = "Floor stops weapon"
+	floor_toggle.tooltip_text = "A blade the follow-through would push into the ground stops on it and bounces back. Keys that put it in the ground stay as they are."
+	floor_toggle.toggled.connect(func(_on: bool) -> void:
+		if not _syncing:
+			floor_changed.emit(floor_toggle.button_pressed, bounce_slider.value))
+	floor_row.add_child(floor_toggle)
+	floor_row.add_child(SFUiKit.label("Bounce", &"SFDimLabel"))
+	bounce_slider = _slider(0.0, 1.0, 0.05, "How much of its speed the blade keeps when it bounces off the floor.")
+	bounce_slider.value_changed.connect(func(_v: float) -> void:
+		if not _syncing:
+			floor_changed.emit(floor_toggle.button_pressed, bounce_slider.value))
+	floor_row.add_child(bounce_slider)
+	SFUiKit.center_row(floor_row)
 	_build_assist(box)
 	_build_cheat(box)
 
@@ -287,6 +306,10 @@ func show_layer(layer: SFPhysicsLayer, frame: int) -> void:
 	pull_slider.editable = layer != null and not layer.blend_points.is_empty()
 	strength_toggle.button_pressed = layer.weapon_strength_limit if layer != null else true
 	strength_toggle.disabled = not pull_slider.editable
+	floor_toggle.button_pressed = layer.weapon_hits_floor if layer != null else true
+	floor_toggle.disabled = not pull_slider.editable
+	bounce_slider.value = layer.blade_bounce if layer != null else 0.3
+	bounce_slider.editable = pull_slider.editable and floor_toggle.button_pressed
 	_syncing = false
 
 
