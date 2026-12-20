@@ -54,6 +54,13 @@ An impact is a **sequence** of several short frames that complement each other, 
 
 ![Impact frame: cross lines](style/img/impact_cross_lines.png) ![Impact frame: radial](style/img/impact_radial.png)
 
+**How it is built (#33, Dawid 2026-12-20).** The game decides that a hit happened and what it was; Stickframe turns that into impact frames and suggestions, and the game applies them:
+- `SFImpactContext` (runtime): what the game knows about the hit: damage, combo length, strong attack or not, force (N), speed of the striking part (m/s), distance (m), or a forced strength / preset from an `impact` event, and a seed per hit.
+- `SFImpactRules` (resource, every value tunable): strength = Σ weight × min(fact / full, 1) + strong-attack bonus, clamped to 0-1; bands (`SFImpactBand`) turn strength into a frame count, the blocks to pick from (a flash as opener), ticks per frame (2-3, on ones) and the suggested hitstop and shake; named presets are hand-built sequences.
+- `SFImpactDirector.plan(context, rules)` → `SFImpactPlan`: frames (block, ticks, seed), hitstop and shake. Seeded: the same hit and seed give the same plan, another seed gives other frames.
+- `SFImpactView` (Node2D in the game's art-pixel viewport): plays a plan, drawn live with flat polygons in `SFImpactPalette` (black, cream, the character's hot colour and a deep shade), the fighters as flat silhouettes (or outlines on the ink frame) from their current sprites, shapes from the contact point leaning in the hit's direction. Blocks: black, white, white_lines, black_spikes, palette, cone, disc, rings, lightning, split, ink, hatch, tint. The game calls `advance()` per tick it wants the sequence to move (during its hitstop or not) and applies the hitstop and shake itself.
+- Impact frames are not baked into sprites: they cover the whole screen and depend on the hit. An `impact` event in a clip only carries strength and preset for the game. Preview sheet: `tools/impact/preview.gd`.
+
 - **Automatic**: on a hit the impact strength comes from the hit force in **N** (from the physics contact, or an `impact` event's strength). Force bands map to presets (light: none or 1 frame; medium: 2–3 frames; heavy: full sequence + hitstop + shake). Bands are tunable.
 - **Manual**: an `impact` event can force a preset or a hand-built sequence anywhere.
 - Each frame holds for a short editable time (about 2 frames at 24 fps ≈ 5 ticks).

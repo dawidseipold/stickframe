@@ -2,6 +2,11 @@
 
 Owner: Dawid. Newest first. A newer line wins over an older one and over everything in [legacy/](legacy/). Add a line whenever Dawid decides something; never rewrite history, strike it through instead.
 
+## 2026-12-20: impact frames (#33), shader studio (#143)
+- **The game asks, Stickframe answers:** the game passes what it knows about a hit (combo, damage, strong attack, velocity, distance, force) and Stickframe generates the impact frames from it: more or fewer, more or less aggressive, different every hit. Hitstop and screen shake are suggested by Stickframe and decided by the game.
+- **Shader studio later:** after #115, our own FX shaders built from the approved ones, in a studio next to the weapon creator (#143).
+- Left to Claude: impact frames are drawn live in the game (they cover the screen and depend on the hit), not baked; an `impact` event only carries strength and preset; default bands light 0-1 frames, medium 2-3, heavy 4-6 with a flash first.
+
 ## 2026-12-20: smooth inbetweens and live rendering (#138, #26)
 - **Smooth inbetween frames are a player's choice:** the bake can fill the gaps between drawings with the smooth motion (e.g. 120/s); the game lets each player pick stepped (anime timing, default) or smooth. They are baked into their own sheet so the game loads them only when needed.
 - **Smears stay on the smooth frames** (important for the style); they show on the same fast motion as on the stepped drawings. Fire stays too.
