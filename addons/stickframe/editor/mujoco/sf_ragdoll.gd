@@ -8,7 +8,8 @@ extends RefCounted
 ## neck, head, collarbones, wrists, ankles) are three hinges (bend, side, twist) inside the rig's
 ## own limits, twist included; the wide shoulders and hips are balls within a cone. Its joint
 ## angles are the poses' bone rotations, so a simulated frame turns back into an [SFPose] exactly.
-## The floor collides with the body and, with [member SFRagdollSettings.self_collision], the body
+## The weapon is a capsule on its hand (from its mesh) with its own mass; it collides with the floor
+## only. The floor collides with the body and, with [member SFRagdollSettings.self_collision], the body
 ## with itself (arms against the trunk, leg against leg), except parts that are close in the
 ## skeleton or already touch at rest. Fixed step (60 ticks/s with substeps), a seeded spin at the
 ## handover: the same input gives the same frames.
@@ -28,6 +29,9 @@ const MAX_CONE: float = 170.0
 const WIDE: Array[StringName] = [&"LeftUpperArm", &"RightUpperArm", &"LeftUpperLeg", &"RightUpperLeg"]
 ## A joint is split into three hinges when its side range (the middle hinge) stays under this (°).
 const MAX_EULER_SIDE: float = 60.0
+## Thickness of a weapon's collision capsule (m): half its mesh's width across the blade, within this.
+const WEAPON_MIN_RADIUS: float = 0.01
+const WEAPON_MAX_RADIUS: float = 0.06
 ## Bodies this many steps apart in the skeleton never collide with each other.
 const NEAR_STEPS: int = 2
 ## Parts closer than this at rest (m, between their surfaces) never collide with each other.
@@ -46,6 +50,8 @@ var _joints: Dictionary = {}
 var _hips_rest := Vector3.ZERO
 ## Bone → capsule at rest in skeleton space: [from, to, radius] (self-collision filter).
 var _shapes: Dictionary = {}
+## Hand → its weapon as a capsule in the hand's frame: [from, to, radius, mass].
+var _weapons: Dictionary = {}
 var _error: String = ""
 
 
@@ -89,14 +95,16 @@ func build_xml(rig: SFPoseRig, statics: SFPoseStatics) -> String:
 		if n == "head":
 			n = "Head"
 		if n.ends_with("Weapon"):
-			if settings.keep_weapon:
-				n = n.trim_suffix("Weapon")
-			else:
-				continue
+			continue
 		masses[StringName(n)] = float(masses.get(StringName(n), 0.0)) + float(e[&"mass"])
 	var hips: int = sk.find_bone("Hips")
 	_hips_rest = sk.get_bone_rest(hips).origin
 	_shapes.clear()
+	_weapons = _weapon_shapes(rig, statics) if settings.keep_weapon else {}
+	for hand: StringName in statics.weapon_mass:
+		if settings.keep_weapon and not _weapons.has(hand):
+			# No mesh to give it a shape: its mass stays welded into the hand.
+			masses[hand] = float(masses.get(hand, 0.0)) + float(statics.weapon_mass[hand])
 	var body: String = _body_xml(rig, hips, masses, 2)
 	var contact: String = _contact_xml(sk) if settings.self_collision else ""
 	return """<mujoco model="stickframe_ragdoll">
@@ -111,6 +119,34 @@ func build_xml(rig: SFPoseRig, statics: SFPoseStatics) -> String:
 %s  </worldbody>
 %s</mujoco>
 """ % [_f(1.0 / float(TICK_RATE * substeps), 8), _f(-statics.tuning.get_gravity()), _f(settings.damping), 3 if settings.self_collision else 2, body, contact]
+
+
+## Each held weapon with a mesh as a capsule in its hand's frame, along the mesh's longest side:
+## {hand: [from, to, radius, mass]}. Rounded to the millimetre so the body doesn't depend on float
+## noise of the current pose.
+func _weapon_shapes(rig: SFPoseRig, statics: SFPoseStatics) -> Dictionary:
+	var out: Dictionary = {}
+	var sk: Skeleton3D = rig.skeleton
+	for hand: StringName in statics.weapon_mass:
+		var mesh: MeshInstance3D = sk.get_node_or_null(NodePath("%s/Grip/Weapon" % hand)) as MeshInstance3D
+		if mesh == null or mesh.mesh == null or not mesh.is_inside_tree():
+			continue
+		var to_hand: Transform3D = rig.get_bone_transform(hand).affine_inverse() * sk.global_transform.affine_inverse() * mesh.global_transform
+		var box: AABB = mesh.mesh.get_aabb()
+		var axis: int = box.get_longest_axis_index()
+		var size: Vector3 = box.size
+		var across: float = 0.0
+		for k in 3:
+			if k != axis:
+				across = maxf(across, size[k])
+		var radius: float = clampf(across * 0.5, WEAPON_MIN_RADIUS, WEAPON_MAX_RADIUS)
+		var centre: Vector3 = box.get_center()
+		var half := Vector3.ZERO
+		half[axis] = maxf(size[axis] * 0.5 - radius, 0.0)
+		var a: Vector3 = (to_hand * (centre - half)).snappedf(0.001)
+		var b: Vector3 = (to_hand * (centre + half)).snappedf(0.001)
+		out[hand] = [a, b, snappedf(radius, 0.001), snappedf(maxf(float(statics.weapon_mass[hand]), 0.01), 0.001)]
+	return out
 
 
 ## Pairs of bodies that must not collide: close in the skeleton, or touching at rest (the trunk's
@@ -170,6 +206,11 @@ func _body_xml(rig: SFPoseRig, i: int, masses: Dictionary, depth: int) -> String
 	# the same whatever pose the rig is in, or runs would differ.
 	var mass: float = snappedf(maxf(float(masses.get(bone, 0.0)), MIN_MASS), 0.001)
 	out += pad + "  " + _geom_xml(sk, i, bone, mass) + "\n"
+	if _weapons.has(bone):
+		# The weapon hits the floor (contype 4 against the floor's affinity) but not the body it
+		# is held across.
+		var w: Array = _weapons[bone]
+		out += pad + '  <geom name="%sWeapon" type="capsule" fromto="%s %s" size="%s" mass="%s" contype="4" conaffinity="2"/>\n' % [bone, _v(w[0]), _v(w[1]), _f(w[2]), _f(w[3])]
 	for c in sk.get_bone_children(i):
 		if SKIP.has(StringName(sk.get_bone_name(c))):
 			continue

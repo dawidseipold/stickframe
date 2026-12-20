@@ -730,6 +730,11 @@ func _check_ragdoll_body(rig: SFPoseRig) -> void:
 	var xml: String = sim.build_xml(rig, _ws._statics)
 	expect(xml.contains('name="Spine_twist"') and xml.contains('name="RightHand_side"') and xml.contains('name="RightUpperArm" type="ball"'), "spine and wrist are bend/side/twist hinges, the shoulder stays a ball")
 	expect(xml.contains('conaffinity="3"') and xml.contains('<exclude body1="Hips" body2="Spine"/>') and not xml.contains('body1="LeftHand" body2="RightHand"'), "self-collision: on, except close parts")
+	var held: bool = not _ws._statics.weapon_mass.is_empty()
+	expect(not held or (xml.contains('Weapon" type="capsule"') and xml.contains('contype="4" conaffinity="2"')), "the held weapon is a capsule on its hand that hits the floor only")
+	settings.keep_weapon = false
+	expect(not SFRagdoll.new(settings).build_xml(rig, _ws._statics).contains('Weapon" type="capsule"'), "without the weapon there is no weapon capsule")
+	settings.keep_weapon = true
 	settings.self_collision = false
 	expect(not SFRagdoll.new(settings).build_xml(rig, _ws._statics).contains("<exclude"), "switched off: only the floor collides")
 	settings.self_collision = true
