@@ -14,6 +14,8 @@ signal assist_removed
 signal assist_amount_changed(value: float)
 signal weapon_pull_changed(value: float)
 signal strength_limit_toggled(on: bool)
+signal stabilise_requested
+signal stabilise_cleared
 signal cheat_added
 signal cheat_removed
 
@@ -35,6 +37,9 @@ var _assist_remove: Button
 var _assist_note: Label
 var pull_slider: HSlider
 var strength_toggle: CheckBox
+var stabilise_button: Button
+var _stabilise_clear: Button
+var _stabilise_note: Label
 var cheat_button: Button
 var _cheat_remove: Button
 var _cheat_note: Label
@@ -142,6 +147,20 @@ func _build_cheat(box: VBoxContainer) -> void:
 	inner.add_child(_cheat_note)
 
 
+## Shows how many automatic corrections the clip has and what the last run said.
+func show_stabilise(count: int, note: String) -> void:
+	if stabilise_button == null:
+		return
+	_stabilise_clear.disabled = count == 0
+	if note != "":
+		_stabilise_note.text = note
+	elif count > 0:
+		_stabilise_note.text = "%d automatic corrections in the clip." % count
+	else:
+		_stabilise_note.text = "Stabilise clip balances every standing frame at once."
+	_stabilise_note.visible = true
+
+
 ## Shows whether the playhead is in a strength cheat range ((-1, -1) = no).
 func show_cheat(range_frames: Vector2) -> void:
 	if cheat_button == null:
@@ -186,6 +205,18 @@ func _build_assist(box: VBoxContainer) -> void:
 	_assist_note = SFUiKit.label("", &"SFDimLabel")
 	_assist_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	inner.add_child(_assist_note)
+	# Whole clip (#54): the same correction on every standing frame that is off balance.
+	var clip_row := HBoxContainer.new()
+	inner.add_child(clip_row)
+	stabilise_button = SFUiKit.button("Stabilise clip", &"balance", "Balance every frame where the figure stands still enough and falls: the corrections go into the physics layer (keys stay). Moving frames (a lunge, a run) are left alone; where no balanced pose exists without moving a foot, a step is proposed.", func() -> void: stabilise_requested.emit(), &"SFChipButton")
+	clip_row.add_child(stabilise_button)
+	clip_row.add_child(SFUiKit.spacer())
+	_stabilise_clear = SFUiKit.icon_button(&"trash", "Remove the corrections Stabilise clip made (hand-made ones stay).", func() -> void: stabilise_cleared.emit())
+	clip_row.add_child(_stabilise_clear)
+	SFUiKit.center_row(clip_row)
+	_stabilise_note = SFUiKit.label("", &"SFDimLabel")
+	_stabilise_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	inner.add_child(_stabilise_note)
 
 
 ## Shows the balance assist state: a suggestion waiting ([param note] says what it changed), and

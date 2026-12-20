@@ -18,6 +18,8 @@ extends Resource
 @export_range(0.0, 1.0, 0.01) var amount: float = 1.0
 ## Frames before and after its frame over which it fades in and out.
 @export_range(0, 24) var fade: int = 4
+## Made by Stabilise clip (#54), not by hand: a new run replaces these.
+@export var auto: bool = false
 
 
 ## Its weight at [param frame] (fractional): [member amount] on its frame, 0 past the fade.
