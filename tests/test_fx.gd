@@ -26,6 +26,7 @@ func _initialize() -> void:
 	_check_ice()
 	_check_water()
 	_check_wind()
+	_check_lightning()
 	finish()
 
 
@@ -755,3 +756,51 @@ func _row_width(image: Image, y: int) -> int:
 			lo = x if lo < 0 else lo
 			hi = x
 	return hi - lo if lo >= 0 else 0
+
+
+## Lightning (#213, port of ChatGPT's Fulgur_Soft): phases, seeded channels, direction, colours,
+## bounds and the flat-band pass. Rendering needs a renderer, so only the CPU parts run here.
+func _check_lightning() -> void:
+	var s := SFLightningSettings.new()
+	expect(s.length_ticks == s.leader_ticks + s.strike_ticks + s.fade_ticks, "lightning length is leader + strike + fade")
+	var sim := SFLightningSim.new(s)
+	expect(sim.phase(0) == 0 and sim.phase(s.leader_ticks) == 1 and sim.phase(s.leader_ticks + s.strike_ticks) == 2 and sim.phase(s.length_ticks) == 3, "lightning phases follow the timing")
+	var leader: Array = sim.channels(4)
+	var strike: Array = sim.channels(s.leader_ticks + 8)
+	expect(leader.size() >= 1 and strike.size() > s.fan_bolts * (1 + s.branches), "the strike has a core, the fan and its branches")
+	expect(sim.channels(s.length_ticks).is_empty(), "nothing is left after the fade")
+	var again: Array = SFLightningSim.new(s).channels(s.leader_ticks + 8)
+	expect((again[0][0] as PackedVector3Array) == (strike[0][0] as PackedVector3Array), "same settings and seed give the same channels")
+	var same_flip: Array = sim.channels(s.leader_ticks + 9)
+	expect((same_flip[0][0] as PackedVector3Array) == (strike[0][0] as PackedVector3Array), "the core keeps its shape within a flip")
+	var next_flip: Array = sim.channels(s.leader_ticks + 8 + s.flip_ticks)
+	expect((next_flip[0][0] as PackedVector3Array) != (strike[0][0] as PackedVector3Array), "the core re-strikes with a new shape every flip")
+	var core: PackedVector3Array = strike[0][0]
+	expect(core[-1].length() < 0.1 and absf(core[0].y - s.height) < 0.5, "the core runs from the cloud to the impact")
+	var leaning := SFLightningSettings.new()
+	leaning.direction_degrees = 40.0
+	var lean_core: PackedVector3Array = SFLightningSim.new(leaning).channels(leaning.leader_ticks + 8)[0][0]
+	expect(lean_core[0].x < -leaning.height * 0.5, "a positive direction brings the strike from behind")
+	var red := SFLightningSettings.new()
+	red.colour = SFLightningSettings.Colour.RED
+	expect((red.layer_colours()[&"glow"] as Color).r > (s.layer_colours()[&"glow"] as Color).r, "a colour preset recolours the layers")
+	var pixel: float = 1.0 / 39.1
+	var bounds: Rect2 = SFLightningSim.get_bounds(s, pixel)
+	expect(bounds.position.y < -s.height / pixel * 0.9 and bounds.end.y > 0.0 and bounds.position.x < 0.0, "bounds hold the whole channel above the impact")
+	var ramp: PackedColorArray = sim.band_colours()
+	expect(ramp.size() == s.bands and ramp[-1] == Color.WHITE, "bands run up to a white-hot core")
+	var shot := Image.create_empty(4, 1, false, Image.FORMAT_RGBA8)
+	shot.set_pixel(0, 0, Color(0.05, 0.05, 0.05))
+	shot.set_pixel(1, 0, Color(0.5, 0.4, 1.0))
+	shot.set_pixel(2, 0, Color(1, 1, 1))
+	var flat: Image = sim.quantise(shot)
+	expect(flat.get_pixel(0, 0).a == 0.0 and flat.get_pixel(1, 0).a == 1.0, "faint glow is cut, bright glow becomes an opaque band")
+	expect(flat.get_pixel(2, 0).is_equal_approx(Color.WHITE), "the brightest pixels take the white-hot band")
+	expect(ramp.has(flat.get_pixel(1, 0)), "every opaque pixel is one of the flat bands")
+	var rocks: Array = sim.debris(s.leader_ticks + 30)
+	expect(rocks.size() > 0 and SFLightningSim.new(s).debris(s.leader_ticks + 30).size() == rocks.size(), "debris is thrown at the strike, deterministically")
+	var plain := SFLightningSettings.new()
+	plain.debris = false
+	plain.ground_arcs = false
+	plain.ions = false
+	expect(SFLightningSim.new(plain).debris(plain.leader_ticks + 30).is_empty() and SFLightningSim.new(plain).channels(plain.leader_ticks + 8).size() < strike.size(), "extras can be turned off")

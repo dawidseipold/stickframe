@@ -481,7 +481,7 @@ func _render_facing(clip: SFAnimation, profile: SFBakeProfile, events: Array[SFG
 			image.convert(Image.FORMAT_RGBA8)
 			shot = {&"image": image, &"pivot": _project(origin), &"points": _item_points()}
 			if blasting:
-				shot = _add_explosions(shot, blasts, tick, profile, facing)
+				shot = await _add_explosions(shot, blasts, tick, profile, facing)
 			if not cut_warned and _touches_edge(image):
 				cut_warned = true
 				result.warnings.append("%s: tick %d touches the edge of the %dx%d canvas (facing %s); raise SFBakeProfile.canvas" % [clip.id, tick, profile.canvas.x, profile.canvas.y, "left" if facing == SFGameAnimation.Facing.LEFT else "right"])
@@ -518,7 +518,7 @@ func _render_smooth(clip: SFAnimation, profile: SFBakeProfile, events: Array[SFG
 		image.convert(Image.FORMAT_RGBA8)
 		var shot: Dictionary = {&"image": image, &"pivot": _project(origin), &"points": _item_points()}
 		if _explosions_active(blasts, tick):
-			shot = _add_explosions(shot, blasts, tick, profile, facing)
+			shot = await _add_explosions(shot, blasts, tick, profile, facing)
 		out.append(shot)
 		_done += 1
 		progress.emit(_done, _total)
@@ -574,12 +574,12 @@ static func _explosion_events(events: Array[SFGameEvent]) -> Array[SFGameEvent]:
 	return out
 
 
-## The clip's `fx` events whose effect is simulated (an explosion, sparks, ice, water or wind).
+## The clip's `fx` events whose effect is simulated (an explosion, sparks, ice, water, wind or lightning).
 static func _effect_events(events: Array[SFGameEvent]) -> Array[SFGameEvent]:
 	var out: Array[SFGameEvent] = []
 	for e in events:
 		var effect: Variant = e.payload.get(&"effect")
-		if e.type == &"fx" and (effect is SFExplosionSettings or effect is SFSparkSettings or effect is SFIceSettings or effect is SFWaterSettings or effect is SFWindSettings):
+		if e.type == &"fx" and (effect is SFExplosionSettings or effect is SFSparkSettings or effect is SFIceSettings or effect is SFWaterSettings or effect is SFWindSettings or effect is SFLightningSettings):
 			out.append(e)
 	return out
 
@@ -640,6 +640,9 @@ func _start_explosions(clip: SFAnimation, events: Array[SFGameEvent], facing: in
 		if s is SFIceSettings:
 			out.append({&"event": e, &"sim": SFIceSim.new(s as SFIceSettings), &"source": source, &"facing": mirror, &"front": (s as SFIceSettings).in_front})
 			continue
+		if s is SFLightningSettings:
+			out.append({&"event": e, &"sim": SFLightningSim.new(s as SFLightningSettings), &"source": source, &"facing": mirror, &"front": (s as SFLightningSettings).in_front})
+			continue
 		if s is SFWaterSettings:
 			out.append({&"event": e, &"sim": SFWaterSim.new(s as SFWaterSettings, 0.0), &"source": source, &"facing": mirror, &"front": (s as SFWaterSettings).in_front})
 			continue
@@ -657,6 +660,8 @@ static func _effect_shown(sim: Variant, t: int) -> int:
 		return SFSparkSim.shown_tick(t, sim.settings)
 	if sim is SFIceSim:
 		return SFIceSim.shown_tick(t, sim.settings)
+	if sim is SFLightningSim:
+		return SFLightningSim.shown_tick(t, sim.settings)
 	if sim is SFWaterSim:
 		return SFWaterSim.shown_tick(t, sim.settings)
 	if sim is SFWindSim:
@@ -670,6 +675,8 @@ static func _effect_bounds(sim: Variant, pixel: float) -> Rect2:
 		return SFSparkSim.get_bounds(sim.settings, pixel)
 	if sim is SFIceSim:
 		return SFIceSim.get_bounds(sim.settings, pixel)
+	if sim is SFLightningSim:
+		return SFLightningSim.get_bounds(sim.settings, pixel)
 	if sim is SFWaterSim:
 		return SFWaterSim.get_bounds(sim.settings, pixel)
 	if sim is SFWindSim:
@@ -776,7 +783,8 @@ func _add_explosions(shot: Dictionary, blasts: Array[Dictionary], tick: int, pro
 				b[&"body"] = body[1]
 			sim.run_to(shown)
 			b[&"shown"] = shown
-			b[&"image"] = sim.render(size, pixel, origin, -1 if facing == SFGameAnimation.Facing.LEFT else 1, _camera.global_transform.basis)
+			# Lightning renders in its own viewport and must be awaited; for the others await returns at once.
+			b[&"image"] = await sim.render(size, pixel, origin, -1 if facing == SFGameAnimation.Facing.LEFT else 1, _camera.global_transform.basis)
 		var blast: Image = b[&"image"]
 		var at := Vector2i((_project(b[&"source"]) - origin).round())
 		layers.append([blast, at, bool(b.get(&"front", false))])
