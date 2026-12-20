@@ -783,6 +783,8 @@ func _build_forces_pane() -> VBoxContainer:
 	_physics_card.assist_applied.connect(apply_balance_assist)
 	_physics_card.assist_removed.connect(remove_balance_assist)
 	_physics_card.assist_amount_changed.connect(set_balance_assist_amount)
+	_physics_card.cheat_added.connect(add_strength_cheat)
+	_physics_card.cheat_removed.connect(remove_strength_cheat)
 	_forces_pane.add_child(_physics_card)
 	_ragdoll_card = SFRagdollCard.new()
 	_ragdoll_card.name = "RagdollCard"
@@ -2728,6 +2730,9 @@ func run_physics() -> void:
 		_physics_pass = null
 		return
 	_physics_pass = SFPhysicsPass.new(_clip.physics)
+	if _statics != null:
+		for hand: StringName in _statics.weapon_mass:
+			_physics_pass.weapons[hand] = _statics.get_weapon_inertia(hand)
 	var point_of: Callable = _flight_point()
 	var feet_of: Callable = _feet_of()
 	var sample := func(frame: float) -> SFPose:
@@ -2793,6 +2798,31 @@ func _sync_physics_card() -> void:
 		_physics_card.show_layer(_clip.physics, _timeline.frame)
 		var kept: SFBalanceAssist = _clip.physics.assist_at(_timeline.frame) if _clip.physics != null else null
 		_physics_card.show_assist(not _assist_suggestion.is_empty(), _assist_note(), kept)
+		_physics_card.show_cheat(_clip.physics.cheat_at(_timeline.frame) if _clip.physics != null else Vector2(-1, -1))
+
+
+## Allows going over strength between the keys around the playhead ("anime cheat", #53). Returns the
+## range (start, end) in frames.
+func add_strength_cheat() -> Vector2:
+	if _clip == null or _clip.keys.is_empty():
+		return Vector2(-1, -1)
+	var seg: Dictionary = SFClipTiming.get_segment(_clip, _timeline.frame)
+	var a: SFKey = seg[&"a"]
+	var b: SFKey = seg[&"b"]
+	var start: int = a.frame if a != null else 0
+	var end: int = b.frame if b != null else SFClipTiming.get_length_frames(_clip)
+	_physics_layer().add_cheat(start, end)
+	_clip_changed()
+	_show_frame()
+	return _clip.physics.cheat_at(_timeline.frame)
+
+
+## Checks strength around the playhead again.
+func remove_strength_cheat() -> void:
+	if _clip == null or _clip.physics == null or not _clip.physics.remove_cheat(_timeline.frame):
+		return
+	_clip_changed()
+	_show_frame()
 
 
 # --- Balance assist (#20) ------------------------------------------------------------------------

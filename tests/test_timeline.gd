@@ -204,6 +204,12 @@ func _check_fast_swing() -> void:
 	expect(_max(fast[&"impact"][&"RightHand"]) > 2000.0, "and would hit with kilonewtons (%.0f N)" % _max(fast[&"impact"][&"RightHand"]))
 	expect(_max(fast[&"max_effort"]) > _max(slow[&"max_effort"]) * 1.5, "the fast swing needs more effort (%.2f vs %.2f)" % [_max(fast[&"max_effort"]), _max(slow[&"max_effort"])])
 	expect(_has(fast, SFMotionAnalysis.KIND_EFFORT) and not _has(slow, SFMotionAnalysis.KIND_EFFORT), "only the fast swing is flagged as over a joint's strength (%s)" % [_texts(fast)])
+	# #53: an "anime cheat" range allows it on purpose; the effort chart still shows it.
+	var cheat: SFAnimation = _clip([0, 2], [down, up.duplicate(true)], 24)
+	cheat.physics = SFPhysicsLayer.new()
+	cheat.physics.add_cheat(0, 2)
+	var allowed: Dictionary = SFMotionAnalysis.new(_st).analyse(cheat)
+	expect(not _has(allowed, SFMotionAnalysis.KIND_EFFORT) and is_equal_approx(_max(allowed[&"max_effort"]), _max(fast[&"max_effort"])), "inside an anime cheat range the strength warning is gone, the effort stays measured (%s, %.2f vs %.2f)" % [_texts(allowed), _max(allowed[&"max_effort"]), _max(fast[&"max_effort"])])
 
 
 func _check_tipping() -> void:

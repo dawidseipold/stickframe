@@ -16,6 +16,9 @@ const ARMS: Array[StringName] = [&"LeftShoulder", &"LeftUpperArm", &"LeftLowerAr
 		&"RightShoulder", &"RightUpperArm", &"RightLowerArm", &"RightHand"]
 
 var layer: SFPhysicsLayer
+## Hands that hold a weapon → its moment of inertia about the wrist (kg·m²). Their forearm and hand
+## follow the weapon spring (#53); set before [method run].
+var weapons: Dictionary[StringName, float] = {}
 var authoring_rate: int = SFAnimation.DEFAULT_AUTHORING_RATE
 ## Per tick: {&"rot": {bone: Quaternion (keys → physics, local)}, &"root": Vector3, &"pins": {foot: Vector3}}.
 var _ticks: Array[Dictionary] = []
@@ -45,6 +48,7 @@ func run(anim: SFAnimation, sample: Callable, balance_of: Callable = Callable())
 	var bones: Array[StringName] = []
 	bones.append_array(SPINE)
 	bones.append_array(ARMS)
+	var weapon_bones: Dictionary = _weapon_bones()
 	var q: Dictionary = {}
 	var w: Dictionary = {}
 	var offset := Vector3.ZERO
@@ -64,6 +68,9 @@ func run(anim: SFAnimation, sample: Callable, balance_of: Callable = Callable())
 			var spine: bool = SPINE.has(bone)
 			var f: float = (layer.spine_frequency if spine else layer.arm_frequency) * TAU
 			var zeta: float = layer.spine_damping if spine else layer.arm_damping
+			if weapon_bones.has(bone):
+				f = layer.weapon_frequency_for(weapon_bones[bone]) * TAU
+				zeta = layer.weapon_damping
 			var cur: Quaternion = q[bone]
 			var err: Quaternion = (target * cur.inverse()).normalized()
 			if err.w < 0.0:
@@ -119,9 +126,11 @@ func apply(pose: SFPose, frame: float) -> SFPose:
 		return out
 	var spine_w: float = blend * layer.weight_of(SFPhysicsLayer.PART_SPINE)
 	var arm_w: float = blend * layer.weight_of(SFPhysicsLayer.PART_ARMS)
+	var weapon_w: float = blend * layer.weight_of(SFPhysicsLayer.PART_WEAPON)
+	var weapon_bones: Dictionary = _weapon_bones()
 	var rot: Dictionary = data[&"rot"]
 	for bone: StringName in rot:
-		var k: float = spine_w if SPINE.has(bone) else arm_w
+		var k: float = spine_w if SPINE.has(bone) else (weapon_w if weapon_bones.has(bone) else arm_w)
 		if k <= 0.0:
 			continue
 		var now: Quaternion = out.bone_rotations.get(bone, Quaternion.IDENTITY)
@@ -135,6 +144,16 @@ func apply(pose: SFPose, frame: float) -> SFPose:
 		for foot: StringName in pins:
 			if not out.pins.has(foot):
 				out.pins[foot] = pins[foot]
+	return out
+
+
+## Forearm and hand bones of the arms that hold a weapon → the weapon's inertia.
+func _weapon_bones() -> Dictionary:
+	var out: Dictionary = {}
+	for hand: StringName in weapons:
+		var side: String = "Left" if String(hand).begins_with("Left") else "Right"
+		out[StringName(side + "LowerArm")] = weapons[hand]
+		out[StringName(side + "Hand")] = weapons[hand]
 	return out
 
 

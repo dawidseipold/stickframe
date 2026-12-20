@@ -14,6 +14,7 @@ func _initialize() -> void:
 	_check_exaggeration_math()
 	_check_physics_pass()
 	_check_assist_in_pass()
+	_check_weapon_momentum()
 	_check_old_keys()
 	await _check_second_hand()
 	finish()
@@ -282,3 +283,61 @@ func _check_assist_in_pass() -> void:
 	assist.amount = 0.5
 	phys.run(clip, sample)
 	expect(absf(phys.apply(sample.call(8.0), 8.0).root.origin.x - 0.05) < 1e-3, "amount 50 %: half")
+
+
+## #53: the forearm and hand that hold a weapon follow the weapon spring: a heavy blade trails more,
+## swings past the key after a stop and settles; strength cheat ranges merge and are found.
+func _check_weapon_momentum() -> void:
+	var clip := SFAnimation.new()
+	var a := SFKey.new()
+	a.frame = 0
+	a.pose = SFPose.new()
+	var b := SFKey.new()
+	b.frame = 4
+	b.pose = SFPose.new()
+	b.pose.bone_rotations[&"RightHand"] = Quaternion(Vector3(0, 0, 1), 1.2)
+	var c := SFKey.new()
+	c.frame = 40
+	c.pose = b.pose.duplicate(true)
+	for k in [a, b, c]:
+		clip.add_key(k)
+	clip.physics = SFPhysicsLayer.new()
+	clip.physics.set_point(0, 1.0)
+	var sample := func(f: float) -> SFPose: return SFClipTiming.sample(clip, f, false)
+	var bare := SFPhysicsPass.new(clip.physics)
+	bare.run(clip, sample)
+	var armed := SFPhysicsPass.new(clip.physics)
+	armed.weapons[&"RightHand"] = 1.2
+	armed.run(clip, sample)
+	var heavy := SFPhysicsPass.new(clip.physics)
+	heavy.weapons[&"RightHand"] = 4.8
+	heavy.run(clip, sample)
+	var angle_at := func(phys: SFPhysicsPass, f: float) -> float:
+		var q: Quaternion = phys.apply(sample.call(f), f).bone_rotations[&"RightHand"]
+		return q.get_angle() * signf(q.get_axis().z)
+	var off_key := func(phys: SFPhysicsPass) -> float:
+		var sum: float = 0.0
+		for f in range(1, 24):
+			sum += absf(angle_at.call(phys, float(f)) - (sample.call(float(f)) as SFPose).bone_rotations[&"RightHand"].get_angle())
+		return sum
+	var lag_bare: float = off_key.call(bare)
+	var lag_armed: float = off_key.call(armed)
+	var lag_heavy: float = off_key.call(heavy)
+	expect(lag_armed > lag_bare and lag_heavy > lag_armed, "a weapon keeps the hand off its keys longer, a heavier one more still (%.1f < %.1f < %.1f rad over a second)" % [lag_bare, lag_armed, lag_heavy])
+	var peak: float = 0.0
+	var back: float = 0.0
+	for f in range(4, 40):
+		var x: float = angle_at.call(armed, float(f)) - 1.2
+		peak = maxf(peak, x)
+		back = minf(back, x)
+	expect(peak > 0.1 and back < -0.02, "the blade swings past the key and back (%.2f, %.2f rad)" % [peak, back])
+	expect(absf(angle_at.call(armed, 40.0) - 1.2) < absf(peak) * 0.5, "and settles towards it (%.2f rad at frame 40)" % (angle_at.call(armed, 40.0) - 1.2))
+	expect(is_equal_approx(clip.physics.weapon_frequency_for(1.2), clip.physics.weapon_frequency) and clip.physics.weapon_frequency_for(4.8) < clip.physics.weapon_frequency and clip.physics.weapon_frequency_for(0.01) <= clip.physics.arm_frequency, "weapon spring: the reference weapon at its speed, heavier slower, light ones no faster than the arm")
+	clip.physics.weights[SFPhysicsLayer.PART_WEAPON] = 0.0
+	expect(armed.apply(sample.call(5.0), 5.0).bone_rotations[&"RightHand"].is_equal_approx(sample.call(5.0).bone_rotations[&"RightHand"]), "weapon share 0: the hand is on its key")
+	var layer := SFPhysicsLayer.new()
+	layer.add_cheat(10, 14)
+	layer.add_cheat(2, 4)
+	layer.add_cheat(13, 20)
+	expect(layer.strength_cheats.size() == 2 and layer.cheat_at(12) == Vector2(10, 20) and layer.is_cheat(3.5) and not layer.is_cheat(7), "cheat ranges sort and merge when they touch")
+	expect(layer.remove_cheat(15) and not layer.is_cheat(15) and layer.is_cheat(2), "a range is removed by a frame inside it")

@@ -148,6 +148,8 @@ func analyse(anim: SFAnimation) -> Dictionary:
 					&"text": "Moves in the air without support (not on a falling arc)."})
 		_apply(poses[t])
 		var loads: Dictionary = statics.get_joint_loads(accelerations)
+		# "Anime cheat" (#53): the animator allows going over strength here on purpose.
+		var cheat: bool = anim.physics != null and anim.physics.is_cheat(SFClipTiming.tick_to_frame(t, anim.authoring_rate))
 		var best: float = 0.0
 		var best_joint: StringName = &""
 		for joint: StringName in loads:
@@ -155,7 +157,7 @@ func analyse(anim: SFAnimation) -> Dictionary:
 			if effort > best:
 				best = effort
 				best_joint = joint
-			if effort > 1.0:
+			if effort > 1.0 and not cheat:
 				raw.append({&"tick": t, &"kind": KIND_EFFORT, &"key": StringName("effort:" + String(joint)), &"value": effort, &"joint": joint,
 					&"text": "%s needs %d%% of its strength (too fast or too heavy)." % [_nice(joint), roundi(effort * 100.0)]})
 		max_effort.append(best)
