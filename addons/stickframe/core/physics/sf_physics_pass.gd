@@ -78,10 +78,16 @@ func run(anim: SFAnimation, sample: Callable, balance_of: Callable = Callable())
 			q[bone] = cur
 			rot[bone] = (target.inverse() * cur).normalized()
 		var pins: Dictionary = {}
+		var assists: Array = []
+		for a in layer.assists:
+			if a != null and a.weight_at(frame) > 0.0:
+				assists.append([a, a.weight_at(frame)])
 		if balance_of.is_valid():
 			var lagged: SFPose = keyed.duplicate(true) as SFPose
 			for bone: StringName in rot:
 				lagged.bone_rotations[bone] = keyed.bone_rotations.get(bone, Quaternion.IDENTITY) * rot[bone]
+			# The pelvis balances what the assists leave over.
+			_put_assists(lagged, assists)
 			var measured: Dictionary = balance_of.call(lagged)
 			var goal := Vector3.ZERO
 			if not measured.is_empty():
@@ -94,7 +100,7 @@ func run(anim: SFAnimation, sample: Callable, balance_of: Callable = Callable())
 			if measured.is_empty():
 				# In the air the pelvis can't push against anything: let the offset fade.
 				offset = offset.lerp(Vector3.ZERO, 0.1)
-		_ticks.append({&"rot": rot, &"root": offset, &"pins": pins})
+		_ticks.append({&"rot": rot, &"root": offset, &"pins": pins, &"assists": assists})
 
 
 ## [param pose] (the keyed pose at [param frame]) with the physics mixed in. The same object when
@@ -103,13 +109,14 @@ func apply(pose: SFPose, frame: float) -> SFPose:
 	if pose == null or layer == null or _ticks.is_empty():
 		return pose
 	var blend: float = layer.blend_at(frame)
-	if blend <= 0.0:
-		return pose
 	var t: int = clampi(roundi(frame * TICK_RATE / authoring_rate), 0, _ticks.size() - 1)
 	var data: Dictionary = _ticks[t]
-	if data.is_empty():
+	if data.is_empty() or (blend <= 0.0 and (data[&"assists"] as Array).is_empty()):
 		return pose
 	var out: SFPose = pose.duplicate(true) as SFPose
+	_put_assists(out, data[&"assists"])
+	if blend <= 0.0:
+		return out
 	var spine_w: float = blend * layer.weight_of(SFPhysicsLayer.PART_SPINE)
 	var arm_w: float = blend * layer.weight_of(SFPhysicsLayer.PART_ARMS)
 	var rot: Dictionary = data[&"rot"]
@@ -117,8 +124,8 @@ func apply(pose: SFPose, frame: float) -> SFPose:
 		var k: float = spine_w if SPINE.has(bone) else arm_w
 		if k <= 0.0:
 			continue
-		var keyed: Quaternion = pose.bone_rotations.get(bone, Quaternion.IDENTITY)
-		out.bone_rotations[bone] = keyed * Quaternion.IDENTITY.slerp(rot[bone], k)
+		var now: Quaternion = out.bone_rotations.get(bone, Quaternion.IDENTITY)
+		out.bone_rotations[bone] = now * Quaternion.IDENTITY.slerp(rot[bone], k)
 	var pelvis_w: float = blend * layer.weight_of(SFPhysicsLayer.PART_PELVIS)
 	var shift: Vector3 = data[&"root"] * pelvis_w
 	if pelvis_w > 0.0 and shift.length() > 1e-6:
@@ -129,3 +136,20 @@ func apply(pose: SFPose, frame: float) -> SFPose:
 			if not out.pins.has(foot):
 				out.pins[foot] = pins[foot]
 	return out
+
+
+## Puts balance assists ([assist, weight] pairs) on [param pose]: their turns, hips move and lifted
+## feet (no pin while the correction holds most).
+static func _put_assists(pose: SFPose, assists: Array) -> void:
+	for pair: Array in assists:
+		var a: SFBalanceAssist = pair[0]
+		var w: float = pair[1]
+		for bone: StringName in a.rotations:
+			pose.bone_rotations[bone] = pose.bone_rotations.get(bone, Quaternion.IDENTITY) * Quaternion.IDENTITY.slerp(a.rotations[bone], w)
+		pose.root.origin += a.root_offset * w
+		for foot: StringName in a.holds:
+			if not pose.pins.has(foot):
+				pose.pins[foot] = a.holds[foot]
+		if w >= 0.5:
+			for foot: StringName in a.released:
+				pose.pins.erase(foot)

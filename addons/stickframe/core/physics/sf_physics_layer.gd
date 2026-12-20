@@ -27,10 +27,21 @@ const PARTS: Array[StringName] = [PART_SPINE, PART_ARMS, PART_PELVIS]
 @export_range(0.05, 1.5, 0.01) var pelvis_damping: float = 0.9
 ## How far inside the edge of the feet the pelvis brings the centre of mass (m).
 @export_range(0.0, 0.1, 0.001, "suffix:m") var balance_margin: float = 0.02
+## Balance assist corrections (#20), one per frame at most. They have their own amount and are not
+## scaled by the blend curve, so one correction doesn't switch the springs on for the whole clip.
+@export var assists: Array[SFBalanceAssist] = []
 
 
 func get_current_version() -> int:
-	return 1
+	return 2
+
+
+func _migrate_step(from: int) -> bool:
+	match from:
+		1:
+			# v2: balance assists (#20). Older layers have none.
+			return true
+	return super(from)
 
 
 ## The blend at [param frame] (0..1).
@@ -85,6 +96,28 @@ func is_active() -> bool:
 		if p.y > 0.0:
 			return true
 	return false
+
+
+## Anything to run: a blend above 0 % or a balance assist.
+func has_work() -> bool:
+	return is_active() or not assists.is_empty()
+
+
+## The assist on [param frame], or null.
+func assist_at(frame: int) -> SFBalanceAssist:
+	for a in assists:
+		if a != null and a.frame == frame:
+			return a
+	return null
+
+
+## Puts [param assist] in, replacing one on the same frame.
+func set_assist(assist: SFBalanceAssist) -> void:
+	var old: SFBalanceAssist = assist_at(assist.frame)
+	if old != null:
+		assists.erase(old)
+	assists.append(assist)
+	emit_changed()
 
 
 func weight_of(part: StringName) -> float:
