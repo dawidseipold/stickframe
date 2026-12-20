@@ -38,6 +38,7 @@ func _initialize() -> void:
 	_check_exaggeration()
 	_check_physics_layer()
 	_check_balance_assist()
+	_check_ragdoll()
 	_check_undo_on_keys()
 	_check_still_keys()
 	_check_lost_key_clip()
@@ -614,6 +615,49 @@ func _check_balance_assist() -> void:
 	expect(absf(statics.get_balance_margin() - off) < 1e-3, "amount 0: the keys")
 	_ws.remove_balance_assist()
 	expect(clip.physics.assists.is_empty(), "the correction can be removed")
+	_ws.new_clip()
+
+
+## #22: the ragdoll takes the body over from a frame (MuJoCo), deterministic per seed, a hit pushes
+## it, and the result bakes into keys.
+func _check_ragdoll() -> void:
+	if not SFRagdoll.is_available():
+		expect(false, "MuJoCo is registered for the ragdoll (build native/stickframe_mujoco)")
+		return
+	_ws.new_clip()
+	var rig: SFPoseRig = _ws.get_rig()
+	rig.reset_all()
+	rig.put_on_ground()
+	_ws.set_frame(0)
+	_ws.set_key()
+	_ws.set_frame(12)
+	_ws.set_key()
+	var clip: SFAnimation = _ws.get_clip()
+	var keyed_hips: Vector3 = rig.get_bone_transform(SFPoseRig.HIPS).origin
+	_ws.set_frame(2)
+	_ws.set_ragdoll(true)
+	expect(clip.ragdoll != null and clip.ragdoll.enabled and clip.ragdoll.start_frame == 2, "the switch hands the body over from the playhead's frame")
+	_ws.set_frame(2)
+	expect(rig.get_bone_transform(SFPoseRig.HIPS).origin.distance_to(keyed_hips) < 0.01, "on its first frame the body is where the keys put it")
+	_ws.set_frame(12)
+	var limp: Vector3 = rig.get_bone_transform(SFPoseRig.HIPS).origin
+	expect(limp.y < keyed_hips.y - 0.05 and _ws._physics_shown, "ten frames later it has sagged (hips %.2f -> %.2f m)" % [keyed_hips.y, limp.y])
+	var first: Array[SFPose] = _ws._ragdoll_frames.duplicate()
+	_ws.run_ragdoll()
+	expect(_ws._ragdoll_frames.size() == first.size() and _ws._ragdoll_frames[-1].root.is_equal_approx(first[-1].root), "a second run gives the same frames")
+	_ws.set_ragdoll_setting(&"seed", 7)
+	_ws.set_frame(12)
+	expect(not _ws._ragdoll_frames[-1].root.is_equal_approx(first[-1].root), "another seed falls a little differently")
+	_ws.set_ragdoll_setting(&"seed", 1)
+	_ws.set_ragdoll_setting(&"hit_angle", 180.0)
+	_ws.set_ragdoll_setting(&"hit_force", 4000.0)
+	_ws.set_frame(12)
+	var hit: Vector3 = rig.get_bone_transform(SFPoseRig.HIPS).origin
+	expect(hit.x < limp.x - 0.1, "a hit from the front throws it back (x %.2f vs %.2f)" % [hit.x, limp.x])
+	var shown: SFPose = rig.capture()
+	var count: int = _ws.bake_ragdoll(true)
+	expect(count == clip.ragdoll.length_frames + 1 and not clip.ragdoll.enabled, "Bake writes every simulated frame as a key and switches the ragdoll off (%d)" % count)
+	expect(clip.key_at(12) != null and clip.key_at(12).pose.root.origin.distance_to(shown.root.origin) < 1e-3, "the baked key holds the pose that was shown")
 	_ws.new_clip()
 
 

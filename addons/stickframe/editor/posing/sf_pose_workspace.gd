@@ -185,6 +185,11 @@ var _physics_shown: bool = false
 ## The balance assist's last suggestion (#20): {frame, keyed, suggested, result}; empty = none.
 var _assist_suggestion: Dictionary = {}
 var _assist_lines := PackedVector3Array()
+var _ragdoll_card: SFRagdollCard
+## Simulated ragdoll poses, one per tick from the start frame (#22); rebuilt after a change.
+var _ragdoll_frames: Array[SFPose] = []
+var _ragdoll_dirty: bool = true
+var _ragdoll_note: String = ""
 var _dragging: StringName = &""
 var _drag_ring: int = -1
 var _drag_ring_tangent: Vector2 = Vector2.ZERO
@@ -779,6 +784,16 @@ func _build_forces_pane() -> VBoxContainer:
 	_physics_card.assist_removed.connect(remove_balance_assist)
 	_physics_card.assist_amount_changed.connect(set_balance_assist_amount)
 	_forces_pane.add_child(_physics_card)
+	_ragdoll_card = SFRagdollCard.new()
+	_ragdoll_card.name = "RagdollCard"
+	_ragdoll_card.toggled_on.connect(set_ragdoll)
+	_ragdoll_card.changed_setting.connect(set_ragdoll_setting)
+	_ragdoll_card.reseed.connect(func() -> void:
+		if _clip != null and _clip.ragdoll != null:
+			set_ragdoll_setting(&"seed", _clip.ragdoll.seed + 1))
+	_ragdoll_card.bake_all.connect(bake_ragdoll.bind(true))
+	_ragdoll_card.bake_frame.connect(bake_ragdoll.bind(false))
+	_forces_pane.add_child(_ragdoll_card)
 	var clip: VBoxContainer = SFUiKit.section(_forces_pane, "Whole clip")
 	_clip_stats = GridContainer.new()
 	_clip_stats.columns = 3
@@ -2480,6 +2495,7 @@ func _show_frame() -> void:
 	_sync_hold()
 	_sync_inbetween_panel()
 	_sync_physics_card()
+	_sync_ragdoll_card()
 	_update_frame_label()
 	_redraw()
 
@@ -2692,6 +2708,9 @@ func _pose_edited() -> void:
 ## [param pose] (the keyed pose on the playhead) with the clip's physics layer mixed in; the same
 ## object when the layer is off there.
 func _with_physics(pose: SFPose) -> SFPose:
+	var ragdoll: SFPose = _ragdoll_pose()
+	if ragdoll != null:
+		return ragdoll
 	if pose == null or _clip == null or _clip.physics == null or not _clip.physics.has_work():
 		return pose
 	if _physics_dirty or _physics_pass == null or _physics_pass.layer != _clip.physics:
@@ -2866,6 +2885,134 @@ func _assist_note() -> String:
 	return "Closer, not balanced: %s (%.0f cm outside; joint limits stop it).%s" % [", ".join(used), -margin * 100.0, lifted]
 
 
+# --- Ragdoll (#22) -------------------------------------------------------------------------------
+
+## The simulated pose on the playhead when the clip's ragdoll covers it, else null.
+func _ragdoll_pose() -> SFPose:
+	if _clip == null or _clip.ragdoll == null or _rig == null:
+		return null
+	var f: float = _sample_frame()
+	var at: float = float(SFClipTiming.get_drawn_frame(_clip, floori(f))) if _stepped_box.button_pressed else f
+	if not _clip.ragdoll.covers(at):
+		return null
+	if _ragdoll_dirty:
+		run_ragdoll()
+	if _ragdoll_frames.is_empty():
+		return null
+	var t: int = clampi(roundi((at - _clip.ragdoll.start_frame) * SFRagdoll.TICK_RATE / float(_clip.authoring_rate)), 0, _ragdoll_frames.size() - 1)
+	return _ragdoll_frames[t]
+
+
+## Simulates the clip's ragdoll again. The body starts from the shown pose (keys and physics
+## layer) on its start frame, moving as the clip moved into it.
+func run_ragdoll() -> void:
+	_ragdoll_dirty = false
+	_ragdoll_frames = []
+	_ragdoll_note = ""
+	var settings: SFRagdollSettings = _clip.ragdoll if _clip != null else null
+	if settings == null or not settings.enabled or _rig == null or _statics == null or _clip.keys.is_empty():
+		return
+	if not SFRagdoll.is_available():
+		_ragdoll_note = "MuJoCo is not available."
+		return
+	var snap: Array = _rig._snapshot()
+	var start: float = settings.start_frame
+	var before: float = maxf(start - float(_clip.authoring_rate) / SFRagdoll.TICK_RATE, 0.0)
+	var p1: SFPose = _keyed_with_physics(start)
+	var p0: SFPose = _keyed_with_physics(before)
+	var sim := SFRagdoll.new(settings)
+	if sim.build(_rig, _statics):
+		var ticks: int = ceili(settings.length_frames * SFRagdoll.TICK_RATE / float(_clip.authoring_rate))
+		_ragdoll_frames = sim.simulate(p1, p0, ticks)
+	else:
+		_ragdoll_note = sim.get_last_error()
+	_rig._restore(snap)
+
+
+## The smooth keyed pose at [param f] with the physics layer on top.
+func _keyed_with_physics(f: float) -> SFPose:
+	var p: SFPose = SFClipTiming.sample(_clip, f, false, _rig.skeleton, _flight_point(), _gravity(), _feet_of(), step_settings)
+	if p != null and _clip.physics != null and _clip.physics.has_work():
+		if _physics_dirty or _physics_pass == null or _physics_pass.layer != _clip.physics:
+			run_physics()
+		p = _physics_pass.apply(p, f)
+	return p
+
+
+## Hands the body to physics from the playhead's frame (on), or back to the keys (off).
+func set_ragdoll(on: bool) -> void:
+	if _clip == null:
+		return
+	if _clip.ragdoll == null:
+		_clip.ragdoll = SFRagdollSettings.new()
+	_clip.ragdoll.enabled = on
+	if on:
+		_clip.ragdoll.start_frame = _timeline.frame
+	_clip_changed()
+	_show_frame()
+
+
+## Changes one ragdoll setting: hit_force, hit_angle (degrees in the side view), hit_bone,
+## length_frames, damping or seed.
+func set_ragdoll_setting(key: StringName, value: Variant) -> void:
+	if _clip == null or _clip.ragdoll == null:
+		return
+	var rd: SFRagdollSettings = _clip.ragdoll
+	match key:
+		&"hit_angle":
+			var a: float = deg_to_rad(float(value))
+			rd.hit_direction = Vector3(cos(a), sin(a), 0.0)
+		&"length_frames", &"seed":
+			rd.set(key, int(value))
+		_:
+			rd.set(key, value)
+	_clip_changed()
+	_show_frame()
+
+
+## Writes the simulated poses into keys: every frame of the ragdoll ([param all], which also
+## switches it off), or the playhead's frame only. They are ordinary keys from then on.
+func bake_ragdoll(all: bool) -> int:
+	var rd: SFRagdollSettings = _clip.ragdoll if _clip != null else null
+	if rd == null or not rd.enabled:
+		return 0
+	if _ragdoll_dirty:
+		run_ragdoll()
+	if _ragdoll_frames.is_empty():
+		return 0
+	var frames: Array[int] = []
+	if all:
+		for f in range(rd.start_frame, rd.start_frame + rd.length_frames + 1):
+			frames.append(f)
+	else:
+		frames.append(_timeline.frame)
+	var count: int = 0
+	for f in frames:
+		if not rd.covers(f):
+			continue
+		var t: int = clampi(roundi((f - rd.start_frame) * SFRagdoll.TICK_RATE / float(_clip.authoring_rate)), 0, _ragdoll_frames.size() - 1)
+		var key: SFKey = _clip.key_at(f)
+		if key == null:
+			key = SFKey.new()
+			key.frame = f
+			_clip.add_key(key)
+		key.pose = _ragdoll_frames[t].duplicate(true) as SFPose
+		key.hold = 1
+		key.pose_lost = false
+		count += 1
+	if all:
+		rd.enabled = false
+	_clip_changed()
+	_show_frame()
+	_status.text = "Baked %d ragdoll frame%s into keys." % [count, "" if count == 1 else "s"]
+	return count
+
+
+func _sync_ragdoll_card() -> void:
+	if _ragdoll_card != null and _ragdoll_card.is_node_ready() and _clip != null:
+		_ragdoll_card.show_settings(_clip.ragdoll, SFRagdoll.is_available(), _timeline.frame, _ragdoll_note)
+
+
 # --- Flights (#89) -------------------------------------------------------------------------------
 
 ## The point that flies: the centre of mass (needs the statics), else the root.
@@ -3009,6 +3156,7 @@ func get_flight_solution() -> Dictionary:
 
 func _clip_changed() -> void:
 	_physics_dirty = true
+	_ragdoll_dirty = true
 	_timeline.queue_redraw()
 	_update_frame_label()
 	_mark_motion_dirty()
