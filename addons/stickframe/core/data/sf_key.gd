@@ -39,8 +39,13 @@ enum StepMode { AUTO, CUSTOM, SLIDE }
 ## When the next key has the second hand on the weapon and this one doesn't: the share of the way
 ## where the hand reaches the weapon and holds on.
 @export_range(0.0, 1.0, 0.01) var catch_at: float = 0.7
-## Custom spacing curve to the next key when [member spacing] is custom (#15).
+## Custom spacing curve to the next key when [member spacing] is custom (#15). Unused: charts
+## are [member spacing_chart].
 @export var spacing_curve: Curve
+## Spacing chart to the next key when [member spacing] is [constant SFEasing.CHART] (#15): where
+## each drawn inbetween sits, as a share of the way (0..1, in order). Presets fill it; the user
+## drags its ticks. Resampled when the number of inbetweens changes ([SFSpacing.resample]).
+@export var spacing_chart: PackedFloat32Array = PackedFloat32Array()
 ## No foot touches the ground in this pose. Set by the editor from the pose's contacts; a run of
 ## airborne keys is a flight that ends at the next key on the ground (#89).
 @export var airborne: bool = false
@@ -65,7 +70,7 @@ enum StepMode { AUTO, CUSTOM, SLIDE }
 
 
 func get_current_version() -> int:
-	return 5
+	return 6
 
 
 func _migrate_step(from: int) -> bool:
@@ -82,5 +87,8 @@ func _migrate_step(from: int) -> bool:
 			return true
 		4:
 			# v5: attach_off (#118). Every hand and foot may attach.
+			return true
+		5:
+			# v6: spacing_chart (#15). Old keys have none (their spacing modes stay).
 			return true
 	return super(from)

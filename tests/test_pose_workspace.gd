@@ -34,6 +34,7 @@ func _initialize() -> void:
 	await _check_scrollbar_space()
 	_check_playback()
 	_check_compare()
+	_check_spacing_card()
 	_check_undo_on_keys()
 	_check_still_keys()
 	_check_lost_key_clip()
@@ -477,6 +478,35 @@ func _check_playback() -> void:
 	_ws.step_tick(1)
 	expect(not _same(_ws._capture(), a), "between frames the smooth motion moves on every tick")
 	_ws._stepped_box.button_pressed = true
+	_ws.new_clip()
+
+
+## #15: the spacing card shows the transition's chart; presets and dragged ticks become the key's chart.
+func _check_spacing_card() -> void:
+	_ws.new_clip()
+	var rig: SFPoseRig = _ws.get_rig()
+	rig.reset_all()
+	rig.put_on_ground()
+	_ws.set_frame(0)
+	var a: SFKey = _ws.set_key()
+	a.hold = 2
+	_ws.set_frame(8)
+	_ws._edit(func() -> void: rig.rotate_bone(&"RightUpperArm", Vector3(0, 0, 1), 1.0))
+	_ws.set_key()
+	_ws.set_frame(0)
+	var card: SFSpacingCard = _ws._spacing_card
+	expect(card.chart_line.chart.size() == 3 and card.chart_line.editable, "the card shows the three drawn inbetweens on 2s")
+	card.pick_preset(SFSpacing.FAVOUR_END, 3)
+	expect(a.spacing == SFEasing.CHART and a.spacing_chart == SFSpacing.halves(SFSpacing.FAVOUR_END, 3, 3), "a preset becomes the key's chart")
+	expect(_ws._ease_whole.selected == SFEasing.MODES.size(), "the whole-pose list says it follows the chart")
+	card.chart_line.drag_tick(0, 0.1)
+	expect(is_equal_approx(a.spacing_chart[0], 0.1), "dragging a tick moves that drawing")
+	card.chart_line.drag_tick(1, 0.95)
+	expect(a.spacing_chart[1] <= a.spacing_chart[2] + 1e-6, "a tick can't pass its neighbour")
+	_ws.set_spacing(&"", SFEasing.SMOOTH)
+	expect(card.chart_line.chart.size() == 3 and card.chart_line.chart[0] < 0.2, "a mode shows its own chart (smooth starts slow)")
+	_ws.set_frame(8)
+	expect(not card.chart_line.editable, "the last key has no transition to chart")
 	_ws.new_clip()
 
 

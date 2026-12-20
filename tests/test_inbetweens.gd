@@ -9,6 +9,8 @@ const R: StringName = &"RightHand"
 func _initialize() -> void:
 	_check_curves()
 	_check_parts()
+	_check_charts()
+	_check_chart_on_clip()
 	_check_old_keys()
 	await _check_second_hand()
 	finish()
@@ -54,6 +56,63 @@ func _check_parts() -> void:
 	a.spacing = SFEasing.SMOOTH
 	expect(absf(progress.call(&"LeftUpperArm") - SFEasing.apply(SFEasing.SMOOTH, 0.3)) < 0.01, "changing the whole pose's mode moves the parts without their own mode")
 	expect(absf(progress.call(&"RightUpperArm") - 0.09) < 0.01, "a part with its own mode keeps it")
+	model.free()
+
+
+## #15: chart presets, resampling and reading a chart between keys.
+func _check_charts() -> void:
+	var close := func(a: PackedFloat32Array, b: Array) -> bool:
+		if a.size() != b.size():
+			return false
+		for i in a.size():
+			if absf(a[i] - float(b[i])) > 1e-4:
+				return false
+		return true
+	expect(close.call(SFSpacing.halves(SFSpacing.FAVOUR_END, 3, 3), [0.5, 0.75, 0.875]), "halves to 1/8 towards the next key: 1/2, 3/4, 7/8 (%s)" % str(SFSpacing.halves(SFSpacing.FAVOUR_END, 3, 3)))
+	expect(close.call(SFSpacing.halves(SFSpacing.FAVOUR_START, 3, 3), [0.125, 0.25, 0.5]), "towards this key: 1/8, 1/4, 1/2")
+	var five: PackedFloat32Array = SFSpacing.halves(SFSpacing.FAVOUR_END, 2, 5)
+	expect(close.call(five, [0.125, 0.25, 0.375, 0.5, 0.75]), "five drawings with halves to 1/4: even up to 1/2, then 3/4 (%s)" % str(five))
+	var both: PackedFloat32Array = SFSpacing.halves(SFSpacing.FAVOUR_BOTH, 2, 5)
+	expect(close.call(both, [0.125, 0.25, 0.5, 0.75, 0.875]), "both ends: slow out and slow in, the middle drawing halfway (%s)" % str(both))
+	expect(close.call(SFSpacing.snap(3), [0.0625, 0.125, 0.25]), "snap: the motion is in the last drawing")
+	expect(SFSpacing.inbetween_count(12, 2) == 5 and SFSpacing.inbetween_count(12, 1) == 11 and SFSpacing.inbetween_count(1, 1) == 0, "inbetweens counted on the key's holds")
+	var hand: PackedFloat32Array = PackedFloat32Array([0.1, 0.2, 0.9])
+	expect(SFSpacing.resample(hand, 3) == hand, "a chart keeps its ticks while the count is the same")
+	var seven: PackedFloat32Array = SFSpacing.resample(hand, 7)
+	expect(seven.size() == 7 and seven[1] < 0.15 and seven[5] > 0.75, "with more inbetweens the hand-made shape stays (slow start, late rush): %s" % str(seven))
+	expect(is_equal_approx(SFSpacing.map(hand, 0.5, 4, 1), 0.2) and is_equal_approx(SFSpacing.map(hand, 0.75, 4, 1), 0.9), "on a drawn inbetween the chart is exact")
+	expect(SFSpacing.tidy(PackedFloat32Array([0.5, 0.3, 1.4])) == PackedFloat32Array([0.5, 0.5, 1.0]), "a chart stays in order and inside the keys")
+
+
+## #15: a key with a chart puts each drawn inbetween where its tick is; parts with their own mode keep it.
+func _check_chart_on_clip() -> void:
+	var red: SFCharacter = load("res://addons/stickframe/core/model/presets/red.tres") as SFCharacter
+	var model := red.model.instantiate() as Node3D
+	var skeleton := model.get_node("Skeleton") as Skeleton3D
+	var anim := SFAnimation.new()
+	var a := SFKey.new()
+	a.frame = 0
+	a.hold = 2
+	a.pose = SFPose.new()
+	var b := SFKey.new()
+	b.frame = 8
+	b.pose = SFPose.new()
+	b.pose.root = Transform3D(Basis.IDENTITY, Vector3(1, 0, 0))
+	b.pose.bone_rotations[&"LeftUpperArm"] = Quaternion(Vector3(0, 0, 1), deg_to_rad(80))
+	anim.add_key(a)
+	anim.add_key(b)
+	a.spacing = SFEasing.CHART
+	a.spacing_chart = SFSpacing.halves(SFSpacing.FAVOUR_END, 3, 3)
+	var xs: Array = []
+	for f in [2, 3, 4, 6]:
+		xs.append(snappedf(SFClipTiming.sample(anim, f, true, skeleton).root.origin.x, 0.0001))
+	expect(xs == [0.5, 0.5, 0.75, 0.875], "on 2s the drawings sit at 1/2, 3/4, 7/8 of the way (%s)" % str(xs))
+	a.part_spacing[&"left_arm"] = SFEasing.EVEN
+	var arm: float = rad_to_deg(SFClipTiming.sample(anim, 2, true, skeleton).bone_rotations.get(&"LeftUpperArm", Quaternion.IDENTITY).get_angle()) / 80.0
+	expect(absf(arm - 0.25) < 0.01, "an arm with its own mode keeps it (%.2f)" % arm)
+	b.frame = 12
+	var chart: PackedFloat32Array = SFSpacing.chart_of(a, 12)
+	expect(chart.size() == 5 and chart[0] < chart[4] and chart[4] > 0.85, "moving the next key keeps the chart's shape for the new count (%s)" % str(chart))
 	model.free()
 
 
