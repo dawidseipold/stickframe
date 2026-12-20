@@ -30,12 +30,15 @@ const DEFAULT_AUTHORING_RATE: int = 24
 @export var exaggeration: Array[SFExaggeration] = []
 ## The exaggeration layer is shown (and baked). Off: the keys as they are.
 @export var use_exaggeration: bool = true
+## Physics layer (#21): lag chains and pelvis balance on top of the keys, mixed in by a blend
+## curve. Null = none.
+@export var physics: SFPhysicsLayer
 ## Id the next key added with [method add_key] gets.
 @export var next_key_id: int = 1
 
 
 func get_current_version() -> int:
-	return 6
+	return 7
 
 
 ## Adds [param key] with a fresh [member SFKey.id] and keeps [member keys] sorted by frame.
@@ -167,6 +170,9 @@ func _migrate_step(from: int) -> bool:
 			return true
 		5:
 			# v6: exaggeration layer (#17). Older clips have none.
+			return true
+		6:
+			# v7: physics layer (#21). Older clips have none (keys exactly as authored).
 			return true
 	return super(from)
 

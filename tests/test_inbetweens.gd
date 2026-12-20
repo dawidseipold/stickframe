@@ -12,6 +12,7 @@ func _initialize() -> void:
 	_check_charts()
 	_check_chart_on_clip()
 	_check_exaggeration_math()
+	_check_physics_pass()
 	_check_old_keys()
 	await _check_second_hand()
 	finish()
@@ -198,3 +199,52 @@ func _check_exaggeration_math() -> void:
 	clip.use_exaggeration = false
 	expect(SFDeform.stretch_at(clip, 4.0).is_empty(), "layer off: no stretch")
 	expect(SFDeform.mark_at(clip, 8) == m2 and SFDeform.mark_at(clip, 5) == null, "marks are found by frame")
+
+
+## #21: the physics pass. 0 % gives the keyed pose untouched; at 100 % an arm that stops trails
+## and overshoots; the pelvis shift grows towards what balance asks for, feet pinned.
+func _check_physics_pass() -> void:
+	var clip := SFAnimation.new()
+	var a := SFKey.new()
+	a.frame = 0
+	a.pose = SFPose.new()
+	var b := SFKey.new()
+	b.frame = 4
+	b.pose = SFPose.new()
+	b.pose.bone_rotations[&"RightUpperArm"] = Quaternion(Vector3(0, 0, 1), 1.6)
+	var c := SFKey.new()
+	c.frame = 16
+	c.pose = b.pose.duplicate(true)
+	for k in [a, b, c]:
+		clip.add_key(k)
+	clip.physics = SFPhysicsLayer.new()
+	var sample := func(f: float) -> SFPose: return SFClipTiming.sample(clip, f, false)
+	var shift_goal := Vector3(0.1, 0, 0)
+	var balance := func(_p: SFPose) -> Dictionary: return {&"shift": shift_goal, &"pins": {&"LeftFoot": Vector3(0, 0.08, 0.1)}}
+	var phys := SFPhysicsPass.new(clip.physics)
+	phys.run(clip, sample, balance)
+	expect(phys.get_tick_count() == ceili(SFClipTiming.get_length_frames(clip) * 60.0 / clip.authoring_rate) + 1, "one step per game tick over the clip (%d)" % phys.get_tick_count())
+	var keyed: SFPose = sample.call(6.0)
+	expect(phys.apply(keyed, 6.0) == keyed, "no blend point: the keyed pose itself")
+	clip.physics.set_point(0, 0.0)
+	expect(phys.apply(keyed, 6.0) == keyed, "0 %: the keyed pose itself")
+	clip.physics.set_point(0, 1.0)
+	var moved: SFPose = phys.apply(keyed, 6.0)
+	var lag: float = rad_to_deg(moved.bone_rotations[&"RightUpperArm"].angle_to(keyed.bone_rotations[&"RightUpperArm"]))
+	expect(lag > 3.0, "100 %%: two frames after the arm stops it is still off the key (%.1f deg)" % lag)
+	expect(keyed.bone_rotations[&"RightUpperArm"].is_equal_approx(sample.call(6.0).bone_rotations[&"RightUpperArm"]), "and the keyed pose is not changed")
+	var late: SFPose = phys.apply(sample.call(16.0), 16.0)
+	expect(rad_to_deg(late.bone_rotations[&"RightUpperArm"].angle_to(c.pose.bone_rotations[&"RightUpperArm"])) < 1.0, "it settles on the key")
+	expect(absf(late.root.origin.x - 0.1) < 0.01 and late.pins.has(&"LeftFoot"), "the pelvis reaches the balance shift with the grounded foot pinned (%.3f)" % late.root.origin.x)
+	var early: SFPose = phys.apply(sample.call(1.0), 1.0)
+	expect(early.root.origin.x > 0.0 and early.root.origin.x < 0.09, "and gets there over time (%.3f at frame 1)" % early.root.origin.x)
+	clip.physics.set_point(0, 0.5)
+	expect(absf(phys.apply(sample.call(16.0), 16.0).root.origin.x - 0.05) < 0.01, "50 % blend: half the shift")
+	clip.physics.weights[SFPhysicsLayer.PART_PELVIS] = 0.0
+	expect(is_zero_approx(phys.apply(sample.call(16.0), 16.0).root.origin.x), "pelvis share 0: no shift")
+	var again := SFPhysicsPass.new(clip.physics)
+	again.run(clip, sample, balance)
+	clip.physics.weights[SFPhysicsLayer.PART_PELVIS] = 1.0
+	expect(again.apply(sample.call(6.0), 6.0).bone_rotations[&"RightUpperArm"].is_equal_approx(phys.apply(sample.call(6.0), 6.0).bone_rotations[&"RightUpperArm"]), "deterministic: a second run gives the same pose")
+	clip.physics.set_point(8, 0.0)
+	expect(is_equal_approx(clip.physics.blend_at(4.0), 0.25) and clip.physics.blend_at(12.0) == 0.0, "the blend curve is linear between points and held after the last")

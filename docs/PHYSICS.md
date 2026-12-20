@@ -88,6 +88,13 @@ The evaluation stack ([ANIMATION_SYSTEM.md](ANIMATION_SYSTEM.md)) runs physics *
 | Lag / overlap | Delay and damping for chains (spine, arms, item tip) so heavy things trail and settle. |
 | Momentum carry | Root velocity carried from the previous clip so transitions don't reset speed (jump from run starts at run speed). |
 
+**Built (#21), first version:**
+- `SFPhysicsLayer` on the clip (`SFAnimation.physics`, clip v7): blend curve as points (frame, 0..1), linear between them, held before the first and after the last; no points = 0 %. Parts with their own share, speed and bounce: **spine** (Spine, Chest, UpperChest, Neck, Head), **arms** (shoulders to hands) and **pelvis**.
+- `SFPhysicsPass` (core, deterministic): steps the clip at 60 ticks/s from its start. Spine and arm bones follow the keyed rotations through damped springs (speed = natural frequency in Hz, bounce = damping ratio), so they trail fast moves and swing on after a stop. The pelvis moves the centre of mass at least `balance_margin` inside the feet by the smallest hip move with the grounded feet pinned (`SFPoseStatics.balance_shift`), through its own spring; joint limits can stop it short. In the air it fades back.
+- Mixing: the pass stores how far physics is from the keys per tick; the shown pose is the keyed pose plus that difference × blend × part share. 0 % returns the keyed pose object itself (bit-exact).
+- Editor: the **Physics layer** card in the Forces tab (blend on the playhead's frame, remove the point, share / speed / bounce per part); the blend curve is drawn on the timeline's Markers lane. Key and every edit work on the keyed pose: the figure shows the keys again until the frame is shown.
+- Not yet: items (weapon tip lag), legs, momentum carry between clips, the forces readout measuring the physics result, the sprite bake applying it, and the balance assist of §5 writing into this layer (#20).
+
 The v45 prototype's physics only bent the spine and smears (owner's observation). The port must visibly affect the **support, pelvis position, shoulder lag, flight and braking**; compare the same phase with 0 % and 100 % to judge it.
 
 ## 7. Root motion and contacts
