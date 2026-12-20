@@ -64,6 +64,18 @@ const _BODIES: Dictionary[StringName, String] = {
 	&"fold": '<path d="M9 6l6 6-6 6"/>',
 	&"copy": '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 00-1-1H5a1 1 0 00-1 1v10a1 1 0 001 1h3"/>',
 	&"paste": '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2h6v2M9 10h6M9 14h6M9 18h3"/>',
+	&"camera": '<path d="M3 8a2 2 0 012-2h9a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><path d="M16 10l5-3v10l-5-3"/>',
+	&"pilot": '<path d="M3 8a2 2 0 012-2h7a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><path d="M14 10l4-2v8l-4-2"/><path d="M20 4l2 2-2 2M20 16l2 2-2 2"/>',
+	&"follow": '<circle cx="17" cy="12" r="3" fill="currentColor"/><path d="M3 12h9M9 8l4 4-4 4"/>',
+	&"look": '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3" fill="currentColor"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4"/>',
+	&"rail": '<path d="M3 18c4-10 14-10 18 0"/><path d="M5 13l2 2M10 9l1 3M14 9l-1 3M19 13l-2 2"/>',
+	&"shake": '<path d="M2 12l3-5 3 10 3-10 3 10 3-10 3 10 2-5"/>',
+	&"letterbox": '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 8h18M3 16h18" stroke-width="3"/>',
+	&"persp": '<path d="M2 12l9-6v12zM11 6l11-3v18l-11-3"/>',
+	&"ortho": '<rect x="3" y="7" width="8" height="10"/><rect x="13" y="7" width="8" height="10"/>',
+	&"fisheye": '<circle cx="12" cy="12" r="9"/><path d="M12 3c-4 4-4 14 0 18M12 3c4 4 4 14 0 18M3 12c4-3 14-3 18 0"/>',
+	&"distance": '<path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/><path d="M3 5v14M21 5v14"/>',
+	&"actor": '<circle cx="8" cy="5" r="2"/><path d="M8 7v6M5 10h6M6 20l2-7 2 7"/><circle cx="17" cy="5" r="2"/><path d="M17 7v6M14 10h6M15 20l2-7 2 7"/>',
 	&"onion": '<circle cx="12" cy="12" r="4" fill="currentColor"/><circle cx="7" cy="12" r="4" opacity="0.6"/><circle cx="17" cy="12" r="4" opacity="0.6"/>',
 }
 

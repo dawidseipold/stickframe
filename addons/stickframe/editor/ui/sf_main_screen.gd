@@ -1,7 +1,7 @@
 @tool
 class_name SFMainScreen
 extends VBoxContainer
-## The Stickframe main screen (#6, docs/EDITOR_UI.md): one top bar with the Pose / Weapon switch
+## The Stickframe main screen (#6, docs/EDITOR_UI.md): one top bar with the Pose / Weapon / Direct switch
 ## and the tools of the workspace shown, and the workspace under it. Builds the editor theme from
 ## [member style].
 
@@ -34,6 +34,7 @@ func _ready() -> void:
 	_modes = SFUiKit.segmented([
 		[&"person", "Pose", "Pose and animate a character"],
 		[&"sword", "Weapon", "Draw and tune weapons"],
+		[&"camera", "Direct", "Place, pilot and key cameras in a scene"],
 	], func(i: int) -> void: show_workspace(i))
 	_bar_row.add_child(_modes)
 	_bar_row.add_child(SFUiKit.separator())
@@ -50,6 +51,14 @@ func _ready() -> void:
 	weapons.name = "Weapon"
 	_add_workspace(weapons)
 	_toolbars.append(null)
+
+	var direct := SFDirectWorkspace.new()
+	direct.name = "Direct"
+	_add_workspace(direct)
+	var direct_bar: HBoxContainer = direct.get_toolbar()
+	direct_bar.reparent(_bar_row)
+	direct.hide_top_bar()
+	_toolbars.append(direct_bar)
 	SFUiKit.center_row(_bar_row)
 	show_workspace(0)
 
@@ -60,7 +69,7 @@ func _add_workspace(ws: Control) -> void:
 	_workspaces.append(ws)
 
 
-## Shows workspace [param index]: 0 Pose, 1 Weapon.
+## Shows workspace [param index]: 0 Pose, 1 Weapon, 2 Direct.
 func show_workspace(index: int) -> void:
 	SFUiKit.select_segment(_modes, index)
 	for i in _workspaces.size():
