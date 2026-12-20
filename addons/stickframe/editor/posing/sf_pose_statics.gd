@@ -402,6 +402,167 @@ func _miss_inside(margin: float) -> Vector2:
 	return edge + inward * minf(margin, centre.distance_to(edge)) - c
 
 
+## Balance assist (#20, docs/PHYSICS.md §5): changes the rig's pose, by the smallest change, until
+## the centre of mass is [member SFPosingSettings.assist_margin] inside the feet. Corrections in
+## [member SFPosingSettings.assist_order]: move the hips (feet kept), lift and swing a free leg
+## (a foot that carries less weight may leave the ground), lean the torso, swing the free arm (the
+## one without a weapon). Grounded feet never slide. Leaves the rig in the suggested pose.
+## Returns {&"balanced": bool, &"margin": float, &"used": [correction names], &"released": [feet
+## that left the ground]}; balanced false with no feet on the ground.
+func suggest_balance() -> Dictionary:
+	var feet: Array[StringName] = get_grounded_feet()
+	var used: Array[String] = []
+	if feet.is_empty():
+		return {&"balanced": false, &"margin": -INF, &"used": used, &"released": []}
+	var target: float = settings.assist_margin
+	for foot in feet:
+		if not rig.is_pinned(foot):
+			rig.pin(foot)
+	for stage: String in settings.assist_order:
+		if get_balance_margin() >= target - settings.balance_tolerance:
+			break
+		var before: float = get_balance_margin()
+		match stage:
+			"hips":
+				var shift: Dictionary = balance_shift(target)
+				if not shift.is_empty():
+					rig.move_figure(shift[&"shift"])
+			"free_leg":
+				_lift_free_leg(target)
+				_assist_bones(_free_leg_bones(), target)
+			"torso":
+				_assist_bones([&"Spine", &"Chest", &"UpperChest"], target)
+			"free_arm":
+				_assist_bones(_free_arm_bones(), target)
+		if get_balance_margin() > before + 1e-4:
+			used.append(stage)
+	var released: Array[StringName] = []
+	for foot in feet:
+		if not get_grounded_feet().has(foot):
+			released.append(foot)
+			rig.unpin(foot)
+	var margin: float = get_balance_margin()
+	return {&"balanced": margin >= 0.0, &"margin": margin, &"used": used, &"released": released}
+
+
+## Greedy search over small turns of [param bones] (about the ground's two axes) that raise the
+## balance margin most for their size, until [param target] or no turn helps.
+func _assist_bones(bones: Array, target: float) -> void:
+	var step: float = deg_to_rad(settings.assist_step)
+	var axes: Array[Vector3] = [Vector3.RIGHT, Vector3.LEFT, Vector3.BACK, Vector3.FORWARD]
+	for _i in settings.assist_iterations:
+		var base: float = _assist_score(target)
+		if get_balance_margin() >= target - settings.balance_tolerance:
+			return
+		var best_score: float = base + 1e-5
+		var best_bone: StringName = &""
+		var best_axis := Vector3.ZERO
+		for bone: StringName in bones:
+			if rig.skeleton.find_bone(String(bone)) < 0:
+				continue
+			for axis in axes:
+				var snap: Array = rig._snapshot()
+				var foot: StringName = _foot_of(bone)
+				var was_pinned: bool = not foot.is_empty() and rig.is_pinned(foot)
+				if was_pinned:
+					rig.unpin(foot)
+				var at: Vector3 = rig.get_bone_transform(foot).origin if was_pinned else Vector3.ZERO
+				rig.rotate_bone_global(bone, axis, step)
+				var score: float = _assist_score(target) - settings.assist_change_cost * step
+				# A foot on the ground never slides: it either stays or is lifted off.
+				if was_pinned and get_grounded_feet().has(foot) and rig.get_bone_transform(foot).origin.distance_to(at) > settings.balance_tolerance:
+					score = -INF
+				rig._restore(snap)
+				if was_pinned:
+					rig.pin(foot)
+				if score > best_score:
+					best_score = score
+					best_bone = bone
+					best_axis = axis
+		if best_bone.is_empty():
+			return
+		var f: StringName = _foot_of(best_bone)
+		if not f.is_empty() and rig.is_pinned(f):
+			rig.unpin(f)
+		rig.rotate_bone_global(best_bone, best_axis, step)
+
+
+## Lifts the free leg off the ground (hip and knee bent forward or back) when that alone gives a
+## better balance: its weight swings to the other side, the way a fighter lifts the front leg while
+## the sword goes far back. Small turns can't do it, because a foot that is still down may not slide.
+func _lift_free_leg(target: float) -> void:
+	var bones: Array = _free_leg_bones()
+	if bones.is_empty():
+		return
+	var foot: StringName = _foot_of(bones[0])
+	if not get_grounded_feet().has(foot) or get_grounded_feet().size() < 2:
+		return
+	var best: float = _assist_score(target) + 1e-5
+	var best_lift := Vector2.ZERO
+	for angle: float in settings.assist_lift_angles:
+		for sign: float in [1.0, -1.0]:
+			var snap: Array = rig._snapshot()
+			rig.unpin(foot)
+			rig.rotate_bone_global(bones[0], Vector3.BACK, deg_to_rad(angle) * sign)
+			rig.rotate_bone_global(bones[1], Vector3.BACK, -deg_to_rad(angle) * sign * settings.assist_knee_share)
+			var lifted: bool = not get_grounded_feet().has(foot)
+			# Standing on one leg: the hips go over the standing foot too.
+			var shift: Dictionary = balance_shift(target) if lifted else {}
+			if not shift.is_empty():
+				rig.move_figure(shift[&"shift"])
+			var score: float = _assist_score(target) - settings.assist_change_cost * deg_to_rad(angle) * (1.0 + settings.assist_knee_share)
+			rig._restore(snap)
+			rig.pin(foot)
+			if lifted and score > best:
+				best = score
+				best_lift = Vector2(angle, sign)
+	if best_lift == Vector2.ZERO:
+		return
+	rig.unpin(foot)
+	rig.rotate_bone_global(bones[0], Vector3.BACK, deg_to_rad(best_lift.x) * best_lift.y)
+	rig.rotate_bone_global(bones[1], Vector3.BACK, -deg_to_rad(best_lift.x) * best_lift.y * settings.assist_knee_share)
+	var over: Dictionary = balance_shift(target)
+	if not over.is_empty():
+		rig.move_figure(over[&"shift"])
+
+
+## Margin capped at [param target] (more balance than asked gives nothing); no support = very bad.
+func _assist_score(target: float) -> float:
+	var m: float = get_balance_margin()
+	return minf(m, target) if m > -INF else -1000.0
+
+
+## The leg whose foot carries the least weight (it may leave the ground), else a foot in the air.
+func _free_leg_bones() -> Array:
+	var grounded: Array[StringName] = get_grounded_feet()
+	var foot: StringName = &""
+	for f: StringName in [&"LeftFoot", &"RightFoot"]:
+		if not grounded.has(f):
+			foot = f
+	if foot.is_empty() and grounded.size() == 2:
+		var loads: Dictionary[StringName, float] = get_foot_loads()
+		foot = &"LeftFoot" if loads.get(&"LeftFoot", 0.0) <= loads.get(&"RightFoot", 0.0) else &"RightFoot"
+	if foot.is_empty():
+		return []
+	return SFPoseRig.LIMBS[foot]
+
+
+## The arm without a weapon (none when both hands hold one).
+func _free_arm_bones() -> Array:
+	var out: Array = []
+	for hand: StringName in [&"LeftHand", &"RightHand"]:
+		if not weapon_mass.has(hand):
+			out.append_array(SFPoseRig.LIMBS[hand])
+	return out
+
+
+static func _foot_of(bone: StringName) -> StringName:
+	for end: StringName in [&"LeftFoot", &"RightFoot"]:
+		if SFPoseRig.LIMBS[end].has(bone):
+			return end
+	return &""
+
+
 # --- Jump estimate -------------------------------------------------------------------------------
 
 ## How high the character could jump straight up from this crouch (m), if the legs pushed with all
