@@ -410,7 +410,11 @@ func _check_spark_bake() -> void:
 			spark_frames += 1
 			if anim.get_frame_start_tick(i) <= event_tick + 1 and anim.item_points[i].has(&"RightHand/tip"):
 				var tip: Vector2 = anim.item_points[i][&"RightHand/tip"]
-				near_tip = near_tip or img.get_pixelv(Vector2i(tip.round()).clamp(Vector2i.ZERO, img.get_size() - Vector2i.ONE)).is_equal_approx(sparks.get_colours()[0])
+				# The glow (#200) is small: its white-hot core is within a pixel of the tip.
+				for dy in range(-1, 2):
+					for dx in range(-1, 2):
+						var q: Vector2i = (Vector2i(tip.floor()) + Vector2i(dx, dy)).clamp(Vector2i.ZERO, img.get_size() - Vector2i.ONE)
+						near_tip = near_tip or img.get_pixelv(q).is_equal_approx(sparks.get_colours()[0])
 	expect(spark_frames >= 5, "the sparks are in the frames after their event (%d frames)" % spark_frames)
 	expect(near_tip, "the flash is at the sword tip, drawn over the character")
 	baker.queue_free()
