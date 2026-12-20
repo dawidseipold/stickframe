@@ -24,7 +24,7 @@ enum View { SIDE, OTHER_SIDE, FRONT, BACK, FREE_3D, TOP }
 ## How the styled pixel result shows on the stage.
 enum Preview { OFF, PIXELS, OVERLAY, CORNER }
 ## Inspector tabs.
-enum Tab { POSE, WEAPON, FORCES, PHOTO, KEY }
+enum Tab { POSE, WEAPON, FORCES, PHOTO, KEY, EVENTS }
 
 const VIEW_NAMES: PackedStringArray = ["Side", "Other side", "Front", "Back", "3D", "Top"]
 const VIEW_TOOLTIPS: PackedStringArray = [
@@ -286,6 +286,8 @@ var _ease_whole: OptionButton
 var _spacing_card: SFSpacingCard
 ## Exaggeration layer for the selected joint on this frame (#17).
 var _exaggeration_card: SFExaggerationCard
+## Events of the clip (#27): add, lanes, the selected event.
+var _events_panel: SFEventsPanel
 var _ease_parts: Dictionary[StringName, OptionButton] = {}
 var _release_slider: HSlider
 var _release_label: Label
@@ -635,13 +637,14 @@ func _build_inspector() -> void:
 		[&"gauge", "Forces", "Balance, joint effort and forces over the clip"],
 		[&"img", "Photo", "Reference photo under the character"],
 		[&"key", "Key", "Inbetweens from this key to the next, second hand timing"],
+		[&"flag", "Events", "Phases, cancel windows, sounds, effects and custom events on the timeline"],
 	], func(i: int) -> void: _show_tab(i))
 	main.add_child(_tab_strip)
 	var panes := VBoxContainer.new()
 	panes.name = "Panes"
 	panes.add_theme_constant_override(&"separation", SFUiKit.px(st.section_gap))
 	main.add_child(panes)
-	_panes = [_build_pose_pane(), _build_weapon_pane(), _build_forces_pane(), _build_photo_pane(), _build_inbetween_pane()]
+	_panes = [_build_pose_pane(), _build_weapon_pane(), _build_forces_pane(), _build_photo_pane(), _build_inbetween_pane(), _build_events_pane()]
 	for p in _panes:
 		panes.add_child(p)
 
@@ -858,6 +861,33 @@ func _show_tab(index: int) -> void:
 	for i in _panes.size():
 		if _panes[i] != _forces_pane or not _wide:
 			_panes[i].visible = i == index
+
+
+## Events (#27): the whole tab is an [SFEventsPanel]; the timeline shows and drags the same events.
+func _build_events_pane() -> VBoxContainer:
+	var pane: VBoxContainer = _pane("EventsPane")
+	_events_panel = SFEventsPanel.new()
+	_events_panel.name = "EventsPanel"
+	_events_panel.load_types()
+	_events_panel.playhead = func() -> int: return _timeline.frame if _timeline != null else 0
+	_events_panel.changed.connect(_clip_changed)
+	_events_panel.event_selected.connect(func(e: SFEvent) -> void:
+		if _timeline != null:
+			_timeline.selected_event = e)
+	pane.add_child(_events_panel)
+	return pane
+
+
+## An event was clicked on the timeline: the Events tab shows it.
+func _on_timeline_event_selected(event: SFEvent) -> void:
+	_events_panel.select(event)
+	if event != null:
+		_show_tab(Tab.EVENTS)
+
+
+## Adds an event of [param type] at the playhead (as the Events tab does). Null without a clip.
+func add_event(type: StringName) -> SFEvent:
+	return _events_panel.add_event(type)
 
 
 ## Inbetween modes (#96): how the pose moves from the key at or before the playhead to the next
@@ -2385,6 +2415,9 @@ func _build_timeline(parent: Control) -> void:
 	_timeline.chart_height = SFUiKit.px(36)
 	_timeline.frame_changed.connect(_on_timeline_frame)
 	_timeline.key_moved.connect(func(_id: int, _f: int) -> void: _clip_changed())
+	_timeline.event_types = _events_panel.types.as_dictionary()
+	_timeline.event_selected.connect(_on_timeline_event_selected)
+	_timeline.event_changed.connect(func(_e: SFEvent) -> void: _clip_changed())
 	_timeline.zoom_changed.connect(func(w: float) -> void: _zoom_slider.set_value_no_signal(w))
 	_timeline.gui_input.connect(func(e: InputEvent) -> void:
 		var k := e as InputEventKey
@@ -2464,6 +2497,8 @@ func set_clip(clip: SFAnimation) -> void:
 	if _rig != null:
 		_rig.contacts = clip.contacts
 	_timeline.animation = clip
+	_timeline.selected_event = null
+	_events_panel.set_animation(clip)
 	_rate_spin.set_value_no_signal(clip.authoring_rate)
 	_timeline.frame = 0
 	if not clip.character.is_empty():
@@ -3534,6 +3569,8 @@ func _clip_changed() -> void:
 	_physics_dirty = true
 	_ragdoll_dirty = true
 	_timeline.queue_redraw()
+	if _events_panel != null:
+		_events_panel.refresh()
 	_update_frame_label()
 	_mark_motion_dirty()
 
