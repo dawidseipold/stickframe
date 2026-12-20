@@ -261,6 +261,10 @@ var _hips_mode: HipsMode = HipsMode.WHOLE_FIGURE
 var _shift_held: bool = false
 ## Inbetween modes of the key that starts the section under the playhead (#96).
 var _ease_whole: OptionButton
+## Spacing chart of the transition from the playhead's key (#15).
+var _spacing_card: SFSpacingCard
+## Exaggeration layer for the selected joint on this frame (#17).
+var _exaggeration_card: SFExaggerationCard
 var _ease_parts: Dictionary[StringName, OptionButton] = {}
 var _release_slider: HSlider
 var _release_label: Label
@@ -815,6 +819,10 @@ func _build_inbetween_pane() -> VBoxContainer:
 	_inbetween_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var panel: VBoxContainer = SFUiKit.section(pane, "Inbetweens: this key to the next", [])
 	panel.add_child(_inbetween_label)
+	_spacing_card = SFSpacingCard.new()
+	_spacing_card.name = "SpacingCard"
+	_spacing_card.chart_changed.connect(set_spacing_chart)
+	panel.add_child(_spacing_card)
 	var grid := GridContainer.new()
 	grid.columns = 2
 	panel.add_child(grid)
@@ -824,8 +832,13 @@ func _build_inbetween_pane() -> VBoxContainer:
 	_ease_whole.focus_mode = Control.FOCUS_NONE
 	for mode: StringName in SFEasing.MODES:
 		_ease_whole.add_item(SFEasing.MODE_NAMES[mode])
-	_ease_whole.tooltip_text = "How the inbetweens move to the next key: even steps, slow at both keys, starting slow, or ending slow."
-	_ease_whole.item_selected.connect(func(i: int) -> void: set_spacing(&"", SFEasing.MODES[i]))
+	_ease_whole.add_item("Spacing chart (above)")
+	_ease_whole.tooltip_text = "How the inbetweens move to the next key: even steps, slow at both keys, starting slow, ending slow, or the spacing chart above."
+	_ease_whole.item_selected.connect(func(i: int) -> void:
+		if i >= SFEasing.MODES.size():
+			set_spacing_chart(_spacing_card.chart_line.chart)
+		else:
+			set_spacing(&"", SFEasing.MODES[i]))
 	grid.add_child(_ease_whole)
 	for part: StringName in SFEasing.PARTS:
 		grid.add_child(SFUiKit.label(SFEasing.PART_NAMES[part], &"SFDimLabel"))
@@ -839,6 +852,13 @@ func _build_inbetween_pane() -> VBoxContainer:
 		list.item_selected.connect(func(i: int) -> void: set_spacing(part, &"" if i == 0 else SFEasing.MODES[i - 1]))
 		grid.add_child(list)
 		_ease_parts[part] = list
+	_exaggeration_card = SFExaggerationCard.new()
+	_exaggeration_card.name = "ExaggerationCard"
+	_exaggeration_card.layer_toggled.connect(set_exaggeration_layer)
+	_exaggeration_card.stretch_changed.connect(func(v: float) -> void: set_exaggeration(_exaggeration_bone(), v))
+	_exaggeration_card.settle_changed.connect(set_exaggeration_settle)
+	_exaggeration_card.clear_requested.connect(remove_exaggeration_mark)
+	pane.add_child(_exaggeration_card)
 	var hand: VBoxContainer = SFUiKit.section(pane, "Second hand")
 	_release_label = SFUiKit.label("", &"SFDimLabel")
 	hand.add_child(_release_label)
@@ -906,6 +926,114 @@ func set_spacing(part: StringName, mode: StringName) -> void:
 	_show_frame()
 
 
+# --- Exaggeration layer (#17) ----------------------------------------------------------------------
+
+## The bone the exaggeration card stretches: the one the selected joint's rings turn.
+func _exaggeration_bone() -> StringName:
+	if _rig == null or _selected.is_empty() or not _weapon_hand(_selected).is_empty() or _selected == SFPoseRig.HIPS:
+		return &""
+	var bone: StringName = _ring_bone()
+	var i: int = _rig.skeleton.find_bone(String(bone))
+	return bone if i >= 0 and _rig.skeleton.get_bone_parent(i) >= 0 else &""
+
+
+## Puts the clip's 2D cheats at the shown frame on the figure (after the pose).
+func _apply_exaggeration() -> void:
+	if _rig == null or _clip == null:
+		return
+	var frame: float = _sample_frame()
+	var mark: SFExaggeration = null
+	for m in _clip.exaggeration:
+		if m != null and m.frame <= frame and (mark == null or m.frame > mark.frame):
+			mark = m
+	SFDeform.apply(_rig.skeleton, SFDeform.stretch_at(_clip, frame), mark.keep_volume if mark != null else true)
+
+
+## Turns the exaggeration layer on or off (the marks stay in the clip).
+func set_exaggeration_layer(on: bool) -> void:
+	if _clip == null:
+		return
+	_clip.use_exaggeration = on
+	_clip_changed()
+	_show_frame()
+
+
+## Stretches [param bone] by [param value] on the playhead's frame (1 = none: removes it from the
+## mark, and an empty mark goes away).
+func set_exaggeration(bone: StringName, value: float) -> void:
+	if _clip == null or bone.is_empty():
+		return
+	var mark: SFExaggeration = SFDeform.mark_at(_clip, _timeline.frame)
+	if mark == null:
+		if is_equal_approx(value, 1.0):
+			return
+		mark = SFExaggeration.new()
+		mark.frame = _timeline.frame
+		_clip.exaggeration.append(mark)
+	if is_equal_approx(value, 1.0):
+		mark.stretch.erase(bone)
+	else:
+		mark.stretch[bone] = value
+	if mark.stretch.is_empty():
+		_clip.exaggeration.erase(mark)
+	_clip_changed()
+	_show_frame()
+
+
+func set_exaggeration_settle(frames: int) -> void:
+	var mark: SFExaggeration = SFDeform.mark_at(_clip, _timeline.frame) if _clip != null else null
+	if mark == null:
+		return
+	mark.settle = maxi(frames, 0)
+	_clip_changed()
+	_show_frame()
+
+
+func remove_exaggeration_mark() -> void:
+	var mark: SFExaggeration = SFDeform.mark_at(_clip, _timeline.frame) if _clip != null else null
+	if mark == null:
+		return
+	_clip.exaggeration.erase(mark)
+	_clip_changed()
+	_show_frame()
+
+
+func _sync_exaggeration_card() -> void:
+	if _exaggeration_card == null or not _exaggeration_card.is_node_ready() or _clip == null:
+		return
+	var bone: StringName = _exaggeration_bone()
+	var mark: SFExaggeration = SFDeform.mark_at(_clip, _timeline.frame)
+	var now: Dictionary = SFDeform.stretch_at(_clip, _timeline.frame)
+	_exaggeration_card.show_state(_clip.use_exaggeration, "" if bone.is_empty() else _ring_target_name(),
+			float(now.get(bone, 1.0)), mark.settle if mark != null else 3, mark != null)
+	_timeline.queue_redraw()
+
+
+## The transition from [param key] to the next: frames between them (0 = no next key).
+func _span_after(key: SFKey) -> int:
+	var b: SFKey = SFClipTiming.get_segment(_clip, key.frame)[&"b"] if _clip != null and key != null else null
+	return b.frame - key.frame if b != null else 0
+
+
+func _sync_spacing_card(key: SFKey) -> void:
+	if _spacing_card == null or not _spacing_card.is_node_ready():
+		return
+	var span: int = _span_after(key) if key != null else 0
+	_spacing_card.set_chart(SFSpacing.chart_of(key, span) if span > 0 else PackedFloat32Array(), span > 0)
+
+
+## Gives the playhead's key its own spacing chart to the next key (#15): the whole pose follows
+## [param chart] (positions of the drawn inbetweens, 0..1). Body parts with their own mode keep it.
+func set_spacing_chart(chart: PackedFloat32Array) -> void:
+	var key: SFKey = _section_key()
+	if key == null or _span_after(key) <= 0:
+		return
+	key.spacing = SFEasing.CHART
+	key.spacing_chart = SFSpacing.tidy(chart)
+	_clip_changed()
+	_show_frame()
+
+
 ## How feet that change place on the ground move from the playhead's key to the next (#102). Going
 ## from Auto to Custom starts from what the automatic step does.
 func set_step_mode(mode: SFKey.StepMode) -> void:
@@ -966,8 +1094,11 @@ func _sync_inbetween_panel() -> void:
 			(c as Range).editable = key != null
 	_inbetween_label.text = "Frames %d → next key." % key.frame if key != null else "Put a key first."
 	if key == null:
+		_sync_spacing_card(null)
 		return
-	_ease_whole.select(maxi(SFEasing.MODES.find(SFEasing.mode_of(key, &"")), 0))
+	var whole: StringName = SFEasing.mode_of(key, &"")
+	_ease_whole.select(SFEasing.MODES.size() if whole == SFEasing.CHART else maxi(SFEasing.MODES.find(whole), 0))
+	_sync_spacing_card(key)
 	for part: StringName in _ease_parts:
 		var own: StringName = key.part_spacing.get(part, &"")
 		_ease_parts[part].select(SFEasing.MODES.find(own) + 1 if SFEasing.MODES.has(own) else 0)
@@ -1072,6 +1203,7 @@ func _update_hints() -> void:
 
 
 func _update_selection_label() -> void:
+	_sync_exaggeration_card()
 	if _selection_label == null:
 		return
 	var parts: PackedStringArray = []
@@ -2320,6 +2452,7 @@ func _show_frame() -> void:
 			_apply(pose)
 			_sync_pins()
 		_update_compare_diff()
+		_apply_exaggeration()
 	_timeline.selected_key = key.id if key != null else SFTimeline.NO_KEY
 	_sync_hold()
 	_sync_inbetween_panel()
@@ -2700,6 +2833,8 @@ func analyse_motion() -> Dictionary:
 	var analysis := SFMotionAnalysis.new(_statics)
 	analysis.step_settings = step_settings
 	_analysis = analysis.analyse(_clip)
+	# The analysis poses the rig itself and puts the keys' pose back: the 2D cheats on top too.
+	_apply_exaggeration()
 	_timeline.charts = _analysis[&"charts"]
 	var warnings: Array[Dictionary] = _lost_key_warnings()
 	warnings.append_array(_limit_warnings())
@@ -3711,6 +3846,9 @@ func _undo_entry() -> Dictionary:
 
 
 func _push_undo() -> void:
+	# Edits work on the keys' own pose: the 2D cheats come back when the frame is shown (#17).
+	if _rig != null:
+		SFDeform.clear(_rig.skeleton)
 	_undo.append(_undo_entry())
 	_redo.clear()
 

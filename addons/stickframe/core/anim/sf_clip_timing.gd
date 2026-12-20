@@ -102,7 +102,7 @@ static func _sample_keys(anim: SFAnimation, frame: float, stepped: bool, skeleto
 		return a.pose.duplicate(true) as SFPose
 	# Inbetween modes per body part (#96). TODO(#15): custom spacing curves bend t here too.
 	var t: float = seg[&"t"]
-	var pose: SFPose = SFPoseBlend.blend(a.pose, b.pose, t, skeleton, SFEasing.part_times(a, t), a.release_at, a.catch_at)
+	var pose: SFPose = SFPoseBlend.blend(a.pose, b.pose, t, skeleton, SFEasing.part_times(a, t, b.frame - a.frame), a.release_at, a.catch_at)
 	if t > 0.0 and t < 1.0:
 		SFFootStep.apply(pose, SFFootStep.plan(a, b, anim.authoring_rate, feet_of, steps), t, a, steps)
 	return pose

@@ -34,6 +34,8 @@ func _initialize() -> void:
 	await _check_scrollbar_space()
 	_check_playback()
 	_check_compare()
+	_check_spacing_card()
+	_check_exaggeration()
 	_check_undo_on_keys()
 	_check_still_keys()
 	_check_lost_key_clip()
@@ -477,6 +479,90 @@ func _check_playback() -> void:
 	_ws.step_tick(1)
 	expect(not _same(_ws._capture(), a), "between frames the smooth motion moves on every tick")
 	_ws._stepped_box.button_pressed = true
+	_ws.new_clip()
+
+
+## #15: the spacing card shows the transition's chart; presets and dragged ticks become the key's chart.
+func _check_spacing_card() -> void:
+	_ws.new_clip()
+	var rig: SFPoseRig = _ws.get_rig()
+	rig.reset_all()
+	rig.put_on_ground()
+	_ws.set_frame(0)
+	var a: SFKey = _ws.set_key()
+	a.hold = 2
+	_ws.set_frame(8)
+	_ws._edit(func() -> void: rig.rotate_bone(&"RightUpperArm", Vector3(0, 0, 1), 1.0))
+	_ws.set_key()
+	_ws.set_frame(0)
+	var card: SFSpacingCard = _ws._spacing_card
+	expect(card.chart_line.chart.size() == 3 and card.chart_line.editable, "the card shows the three drawn inbetweens on 2s")
+	card.pick_preset(SFSpacing.FAVOUR_END, 3)
+	expect(a.spacing == SFEasing.CHART and a.spacing_chart == SFSpacing.halves(SFSpacing.FAVOUR_END, 3, 3), "a preset becomes the key's chart")
+	expect(_ws._ease_whole.selected == SFEasing.MODES.size(), "the whole-pose list says it follows the chart")
+	card.chart_line.drag_tick(0, 0.1)
+	expect(is_equal_approx(a.spacing_chart[0], 0.1), "dragging a tick moves that drawing")
+	card.chart_line.drag_tick(1, 0.95)
+	expect(a.spacing_chart[1] <= a.spacing_chart[2] + 1e-6, "a tick can't pass its neighbour")
+	_ws.set_spacing(&"", SFEasing.SMOOTH)
+	expect(card.chart_line.chart.size() == 3 and card.chart_line.chart[0] < 0.2, "a mode shows its own chart (smooth starts slow)")
+	_ws.set_frame(8)
+	expect(not card.chart_line.editable, "the last key has no transition to chart")
+	_ws.new_clip()
+
+
+## #17: the exaggeration layer stretches a bone on top of the keys and never changes them.
+func _check_exaggeration() -> void:
+	_ws.new_clip()
+	var rig: SFPoseRig = _ws.get_rig()
+	rig.reset_all()
+	rig.put_on_ground()
+	_ws.set_frame(0)
+	var a: SFKey = _ws.set_key()
+	_ws.set_frame(10)
+	_ws.set_key()
+	var sk: Skeleton3D = rig.skeleton
+	var neck: int = sk.find_bone("Neck")
+	var head: int = sk.find_bone("Head")
+	var normal: float = sk.get_bone_global_pose(neck).origin.distance_to(sk.get_bone_global_pose(head).origin)
+	var key_before: Dictionary = a.pose.bone_rotations.duplicate()
+	_ws.set_frame(4)
+	_ws.set_exaggeration(&"Neck", 1.5)
+	var clip: SFAnimation = _ws.get_clip()
+	expect(clip.exaggeration.size() == 1 and clip.exaggeration[0].frame == 4, "a stretch makes a mark on the playhead's frame")
+	var long: float = sk.get_bone_global_pose(neck).origin.distance_to(sk.get_bone_global_pose(head).origin)
+	expect(absf(long - normal * 1.5) < 1e-3, "the neck is 1.5x longer (%.3f -> %.3f)" % [normal, long])
+	_ws.analyse_motion()
+	expect(absf(sk.get_bone_global_pose(neck).origin.distance_to(sk.get_bone_global_pose(head).origin) - long) < 1e-4, "the forces analysis (which poses the rig itself) keeps the stretch on screen")
+	var body: MeshInstance3D = null
+	for n: Node in sk.find_children("*", "MeshInstance3D", true, false):
+		if (n as MeshInstance3D).skin != null and body == null:
+			body = n
+	var original_skin: Skin = body.get_meta(SFDeform.SKIN_META, null) if body != null else null
+	expect(original_skin != null and body.skin != original_skin, "the body's skin is a stretched copy")
+	var bind: int = -1
+	if original_skin != null:
+		for b in body.skin.get_bind_count():
+			if body.skin.get_bind_name(b) == &"Neck" or body.skin.get_bind_bone(b) == neck:
+				bind = b
+	expect(bind >= 0 and body.skin.get_bind_pose(bind).basis.get_scale().y > 1.4 * original_skin.get_bind_pose(bind).basis.get_scale().y - 1e-3, "its neck bind pose is longer")
+	var arm: int = sk.find_bone("RightLowerArm")
+	expect(sk.get_bone_pose_scale(arm).is_equal_approx(Vector3.ONE) and sk.get_bone_pose_scale(head).is_equal_approx(Vector3.ONE), "no bone is scaled, so nothing below shears")
+	expect(a.pose.bone_rotations == key_before and clip.keys.size() == 2, "the keys stay as they were")
+	_ws.set_frame(5)
+	var settling: float = sk.get_bone_global_pose(neck).origin.distance_to(sk.get_bone_global_pose(head).origin)
+	expect(settling < long - 1e-4 and settling > normal + 1e-4, "after the mark it settles back")
+	_ws.set_frame(4 + clip.exaggeration[0].settle)
+	expect(absf(sk.get_bone_global_pose(neck).origin.distance_to(sk.get_bone_global_pose(head).origin) - normal) < 1e-4, "and is normal after the settle frames")
+	_ws.set_frame(4)
+	_ws.set_exaggeration_layer(false)
+	expect(absf(sk.get_bone_global_pose(neck).origin.distance_to(sk.get_bone_global_pose(head).origin) - normal) < 1e-4 and body.skin == original_skin, "layer off: the figure is the keys exactly")
+	expect(clip.exaggeration.size() == 1, "and the mark stays saved")
+	_ws.set_exaggeration_layer(true)
+	_ws._sync_exaggeration_card()
+	expect(_ws._exaggeration_card.layer_button.button_pressed, "the card shows the layer on")
+	_ws.set_exaggeration(&"Neck", 1.0)
+	expect(clip.exaggeration.is_empty(), "back to 100 % removes the empty mark")
 	_ws.new_clip()
 
 
