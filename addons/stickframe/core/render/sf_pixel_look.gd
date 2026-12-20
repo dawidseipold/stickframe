@@ -30,6 +30,12 @@ extends SFVersionedResource
 ## Soft light from the viewer's upper left, so volumes read from every side.
 @export_range(0.0, 1.0, 0.01) var form_strength: float = 0.28
 @export var form_direction: Vector3 = Vector3(-0.4, 0.6, 0.7)
+@export_group("Outline")
+## A one-pixel outline around the silhouette (#24). Off in the approved look (Dawid 2026-12-18:
+## no outlines); a style may switch it on.
+@export var outline_enabled: bool = false
+## Outline colour; alpha 0 = the darkest colour of the ramp.
+@export var outline_colour: Color = Color(0, 0, 0, 0)
 @export_group("")
 
 ## Render layer (1-20) the pixel copies of the meshes live on. Only pixel cameras see it; other

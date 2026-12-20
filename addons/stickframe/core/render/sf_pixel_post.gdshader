@@ -2,7 +2,8 @@
 // of the light pass. A block is empty unless at least half of it is covered; an item or eye pixel
 // wins when it covers more than half of the covered part; otherwise the mean light of the body
 // pixels is dimmed, cut into `levels` steps and looked up in the character's ramp. No filtering,
-// no anti-aliasing: every output pixel is one flat palette colour.
+// no anti-aliasing: every output pixel is one flat palette colour. An optional outline (#24) colours
+// the empty pixels that touch the silhouette.
 shader_type canvas_item;
 render_mode unshaded;
 
@@ -16,6 +17,9 @@ uniform vec4 ramp_colours[5];
 uniform float ramp_stops[5];
 uniform vec4 item_colour = vec4(0.02, 0.02, 0.02, 1.0);
 uniform vec4 eye_colour = vec4(0.0, 0.0, 0.0, 1.0);
+// Optional one-pixel outline around the silhouette (#24): an empty pixel next to a covered one.
+uniform bool outline_enabled = false;
+uniform vec4 outline_colour = vec4(0.0, 0.0, 0.0, 1.0);
 
 const int MAX_FACTOR = 8;
 
@@ -27,6 +31,20 @@ vec4 ramp(float x) {
 		}
 	}
 	return ramp_colours[4];
+}
+
+// Whether the block of [cell] counts as covered (at least half of its light-pass pixels).
+bool is_covered(ivec2 cell, int f, ivec2 cells) {
+	if (cell.x < 0 || cell.y < 0 || cell.x >= cells.x || cell.y >= cells.y) return false;
+	int covered = 0;
+	for (int j = 0; j < MAX_FACTOR; j++) {
+		if (j >= f) break;
+		for (int i = 0; i < MAX_FACTOR; i++) {
+			if (i >= f) break;
+			if (texelFetch(light_pass, cell * f + ivec2(i, j), 0).a >= 0.5) covered++;
+		}
+	}
+	return covered * 2 >= f * f;
 }
 
 void fragment() {
@@ -58,6 +76,13 @@ void fragment() {
 	}
 	if (covered * 2 < f * f) {
 		COLOR = vec4(0.0);
+		if (outline_enabled) {
+			ivec2 cells = size / f;
+			if (is_covered(cell + ivec2(1, 0), f, cells) || is_covered(cell - ivec2(1, 0), f, cells)
+					|| is_covered(cell + ivec2(0, 1), f, cells) || is_covered(cell - ivec2(0, 1), f, cells)) {
+				COLOR = vec4(outline_colour.rgb, 1.0);
+			}
+		}
 	} else if (items * 2 > covered) {
 		COLOR = vec4(item_colour.rgb, 1.0);
 	} else if (eyes * 2 > covered || body == 0) {

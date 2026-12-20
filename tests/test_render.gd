@@ -7,7 +7,10 @@ extends "res://tests/sf_test_suite.gd"
 func _initialize() -> void:
 	_check_palette()
 	_check_snap()
+	_check_camera_scale()
 	await _check_twins()
+	if DisplayServer.get_name() != "headless":
+		await _check_outline()
 	finish()
 
 
@@ -89,3 +92,72 @@ func _check_twins() -> void:
 			left += 1
 	expect(left == 0, "removing the view removes its twins")
 	stickman.free()
+
+
+## Pixel scale per camera (#24).
+func _check_camera_scale() -> void:
+	var view := SFPixelView.new()
+	var plain := Camera3D.new()
+	plain.projection = Camera3D.PROJECTION_ORTHOGONAL
+	plain.size = 2.0
+	view.follow_camera = plain
+	expect(is_equal_approx(view.get_pixels_per_metre(), view.look.pixels_per_metre), "a plain camera uses the look's pixel scale")
+	var close := SFCamera.new()
+	close.projection = Camera3D.PROJECTION_ORTHOGONAL
+	close.size = 1.0
+	close.pixels_per_metre = 160.0
+	view.follow_camera = close
+	view.resolution = Vector2i(200, 100)
+	expect(is_equal_approx(view.get_pixels_per_metre(), 160.0), "an SFCamera brings its own pixel scale")
+	expect(view.get_fitted_resolution() == Vector2i(320, 160), "fit to camera: 1 m × 160 px/m high, the width from the aspect (got %s)" % view.get_fitted_resolution())
+	var wide := SFCamera.new()
+	wide.projection = Camera3D.PROJECTION_PERSPECTIVE
+	wide.fov = 90.0
+	wide.focus_distance = 2.0
+	view.follow_camera = wide
+	expect(view.get_fitted_resolution().y == roundi(4.0 * view.look.pixels_per_metre), "a perspective camera measures at its focus distance")
+	view.max_fit_height = 64
+	expect(view.get_fitted_resolution().y == 64, "the fitted height is capped")
+	for n: Object in [view, plain, close, wide]:
+		n.free()
+
+
+## The optional outline adds a ring of one colour around the silhouette, nothing else (#24).
+func _check_outline() -> void:
+	var stickman := SFStickman.new()
+	root.add_child(stickman)
+	stickman.character = load("res://addons/stickframe/core/model/presets/red.tres") as SFCharacter
+	stickman.rebuild_now()
+	var camera := Camera3D.new()
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	camera.position = Vector3(0.2, 1.0, 10)
+	camera.size = 2.6
+	root.add_child(camera)
+	var view := SFPixelView.new()
+	view.resolution = Vector2i(100, 100)
+	view.follow_camera = camera
+	root.add_child(view)
+	view.subject = stickman
+	await process_frame
+	var plain: Image = await view.render_image()
+	var outlined := view.look.duplicate() as SFPixelLook
+	outlined.outline_enabled = true
+	outlined.outline_colour = Color(0, 1, 0)
+	view.look = outlined
+	var lined: Image = await view.render_image()
+	var added: int = 0
+	var changed: int = 0
+	var green: bool = true
+	for y in plain.get_height():
+		for x in plain.get_width():
+			var a: Color = plain.get_pixel(x, y)
+			var b: Color = lined.get_pixel(x, y)
+			if a.a < 0.5 and b.a >= 0.5:
+				added += 1
+				green = green and b.is_equal_approx(Color(0, 1, 0))
+			elif a.a >= 0.5 and not a.is_equal_approx(b):
+				changed += 1
+	expect(added > 50 and green and changed == 0, "the outline adds %d green pixels around the body and changes none of it (%d)" % [added, changed])
+	view.queue_free()
+	camera.queue_free()
+	stickman.queue_free()
