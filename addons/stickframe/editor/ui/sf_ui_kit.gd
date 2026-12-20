@@ -6,7 +6,7 @@ extends RefCounted
 ## same. Icons come from [SFIcons] in white and are tinted by the theme.
 ##
 ## Type variations: SFTopBar, SFPanel, SFWell, SFStatusBar (panels); SFToolButton, SFAccentButton,
-## SFSegButton, SFTile, SFRowButton, SFChipButton (buttons); SFSegmented (segment background);
+## SFSegButton, SFTile, SFRowButton, SFChipButton, SFFoldHead (buttons); SFSegmented (segment background);
 ## SFSectionLabel, SFDimLabel, SFTitleLabel, SFBigLabel (labels); SFWarning (panel).
 
 ## The style every helper uses. Screens set it once ([method use]); tests can leave the default.
@@ -141,6 +141,13 @@ static func make_theme() -> Theme:
 	t.set_font_size(&"font_size", &"SFTile", px(style.small_font_size))
 	t.set_type_variation(&"SFRowButton", &"Button")
 	_button_styles(t, &"SFRowButton", Color(0, 0, 0, 0), style.button, style.selection, Vector2i(10, 8))
+	# Title of a fold card (#196): looks like a section title, lights up on hover.
+	t.set_type_variation(&"SFFoldHead", &"Button")
+	_button_styles(t, &"SFFoldHead", Color(0, 0, 0, 0), Color(0, 0, 0, 0), Color(0, 0, 0, 0), Vector2i(0, 2))
+	t.set_font_size(&"font_size", &"SFFoldHead", px(style.small_font_size))
+	for colour: StringName in [&"font_color", &"font_focus_color", &"icon_normal_color", &"icon_focus_color"]:
+		t.set_color(colour, &"SFFoldHead", style.text_dim)
+	t.set_constant(&"h_separation", &"SFFoldHead", px(4))
 	t.set_type_variation(&"SFChipButton", &"Button")
 	_button_styles(t, &"SFChipButton", style.button, style.button_hover, style.accent, Vector2i(10, 6))
 	t.set_font_size(&"font_size", &"SFChipButton", px(style.small_font_size))
@@ -315,6 +322,16 @@ static func section(parent: Control, title: String, actions: Array[Control] = []
 	body.add_theme_constant_override(&"separation", px(style.gap))
 	sec.add_child(body)
 	return body
+
+
+## Like [method section], but it folds ([SFFoldCard], #196): rarely used groups start folded.
+## Returns the body; its parent is the card.
+static func fold(parent: Control, title: String, open: bool = true, actions: Array[Control] = [], tooltip: String = "") -> VBoxContainer:
+	var card := SFFoldCard.new(title, open, tooltip)
+	parent.add_child(card)
+	for a in actions:
+		card.add_action(a)
+	return card.body
 
 
 ## A labelled slider with its value on the right. Returns the slider.

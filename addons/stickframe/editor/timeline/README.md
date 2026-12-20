@@ -15,7 +15,7 @@ Keys, holds, spacing curves, tracks, markers, event lanes.
   strength, feet that slip or would pull the floor, moving in the air without support.
   Tunables: `SFPosingSettings` group "Motion".
 
-- `sf_travel_card.gd` (SFTravelCard): the Key tab card for walks and runs between keys (#105).
+- `sf_travel_card.gd` (SFTravelCard): the Motion tab card for walks and runs between keys (#105).
 - `sf_transitions_panel.gd` (SFTransitionsPanel): the Chain tab, the transitions tester (#18): clips
   with repeats and transitions played on the stage, reversed, saved as an `SFRecipe`.
 

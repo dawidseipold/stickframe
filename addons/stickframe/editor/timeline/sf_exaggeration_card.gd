@@ -1,7 +1,7 @@
 @tool
 class_name SFExaggerationCard
-extends PanelContainer
-## The exaggeration layer (#17) for the selected joint on this frame, as one card: the layer's
+extends SFFoldCard
+## The exaggeration layer (#17) for the selected joint on this frame, as one fold card (#196): the layer's
 ## switch, which bone it stretches, how much (a slider with the value) and how fast it settles
 ## back, plus removing the mark on this frame.
 
@@ -24,22 +24,15 @@ var _clear: Button
 
 
 func _init() -> void:
-	theme_type_variation = &"SFWell"
+	super("Exaggeration (2D)", false, "2D cheats on this frame: a bone longer or shorter (#17).")
 
 
 func _ready() -> void:
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override(&"separation", SFUiKit.px(6))
-	add_child(box)
-	var header := HBoxContainer.new()
-	box.add_child(header)
-	header.add_child(SFUiKit.label("Exaggeration (2D)", &"SFSectionLabel"))
-	header.add_child(SFUiKit.spacer())
+	var box: VBoxContainer = body
 	layer_button = SFUiKit.button("Layer on", &"eye", "Show the 2D cheats (and bake them). Off: the keys exactly as they are; the cheats stay saved.", Callable(), &"SFChipButton")
 	layer_button.toggle_mode = true
 	layer_button.toggled.connect(func(on: bool) -> void: layer_toggled.emit(on))
-	header.add_child(layer_button)
-	SFUiKit.center_row(header)
+	add_action(layer_button)
 	_bone_label = SFUiKit.label("", &"SFDimLabel")
 	_bone_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(_bone_label)
@@ -91,3 +84,4 @@ func show_state(layer_on: bool, bone_name: String, stretch: float, settle: int, 
 	stretch_slider.editable = usable
 	settle_slider.editable = usable and has_mark
 	_clear.disabled = not has_mark
+	set_summary("layer off" if not layer_on else ("mark here" if has_mark else ""))
