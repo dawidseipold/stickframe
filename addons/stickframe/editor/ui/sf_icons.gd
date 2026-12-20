@@ -49,6 +49,7 @@ const _BODIES: Dictionary[StringName, String] = {
 	&"swap": '<path d="M7 4L3 8l4 4M3 8h14M17 12l4 4-4 4M21 16H7"/>',
 	&"hands": '<rect x="4" y="10" width="6" height="8" rx="3"/><rect x="14" y="10" width="6" height="8" rx="3"/><path d="M2 14h20"/>',
 	&"trash": '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+	&"check": '<path d="M4 12l5 5L20 6"/>',
 	&"front": '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 12h18"/>',	&"down": '<path d="M6 9l6 6 6-6"/>',
 	&"pin": '<path d="M12 16v6M8 3h8l-1 6 3 4H6l3-4z"/>',
 	&"layers": '<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',

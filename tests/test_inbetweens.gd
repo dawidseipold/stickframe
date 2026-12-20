@@ -13,6 +13,7 @@ func _initialize() -> void:
 	_check_chart_on_clip()
 	_check_exaggeration_math()
 	_check_physics_pass()
+	_check_assist_in_pass()
 	_check_old_keys()
 	await _check_second_hand()
 	finish()
@@ -248,3 +249,36 @@ func _check_physics_pass() -> void:
 	expect(again.apply(sample.call(6.0), 6.0).bone_rotations[&"RightUpperArm"].is_equal_approx(phys.apply(sample.call(6.0), 6.0).bone_rotations[&"RightUpperArm"]), "deterministic: a second run gives the same pose")
 	clip.physics.set_point(8, 0.0)
 	expect(is_equal_approx(clip.physics.blend_at(4.0), 0.25) and clip.physics.blend_at(12.0) == 0.0, "the blend curve is linear between points and held after the last")
+
+
+## #20: a balance assist in the physics layer fades in and out around its frame, with its own
+## amount, also when the blend curve is at 0 %.
+func _check_assist_in_pass() -> void:
+	var clip := SFAnimation.new()
+	for f in [0, 16]:
+		var k := SFKey.new()
+		k.frame = f
+		k.pose = SFPose.new()
+		clip.add_key(k)
+	clip.physics = SFPhysicsLayer.new()
+	var assist := SFBalanceAssist.new()
+	assist.frame = 8
+	assist.root_offset = Vector3(0.1, 0, 0)
+	assist.rotations[&"Spine"] = Quaternion(Vector3(0, 0, 1), 0.4)
+	assist.released = [&"RightFoot"]
+	assist.holds[&"LeftFoot"] = Vector3(0, 0.08, -0.1)
+	clip.physics.set_assist(assist)
+	expect(clip.physics.has_work() and not clip.physics.is_active(), "an assist alone is work for the pass, with no blend")
+	var sample := func(f: float) -> SFPose: return SFClipTiming.sample(clip, f, false)
+	var phys := SFPhysicsPass.new(clip.physics)
+	phys.run(clip, sample)
+	var on: SFPose = phys.apply(sample.call(8.0), 8.0)
+	expect(on.root.origin.is_equal_approx(Vector3(0.1, 0, 0)) and is_equal_approx(on.bone_rotations[&"Spine"].get_angle(), 0.4), "full on its frame")
+	expect(on.pins.has(&"LeftFoot") and not on.pins.has(&"RightFoot"), "the standing foot is held, the lifted one free")
+	var half: SFPose = phys.apply(sample.call(5.5), 5.5)
+	expect(absf(half.root.origin.x - 0.05) < 0.005, "half way through the fade: half (%.3f)" % half.root.origin.x)
+	var keyed: SFPose = sample.call(13.0)
+	expect(phys.apply(keyed, 13.0) == keyed, "past the fade: the keyed pose itself")
+	assist.amount = 0.5
+	phys.run(clip, sample)
+	expect(absf(phys.apply(sample.call(8.0), 8.0).root.origin.x - 0.05) < 1e-3, "amount 50 %: half")

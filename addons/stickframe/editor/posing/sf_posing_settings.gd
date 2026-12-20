@@ -42,6 +42,17 @@ extends Resource
 ## Balance assist: steps and when it is close enough (metres).
 @export_range(1, 50) var balance_iterations: int = 12
 @export_range(0.0, 0.05, 0.0005, "suffix:m") var balance_tolerance: float = 0.002
+## Balance assist (#20): the order it tries corrections in (hips, free_leg, torso, free_arm),
+## how far inside the feet it aims, the turn per try and the most tries per correction.
+@export var assist_order: PackedStringArray = ["hips", "free_leg", "torso", "free_arm"]
+@export_range(0.0, 0.1, 0.001, "suffix:m") var assist_margin: float = 0.02
+@export_range(0.5, 15.0, 0.5, "suffix:°") var assist_step: float = 4.0
+@export_range(1, 100) var assist_iterations: int = 30
+## Hip turns tried to lift the free leg off the ground, and how much the knee bends with it.
+@export var assist_lift_angles: PackedFloat32Array = [15.0, 30.0, 45.0, 60.0]
+@export_range(0.0, 2.0, 0.05) var assist_knee_share: float = 1.2
+## Each radian of change costs this much margin (m), so the smallest change wins.
+@export_range(0.0, 0.1, 0.001) var assist_change_cost: float = 0.01
 ## How a torso twist (ring about a spine bone's own up axis) spreads over Hips, Spine, Chest,
 ## UpperChest. Normalised; the hips take a little so the pelvis follows the chest.
 @export var twist_shares: PackedFloat32Array = [0.1, 0.25, 0.3, 0.35]

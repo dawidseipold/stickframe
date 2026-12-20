@@ -8,6 +8,10 @@ extends PanelContainer
 signal blend_changed(value: float)
 signal point_removed
 signal part_changed(part: StringName, share: float, frequency: float, damping: float)
+signal assist_suggested
+signal assist_applied
+signal assist_removed
+signal assist_amount_changed(value: float)
 
 const MAX_FREQUENCY: float = 8.0
 const MIN_FREQUENCY: float = 0.5
@@ -20,6 +24,11 @@ var _blend_value: Label
 var _blend_note: Label
 var _remove: Button
 var _syncing: bool = false
+var suggest_button: Button
+var apply_button: Button
+var assist_slider: HSlider
+var _assist_remove: Button
+var _assist_note: Label
 
 const PART_NAMES: Dictionary[StringName, String] = {
 	SFPhysicsLayer.PART_SPINE: "Spine",
@@ -76,6 +85,59 @@ func _ready() -> void:
 		share_sliders[part] = _part_slider(grid, part, 0.0, 1.0, 0.05, "How much of the physics this part takes.")
 		speed_sliders[part] = _part_slider(grid, part, MIN_FREQUENCY, MAX_FREQUENCY, 0.1, "How fast it follows: left = heavy, trails more; right = quick.")
 		bounce_sliders[part] = _part_slider(grid, part, 0.1, 1.2, 0.05, "How it stops: left = swings on, right = settles without overshoot.")
+	_build_assist(box)
+
+
+## Balance assist (#20): suggest a balanced pose (a ghost), apply it to the layer, dial or remove it.
+func _build_assist(box: VBoxContainer) -> void:
+	var well := PanelContainer.new()
+	well.theme_type_variation = &"SFWell"
+	box.add_child(well)
+	var inner := VBoxContainer.new()
+	inner.add_theme_constant_override(&"separation", SFUiKit.px(4))
+	well.add_child(inner)
+	inner.add_child(SFUiKit.label("Balance assist", &"SFDimLabel"))
+	var row := HBoxContainer.new()
+	inner.add_child(row)
+	suggest_button = SFUiKit.button("Suggest", &"balance", "Show a balanced version of this frame as a ghost: hips first, then a free leg, the torso, the free arm (smallest change). The keys stay as they are.", func() -> void: assist_suggested.emit(), &"SFChipButton")
+	row.add_child(suggest_button)
+	apply_button = SFUiKit.button("Apply", &"check", "Keep the suggested correction in the physics layer on this frame (it fades in and out around it). The keys stay as they are.", func() -> void: assist_applied.emit(), &"SFChipButton")
+	row.add_child(apply_button)
+	row.add_child(SFUiKit.spacer())
+	_assist_remove = SFUiKit.icon_button(&"trash", "Remove the balance correction on this frame.", func() -> void: assist_removed.emit())
+	row.add_child(_assist_remove)
+	SFUiKit.center_row(row)
+	var amount_row := HBoxContainer.new()
+	inner.add_child(amount_row)
+	amount_row.add_child(SFUiKit.label("Amount", &"SFDimLabel"))
+	assist_slider = _slider(0.0, 1.0, 0.05, "How much of the correction on this frame is used.")
+	assist_slider.value_changed.connect(func(v: float) -> void:
+		if not _syncing:
+			assist_amount_changed.emit(v))
+	amount_row.add_child(assist_slider)
+	SFUiKit.center_row(amount_row)
+	_assist_note = SFUiKit.label("", &"SFDimLabel")
+	_assist_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	inner.add_child(_assist_note)
+
+
+## Shows the balance assist state: a suggestion waiting ([param note] says what it changed), and
+## the correction kept on this frame (null = none).
+func show_assist(suggested: bool, note: String, kept: SFBalanceAssist) -> void:
+	if apply_button == null:
+		return
+	_syncing = true
+	apply_button.disabled = not suggested
+	_assist_remove.disabled = kept == null
+	assist_slider.editable = kept != null
+	assist_slider.value = kept.amount if kept != null else 0.0
+	if suggested:
+		_assist_note.text = note
+	elif kept != null:
+		_assist_note.text = "A balance correction is kept on this frame."
+	else:
+		_assist_note.text = "Suggest shows a balanced ghost of this frame."
+	_syncing = false
 
 
 func _part_slider(grid: GridContainer, part: StringName, from: float, to: float, step: float, tip: String) -> HSlider:

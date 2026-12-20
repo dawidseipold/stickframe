@@ -129,6 +129,8 @@ const AXIS_COLOURS: Array[Color] = [Color(0.95, 0.3, 0.3), Color(0.4, 0.85, 0.35
 ## the two figures stand side by side (metres) and from how far apart a joint counts as different.
 @export var play_speeds: PackedFloat32Array = PackedFloat32Array([0.25, 0.5, 1.0])
 @export var compare_colour: Color = Color(0.95, 0.5, 1.0, 0.85)
+## Colour of the balance assist's suggested pose (#20), drawn as a ghost.
+@export var assist_colour: Color = Color(0.35, 0.85, 0.75, 0.9)
 @export var compare_side_offset: float = 1.0
 @export var compare_diff_metres: float = 0.02
 
@@ -180,6 +182,9 @@ var _physics_pass: SFPhysicsPass
 var _physics_dirty: bool = true
 ## The figure shows the physics layer on top of the keys (edits put the keys back first).
 var _physics_shown: bool = false
+## The balance assist's last suggestion (#20): {frame, keyed, suggested, result}; empty = none.
+var _assist_suggestion: Dictionary = {}
+var _assist_lines := PackedVector3Array()
 var _dragging: StringName = &""
 var _drag_ring: int = -1
 var _drag_ring_tangent: Vector2 = Vector2.ZERO
@@ -769,6 +774,10 @@ func _build_forces_pane() -> VBoxContainer:
 	_physics_card.blend_changed.connect(set_physics_blend)
 	_physics_card.point_removed.connect(remove_physics_point)
 	_physics_card.part_changed.connect(set_physics_part)
+	_physics_card.assist_suggested.connect(suggest_balance)
+	_physics_card.assist_applied.connect(apply_balance_assist)
+	_physics_card.assist_removed.connect(remove_balance_assist)
+	_physics_card.assist_amount_changed.connect(set_balance_assist_amount)
 	_forces_pane.add_child(_physics_card)
 	var clip: VBoxContainer = SFUiKit.section(_forces_pane, "Whole clip")
 	_clip_stats = GridContainer.new()
@@ -1938,6 +1947,7 @@ func _draw_overlay(overlay: Control) -> void:
 	for i in range(0, _flight_ghost.size() - 1, 2):
 		overlay.draw_dashed_line(_to_screen(_flight_ghost[i]), _to_screen(_flight_ghost[i + 1]), Color(0.45, 0.75, 1.0, 0.8), 2.0, 5.0)
 	_draw_compare(overlay)
+	_draw_assist(overlay)
 	for ghost: Dictionary in _onion:
 		var lines: PackedVector3Array = ghost[&"lines"]
 		for i in range(0, lines.size() - 1, 2):
@@ -2682,7 +2692,7 @@ func _pose_edited() -> void:
 ## [param pose] (the keyed pose on the playhead) with the clip's physics layer mixed in; the same
 ## object when the layer is off there.
 func _with_physics(pose: SFPose) -> SFPose:
-	if pose == null or _clip == null or _clip.physics == null or not _clip.physics.is_active():
+	if pose == null or _clip == null or _clip.physics == null or not _clip.physics.has_work():
 		return pose
 	if _physics_dirty or _physics_pass == null or _physics_pass.layer != _clip.physics:
 		run_physics()
@@ -2759,7 +2769,101 @@ func set_physics_part(part: StringName, share: float, frequency: float, damping:
 
 func _sync_physics_card() -> void:
 	if _physics_card != null and _physics_card.is_node_ready() and _clip != null:
+		if not _assist_suggestion.is_empty() and _assist_suggestion[&"frame"] != _timeline.frame:
+			_clear_assist_suggestion()
 		_physics_card.show_layer(_clip.physics, _timeline.frame)
+		var kept: SFBalanceAssist = _clip.physics.assist_at(_timeline.frame) if _clip.physics != null else null
+		_physics_card.show_assist(not _assist_suggestion.is_empty(), _assist_note(), kept)
+
+
+# --- Balance assist (#20) ------------------------------------------------------------------------
+
+## Works out a balanced version of the keyed pose on the playhead (docs/PHYSICS.md §5) and shows it
+## as a ghost. Nothing changes until [method apply_balance_assist]. Returns the statics' result.
+func suggest_balance() -> Dictionary:
+	if _rig == null or _statics == null or _clip == null:
+		return {}
+	_clear_assist_suggestion()
+	var keyed: SFPose = SFClipTiming.sample(_clip, _sample_frame(), _stepped_box.button_pressed, _rig.skeleton, _flight_point(), _gravity(), _feet_of(), step_settings) if not _clip.keys.is_empty() else _capture()
+	if keyed == null:
+		return {}
+	_apply(keyed)
+	var holds: Dictionary = _statics.get_grounded_ankles()
+	var result: Dictionary = _statics.suggest_balance()
+	var suggested: SFPose = _capture()
+	_assist_lines = _figure_lines()
+	for foot: StringName in result.get(&"released", []):
+		holds.erase(foot)
+	_assist_suggestion = {&"frame": _timeline.frame, &"keyed": keyed, &"suggested": suggested, &"result": result, &"holds": holds}
+	_show_frame()
+	_status.text = _assist_note()
+	return result
+
+
+## Keeps the suggestion as a correction in the physics layer on this frame (the keys stay).
+func apply_balance_assist() -> SFBalanceAssist:
+	if _assist_suggestion.is_empty() or _clip == null:
+		return null
+	var keyed: SFPose = _assist_suggestion[&"keyed"]
+	var suggested: SFPose = _assist_suggestion[&"suggested"]
+	var assist := SFBalanceAssist.new()
+	assist.frame = _assist_suggestion[&"frame"]
+	assist.root_offset = suggested.root.origin - keyed.root.origin
+	for bone: StringName in suggested.bone_rotations:
+		var a: Quaternion = keyed.bone_rotations.get(bone, Quaternion.IDENTITY)
+		var turn: Quaternion = (a.inverse() * suggested.bone_rotations[bone]).normalized()
+		if turn.get_angle() > 1e-4:
+			assist.rotations[bone] = turn
+	assist.released.assign(_assist_suggestion[&"result"].get(&"released", []))
+	var holds: Dictionary = _assist_suggestion[&"holds"]
+	for foot: StringName in holds:
+		assist.holds[foot] = holds[foot]
+	_physics_layer().set_assist(assist)
+	_clear_assist_suggestion()
+	_clip_changed()
+	_show_frame()
+	return assist
+
+
+func remove_balance_assist() -> void:
+	var kept: SFBalanceAssist = _clip.physics.assist_at(_timeline.frame) if _clip != null and _clip.physics != null else null
+	if kept == null:
+		return
+	_clip.physics.assists.erase(kept)
+	_clip_changed()
+	_show_frame()
+
+
+func set_balance_assist_amount(value: float) -> void:
+	var kept: SFBalanceAssist = _clip.physics.assist_at(_timeline.frame) if _clip != null and _clip.physics != null else null
+	if kept == null:
+		return
+	kept.amount = clampf(value, 0.0, 1.0)
+	_clip_changed()
+	_show_frame()
+
+
+func _clear_assist_suggestion() -> void:
+	_assist_suggestion = {}
+	_assist_lines = PackedVector3Array()
+
+
+## What the suggestion changed, for the card and the status line.
+func _assist_note() -> String:
+	if _assist_suggestion.is_empty():
+		return ""
+	var result: Dictionary = _assist_suggestion[&"result"]
+	var names: Dictionary = {"hips": "hips", "free_leg": "free leg", "torso": "torso lean", "free_arm": "free arm"}
+	var used: PackedStringArray = []
+	for u: String in result.get(&"used", []):
+		used.append(names.get(u, u))
+	var margin: float = result.get(&"margin", -INF)
+	if used.is_empty():
+		return "Already balanced (%.0f cm inside the feet): nothing to change." % (margin * 100.0) if margin >= 0.0 else "No balanced pose found without moving a foot."
+	var lifted: String = " Lifts a foot." if not (result.get(&"released", []) as Array).is_empty() else ""
+	if margin >= 0.0:
+		return "Balanced by: %s (%.0f cm inside the feet).%s Apply keeps it." % [", ".join(used), margin * 100.0, lifted]
+	return "Closer, not balanced: %s (%.0f cm outside; joint limits stop it).%s" % [", ".join(used), -margin * 100.0, lifted]
 
 
 # --- Flights (#89) -------------------------------------------------------------------------------
@@ -3743,11 +3847,18 @@ func _sync_compare_info() -> void:
 				"" if _compare_diff.size() == 1 else "s", _nice(top[&"joint"]).to_lower(), float(top[&"metres"]) * 100.0]
 
 
+## The balance assist's suggested pose (#20), as a ghost.
+func _draw_assist(overlay: Control) -> void:
+	for i in range(0, _assist_lines.size() - 1, 2):
+		overlay.draw_line(_to_screen(_assist_lines[i]), _to_screen(_assist_lines[i + 1]), assist_colour, 2.0, true)
+
+
 func _draw_compare(overlay: Control) -> void:
 	if not _comparing():
 		return
 	for i in range(0, _compare_lines.size() - 1, 2):
 		overlay.draw_line(_to_screen(_compare_lines[i]), _to_screen(_compare_lines[i + 1]), compare_colour, 2.0, true)
+
 	if _compare_mode == Compare.OVERLAY:
 		for d: Dictionary in _compare_diff:
 			var a: Vector2 = _to_screen(d[&"a"])
