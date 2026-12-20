@@ -107,6 +107,15 @@ func get_listed(tab: int = -1) -> PackedStringArray:
 	return out
 
 
+## Every path on [param tab] ([enum Tab]), ignoring search and filter, sorted by name.
+func get_all(tab: int) -> PackedStringArray:
+	var out := PackedStringArray()
+	for path in _sorted_paths():
+		if _items[path][&"kind"] == tab:
+			out.append(path)
+	return out
+
+
 ## Looks for clips and poses again.
 func refresh() -> void:
 	_items.clear()

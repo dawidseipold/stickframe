@@ -74,6 +74,13 @@ A strip of the clip's keys with their between-notes, phase colours and planned t
 ## Transitions tester (from v45)
 Pick clip A and B, number of repeats, transition length, preview, reverse order, jump to the join, then save the result as a recipe (not as a copy of every pair). Use cases: run ×3 → walk; stance → run start → run; run → brake → turn → run start; run → run jump → air attack; hang → look up → look back.
 
+**Built (#18): the Chain tab** of the Pose workspace inspector (`editor/timeline/sf_transitions_panel.gd`).
+- **Clips:** one card per clip (A, B, C...): the clip from the library and how many times it plays in a row. Between two cards sits their **transition** in drawings (0 = a straight cut; any length can be typed). **+** adds a clip, the swap button reverses the order (each transition stays between the same two clips).
+- **Preview:** while the tab is open the stage shows the result instead of the clip being edited, and posing and keying are off (Space plays, ←/→ step, Shift+←/→ jump between joins). Play loops; the scrubber and the frame readout (which clip and repeat is on screen) sit in one card with the **joins** as chips that jump to them. The camera follows the figure (switchable), so a run ×3 stays in view. Another tab gives the stage back to the clip.
+- **Recipe:** name, new, open, save. Saved into `<library>/recipes/<name>.tres` as an `SFRecipe` that only names the clips, so a changed clip changes every recipe. The clip open in the editor plays with its unsaved edits.
+- How it plays: `SFRecipeTiming` ([ANIMATION_SYSTEM.md](ANIMATION_SYSTEM.md#clips-sequences-and-recipes)).
+- Not yet: the physics, exaggeration and ragdoll layers of each clip (keys, inbetweens, steps, flights and walks/runs play), air cut and cancel windows as join points, a root lock (in place).
+
 ## Markers on a clip
 - **In / Out:** usable part for chaining; the clip may contain a lead-in and a return.
 - **Air cut:** leave a jump into an air action before landing.

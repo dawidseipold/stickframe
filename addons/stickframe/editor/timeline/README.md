@@ -16,6 +16,8 @@ Keys, holds, spacing curves, tracks, markers, event lanes.
   Tunables: `SFPosingSettings` group "Motion".
 
 - `sf_travel_card.gd` (SFTravelCard): the Key tab card for walks and runs between keys (#105).
+- `sf_transitions_panel.gd` (SFTransitionsPanel): the Chain tab, the transitions tester (#18): clips
+  with repeats and transitions played on the stage, reversed, saved as an `SFRecipe`.
 
 The Pose workspace wires both in: Key / Breakdown keep the stage's pose on the playhead's frame,
 editing the pose on a key updates the key, Space plays on the holds, arrows step frames
