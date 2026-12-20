@@ -4,10 +4,14 @@ extends RefCounted
 ##
 ## The physical body is built from the rig's own skeleton: one MuJoCo body per bone at its rest
 ## place, a capsule to its child, the segment masses of [SFPoseStatics], knees and elbows as hinges
-## about their bend axis within their bend range, every other joint a ball within a cone. Its
-## joint angles are the poses' bone rotations, so a simulated frame turns back into an [SFPose]
-## exactly. Only the floor collides with the body. Fixed step (60 ticks/s with substeps), a seeded
-## spin at the handover: the same input gives the same frames.
+## about their bend axis within their bend range. Joints whose ranges all stay well under 90° (spine,
+## neck, head, collarbones, wrists, ankles) are three hinges (bend, side, twist) inside the rig's
+## own limits, twist included; the wide shoulders and hips are balls within a cone. Its joint
+## angles are the poses' bone rotations, so a simulated frame turns back into an [SFPose] exactly.
+## The floor collides with the body and, with [member SFRagdollSettings.self_collision], the body
+## with itself (arms against the trunk, leg against leg), except parts that are close in the
+## skeleton or already touch at rest. Fixed step (60 ticks/s with substeps), a seeded spin at the
+## handover: the same input gives the same frames.
 
 const TICK_RATE: int = 60
 ## Bones that are hinges (bend only).
@@ -19,6 +23,15 @@ const TRUNK_RADIUS: float = 0.09
 const HEAD_RADIUS: float = 0.1
 const MIN_MASS: float = 0.2
 const MAX_CONE: float = 170.0
+## Bones that stay balls even when their limits are narrow enough for hinges: their bend reaches
+## past 90°, where three hinges lock up (gimbal).
+const WIDE: Array[StringName] = [&"LeftUpperArm", &"RightUpperArm", &"LeftUpperLeg", &"RightUpperLeg"]
+## A joint is split into three hinges when its side range (the middle hinge) stays under this (°).
+const MAX_EULER_SIDE: float = 60.0
+## Bodies this many steps apart in the skeleton never collide with each other.
+const NEAR_STEPS: int = 2
+## Parts closer than this at rest (m, between their surfaces) never collide with each other.
+const REST_GAP: float = 0.01
 ## Smallest radius of gyration used for the hit's turn (m).
 const MIN_GYRATION: float = 0.15
 
@@ -27,9 +40,12 @@ var substeps: int = 8
 var _world: Object
 ## Bone order of the MuJoCo bodies (index + 1 = MuJoCo body id; 0 is the world).
 var _bones: Array[StringName] = []
-## Bone → {&"type": "free"|"ball"|"hinge", &"axis": Vector3 (Godot, hinge)}.
+## Bone → {&"type": "free"|"ball"|"hinge"|"euler", &"axis": Vector3 (Godot, hinge),
+## &"axes": [bend, side, twist axes] (Godot, euler)}.
 var _joints: Dictionary = {}
 var _hips_rest := Vector3.ZERO
+## Bone → capsule at rest in skeleton space: [from, to, radius] (self-collision filter).
+var _shapes: Dictionary = {}
 var _error: String = ""
 
 
@@ -80,19 +96,62 @@ func build_xml(rig: SFPoseRig, statics: SFPoseStatics) -> String:
 		masses[StringName(n)] = float(masses.get(StringName(n), 0.0)) + float(e[&"mass"])
 	var hips: int = sk.find_bone("Hips")
 	_hips_rest = sk.get_bone_rest(hips).origin
+	_shapes.clear()
 	var body: String = _body_xml(rig, hips, masses, 2)
+	var contact: String = _contact_xml(sk) if settings.self_collision else ""
 	return """<mujoco model="stickframe_ragdoll">
   <compiler angle="degree" inertiafromgeom="true" autolimits="true"/>
   <option timestep="%s" gravity="0 0 %s" integrator="implicitfast"/>
   <default>
     <joint damping="%s" armature="0.02"/>
-    <geom contype="1" conaffinity="2" friction="0.9 0.02 0.01" condim="3"/>
+    <geom contype="1" conaffinity="%d" friction="0.9 0.02 0.01" condim="3"/>
   </default>
   <worldbody>
     <geom name="floor" type="plane" size="40 40 0.1" contype="2" conaffinity="1"/>
 %s  </worldbody>
-</mujoco>
-""" % [_f(1.0 / float(TICK_RATE * substeps), 8), _f(-statics.tuning.get_gravity()), _f(settings.damping), body]
+%s</mujoco>
+""" % [_f(1.0 / float(TICK_RATE * substeps), 8), _f(-statics.tuning.get_gravity()), _f(settings.damping), 3 if settings.self_collision else 2, body, contact]
+
+
+## Pairs of bodies that must not collide: close in the skeleton, or touching at rest (the trunk's
+## capsules overlap the shoulders and hips there).
+func _contact_xml(sk: Skeleton3D) -> String:
+	var lines: String = ""
+	for i in _bones.size():
+		for j in range(i + 1, _bones.size()):
+			var a: StringName = _bones[i]
+			var b: StringName = _bones[j]
+			if _steps_between(sk, a, b) <= NEAR_STEPS or _touch_at_rest(a, b):
+				lines += '    <exclude body1="%s" body2="%s"/>\n' % [a, b]
+	return "  <contact>\n%s  </contact>\n" % lines if lines != "" else ""
+
+
+## Steps between two bones in the skeleton (through their common ancestor).
+func _steps_between(sk: Skeleton3D, a: StringName, b: StringName) -> int:
+	var up: Dictionary = {}
+	var i: int = sk.find_bone(String(a))
+	var n: int = 0
+	while i >= 0:
+		up[i] = n
+		i = sk.get_bone_parent(i)
+		n += 1
+	i = sk.find_bone(String(b))
+	n = 0
+	while i >= 0:
+		if up.has(i):
+			return up[i] + n
+		i = sk.get_bone_parent(i)
+		n += 1
+	return 1 << 20
+
+
+func _touch_at_rest(a: StringName, b: StringName) -> bool:
+	if not _shapes.has(a) or not _shapes.has(b):
+		return false
+	var sa: Array = _shapes[a]
+	var sb: Array = _shapes[b]
+	var pts: PackedVector3Array = Geometry3D.get_closest_points_between_segments(sa[0], sa[1], sb[0], sb[1])
+	return pts[0].distance_to(pts[1]) < float(sa[2]) + float(sb[2]) + REST_GAP
 
 
 func _body_xml(rig: SFPoseRig, i: int, masses: Dictionary, depth: int) -> String:
@@ -125,6 +184,14 @@ func _joint_xml(rig: SFPoseRig, i: int, bone: StringName) -> String:
 		var axis: Vector3 = _bend_axis(rig.skeleton, i, found[1])
 		_joints[bone] = {&"type": "hinge", &"axis": axis}
 		return '<joint name="%s" type="hinge" axis="%s" range="%s %s"/>' % [bone, _v(axis), _f(limit.bend.x), _f(limit.bend.y)]
+	if limit != null and not WIDE.has(bone) and maxf(absf(limit.side.x), absf(limit.side.y)) < MAX_EULER_SIDE:
+		var axes: Array[Vector3] = _euler_axes(rig, i, found[1])
+		_joints[bone] = {&"type": "euler", &"axes": axes}
+		var ranges: Array[Vector2] = [limit.bend, limit.side, limit.twist]
+		var parts: PackedStringArray = []
+		for k in 3:
+			parts.append('<joint name="%s_%s" type="hinge" axis="%s" range="%s %s"/>' % [bone, ["bend", "side", "twist"][k], _v(axes[k]), _f(ranges[k].x), _f(ranges[k].y)])
+		return "\n".join(parts)
 	var cone: float = MAX_CONE
 	if limit != null:
 		cone = minf(MAX_CONE, maxf(maxf(absf(limit.bend.x), absf(limit.bend.y)), maxf(absf(limit.side.x), absf(limit.side.y))))
@@ -142,9 +209,25 @@ static func _bend_axis(sk: Skeleton3D, i: int, mirrored: bool) -> Vector3:
 	return Vector3(-a.x, -a.y, a.z) if mirrored else a
 
 
+## Bend, side and twist axes of a bone in its own (rest) frame, as [SFJointLimits] measures them
+## (mirrored for a left bone that uses its right twin's limits).
+static func _euler_axes(rig: SFPoseRig, i: int, mirrored: bool) -> Array[Vector3]:
+	var d: Vector3 = rig._bone_direction(i)
+	if mirrored:
+		d = Vector3(d.x, d.y, -d.z)
+	var sw: Array[Vector3] = SFJointLimits.swing_axes(d)
+	var out: Array[Vector3] = [sw[0], sw[1], d]
+	if mirrored:
+		for k in 3:
+			out[k] = Vector3(-out[k].x, -out[k].y, out[k].z)
+	return out
+
+
 func _geom_xml(sk: Skeleton3D, i: int, bone: StringName, mass: float) -> String:
 	var children: PackedInt32Array = sk.get_bone_children(i)
 	if bone == &"Head" or children.is_empty() and not String(bone).ends_with("Hand"):
+		var centre: Vector3 = sk.get_bone_global_rest(i) * Vector3(0, HEAD_RADIUS * 1.1, 0)
+		_shapes[bone] = [centre, centre, HEAD_RADIUS]
 		return '<geom type="sphere" pos="%s" size="%s" mass="%s"/>' % [_v(Vector3(0, HEAD_RADIUS * 1.1, 0)), _f(HEAD_RADIUS), _f(mass)]
 	var to: Vector3
 	if String(bone).ends_with("Hand"):
@@ -158,6 +241,8 @@ func _geom_xml(sk: Skeleton3D, i: int, bone: StringName, mass: float) -> String:
 	var r: float = TRUNK_RADIUS if trunk else LIMB_RADIUS
 	if to.length() < 1e-3:
 		to = Vector3(0, 0.05, 0)
+	var g: Transform3D = sk.get_bone_global_rest(i)
+	_shapes[bone] = [g.origin, g * to, r]
 	return '<geom type="capsule" fromto="%s %s" size="%s" mass="%s"/>' % [_v(Vector3.ZERO), _v(to), _f(r), _f(mass)]
 
 
@@ -240,6 +325,14 @@ func pose_to_qpos(pose: SFPose) -> PackedFloat64Array:
 				var rot: Quaternion = pose.bone_rotations.get(bone, Quaternion.IDENTITY)
 				var a: Vector3 = j[&"axis"]
 				q.append(wrapf(2.0 * atan2(Vector3(rot.x, rot.y, rot.z).dot(a), rot.w), -PI, PI))
+			"euler":
+				# Three hinges turn the body by R(bend) R(side) R(twist) about fixed axes: in the
+				# axes' own basis that is an XYZ Euler turn.
+				var axes: Array = j[&"axes"]
+				var basis := Basis(axes[0] as Vector3, axes[1] as Vector3, axes[2] as Vector3)
+				var rot := Basis(pose.bone_rotations.get(bone, Quaternion.IDENTITY))
+				var e: Vector3 = (basis.inverse() * rot * basis).get_euler(EULER_ORDER_XYZ)
+				q.append_array([e.x, e.y, e.z])
 	return q
 
 
