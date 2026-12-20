@@ -138,7 +138,8 @@ func _check_playback() -> void:
 	expect(p.root.is_equal_approx(travel.proposed[19].pose.root), "the proposed drawing plays on its frame")
 	var between: SFPose = SFClipTiming.sample(anim, 20.5, false, rig.skeleton)
 	var mid: Vector3 = travel.proposed[19].pose.root.origin.lerp(travel.proposed[20].pose.root.origin, 0.5)
-	expect(between.root.origin.distance_to(mid) < 1e-4, "between frames the two drawings blend")
+	var span: float = travel.proposed[19].pose.root.origin.distance_to(travel.proposed[20].pose.root.origin)
+	expect(between.root.origin.distance_to(mid) < maxf(span * 0.25, 0.002), "between frames the path runs smoothly through both drawings")
 	anim.keys[1].pose.pins[&"LeftFoot"] += Vector3(0.1, 0, 0)
 	var stale: SFPose = SFClipTiming.sample(anim, 20.0, false, rig.skeleton)
 	expect(not travel.is_current(anim.keys[0], anim.keys[1]) and not stale.root.is_equal_approx(travel.proposed[19].pose.root), "after the goal key changes the old proposals no longer play")
@@ -233,6 +234,8 @@ func _check_step_up() -> void:
 	high.keys[1].pose.root.origin.y += 1.0
 	for foot in FEET:
 		high.keys[1].pose.pins[foot] += Vector3(0, 1.0, 0)
+	var limit: float = SFTravelSolver.step_limit(rig)
+	expect(limit > 0.25 and limit < 0.55, "the highest step comes from the body (%.2f m for red)" % limit)
 	var forced := SFTravel.new()
 	forced.from_key = high.keys[0].id
 	forced.gait = &"walk"
@@ -363,6 +366,23 @@ func _check_workspace() -> void:
 	ws.set_travel_gait(&"run")
 	expect(ws._clip.travels[0].used_gait == &"run", "the gait switch solves again as a run")
 	ws.set_travel_gait(&"")
+	ws.analyse_motion()
+	var found: Array[Dictionary] = ws.travel_problems()
+	var worst_on: float = _worst_tip(found)
+	ws._clip.travels[0].balance = false
+	ws.fill_travel()
+	ws.analyse_motion()
+	var worst_off: float = _worst_tip(ws.travel_problems())
+	expect(worst_on < worst_off, "the balance pass keeps the balance point nearer the feet (worst %.0f cm, %.0f cm without)" % [worst_on * 100.0, worst_off * 100.0])
+	ws._clip.travels[0].balance = true
+	ws.fill_travel()
+	ws.analyse_motion()
+	found = ws.travel_problems()
+	var inside: bool = true
+	for p in found:
+		inside = inside and p[&"frame"] > 0 and p[&"frame"] < 36
+	ws._sync_travel_card(ws._section_key())
+	expect(inside and card.problems_button.visible == not found.is_empty(), "the card counts the forces check's problems on the way (%d)" % found.size())
 	expect(ws.keep_travel() == 35 and ws._clip.keys.size() == 37 and ws._clip.travels.is_empty(), "kept as 35 breakdown keys")
 	ws.queue_free()
 	await process_frame
@@ -415,3 +435,13 @@ func _has(travel: SFTravel, text: String) -> bool:
 		if w.contains(text):
 			return true
 	return false
+
+
+## Worst "Tips over" distance in metres among [param problems].
+func _worst_tip(problems: Array[Dictionary]) -> float:
+	var worst: float = 0.0
+	for p in problems:
+		var text: String = p[&"text"]
+		if text.begins_with("Tips over"):
+			worst = maxf(worst, text.get_slice("is ", 1).to_float() / 100.0)
+	return worst

@@ -44,8 +44,11 @@ const MIN_TURN: float = 15.0
 ## are shorter, as shares of a full step.
 const START_STEPS: PackedFloat32Array = [0.55, 0.85]
 const STOP_STEPS: PackedFloat32Array = [0.8]
-## Highest step up or down a leg takes (in leg lengths); higher = a jump (part 5), warned.
-const MAX_STEP_UP: float = 0.55
+## Highest a step up or down may be, in leg lengths, whatever the body allows; see
+## [method step_limit].
+const MAX_STEP_UP: float = 0.6
+## Hip flexion used for the highest step (degrees): the thigh lifted about level.
+const STEP_HIP_FLEX: float = 95.0
 ## A height change steeper than this (rise over run) is a step, not a slope: the feet stay level
 ## until the edge, half-way along the way.
 const STEP_SLOPE: float = 0.1
@@ -72,6 +75,13 @@ const JUMP_ABSORB_TIME: float = 0.25
 const JUMP_ABSORB: float = 0.2
 ## Free arms swing back in the crouch and forward on the push-off (degrees).
 const JUMP_ARMS: float = 55.0
+## Balance pass (#105 part 6): how far inside the feet the balance point is kept (metres), the most
+## the hips move for it, and the foot's footprint for it (like SFPosingSettings' contact corners).
+const BALANCE_MARGIN: float = 0.02
+const BALANCE_MAX_SHIFT: float = 0.15
+const FOOT_HALF_WIDTH: float = 0.045
+const FOOT_HEEL_BACK: float = 0.05
+const FOOT_TOE: float = 0.04
 ## The last foot lands this long before the goal key at most (seconds).
 const SETTLE: float = 0.12
 
@@ -79,7 +89,9 @@ const SETTLE: float = 0.12
 ## Solves [param travel] in [param anim] for [param character] using [param rig] (a rig of that
 ## character; left in some pose). [param feet_of] (SFPose) -> {foot: ankle} says which feet stand,
 ## like [method SFClipTiming.sample]; without it, pinned feet. Returns true when it made proposals.
-static func solve(anim: SFAnimation, travel: SFTravel, character: SFCharacter, rig: SFPoseRig, feet_of: Callable = Callable()) -> bool:
+## [param com_of] (SFPose) -> Vector3 gives the centre of mass (body and weapon) for the balance
+## pass; without it the hips stand in for it.
+static func solve(anim: SFAnimation, travel: SFTravel, character: SFCharacter, rig: SFPoseRig, feet_of: Callable = Callable(), com_of: Callable = Callable()) -> bool:
 	travel.proposed.clear()
 	travel.swinging.clear()
 	travel.warnings = PackedStringArray()
@@ -99,14 +111,14 @@ static func solve(anim: SFAnimation, travel: SFTravel, character: SFCharacter, r
 		return _fail(travel, "Both keys must stand on the ground (a jump comes later).")
 	var rate: int = maxi(anim.authoring_rate, 1)
 	if _wants_jump(travel, a.pose, b.pose, rig, feet_of):
-		return _jump(travel, a.pose, b.pose, a.frame, gap, rate, a.hold, character, rig, feet_of)
-	return _ground(travel, a.pose, b.pose, a.frame, gap, rate, a.hold, character, rig, feet_of)
+		return _jump(travel, a.pose, b.pose, a.frame, gap, rate, a.hold, character, rig, feet_of, com_of)
+	return _ground(travel, a.pose, b.pose, a.frame, gap, rate, a.hold, character, rig, feet_of, com_of)
 
 
 ## Walks or runs from [param a_pose] to [param b_pose] over [param gap] frames, appending one
 ## proposed drawing per frame (frames [param frame0] + 1 .. + gap - 1) to [param travel].
 static func _ground(travel: SFTravel, a_pose: SFPose, b_pose: SFPose, frame0: int, gap: int, rate: int, hold: int,
-		character: SFCharacter, rig: SFPoseRig, feet_of: Callable) -> bool:
+		character: SFCharacter, rig: SFPoseRig, feet_of: Callable, com_of: Callable = Callable()) -> bool:
 	var fa: Dictionary = SFFootStep.grounded_feet(a_pose, feet_of)
 	var fb: Dictionary = SFFootStep.grounded_feet(b_pose, feet_of)
 	for foot in FEET:
@@ -146,8 +158,9 @@ static func _ground(travel: SFTravel, a_pose: SFPose, b_pose: SFPose, frame0: in
 	if not in_place and dir.dot(fwd_a) < -0.3 and dir.dot(fwd_b) < -0.3:
 		travel.warnings.append("Walks backwards: back steps come later; the feet still land on the goal.")
 	var rise: float = ((fb[&"LeftFoot"] + fb[&"RightFoot"]) - (fa[&"LeftFoot"] + fa[&"RightFoot"])).y * 0.5
-	if absf(rise) > MAX_STEP_UP * leg:
-		travel.warnings.append("%.2f m %s is more than a step (%.2f m): pick Jump." % [absf(rise), "up" if rise > 0.0 else "down", MAX_STEP_UP * leg])
+	var limit: float = step_limit(rig)
+	if absf(rise) > limit:
+		travel.warnings.append("%.2f m %s is more than a step (%.2f m): pick Jump." % [absf(rise), "up" if rise > 0.0 else "down", limit])
 
 	var seconds: float = gap / float(maxi(rate, 1))
 	var need: float = maxf(dist, feet_move * 0.5) / seconds
@@ -219,13 +232,12 @@ static func _ground(travel: SFTravel, a_pose: SFPose, b_pose: SFPose, frame0: in
 	var progress: Callable = support[&"along"]
 	var lift_progress: Callable = support[&"height"]
 
+	# Pass 1: where the hips and the feet go on every drawing.
+	var frames: Array[Dictionary] = []
 	for i in range(1, gap):
 		var t: float = i / float(maxi(rate, 1))
 		var prog: float = progress.call(t)
 		var ramp: float = minf(smoothstep(t0, t0 + period, t), 1.0 - smoothstep(t1 - period, t1, t))
-		var pose: SFPose = SFPoseBlend.blend(a_pose, b_pose, prog, rig.skeleton)
-		pose.pins.clear()
-		rig.apply(pose)
 		# Hips: along the way with the keys, lower by the crouch and the bob while walking.
 		var last_land: float = -INF
 		for s in steps:
@@ -236,18 +248,155 @@ static func _ground(travel: SFTravel, a_pose: SFPose, b_pose: SFPose, frame0: in
 		# Up and down a step the hips follow the feet's height, not the way.
 		target.y = lerpf(hips_a.y, hips_b.y, lift_progress.call(t) if absf(hips_b.y - hips_a.y) > 0.01 else prog)
 		target.y -= ramp * (crouch + bob * 0.5 * (1.0 + cos(TAU * (phase - params.low_at))))
-		rig.move_figure(target - rig.get_bone_transform(&"Hips").origin)
-		# The body turns with the way (the keys' facing blended by the progress).
-		var fwd: Vector3 = fwd_a.rotated(UP, turn * prog)
-		# Feet first (the arms and the twist follow the legs).
 		var feet: Dictionary = {}
 		for foot in FEET:
 			feet[foot] = _foot_at(foot, t, steps, fa, basis_a, basis_b, params, lift_h, 2.0 * want, ramp)
+		frames.append({&"prog": prog, &"ramp": ramp, &"target": target, &"feet": feet})
+	# Pass 2 (#105 part 6): the hips move so the balance point stays over the feet.
+	if travel.balance:
+		_balance(frames, hips_a, hips_b, _com_offset(rig, a_pose, hips_a, com_of), _com_offset(rig, b_pose, hips_b, com_of), ball_local, rate)
+	# Pass 3: the drawings.
+	for i in range(1, gap):
+		var fr: Dictionary = frames[i - 1]
+		var prog: float = fr[&"prog"]
+		var ramp: float = fr[&"ramp"]
+		var feet: Dictionary = fr[&"feet"]
+		var pose: SFPose = SFPoseBlend.blend(a_pose, b_pose, prog, rig.skeleton)
+		pose.pins.clear()
+		rig.apply(pose)
+		rig.move_figure((fr[&"target"] as Vector3) - rig.get_bone_transform(&"Hips").origin)
+		# The body turns with the way (the keys' facing blended by the progress).
+		var fwd: Vector3 = fwd_a.rotated(UP, turn * prog)
 		var swing_amount: float = clampf((_along(feet[&"RightFoot"][&"pos"], hips_a, dir) - _along(feet[&"LeftFoot"][&"pos"], hips_a, dir)) / maxf(want, 0.05), -1.0, 1.0) * ramp
 		var tw: float = deg_to_rad(params.twist) * swing_amount
 		_finish(travel, rig, feet, fwd, tw, deg_to_rad(params.lean) * ramp, -swing_amount, swing_amount,
 			arm_r, arm_l, params, ramp, ball_local, key_reach, frame0 + i, hold, a_pose.character, true)
 	return true
+
+
+## Centre of mass minus the hips in [param pose] (zero without [param com_of]).
+static func _com_offset(rig: SFPoseRig, pose: SFPose, hips: Vector3, com_of: Callable) -> Vector3:
+	if not com_of.is_valid():
+		return Vector3.ZERO
+	var com: Vector3 = com_of.call(pose)
+	return com - hips
+
+
+## The balance pass (#105 part 6): moves the hips sideways and along the way so the balance point
+## (zero-moment point of a body that is a mass on the hips, cart-table model: com - h/g × its
+## acceleration) stays inside the standing feet. The wanted balance point is the current one
+## pushed into the feet; the hips path that makes it is solved for all frames at once (com - h/g ×
+## com'' = wanted, both keys fixed), twice. Frames in the air keep their own.
+static func _balance(frames: Array[Dictionary], hips_a: Vector3, hips_b: Vector3, off_a: Vector3, off_b: Vector3,
+		ball_local: Dictionary, rate: int) -> void:
+	var n: int = frames.size()
+	if n < 2:
+		return
+	var g: float = SFFlight.default_gravity()
+	var dt: float = 1.0 / float(maxi(rate, 1))
+	for _pass in 2:
+		var com := PackedVector3Array()
+		com.append(hips_a + off_a)
+		for fr in frames:
+			com.append((fr[&"target"] as Vector3) + off_a.lerp(off_b, fr[&"prog"]))
+		com.append(hips_b + off_b)
+		var want: Array[Vector2] = []
+		var ks := PackedFloat32Array()
+		for i in range(1, n + 1):
+			var feet: Dictionary = frames[i - 1][&"feet"]
+			var ground: float = INF
+			var hull := PackedVector2Array()
+			for foot in FEET:
+				var st: Dictionary = feet[foot]
+				if st[&"swing"]:
+					continue
+				ground = minf(ground, (st[&"spot"] as Vector3).y)
+				hull.append_array(_foot_support(st, ball_local[foot]))
+			var h: float = maxf(com[i].y - (ground if ground < INF else 0.0), 0.2)
+			var k: float = h / (g * dt * dt)
+			ks.append(k)
+			var acc: Vector3 = (com[i + 1] - 2.0 * com[i] + com[i - 1]) / (dt * dt)
+			var z := Vector2(com[i].x - h / g * acc.x, com[i].z - h / g * acc.z)
+			if hull.size() >= 3:
+				z = _into_hull(Geometry2D.convex_hull(hull), z, BALANCE_MARGIN)
+			want.append(z)
+		# com_i - k (com_{i+1} - 2 com_i + com_{i-1}) = want_i, ends fixed: tridiagonal per axis.
+		var xs: PackedFloat32Array = _tridiagonal(ks, want, com[0].x, com[n + 1].x, 0)
+		var zs: PackedFloat32Array = _tridiagonal(ks, want, com[0].z, com[n + 1].z, 1)
+		for i in n:
+			var shift := Vector3(xs[i] - com[i + 1].x, 0.0, zs[i] - com[i + 1].z)
+			frames[i][&"target"] = (frames[i][&"target"] as Vector3) + shift.limit_length(BALANCE_MAX_SHIFT)
+
+
+## Corners of where a standing foot touches: heel to toe while flat, around the ball while the heel
+## is up; [constant FOOT_HALF_WIDTH] to each side.
+static func _foot_support(st: Dictionary, ball_local: Vector3) -> PackedVector2Array:
+	var basis: Basis = st[&"basis"]
+	var ball: Vector3 = basis * ball_local
+	var fwd: Vector3 = _flat(ball).normalized()
+	var side: Vector3 = fwd.cross(UP).normalized() * FOOT_HALF_WIDTH
+	var flat: Vector3 = st[&"flat"]
+	var back: Vector3 = flat - fwd * FOOT_HEEL_BACK if st[&"roll"] < deg_to_rad(5.0) else flat + ball - fwd * 0.02
+	var front: Vector3 = flat + ball + fwd * FOOT_TOE
+	var out := PackedVector2Array()
+	for p: Vector3 in [back + side, back - side, front + side, front - side]:
+		out.append(Vector2(p.x, p.z))
+	return out
+
+
+## [param p] moved inside the convex polygon [param hull] (shrunk by [param margin]) if outside.
+static func _into_hull(hull: PackedVector2Array, p: Vector2, margin: float) -> Vector2:
+	var centre := Vector2.ZERO
+	for q in hull:
+		centre += q
+	centre /= hull.size()
+	var shrunk := PackedVector2Array()
+	for q in hull:
+		var d: Vector2 = q - centre
+		shrunk.append(centre + d.normalized() * maxf(d.length() - margin, d.length() * 0.3))
+	if Geometry2D.is_point_in_polygon(p, shrunk):
+		return p
+	var best: Vector2 = shrunk[0]
+	var best_d: float = INF
+	for i in shrunk.size():
+		var c: Vector2 = Geometry2D.get_closest_point_to_segment(p, shrunk[i], shrunk[(i + 1) % shrunk.size()])
+		if c.distance_squared_to(p) < best_d:
+			best_d = c.distance_squared_to(p)
+			best = c
+	return best
+
+
+## Solves -k_i c_{i-1} + (1 + 2 k_i) c_i - k_i c_{i+1} = w_i (axis [param axis] of [param want])
+## with c_0 = [param first] and c_{n+1} = [param last] (Thomas algorithm).
+static func _tridiagonal(ks: PackedFloat32Array, want: Array[Vector2], first: float, last: float, axis: int) -> PackedFloat32Array:
+	var n: int = ks.size()
+	var cp := PackedFloat32Array()
+	var dp := PackedFloat32Array()
+	cp.resize(n)
+	dp.resize(n)
+	for i in n:
+		var k: float = ks[i]
+		var a: float = -k
+		var b: float = 1.0 + 2.0 * k
+		var c: float = -k
+		var d: float = want[i].x if axis == 0 else want[i].y
+		if i == 0:
+			d -= a * first
+		if i == n - 1:
+			d -= c * last
+		if i == 0:
+			cp[i] = c / b
+			dp[i] = d / b
+		else:
+			var m: float = b - a * cp[i - 1]
+			cp[i] = c / m
+			dp[i] = (d - a * dp[i - 1]) / m
+	var out := PackedFloat32Array()
+	out.resize(n)
+	out[n - 1] = dp[n - 1]
+	for i in range(n - 2, -1, -1):
+		out[i] = dp[i] - cp[i] * out[i + 1]
+	return out
 
 
 ## Turns the body on the rig (twist, lean, arms), puts the feet (heel roll, reach, orientation)
@@ -339,7 +488,25 @@ static func _wants_jump(travel: SFTravel, a_pose: SFPose, b_pose: SFPose, rig: S
 	if fa.size() < 2 or fb.size() < 2:
 		return false
 	var rise: float = ((fb[&"LeftFoot"] + fb[&"RightFoot"]) - (fa[&"LeftFoot"] + fa[&"RightFoot"])).y * 0.5
-	return absf(rise) > MAX_STEP_UP * SFGaitGenerator.leg_length(rig)
+	return absf(rise) > step_limit(rig)
+
+
+## Highest step up or down the body takes (metres), from the body (#105 part 6): how high the foot
+## comes with the thigh lifted to [constant STEP_HIP_FLEX] (within the hip's limit) and the shin
+## hanging, at most [constant MAX_STEP_UP] of the leg. Higher = a jump.
+static func step_limit(rig: SFPoseRig) -> float:
+	var saved: SFPose = rig.capture()
+	rig.reset_all()
+	var hip: Vector3 = rig.get_bone_transform(&"LeftUpperLeg").origin
+	var knee: Vector3 = rig.get_bone_transform(&"LeftLowerLeg").origin
+	var leg: float = hip.distance_to(rig.get_bone_transform(&"LeftFoot").origin)
+	rig.apply(saved)
+	var flex: float = STEP_HIP_FLEX
+	var limit: Array = rig.limits.get_limit(&"LeftUpperLeg") if rig.limits != null else [null, false]
+	if limit[0] != null:
+		flex = minf(flex, maxf(absf((limit[0] as SFJointLimit).bend.x), absf((limit[0] as SFJointLimit).bend.y)))
+	var thigh: float = hip.distance_to(knee)
+	return minf(thigh * (1.0 - cos(deg_to_rad(flex))), MAX_STEP_UP * leg)
 
 
 ## Jumps from [param a_pose] onto [param b_pose] (#105 part 5): when the goal is farther than a
@@ -349,7 +516,7 @@ static func _wants_jump(travel: SFTravel, a_pose: SFPose, b_pose: SFPose, rig: S
 ## the knees take the weight. Too little time: the arc is faster (more gravity, warned); more time
 ## than needed for a jump from standing: stands first.
 static func _jump(travel: SFTravel, a_pose: SFPose, b_pose: SFPose, frame0: int, gap: int, rate: int, hold: int,
-		character: SFCharacter, rig: SFPoseRig, feet_of: Callable) -> bool:
+		character: SFCharacter, rig: SFPoseRig, feet_of: Callable, com_of: Callable = Callable()) -> bool:
 	var fa: Dictionary = SFFootStep.grounded_feet(a_pose, feet_of)
 	var fb: Dictionary = SFFootStep.grounded_feet(b_pose, feet_of)
 	for foot in FEET:
@@ -423,7 +590,7 @@ static func _jump(travel: SFTravel, a_pose: SFPose, b_pose: SFPose, frame0: int,
 	var start_frame: int = maxi(floori((seconds - jump_time) * rate), 0)
 	if approach and start_frame >= 2:
 		var before: int = travel.proposed.size()
-		var ok: bool = _ground(travel, a_pose, take_pose, frame0, start_frame, rate, hold, character, rig, feet_of)
+		var ok: bool = _ground(travel, a_pose, take_pose, frame0, start_frame, rate, hold, character, rig, feet_of, com_of)
 		if not ok:
 			return false
 	elif approach:

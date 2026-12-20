@@ -1044,6 +1044,10 @@ func _build_inbetween_pane() -> VBoxContainer:
 	_travel_card.gait_changed.connect(set_travel_gait)
 	_travel_card.slack_changed.connect(set_travel_slack)
 	_travel_card.arm_changed.connect(set_travel_arm)
+	_travel_card.problems_requested.connect(func() -> void:
+		var found: Array[Dictionary] = travel_problems()
+		if not found.is_empty():
+			go_to_problem(found[0]))
 	pane.add_child(_travel_card)
 	_exaggeration_card = SFExaggerationCard.new()
 	_exaggeration_card.name = "ExaggerationCard"
@@ -1309,6 +1313,23 @@ func _sync_travel_card(key: SFKey) -> void:
 	var b: SFKey = SFClipTiming.get_segment(_clip, key.frame)[&"b"] if key != null and _clip != null else null
 	var travel: SFTravel = _clip.find_travel(key.id) if key != null and _clip != null else null
 	_travel_card.show_travel(b != null and b.frame - key.frame >= 2, travel, travel != null and travel.is_current(key, b))
+	_travel_card.show_problems(travel_problems().size() if travel != null else 0)
+
+
+## Problems of the forces check (#106) on the way of the playhead's travel (#105 part 6): the
+## physics check runs on the proposed drawings like on any inbetween.
+func travel_problems() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var key: SFKey = _section_key()
+	if key == null or _clip == null or _clip.find_travel(key.id) == null:
+		return out
+	var b: SFKey = SFClipTiming.get_segment(_clip, key.frame)[&"b"]
+	if b == null:
+		return out
+	for p: Dictionary in _problems:
+		if p[&"frame"] > key.frame and p[&"frame"] < b.frame and p[&"group"] != "Keys":
+			out.append(p)
+	return out
 
 
 ## The travel from the playhead's key, made when [param create] and there is none.
@@ -1331,7 +1352,7 @@ func fill_travel() -> bool:
 	if travel == null or _rig == null:
 		return false
 	_show_keys_only()
-	var ok: bool = SFTravelSolver.solve(_clip, travel, _stickman.character, _rig, _feet_of())
+	var ok: bool = SFTravelSolver.solve(_clip, travel, _stickman.character, _rig, _feet_of(), _flight_point())
 	_status.text = ("Filled the way: %s, %d steps." % [travel.used_gait, travel.steps]) if ok else (travel.warnings[0] if not travel.warnings.is_empty() else "Couldn't fill the way.")
 	_clip_changed()
 	_show_frame()
@@ -3822,6 +3843,7 @@ func _limit_text(names: PackedStringArray) -> String:
 ## Puts [param warnings] on the timeline and into the problems list and badge.
 func _set_problems(warnings: Array[Dictionary]) -> void:
 	_timeline.warnings = warnings
+	call_deferred(&"_sync_travel_card", _section_key())
 	_problems = []
 	var rate: int = _clip.authoring_rate if _clip != null else SFAnimation.DEFAULT_AUTHORING_RATE
 	var order: Array = PROBLEM_GROUPS.values()
