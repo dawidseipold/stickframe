@@ -23,6 +23,7 @@ func _initialize() -> void:
 	_check_explosion()
 	_check_sparks()
 	_check_ice()
+	_check_water()
 	finish()
 
 
@@ -410,3 +411,72 @@ func _check_ice() -> void:
 	expect(half.size.y < full.size.y and half.size.y > 0, "ice: melting shrinks it")
 	s.colour = SFIceSettings.Colour.DARK_ICE
 	expect(s.get_colours() == SFIceSettings.preset_colours(SFIceSettings.Colour.DARK_ICE) and s.colours == s.get_colours(), "ice: a colour preset fills the colours")
+
+
+## Water (#184): seeded drops joined into one smooth body in flat colours, splashing on the ground.
+func _check_water() -> void:
+	var s := SFWaterSettings.new()
+	var pixel: float = 1.0 / 39.1
+	var bounds: Rect2 = SFWaterSim.get_bounds(s, pixel)
+	var size := Vector2i(ceili(bounds.size.x), ceili(bounds.size.y))
+	var origin := -bounds.position
+	var a := SFWaterSim.new(s, 1.2)
+	var b := SFWaterSim.new(s, 1.2)
+	a.run_to(16)
+	b.run_to(16)
+	var a16: PackedByteArray = a.render(size, pixel, origin).get_data()
+	expect(a16 == b.render(size, pixel, origin).get_data(), "water: same seed, same pixels")
+	var other := s.duplicate() as SFWaterSettings
+	other.rng_seed += 1
+	var c := SFWaterSim.new(other, 1.2)
+	c.run_to(16)
+	expect(c.render(size, pixel, origin).get_data() != a16, "water: another seed, other drops")
+	var sim := SFWaterSim.new(s, 1.2)
+	sim.run_to(3)
+	var early: Rect2i = sim.render(size, pixel, origin).get_used_rect()
+	sim.run_to(16)
+	var image: Image = sim.render(size, pixel, origin)
+	var used: Rect2i = image.get_used_rect()
+	expect(used.size.x > early.size.x, "water: the stream reaches further (%s -> %s)" % [early.size, used.size])
+	expect(used.get_center().x > origin.x, "water: the stream goes forward")
+	var allowed: Dictionary = {}
+	for col in s.get_colours():
+		allowed[col.to_html()] = true
+	var flat := true
+	var shades: Dictionary = {}
+	for y in range(used.position.y, used.end.y):
+		for x in range(used.position.x, used.end.x):
+			var px: Color = image.get_pixel(x, y)
+			if px.a > 0.0:
+				flat = flat and allowed.has(px.to_html())
+				shades[px.to_html()] = true
+	expect(flat and shades.size() >= 3, "water: only the flat water colours, in several shades (%d)" % shades.size())
+	var below := false
+	var g := SFWaterSettings.new()
+	g.shape = SFWaterSettings.Shape.GEYSER
+	g.direction_degrees = 0.0
+	var gb: Rect2 = SFWaterSim.get_bounds(g, pixel)
+	var gsize := Vector2i(ceili(gb.size.x), ceili(gb.size.y))
+	var geyser := SFWaterSim.new(g, 0.0)
+	for t in g.length_ticks:
+		geyser.run_to(t)
+		for k in geyser._pos.size():
+			below = below or geyser._pos[k].y < geyser.ground - 0.0001
+	expect(not below, "water: drops splash on the ground, never below it")
+	geyser.run_to(20)
+	var up: Rect2i = geyser.render(gsize, pixel, -gb.position).get_used_rect()
+	expect(up.size.y > up.size.x, "water: the geyser is a column (%s)" % up.size)
+	sim.run_to(s.length_ticks)
+	expect(not sim.is_alive() and sim.render(size, pixel, origin).get_used_rect().size == Vector2i.ZERO, "water: gone at the end of the effect")
+	var o := SFWaterSettings.new()
+	o.shape = SFWaterSettings.Shape.ORB
+	var ob: Rect2 = SFWaterSim.get_bounds(o, pixel)
+	var osize := Vector2i(ceili(ob.size.x), ceili(ob.size.y))
+	var orb := SFWaterSim.new(o, 1.2)
+	orb.run_to(o.emit_ticks + o.orb_hold_ticks)
+	var held: Rect2i = orb.render(osize, pixel, -ob.position).get_used_rect()
+	orb.run_to(o.emit_ticks + o.orb_hold_ticks + 12)
+	var burst: Rect2i = orb.render(osize, pixel, -ob.position).get_used_rect()
+	expect(held.size.x <= ceili(o.orb_radius * 2.0 / pixel) + 12 and burst.size.x > held.size.x, "water: the orb holds its size, then bursts (%s -> %s)" % [held.size, burst.size])
+	s.colour = SFWaterSettings.Colour.POISON
+	expect(s.get_colours() == SFWaterSettings.preset_colours(SFWaterSettings.Colour.POISON) and s.colours == s.get_colours(), "water: a colour preset fills the colours")

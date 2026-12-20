@@ -5,6 +5,9 @@ Owner: Dawid. Newest first. A newer line wins over an older one and over everyth
 ## 2026-12-20: effects queue
 - **Order:** sparks, ice, then lightning, plasma, other magic, weapon coatings; also water and air (wind, whirlwinds). Claude makes basic variants on its own first; Dawid gives feedback and sends references when something is off. A list of ability ideas for the characters is wanted too.
 
+## 2026-12-20: water (#184)
+- Left to Claude: water is seeded 3D drops (gravity, drag, splash on the ground) drawn as one smooth metaball surface at art resolution in flat colours (shade, body, light, highlight, foam, outline), CPU and deterministic. Shapes: stream, geyser, wave, splash, orb; colour presets water, sea, clear, poison, or custom. Behind the character by default. Dawid gives feedback on the variants later.
+
 ## 2026-12-20: ice (#182)
 - Left to Claude: ice is real 3D geometry (seeded pointed prisms) rasterised on the CPU into flat facet colours with a glint and an outline, so it is deterministic and needs no GPU. Layouts: spike wave, cluster, ring (prison); endings: shatter or melt; colour presets ice, frost, deep, dark ice, or custom. Behind the character by default.
 
