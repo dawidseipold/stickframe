@@ -667,7 +667,40 @@ func _check_ragdoll() -> void:
 	var count: int = _ws.bake_ragdoll(true)
 	expect(count == clip.ragdoll.length_frames + 1 and not clip.ragdoll.enabled, "Bake writes every simulated frame as a key and switches the ragdoll off (%d)" % count)
 	expect(clip.key_at(12) != null and clip.key_at(12).pose.root.origin.distance_to(shown.root.origin) < 1e-3, "the baked key holds the pose that was shown")
+	_check_ragdoll_body(rig)
 	_ws.new_clip()
+
+
+## Ragdoll body: narrow joints are three hinges inside the rig's limits (twist too), poses go in and
+## come out unchanged, and the body collides with itself except where parts touch at rest.
+func _check_ragdoll_body(rig: SFPoseRig) -> void:
+	rig.reset_all()
+	rig.put_on_ground()
+	var settings := SFRagdollSettings.new()
+	settings.jitter = 0.0
+	var sim := SFRagdoll.new(settings)
+	expect(sim.build(rig, _ws._statics), "the body builds (%s)" % sim.get_last_error())
+	var xml: String = sim.build_xml(rig, _ws._statics)
+	expect(xml.contains('name="Spine_twist"') and xml.contains('name="RightHand_side"') and xml.contains('name="RightUpperArm" type="ball"'), "spine and wrist are bend/side/twist hinges, the shoulder stays a ball")
+	expect(xml.contains('conaffinity="3"') and xml.contains('<exclude body1="Hips" body2="Spine"/>') and not xml.contains('body1="LeftHand" body2="RightHand"'), "self-collision: on, except close parts")
+	settings.self_collision = false
+	expect(not SFRagdoll.new(settings).build_xml(rig, _ws._statics).contains("<exclude"), "switched off: only the floor collides")
+	settings.self_collision = true
+	sim.build(rig, _ws._statics)
+	var pose: SFPose = rig.capture()
+	pose.bone_rotations[&"Spine"] = SFJointLimits.compose(-20.0, 10.0, 15.0, rig._bone_direction(rig.skeleton.find_bone("Spine")))
+	pose.bone_rotations[&"LeftHand"] = SFJointLimits.mirror_rotation(SFJointLimits.compose(40.0, -20.0, 10.0, Vector3.DOWN))
+	var frames: Array[SFPose] = sim.simulate(pose, null, 0)
+	var worst: float = 0.0
+	for bone: StringName in [&"Spine", &"LeftHand", &"Head"]:
+		worst = maxf(worst, rad_to_deg(frames[0].bone_rotations[bone].angle_to(pose.bone_rotations.get(bone, Quaternion.IDENTITY))))
+	expect(worst < 0.5, "a pose goes into the hinges and comes out the same (%.2f deg)" % worst)
+	# Twist over the limit is pushed back inside it while the body falls.
+	pose.bone_rotations[&"Head"] = SFJointLimits.compose(0.0, 0.0, 60.0, rig._bone_direction(rig.skeleton.find_bone("Head")))
+	frames = sim.simulate(pose, null, 30)
+	var head_limit: SFJointLimit = rig.limits.get_limit(&"Head")[0]
+	var twist: float = SFJointLimits.decompose(frames[-1].bone_rotations[&"Head"], rig._bone_direction(rig.skeleton.find_bone("Head")))[2]
+	expect(twist < head_limit.twist.y + 5.0, "a head twisted past its limit is turned back (%.0f deg, limit %.0f)" % [twist, head_limit.twist.y])
 
 
 ## #17: the exaggeration layer stretches a bone on top of the keys and never changes them.

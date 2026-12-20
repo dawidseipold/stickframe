@@ -21,6 +21,9 @@ extends SFVersionedResource
 ## Seed of the small random spin added at the handover (0 spin = exactly the animation's motion).
 @export var seed: int = 1
 @export_range(0.0, 2.0, 0.01, "suffix:rad/s") var jitter: float = 0.05
+## The body collides with itself: arms against the trunk, leg against leg (#22 follow-up). Parts
+## next to each other in the skeleton, or touching at rest, never do.
+@export var self_collision: bool = true
 ## The weapon stays welded in its hand (false: it is left out of the body).
 @export var keep_weapon: bool = true
 
