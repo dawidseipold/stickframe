@@ -23,6 +23,7 @@ func _initialize() -> void:
 		await _check_bake()
 		await _check_smooth_bake()
 		await _check_explosion_bake()
+		await _check_spark_bake()
 		await _check_exaggeration_bake()
 		await _check_physics_bake()
 	finish()
@@ -365,6 +366,50 @@ func _check_explosion_bake() -> void:
 	expect(anim.get_frame_count() > 5 and anim.frame_rects_left.size() == anim.get_frame_count(), "both facings get the explosion frames")
 	var b: SFSpriteBaker.Result = await baker.bake(red, clip, profile)
 	expect(b.sheet.get_data() == a.sheet.get_data() and b.animation.frame_ticks == anim.frame_ticks, "re-bake with an explosion: the same sheet")
+	baker.queue_free()
+
+
+## An `fx` event with sparks (#180) at the sword tip is baked in front of the character.
+func _check_spark_bake() -> void:
+	var red := load("res://addons/stickframe/core/model/presets/red.tres") as SFCharacter
+	var clip: SFAnimation = _make_clip(red)
+	var sparks := SFSparkSettings.new()
+	var lane := SFEventTrack.new()
+	var e := SFEvent.new()
+	e.type = &"fx"
+	e.start = SFEventAnchor.on_frame(4)
+	e.payload = {&"effect": sparks, &"anchor_bone": "", &"anchor_point": "RightHand/tip", &"seed": 0}
+	lane.events.append(e)
+	clip.event_lanes.append(lane)
+	var profile := SFBakeProfile.new()
+	profile.effects_on = false
+	var baker := SFSpriteBaker.new()
+	root.add_child(baker)
+	var a: SFSpriteBaker.Result = await baker.bake(red, clip, profile)
+	var anim: SFGameAnimation = a.animation
+	expect(anim != null, "a clip with sparks bakes (%s)" % "; ".join(a.warnings))
+	if anim == null:
+		baker.queue_free()
+		return
+	var event_tick: int = SFClipTiming.frame_to_tick(4, clip.authoring_rate)
+	expect(anim.get_length_ticks() == maxi(SFClipTiming.get_length_ticks(clip), event_tick + sparks.length_ticks), "the bake runs until the last spark is gone (%d ticks)" % anim.get_length_ticks())
+	var spark_frames: int = 0
+	var near_tip: bool = false
+	for i in anim.get_frame_count():
+		var img: Image = a.sheet.get_region(anim.frame_rects[i])
+		var found := false
+		for y in img.get_height():
+			for x in img.get_width():
+				var px: Color = img.get_pixel(x, y)
+				for col in sparks.get_colours():
+					found = found or px.is_equal_approx(col)
+		if found:
+			spark_frames += 1
+			if anim.get_frame_start_tick(i) <= event_tick + 1 and anim.item_points[i].has(&"RightHand/tip"):
+				var tip: Vector2 = anim.item_points[i][&"RightHand/tip"]
+				near_tip = near_tip or img.get_pixelv(Vector2i(tip.round()).clamp(Vector2i.ZERO, img.get_size() - Vector2i.ONE)).is_equal_approx(sparks.get_colours()[0])
+	expect(spark_frames >= 5, "the sparks are in the frames after their event (%d frames)" % spark_frames)
+	expect(near_tip, "the flash is at the sword tip, drawn over the character")
 	baker.queue_free()
 
 

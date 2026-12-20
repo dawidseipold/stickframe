@@ -21,6 +21,7 @@ func _initialize() -> void:
 	_check_styles()
 	_check_explosion_settings()
 	_check_explosion()
+	_check_sparks()
 	finish()
 
 
@@ -292,3 +293,61 @@ func _check_explosion() -> void:
 	expect(off.render(size, pixel, origin).get_data() == still.render(size, pixel, origin).get_data(), "explosion: no push when switched off")
 	for x in [still, pushed, off]:
 		(x as SFExplosionSim).free_gpu()
+
+
+## Sparks (#180): seeded, fly and fall, bounce on the ground, cool through flat colours, flash,
+## end; colour presets. CPU only.
+func _check_sparks() -> void:
+	var s := SFSparkSettings.new()
+	var pixel: float = 1.0 / 39.1
+	var bounds: Rect2 = SFSparkSim.get_bounds(s, pixel)
+	var size := Vector2i(ceili(bounds.size.x), ceili(bounds.size.y))
+	var origin := -bounds.position
+	var a := SFSparkSim.new(s, 1.0)
+	var b := SFSparkSim.new(s, 1.0)
+	a.run_to(8)
+	b.run_to(8)
+	var a8: PackedByteArray = a.render(size, pixel, origin).get_data()
+	expect(a8 == b.render(size, pixel, origin).get_data(), "sparks: same seed, same pixels")
+	var other := s.duplicate() as SFSparkSettings
+	other.rng_seed += 1
+	var c := SFSparkSim.new(other, 1.0)
+	c.run_to(8)
+	expect(c.render(size, pixel, origin).get_data() != a8, "sparks: another seed, other sparks")
+	var sim := SFSparkSim.new(s, 1.0)
+	sim.run_to(0)
+	var first: Image = sim.render(size, pixel, origin)
+	var hot: Color = s.get_colours()[0]
+	expect(first.get_pixelv(Vector2i(origin)).is_equal_approx(hot), "sparks: a white-hot flash at the point on the first tick")
+	var allowed: Dictionary = {}
+	for col in s.get_colours():
+		allowed[col.to_html()] = true
+	var flat := true
+	var cooled := false
+	var bottom_early: int = 0
+	var bottom_late: int = 0
+	var ground_px: int = int(origin.y + 1.0 / pixel) + 1
+	var below_ground := false
+	for t in range(1, s.length_ticks):
+		sim.run_to(t)
+		var image: Image = sim.render(size, pixel, origin)
+		var used: Rect2i = image.get_used_rect()
+		if t == 4:
+			bottom_early = used.end.y
+		if t == 16:
+			bottom_late = used.end.y
+		below_ground = below_ground or used.end.y > ground_px + 1
+		for y in range(used.position.y, used.end.y):
+			for x in range(used.position.x, used.end.x):
+				var px: Color = image.get_pixel(x, y)
+				if px.a > 0.0:
+					flat = flat and allowed.has(px.to_html())
+					cooled = cooled or px.is_equal_approx(s.get_colours()[3])
+	expect(flat, "sparks: only the flat spark colours")
+	expect(cooled, "sparks: they cool to the last colour")
+	expect(bottom_late > bottom_early, "sparks: gravity pulls them down (bottom %d -> %d px)" % [bottom_early, bottom_late])
+	expect(not below_ground, "sparks: they bounce on the ground, never below it")
+	sim.run_to(s.length_ticks)
+	expect(not sim.is_alive() and sim.render(size, pixel, origin).get_used_rect().size == Vector2i.ZERO, "sparks: gone at the end of the effect")
+	s.colour = SFSparkSettings.Colour.BLUE
+	expect(s.get_colours() == SFSparkSettings.preset_colours(SFSparkSettings.Colour.BLUE) and s.colours == s.get_colours(), "sparks: a colour preset fills the colours")

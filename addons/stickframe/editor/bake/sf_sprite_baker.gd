@@ -103,8 +103,8 @@ func bake(character: SFCharacter, clip: SFAnimation, profile: SFBakeProfile = nu
 	if loop_from_tick < 0:
 		loop_from_tick = _loop_start(events)
 	# A simulated explosion (#34) plays out to its end, holding the clip's last drawing.
-	for e in _explosion_events(events):
-		length = maxi(length, e.tick + (e.payload[&"effect"] as SFExplosionSettings).length_ticks)
+	for e in _effect_events(events):
+		length = maxi(length, e.tick + int(e.payload[&"effect"].length_ticks))
 
 	var facings: Array[int] = [SFGameAnimation.Facing.RIGHT]
 	if profile.both_facings:
@@ -559,7 +559,7 @@ func _pose_smooth(clip: SFAnimation, frame: float) -> SFPose:
 	return SFClipTiming.sample(clip, frame, false, _rig.skeleton, point_of, _tuning.get_gravity(), feet_of, _steps)
 
 
-# --- Simulated explosions (#34) -------------------------------------------------------------------
+# --- Simulated effects: explosions (#34, #174), sparks (#180) -------------------------------------
 
 ## The clip's `fx` events whose effect is an explosion.
 static func _explosion_events(events: Array[SFGameEvent]) -> Array[SFGameEvent]:
@@ -570,21 +570,38 @@ static func _explosion_events(events: Array[SFGameEvent]) -> Array[SFGameEvent]:
 	return out
 
 
-## One simulation per explosion event, its source on the ground under the anchor bone (the point
-## between the feet without one) at the event's tick, in world space for this facing.
+## The clip's `fx` events whose effect is simulated (an explosion or sparks).
+static func _effect_events(events: Array[SFGameEvent]) -> Array[SFGameEvent]:
+	var out: Array[SFGameEvent] = []
+	for e in events:
+		var effect: Variant = e.payload.get(&"effect")
+		if e.type == &"fx" and (effect is SFExplosionSettings or effect is SFSparkSettings):
+			out.append(e)
+	return out
+
+
+## One simulation per effect event, in world space for this facing, at the event's tick. An
+## explosion starts on the ground under its `anchor_bone` (the point between the feet without
+## one); sparks start at the `anchor_point` (a weapon point such as "RightHand/tip"), else at the
+## anchor bone, else at the chest.
 func _start_explosions(clip: SFAnimation, events: Array[SFGameEvent], facing: int) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	for e in _explosion_events(events):
-		var s: SFExplosionSettings = e.payload[&"effect"]
+	for e in _effect_events(events):
+		var s: Resource = e.payload[&"effect"]
 		var seed_override: int = int(e.payload.get(&"seed", 0))
 		if seed_override != 0:
-			s = s.duplicate() as SFExplosionSettings
-			s.rng_seed = seed_override
+			s = s.duplicate()
+			s.set(&"rng_seed", seed_override)
 		var pose: SFPose = _pose_at(clip, e.tick)
 		if pose != null:
 			_show(clip, pose, float(SFClipTiming.get_drawn_frame(clip, floori(SFClipTiming.tick_to_frame(e.tick, clip.authoring_rate)))))
 		var skeleton: Skeleton3D = _rig.skeleton
 		var bone: int = skeleton.find_bone(String(e.payload.get(&"anchor_bone", "")))
+		var mirror: float = -1.0 if facing == SFGameAnimation.Facing.LEFT else 1.0
+		if s is SFSparkSettings:
+			var point: Vector3 = _spark_point(e, bone)
+			out.append({&"event": e, &"sim": SFSparkSim.new(s as SFSparkSettings, point.y), &"source": point, &"facing": mirror, &"front": (s as SFSparkSettings).in_front})
+			continue
 		var local := Vector3.ZERO
 		if bone >= 0:
 			local = skeleton.get_bone_global_pose(bone).origin
@@ -593,9 +610,37 @@ func _start_explosions(clip: SFAnimation, events: Array[SFGameEvent], facing: in
 				var f: int = skeleton.find_bone(foot)
 				local += (skeleton.get_bone_global_pose(f).origin if f >= 0 else Vector3.ZERO) / FEET.size()
 		var source: Vector3 = _stickman.transform * Vector3(local.x, 0.0, local.z)
-		var sim := SFExplosionSim.new(s, _draft_effects)
-		out.append({&"event": e, &"sim": sim, &"source": source, &"facing": -1.0 if facing == SFGameAnimation.Facing.LEFT else 1.0})
+		var sim := SFExplosionSim.new(s as SFExplosionSettings, _draft_effects)
+		out.append({&"event": e, &"sim": sim, &"source": source, &"facing": mirror, &"front": false})
 	return out
+
+
+## World position of a spark burst: the event's weapon point ("<Hand>/tip", "/grip", "/grip_2",
+## "/sweet_spot"), else [param bone]'s origin, else the chest.
+func _spark_point(e: SFGameEvent, bone: int) -> Vector3:
+	var skeleton: Skeleton3D = _rig.skeleton
+	var named: String = String(e.payload.get(&"anchor_point", ""))
+	if named.contains("/"):
+		var hand: StringName = StringName(named.get_slice("/", 0))
+		var which: String = named.get_slice("/", 1)
+		var frames: Dictionary[StringName, Transform3D] = SFFxView.get_item_transforms(_stickman)
+		var node: MeshInstance3D = SFWeaponMount.get_weapon_node(_stickman.get_model(), hand)
+		var weapon: SFWeapon = node.get_meta(&"shape", node.get_meta(&"weapon", null)) as SFWeapon if node != null else null
+		if weapon != null and frames.has(hand):
+			var local: Vector3 = weapon.grip_a
+			match which:
+				"tip":
+					local = weapon.tip_points[0] if not weapon.tip_points.is_empty() else weapon.grip_a
+				"grip_2":
+					local = weapon.grip_b
+				"sweet_spot":
+					local = weapon.sweet_spot
+			return frames[hand] * local
+	if bone < 0:
+		bone = skeleton.find_bone("Chest")
+	if bone < 0:
+		return _stickman.transform.origin + Vector3(0, 1.2, 0)
+	return _stickman.transform * skeleton.get_bone_global_pose(bone).origin
 
 
 ## The character's side silhouette relative to an explosion's ground point (x forward for this
@@ -633,49 +678,56 @@ func _body_capsules(blast: Dictionary, before: Dictionary, dt_ticks: int) -> Arr
 ## Frees the explosions' GPU memory now (a full grid is large).
 static func _free_explosions(blasts: Array[Dictionary]) -> void:
 	for b in blasts:
-		(b[&"sim"] as SFExplosionSim).free_gpu()
+		b[&"sim"].free_gpu()
 
 
 func _explosions_active(blasts: Array[Dictionary], tick: int) -> bool:
 	for b in blasts:
 		var e: SFGameEvent = b[&"event"]
-		if tick >= e.tick and tick < e.tick + (b[&"sim"] as SFExplosionSim).settings.length_ticks:
+		if tick >= e.tick and tick < e.tick + int(b[&"sim"].settings.length_ticks):
 			return true
 	return false
 
 
-## Draws the running explosions behind the character (it stays readable, docs/FX.md §4) on a
-## canvas grown to hold them, and moves the pivot and points with it.
+## Draws the running effects on a canvas grown to hold them, and moves the pivot and points with
+## it: explosions behind the character (it stays readable, docs/FX.md §4), sparks in front unless
+## set behind.
 func _add_explosions(shot: Dictionary, blasts: Array[Dictionary], tick: int, profile: SFBakeProfile, facing: int) -> Dictionary:
 	var image: Image = shot[&"image"]
 	var pixel: float = _camera.size / float(profile.canvas.y)
-	var layers: Array[Array] = []  # [image, top-left in canvas pixels]
+	var layers: Array[Array] = []  # [image, top-left in canvas pixels, in front]
 	var area := Rect2i(Vector2i.ZERO, image.get_size())
 	for b in blasts:
 		var e: SFGameEvent = b[&"event"]
-		var sim: SFExplosionSim = b[&"sim"]
-		if tick < e.tick or tick >= e.tick + sim.settings.length_ticks:
+		var sim: Variant = b[&"sim"]
+		if tick < e.tick or tick >= e.tick + int(sim.settings.length_ticks):
 			continue
-		var shown: int = SFExplosionSim.shown_tick(tick - e.tick, sim.settings)
-		var bounds: Rect2 = SFExplosionSim.get_bounds(sim.settings, pixel)
+		var sparks: bool = sim is SFSparkSim
+		var shown: int = SFSparkSim.shown_tick(tick - e.tick, sim.settings) if sparks else SFExplosionSim.shown_tick(tick - e.tick, sim.settings)
+		var bounds: Rect2 = SFSparkSim.get_bounds(sim.settings, pixel) if sparks else SFExplosionSim.get_bounds(sim.settings, pixel)
 		var size := Vector2i(ceili(bounds.size.x), ceili(bounds.size.y))
 		var origin := -bounds.position
 		if int(b.get(&"shown", -1)) != shown:
-			var body: Array = _body_capsules(b, b.get(&"body", {}), shown - int(b.get(&"shown", shown)))
-			sim.set_body(body[0])
-			b[&"body"] = body[1]
+			if not sparks:
+				var body: Array = _body_capsules(b, b.get(&"body", {}), shown - int(b.get(&"shown", shown)))
+				sim.set_body(body[0])
+				b[&"body"] = body[1]
 			sim.run_to(shown)
 			b[&"shown"] = shown
 			b[&"image"] = sim.render(size, pixel, origin, -1 if facing == SFGameAnimation.Facing.LEFT else 1, _camera.global_transform.basis)
 		var blast: Image = b[&"image"]
 		var at := Vector2i((_project(b[&"source"]) - origin).round())
-		layers.append([blast, at])
+		layers.append([blast, at, bool(b.get(&"front", false))])
 		area = area.merge(Rect2i(at, size))
 	var out := Image.create_empty(area.size.x, area.size.y, false, Image.FORMAT_RGBA8)
-	for layer in layers:
-		var blast: Image = layer[0]
-		out.blend_rect(blast, Rect2i(Vector2i.ZERO, blast.get_size()), (layer[1] as Vector2i) - area.position)
-	out.blend_rect(image, Rect2i(Vector2i.ZERO, image.get_size()), -area.position)
+	for front in [false, true]:
+		if front:
+			out.blend_rect(image, Rect2i(Vector2i.ZERO, image.get_size()), -area.position)
+		for layer in layers:
+			if bool(layer[2]) != front:
+				continue
+			var blast: Image = layer[0]
+			out.blend_rect(blast, Rect2i(Vector2i.ZERO, blast.get_size()), (layer[1] as Vector2i) - area.position)
 	var shift := Vector2(-area.position)
 	var points: Dictionary = {}
 	for name: StringName in shot[&"points"]:
