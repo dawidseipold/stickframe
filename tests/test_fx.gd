@@ -24,6 +24,7 @@ func _initialize() -> void:
 	_check_sparks()
 	_check_ice()
 	_check_water()
+	_check_wind()
 	finish()
 
 
@@ -480,3 +481,80 @@ func _check_water() -> void:
 	expect(held.size.x <= ceili(o.orb_radius * 2.0 / pixel) + 12 and burst.size.x > held.size.x, "water: the orb holds its size, then bursts (%s -> %s)" % [held.size, burst.size])
 	s.colour = SFWaterSettings.Colour.POISON
 	expect(s.get_colours() == SFWaterSettings.preset_colours(SFWaterSettings.Colour.POISON) and s.colours == s.get_colours(), "water: a colour preset fills the colours")
+
+
+## Wind (#186): seeded streaks as a gust, a tornado or a ring, with dust from the ground.
+func _check_wind() -> void:
+	var s := SFWindSettings.new()
+	var pixel: float = 1.0 / 39.1
+	var bounds: Rect2 = SFWindSim.get_bounds(s, pixel)
+	var size := Vector2i(ceili(bounds.size.x), ceili(bounds.size.y))
+	var origin := -bounds.position
+	var a := SFWindSim.new(s, 1.2)
+	var b := SFWindSim.new(s, 1.2)
+	a.run_to(12)
+	b.run_to(12)
+	var a12: PackedByteArray = a.render(size, pixel, origin).get_data()
+	expect(a12 == b.render(size, pixel, origin).get_data(), "wind: same seed, same pixels")
+	var other := s.duplicate() as SFWindSettings
+	other.rng_seed += 1
+	var c := SFWindSim.new(other, 1.2)
+	c.run_to(12)
+	expect(c.render(size, pixel, origin).get_data() != a12, "wind: another seed, other streaks")
+	var sim := SFWindSim.new(s, 1.2)
+	sim.run_to(4)
+	var early: Rect2i = sim.render(size, pixel, origin).get_used_rect()
+	sim.run_to(20)
+	var late: Rect2i = sim.render(size, pixel, origin).get_used_rect()
+	expect(early.size != Vector2i.ZERO and late.get_center().x > early.get_center().x, "wind: the gust flies forward (%s -> %s)" % [early, late])
+	var image: Image = sim.render(size, pixel, origin)
+	var allowed: Dictionary = {}
+	for col in s.get_colours():
+		allowed[col.to_html()] = true
+	var flat := true
+	for y in range(late.position.y, late.end.y):
+		for x in range(late.position.x, late.end.x):
+			var px: Color = image.get_pixel(x, y)
+			if px.a > 0.0:
+				flat = flat and allowed.has(px.to_html())
+	expect(flat, "wind: only the flat wind colours")
+	sim.run_to(s.length_ticks)
+	expect(not sim.is_alive() and sim.render(size, pixel, origin).get_used_rect().size == Vector2i.ZERO, "wind: gone at the end of the effect")
+	var t := SFWindSettings.new()
+	t.shape = SFWindSettings.Shape.TORNADO
+	t.count = 120
+	var tb: Rect2 = SFWindSim.get_bounds(t, pixel)
+	var tsize := Vector2i(ceili(tb.size.x), ceili(tb.size.y))
+	var tornado := SFWindSim.new(t, 0.0)
+	tornado.run_to(30)
+	var timg: Image = tornado.render(tsize, pixel, -tb.position)
+	var funnel: Rect2i = timg.get_used_rect()
+	expect(funnel.size.y > funnel.size.x and funnel.end.y >= int(-tb.position.y) - 2, "wind: the tornado is a tall funnel on the ground (%s)" % funnel)
+	var top_w: int = _row_width(timg, funnel.position.y + 4)
+	var low_w: int = _row_width(timg, funnel.end.y - 8)
+	expect(top_w > low_w, "wind: the funnel is wider at the top (%d > %d)" % [top_w, low_w])
+	var near: int = 0
+	var far: int = 0
+	var cols: PackedColorArray = t.get_colours()
+	for y in timg.get_height():
+		for x in timg.get_width():
+			var px: Color = timg.get_pixel(x, y)
+			near += 1 if px.is_equal_approx(cols[0]) else 0
+			far += 1 if px.is_equal_approx(cols[2]) else 0
+	expect(near > 0 and far > 0, "wind: near and far sides of the funnel in different colours")
+	var dusty := false
+	for k in tornado._dust_born.size():
+		dusty = dusty or tornado._dust_from[k].y == tornado.ground
+	expect(dusty, "wind: dust starts on the ground")
+	t.colour = SFWindSettings.Colour.DARK
+	expect(t.get_colours() == SFWindSettings.preset_colours(SFWindSettings.Colour.DARK) and t.colours == t.get_colours(), "wind: a colour preset fills the colours")
+
+
+func _row_width(image: Image, y: int) -> int:
+	var lo: int = -1
+	var hi: int = -1
+	for x in image.get_width():
+		if image.get_pixel(x, y).a > 0.0:
+			lo = x if lo < 0 else lo
+			hi = x
+	return hi - lo if lo >= 0 else 0
