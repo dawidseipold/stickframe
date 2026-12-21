@@ -460,6 +460,14 @@ func _check_workspace() -> void:
 	expect(Array(ws.clip_paths()).any(func(p: String) -> bool: return p.ends_with("legacy_2d/red/run.tres")), "the clip list finds the imported clips")
 	ws.open_path("res://animations/legacy_2d/red/run.tres")
 	expect(ws.clip.keys.size() == 16, "a clip opens from the list")
+	expect(SFStickClipGroups.group_of("attack1") == "Attacks" and SFStickClipGroups.group_of("skill3v2") == "Skills" and SFStickClipGroups.group_of("airBlockU1") == "Defence" and SFStickClipGroups.group_of("runJump") == "Jumps" and SFStickClipGroups.group_of("wallRun") == "Walls and ledges" and SFStickClipGroups.group_of("walk") == "Movement" and SFStickClipGroups.group_of("misc402") == "Other", "clips are grouped by the kind of move")
+	var groups: PackedStringArray = ws.listed_groups()
+	expect(Array(groups).any(func(g: String) -> bool: return g.begins_with("Red › Attacks")), "the library groups red's clips by character, then kind (%s)" % ", ".join(groups.slice(0, 3)))
+	ws.set_library_search("skill1")
+	var found: PackedStringArray = ws.listed_clips()
+	expect(found.size() >= 1 and Array(found).all(func(p: String) -> bool: return p.get_file().containsn("skill1")), "searching narrows the library (%d)" % found.size())
+	ws.set_library_search("")
+	expect(ws.listed_clips().size() == ws.clip_paths().size(), "an empty search lists every clip")
 	# Auto key: posing a frame without a key makes one and splits the hold.
 	var clip: SFStickClip = SFStickClip.make_new()
 	clip.keys[0].hold = 20

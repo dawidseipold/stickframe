@@ -28,7 +28,13 @@ var _redo: Array[SFStickClip] = []
 var _paths: PackedStringArray = []
 
 var _search: LineEdit
-var _list: ItemList
+var _character_filter: OptionButton
+## Clips grouped by character, then by kind of move ([SFStickClipGroups]).
+var _list: Tree
+## Groups the user folded, by "character/group", kept across refills.
+var _folded: Dictionary[String, bool] = {}
+## path → character, read once per rescan.
+var _characters: Dictionary[String, String] = {}
 var _name: LineEdit
 var _status: Label
 var _stage: SFStickStage
@@ -75,12 +81,18 @@ func _build_library() -> void:
 	_search = LineEdit.new()
 	_search.placeholder_text = "Search clips"
 	_search.right_icon = SFUiKit.icon(&"search")
+	_search.clear_button_enabled = true
 	_search.text_changed.connect(func(_t: String) -> void: _fill_list())
 	col.add_child(_search)
-	_list = ItemList.new()
+	_character_filter = OptionButton.new()
+	_character_filter.tooltip_text = "Show only one character's clips."
+	_character_filter.item_selected.connect(func(_i: int) -> void: _fill_list())
+	col.add_child(_character_filter)
+	_list = Tree.new()
+	_list.hide_root = true
 	_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_list.item_activated.connect(func(i: int) -> void: open_path(_list.get_item_metadata(i)))
-	_list.item_selected.connect(func(i: int) -> void: open_path(_list.get_item_metadata(i)))
+	_list.item_selected.connect(_on_list_selected)
+	_list.item_collapsed.connect(_on_group_folded)
 	col.add_child(_list)
 	_name = LineEdit.new()
 	_name.placeholder_text = "Clip name"
@@ -775,6 +787,9 @@ func rescan() -> void:
 	for root in roots:
 		_scan(root, _paths)
 	_paths.sort()
+	_characters.clear()
+	for path in _paths:
+		_characters[path] = SFStickClipGroups.character_of(path)
 	_fill_list()
 
 
@@ -801,18 +816,120 @@ static func is_stick_clip_file(path: String) -> bool:
 func _fill_list() -> void:
 	if _list == null:
 		return
+	_fill_character_filter()
 	_list.clear()
+	var root: TreeItem = _list.create_item()
 	var filter: String = _search.text.strip_edges().to_lower() if _search != null else ""
+	var only: String = _character_filter.get_item_text(_character_filter.selected) if _character_filter.selected > 0 else ""
+	# character → group → [paths]
+	var tree: Dictionary = {}
 	for path in _paths:
 		var name: String = path.get_file().get_basename()
 		if not filter.is_empty() and not name.to_lower().contains(filter):
 			continue
-		var folder: String = path.get_base_dir().get_file()
-		var i: int = _list.add_item("%s  ·  %s" % [name, folder])
-		_list.set_item_metadata(i, path)
-		_list.set_item_tooltip(i, path)
-		if path == _clip_path:
-			_list.select(i)
+		var who: String = _characters.get(path, "No character")
+		if not only.is_empty() and who != only:
+			continue
+		var group: String = SFStickClipGroups.group_of(name)
+		if not tree.has(who):
+			tree[who] = {}
+		if not tree[who].has(group):
+			tree[who][group] = []
+		tree[who][group].append(path)
+	var people: Array = tree.keys()
+	people.sort_custom(func(a: String, b: String) -> bool: return a.naturalnocasecmp_to(b) < 0)
+	for who: String in people:
+		var person: TreeItem = _list.create_item(root)
+		person.set_text(0, who.capitalize())
+		person.set_selectable(0, false)
+		person.collapsed = _folded.get(who, false)
+		for group in SFStickClipGroups.order():
+			if not tree[who].has(group):
+				continue
+			var paths: Array = tree[who][group]
+			var g: TreeItem = _list.create_item(person)
+			g.set_text(0, "%s  (%d)" % [group, paths.size()])
+			g.set_selectable(0, false)
+			g.set_metadata(0, "%s/%s" % [who, group])
+			# Groups start folded, except the open clip's; searching opens every group so matches show.
+			var key: String = "%s/%s" % [who, group]
+			g.collapsed = filter.is_empty() and _folded.get(key, not paths.has(_clip_path))
+			paths.sort_custom(func(a: String, b: String) -> bool: return a.get_file().naturalnocasecmp_to(b.get_file()) < 0)
+			for path: String in paths:
+				var it: TreeItem = _list.create_item(g)
+				var source: String = SFStickClipGroups.source_of(path)
+				it.set_text(0, path.get_file().get_basename() + ("  ·  " + source if not source.is_empty() else ""))
+				it.set_metadata(0, path)
+				it.set_tooltip_text(0, path)
+				if path == _clip_path:
+					it.select(0)
+		person.set_metadata(0, who)
+
+
+func _fill_character_filter() -> void:
+	var keep: String = _character_filter.get_item_text(_character_filter.selected) if _character_filter.selected > 0 else ""
+	var names: PackedStringArray = []
+	for path in _paths:
+		var who: String = _characters.get(path, "No character")
+		if not names.has(who):
+			names.append(who)
+	names.sort()
+	_character_filter.clear()
+	_character_filter.add_item("All characters")
+	for who in names:
+		_character_filter.add_item(who)
+		if who == keep:
+			_character_filter.select(_character_filter.item_count - 1)
+	if _character_filter.selected < 0:
+		_character_filter.select(0)
+
+
+func _on_list_selected() -> void:
+	var it: TreeItem = _list.get_selected()
+	if it != null and it.get_metadata(0) is String and String(it.get_metadata(0)).ends_with(".tres"):
+		var path: String = it.get_metadata(0)
+		if path != _clip_path:
+			open_path(path)
+
+
+func _on_group_folded(item: TreeItem) -> void:
+	var key: Variant = item.get_metadata(0)
+	if key is String and not String(key).ends_with(".tres") and _search.text.strip_edges().is_empty():
+		_folded[key] = item.collapsed
+
+
+## Paths shown in the library right now, after search and filter, in display order.
+func listed_clips() -> PackedStringArray:
+	var out := PackedStringArray()
+	if _list == null or _list.get_root() == null:
+		return out
+	var stack: Array[TreeItem] = [_list.get_root()]
+	while not stack.is_empty():
+		var it: TreeItem = stack.pop_back()
+		var kids: Array[TreeItem] = it.get_children()
+		kids.reverse()
+		stack.append_array(kids)
+		var meta: Variant = it.get_metadata(0)
+		if meta is String and String(meta).ends_with(".tres"):
+			out.append(meta)
+	return out
+
+
+## The library's group headings in display order ("Red › Attacks (4)").
+func listed_groups() -> PackedStringArray:
+	var out := PackedStringArray()
+	if _list == null or _list.get_root() == null:
+		return out
+	for person in _list.get_root().get_children():
+		for g in person.get_children():
+			out.append("%s › %s" % [person.get_text(0), g.get_text(0)])
+	return out
+
+
+## Library search, as typed (tests and keyboard use).
+func set_library_search(text: String) -> void:
+	_search.text = text
+	_fill_list()
 
 
 func clip_paths() -> PackedStringArray:
