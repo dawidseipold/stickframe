@@ -14,6 +14,8 @@ extends SFVersionedResource
 @export var keys: Array[SFStickKey] = []
 ## Phase markers (in, out, air_cut, return, impact, cancel ranges...).
 @export var markers: Array[SFMarker] = []
+## Effects drawn on top of the figure (Effects window of the Simple workspace).
+@export var effects: Array[SFStickEffect] = []
 ## The clip loops in the editor's player (the game decides on its own).
 @export var loop: bool = true
 @export_multiline var notes: String = ""

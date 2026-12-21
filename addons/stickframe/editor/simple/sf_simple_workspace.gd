@@ -38,6 +38,10 @@ var _loop_button: Button
 var _follow_button: Button
 var _onion_button: Button
 var _depth_button: Button
+var _effects_button: Button
+var _effects: SFStickEffectsPanel
+## Index of the picked effect in the clip's effects, or -1.
+var selected_effect_index: int = -1
 var _frame_label: Label
 var _views: PanelContainer
 
@@ -99,13 +103,22 @@ func _build_main() -> void:
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col.add_theme_constant_override(&"separation", 0)
 	add_child(col)
+	var stage_row := HBoxContainer.new()
+	stage_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	stage_row.add_theme_constant_override(&"separation", 0)
+	col.add_child(stage_row)
 	_stage = SFStickStage.new()
 	_stage.workspace = self
 	_stage.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_stage.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_stage.edit_started.connect(push_undo)
 	_stage.edit_finished.connect(_refresh_all)
 	_stage.view_changed.connect(func() -> void: SFUiKit.select_segment(_views, -1))
-	col.add_child(_stage)
+	stage_row.add_child(_stage)
+	_effects = SFStickEffectsPanel.new()
+	_effects.workspace = self
+	_effects.visible = false
+	stage_row.add_child(_effects)
 
 	var bar_panel := PanelContainer.new()
 	bar_panel.theme_type_variation = &"SFStatusBar"
@@ -131,6 +144,9 @@ func _build_main() -> void:
 	bar.add_child(SFUiKit.icon_button(&"trash", "Delete the key under the playhead (Delete)", func() -> void: delete_key()))
 	bar.add_child(SFUiKit.icon_button(&"copy", "Copy this frame's pose (Ctrl+C)", func() -> void: copy_pose()))
 	bar.add_child(SFUiKit.icon_button(&"paste", "Paste the pose on this frame (Ctrl+V)", func() -> void: paste_pose()))
+	_effects_button = SFUiKit.button("Effects", &"bolt", "Open the Effects window: add weapon trails, smears and particle effects (E)", func() -> void: show_effects(_effects_button.button_pressed))
+	_effects_button.toggle_mode = true
+	bar.add_child(_effects_button)
 	bar.add_child(SFUiKit.label("Hold", &"SFDimLabel"))
 	bar.add_child(SFUiKit.button("−", &"", "Shorter hold for this key (-)", func() -> void: change_hold(-1)))
 	bar.add_child(SFUiKit.button("+", &"", "Longer hold for this key (+)", func() -> void: change_hold(1)))
@@ -191,6 +207,7 @@ func open_clip(new_clip: SFStickClip, path: String) -> void:
 	dirty = false
 	_undo.clear()
 	_redo.clear()
+	selected_effect_index = -1
 	if _name != null:
 		_name.text = String(clip.id)
 	if _loop_button != null:
@@ -302,6 +319,62 @@ func set_onion(on: bool) -> void:
 	_stage.refresh()
 
 
+# --- Effects --------------------------------------------------------------------------------------
+
+func show_effects(on: bool) -> void:
+	_effects.visible = on
+	_effects_button.set_pressed_no_signal(on)
+	_effects.refresh()
+
+
+func selected_effect() -> SFStickEffect:
+	if clip == null or selected_effect_index < 0 or selected_effect_index >= clip.effects.size():
+		return null
+	return clip.effects[selected_effect_index]
+
+
+## Puts a new effect of [param kind] on the playhead's frame and picks it.
+func add_effect(kind: StringName) -> SFStickEffect:
+	stop()
+	push_undo()
+	var e := SFStickEffect.make(kind, frame)
+	e.rng_seed = clip.effects.size() + 1
+	clip.effects.append(e)
+	selected_effect_index = clip.effects.size() - 1
+	dirty = true
+	_refresh_all()
+	return e
+
+
+func select_effect(i: int) -> void:
+	selected_effect_index = i
+	if not _effects.visible:
+		show_effects(true)
+	_refresh_all()
+
+
+func remove_effect() -> void:
+	if selected_effect() == null:
+		return
+	push_undo()
+	clip.effects.remove_at(selected_effect_index)
+	selected_effect_index = -1
+	dirty = true
+	_refresh_all()
+
+
+## Moves effect [param i] to start on [param to].
+func move_effect(i: int, to: int) -> void:
+	clip.effects[i].frame = maxi(to, 0)
+	dirty = true
+	_refresh_view()
+
+
+func effect_changed() -> void:
+	dirty = true
+	_refresh_view()
+
+
 func set_depth_hint(on: bool) -> void:
 	_stage.depth_hint = on
 	_depth_button.set_pressed_no_signal(on)
@@ -328,6 +401,7 @@ func undo() -> void:
 	stop()
 	_redo.append(clip)
 	clip = _undo.pop_back()
+	selected_effect_index = mini(selected_effect_index, clip.effects.size() - 1)
 	dirty = true
 	_refresh_all()
 
@@ -338,6 +412,7 @@ func redo() -> void:
 	stop()
 	_undo.append(clip)
 	clip = _redo.pop_back()
+	selected_effect_index = mini(selected_effect_index, clip.effects.size() - 1)
 	dirty = true
 	_refresh_all()
 
@@ -567,6 +642,8 @@ func _refresh_view() -> void:
 		return
 	_stage.refresh()
 	_strip.queue_redraw()
+	if _effects != null and _effects.visible:
+		_effects.refresh()
 	var key: int = clip.key_at(frame)
 	_frame_label.text = "%d / %d%s" % [frame, maxi(clip.get_length_frames() - 1, 0), "  ◆" if key >= 0 else ""]
 
@@ -611,6 +688,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			set_onion(not _stage.onion)
 		KEY_N:
 			set_depth_hint(not _stage.depth_hint)
+		KEY_E:
+			show_effects(not _effects.visible)
 		KEY_1:
 			set_view(0.0)
 		KEY_2:

@@ -115,6 +115,7 @@ func _draw() -> void:
 		draw_texture_rect(ghost, rect, false, Color(1, 1, 1, ONION_ALPHA))
 	if _figure != null:
 		draw_texture_rect(_figure, rect, false)
+	_draw_effects()
 	if not show_handles or workspace.playing:
 		return
 	var pose: SFStickPose = workspace.shown_pose()
@@ -140,6 +141,54 @@ func _draw() -> void:
 		var name: String = "Weapon (turn)" if _hover == WEAPON_TIP else ("Back (bow the spine)" if _hover == SPINE else SFStickRig.NAMES[_hover])
 		var font: Font = get_theme_default_font()
 		draw_string(font, _handle_screen(pose, _hover) + Vector2(10, -10), name, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 1, 1, 0.9))
+
+
+## Effects playing on this frame: a ring on what each hangs from and an arrow where it aims.
+## (The effects themselves are drawn by the preview and the bake.)
+func _draw_effects() -> void:
+	var clip: SFStickClip = workspace.clip
+	var pose: SFStickPose = workspace.shown_pose()
+	if pose == null:
+		return
+	var length: int = clip.get_length_frames()
+	for i in clip.effects.size():
+		var e: SFStickEffect = clip.effects[i]
+		if not e.is_on(workspace.frame, length):
+			continue
+		var at3: Vector3 = effect_anchor(pose, e.anchor)
+		var at: Vector2 = to_stage(at3)
+		var dir3: Vector3 = effect_direction(clip, e, workspace.frame)
+		var tip: Vector2 = to_stage(at3 + dir3 * 14.0 * e.size)
+		var tint: Color = e.color if e.color.a > 0.0 else Color(1.0, 0.7, 0.25)
+		var w: float = 3.0 if i == workspace.selected_effect_index else 2.0
+		draw_arc(at, 10.0 + 4.0 * e.size, 0.0, TAU, 24, tint, w)
+		draw_line(at, tip, tint, w)
+		var side: Vector2 = (tip - at).normalized().orthogonal() * 5.0
+		var back: Vector2 = tip - (tip - at).normalized() * 8.0
+		draw_colored_polygon(PackedVector2Array([tip, back + side, back - side]), tint)
+		draw_string(get_theme_default_font(), at + Vector2(14, 18), e.label(), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, tint)
+
+
+## Where an effect hangs: a stick point or the weapon's tip.
+static func effect_anchor(pose: SFStickPose, anchor: int) -> Vector3:
+	if anchor == SFStickEffect.WEAPON_TIP:
+		return pose.weapon_root() + pose.weapon_direction() * 30.0 * pose.weapon_size
+	return pose.points[clampi(anchor, 0, SFStickRig.COUNT - 1)]
+
+
+## Where an effect aims at [param at]: along its anchor's motion (from the drawing before to the one
+## after) or at its fixed angle. Falls back to the weapon's direction when the anchor stands still.
+static func effect_direction(clip: SFStickClip, e: SFStickEffect, at: int) -> Vector3:
+	if e.aim == SFStickEffect.Aim.FIXED:
+		var a: float = deg_to_rad(e.angle)
+		return Vector3(cos(a), sin(a), 0.0)
+	var before: SFStickPose = SFStickTiming.pose_at(clip, maxi(at - 2, 0))
+	var after: SFStickPose = SFStickTiming.pose_at(clip, at + 1)
+	var move: Vector3 = effect_anchor(after, e.anchor) - effect_anchor(before, e.anchor)
+	if move.length_squared() > 0.25:
+		return move.normalized()
+	var now: SFStickPose = SFStickTiming.pose_at(clip, at)
+	return now.weapon_direction()
 
 
 func _handle_ids(pose: SFStickPose) -> Array[int]:

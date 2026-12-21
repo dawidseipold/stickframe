@@ -16,7 +16,10 @@ const SIDE_PAD: float = 10.0
 
 var workspace: SFSimpleWorkspace
 
-enum Drag { NONE, SCRUB, MOVE, HOLD }
+enum Drag { NONE, SCRUB, MOVE, HOLD, EFFECT }
+
+## Height of one effect lane under the keys.
+const EFFECT_ROW: float = 12.0
 var _drag: Drag = Drag.NONE
 var _drag_key: int = -1
 var _drag_offset: int = 0
@@ -68,7 +71,7 @@ func _draw() -> void:
 		draw_string(font, Vector2(x + 2, RULER_HEIGHT - 6), str(f), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, dim)
 		f += every
 	var row_top: float = RULER_HEIGHT + 6.0
-	var row_h: float = size.y - row_top - 8.0
+	var row_h: float = _keys_bottom() - row_top
 	var mid_y: float = row_top + row_h * 0.5
 	var current: int = clip.key_before(workspace.frame)
 	for i in clip.keys.size():
@@ -85,8 +88,44 @@ func _draw() -> void:
 	for m: SFMarker in clip.markers:
 		var mx: float = frame_x(m.frame)
 		draw_line(Vector2(mx, row_top - 5), Vector2(mx, row_top), Color(1, 0.8, 0.3, 0.8), 2.0)
+	var length: int = clip.get_length_frames()
+	for i in clip.effects.size():
+		var r: Rect2 = _effect_rect(i)
+		var e: SFStickEffect = clip.effects[i]
+		var tint: Color = e.color if e.color.a > 0.0 else Color(1.0, 0.7, 0.25)
+		draw_rect(r, Color(tint, 0.95 if i == workspace.selected_effect_index else 0.55))
+		draw_string(font, r.position + Vector2(3, r.size.y - 2), e.label(), HORIZONTAL_ALIGNMENT_LEFT, maxf(r.size.x - 4.0, 1.0), 10, Color(0, 0, 0, 0.85))
+	var _unused: int = length
 	var px: float = frame_x(workspace.frame) + ppf * 0.5
 	draw_line(Vector2(px, 0), Vector2(px, size.y), Color(1, 1, 1, 0.9), 2.0)
+
+
+func _lanes() -> int:
+	return mini(workspace.clip.effects.size(), 4) if workspace != null and workspace.clip != null else 0
+
+
+func _keys_bottom() -> float:
+	return size.y - 8.0 - _lanes() * (EFFECT_ROW + 2.0)
+
+
+## Rect of effect [param i] in its lane (effects share up to four lanes, by index).
+func _effect_rect(i: int) -> Rect2:
+	var clip: SFStickClip = workspace.clip
+	var e: SFStickEffect = clip.effects[i]
+	var lane: int = i % maxi(_lanes(), 1)
+	var y: float = _keys_bottom() + 4.0 + lane * (EFFECT_ROW + 2.0)
+	var x0: float = frame_x(e.frame)
+	var x1: float = frame_x(e.end_frame(clip.get_length_frames()))
+	return Rect2(Vector2(x0, y), Vector2(maxf(x1 - x0, 6.0), EFFECT_ROW))
+
+
+func _effect_hit(pos: Vector2) -> int:
+	if workspace == null or workspace.clip == null:
+		return -1
+	for i in range(workspace.clip.effects.size() - 1, -1, -1):
+		if _effect_rect(i).grow(1.0).has_point(pos):
+			return i
+	return -1
 
 
 func _key_hit(pos: Vector2) -> Array:
@@ -96,7 +135,7 @@ func _key_hit(pos: Vector2) -> Array:
 		var key: SFStickKey = clip.keys[i]
 		var x0: float = frame_x(key.frame)
 		var x1: float = frame_x(key.frame + maxi(key.hold, 1))
-		if pos.y >= RULER_HEIGHT and pos.x >= x0 and pos.x <= x1 + EDGE_PICK_PX * 0.5:
+		if pos.y >= RULER_HEIGHT and pos.y <= _keys_bottom() and pos.x >= x0 and pos.x <= x1 + EDGE_PICK_PX * 0.5:
 			return [i, pos.x >= x1 - EDGE_PICK_PX]
 	return [-1, false]
 
@@ -107,8 +146,15 @@ func _gui_input(event: InputEvent) -> void:
 	var mb := event as InputEventMouseButton
 	if mb != null and mb.button_index == MOUSE_BUTTON_LEFT:
 		if mb.pressed:
+			var fx: int = _effect_hit(mb.position)
 			var hit: Array = _key_hit(mb.position)
-			if hit[0] >= 0 and not workspace.playing:
+			if fx >= 0 and not workspace.playing:
+				_drag = Drag.EFFECT
+				_drag_key = fx
+				_drag_offset = x_frame(mb.position.x) - workspace.clip.effects[fx].frame
+				edit_started.emit()
+				workspace.select_effect(fx)
+			elif hit[0] >= 0 and not workspace.playing:
 				_drag_key = hit[0]
 				_drag = Drag.HOLD if hit[1] else Drag.MOVE
 				_drag_offset = x_frame(mb.position.x) - workspace.clip.keys[_drag_key].frame
@@ -119,7 +165,7 @@ func _gui_input(event: InputEvent) -> void:
 				_drag = Drag.SCRUB
 				workspace.set_frame(x_frame(mb.position.x))
 		else:
-			if _drag == Drag.MOVE or _drag == Drag.HOLD:
+			if _drag == Drag.MOVE or _drag == Drag.HOLD or _drag == Drag.EFFECT:
 				edit_finished.emit()
 			_drag = Drag.NONE
 		accept_event()
@@ -133,6 +179,8 @@ func _gui_input(event: InputEvent) -> void:
 			workspace.set_frame(at)
 		Drag.MOVE:
 			workspace.move_key(_drag_key, at - _drag_offset)
+		Drag.EFFECT:
+			workspace.move_effect(_drag_key, at - _drag_offset)
 		Drag.HOLD:
 			var key: SFStickKey = workspace.clip.keys[_drag_key]
 			workspace.set_key_hold(_drag_key, at - key.frame + 1)

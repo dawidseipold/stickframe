@@ -1,0 +1,155 @@
+@tool
+class_name SFStickEffectsPanel
+extends PanelContainer
+## The Simple workspace's Effects window (#228): a panel docked right of the stage. Click an
+## effect to put it on the playhead's frame; the effects of the clip are listed below; the picked
+## one shows a small card: when it starts and how long it lasts, what it hangs from, how it aims,
+## its colour, size and seed.
+
+var workspace: SFSimpleWorkspace
+
+var _list: ItemList
+var _card: VBoxContainer
+var _start: SpinBox
+var _length: SpinBox
+var _anchor: OptionButton
+var _aim: PanelContainer
+var _angle: HSlider
+var _own_color: CheckBox
+var _color: ColorPickerButton
+var _size: HSlider
+var _seed: SpinBox
+var _filling: bool = false
+
+
+func _ready() -> void:
+	theme_type_variation = &"SFPanel"
+	custom_minimum_size.x = SFUiKit.px(SFUiKit.style.inspector_width)
+	var scroll: ScrollContainer = SFUiKit.vscroll()
+	add_child(scroll)
+	var col := VBoxContainer.new()
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.add_theme_constant_override(&"separation", SFUiKit.px(8))
+	scroll.add_child(col)
+	var head := HBoxContainer.new()
+	head.add_child(SFUiKit.label("Effects", &"SFSectionLabel"))
+	head.add_child(SFUiKit.spacer())
+	head.add_child(SFUiKit.icon_button(&"fold", "Close the Effects window (E)", func() -> void: workspace.show_effects(false)))
+	col.add_child(head)
+	col.add_child(SFUiKit.label("Click one to add it on this frame.", &"SFDimLabel"))
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.add_theme_constant_override(&"h_separation", SFUiKit.px(6))
+	grid.add_theme_constant_override(&"v_separation", SFUiKit.px(6))
+	col.add_child(grid)
+	for kind: StringName in SFStickEffect.KINDS:
+		var info: Array = SFStickEffect.KINDS[kind]
+		grid.add_child(SFUiKit.tile(info[0], info[1], info[4], func() -> void: workspace.add_effect(kind)))
+
+	col.add_child(SFUiKit.label("On this clip", &"SFSectionLabel"))
+	_list = ItemList.new()
+	_list.custom_minimum_size.y = SFUiKit.px(110)
+	_list.item_selected.connect(func(i: int) -> void: workspace.select_effect(i))
+	col.add_child(_list)
+
+	_card = VBoxContainer.new()
+	_card.add_theme_constant_override(&"separation", SFUiKit.px(6))
+	col.add_child(_card)
+	_start = _spin(_card, "Starts on frame", 0, 100000, func(v: float) -> void: _edit(func(e: SFStickEffect) -> void: e.frame = int(v)))
+	_length = _spin(_card, "Lasts (frames, 0 = to the end)", 0, 100000, func(v: float) -> void: _edit(func(e: SFStickEffect) -> void: e.length = int(v)))
+	var anchor_row := HBoxContainer.new()
+	anchor_row.add_child(SFUiKit.label("Hangs from"))
+	_anchor = OptionButton.new()
+	_anchor.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_anchor.add_item("Weapon tip", SFStickEffect.WEAPON_TIP)
+	for i in SFStickRig.COUNT:
+		_anchor.add_item(SFStickRig.NAMES[i], i)
+	_anchor.item_selected.connect(func(i: int) -> void: _edit(func(e: SFStickEffect) -> void: e.anchor = _anchor.get_item_id(i)))
+	anchor_row.add_child(_anchor)
+	_card.add_child(anchor_row)
+	_aim = SFUiKit.segmented([
+		[&"", "Follows motion", "Aims where the point it hangs from moves"],
+		[&"", "Fixed angle", "Aims at the angle below"],
+	], func(i: int) -> void: _edit(func(e: SFStickEffect) -> void: e.aim = i as SFStickEffect.Aim))
+	_card.add_child(_aim)
+	_angle = SFUiKit.slider_row(_card, "Angle", -180.0, 180.0, 1.0, 0.0, func(v: float) -> void: _edit(func(e: SFStickEffect) -> void: e.angle = v), "°")
+	var color_row := HBoxContainer.new()
+	_own_color = CheckBox.new()
+	_own_color.text = "Own colour"
+	_own_color.tooltip_text = "Off: the effect's default colour"
+	_own_color.toggled.connect(func(on: bool) -> void: _edit(func(e: SFStickEffect) -> void: e.color = (_color.color if on else Color(0, 0, 0, 0))))
+	color_row.add_child(_own_color)
+	_color = ColorPickerButton.new()
+	_color.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_color.color = Color("#a070ff")
+	_color.color_changed.connect(func(c: Color) -> void:
+		if _own_color.button_pressed:
+			_edit(func(e: SFStickEffect) -> void: e.color = c))
+	color_row.add_child(_color)
+	_card.add_child(color_row)
+	_size = SFUiKit.slider_row(_card, "Size", 0.1, 4.0, 0.05, 1.0, func(v: float) -> void: _edit(func(e: SFStickEffect) -> void: e.size = v), "×")
+	_seed = _spin(_card, "Seed", 0, 99999, func(v: float) -> void: _edit(func(e: SFStickEffect) -> void: e.rng_seed = int(v)))
+	var actions := HBoxContainer.new()
+	actions.add_child(SFUiKit.button("Go to start", &"first", "Move the playhead to where it starts", func() -> void:
+		var e: SFStickEffect = workspace.selected_effect()
+		if e != null:
+			workspace.set_frame(e.frame)))
+	actions.add_child(SFUiKit.spacer())
+	actions.add_child(SFUiKit.button("Delete", &"trash", "Remove this effect", func() -> void: workspace.remove_effect()))
+	_card.add_child(actions)
+
+
+func _spin(parent: Control, text: String, lo: float, hi: float, on_change: Callable) -> SpinBox:
+	var row := HBoxContainer.new()
+	var l: Label = SFUiKit.label(text)
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(l)
+	var s := SpinBox.new()
+	s.min_value = lo
+	s.max_value = hi
+	s.step = 1
+	s.value_changed.connect(on_change)
+	row.add_child(s)
+	parent.add_child(row)
+	return s
+
+
+func _edit(change: Callable) -> void:
+	if _filling or workspace == null:
+		return
+	var e: SFStickEffect = workspace.selected_effect()
+	if e == null:
+		return
+	workspace.push_undo()
+	e = workspace.selected_effect()
+	change.call(e)
+	workspace.effect_changed()
+
+
+## Shows the clip's effects and the picked one's settings.
+func refresh() -> void:
+	if workspace == null or _list == null:
+		return
+	_filling = true
+	_list.clear()
+	var clip: SFStickClip = workspace.clip
+	var length: int = clip.get_length_frames()
+	for i in clip.effects.size():
+		var e: SFStickEffect = clip.effects[i]
+		_list.add_item("%s  ·  %d-%d" % [e.label(), e.frame, e.end_frame(length) - 1], SFUiKit.icon(SFStickEffect.KINDS.get(e.kind, ["", &"bolt"])[1]))
+	var e: SFStickEffect = workspace.selected_effect()
+	_card.visible = e != null
+	if e != null:
+		_list.select(workspace.selected_effect_index)
+		_start.value = e.frame
+		_length.value = e.length
+		_anchor.select(_anchor.get_item_index(e.anchor))
+		SFUiKit.select_segment(_aim, int(e.aim))
+		_angle.value = e.angle
+		_angle.get_parent().visible = e.aim == SFStickEffect.Aim.FIXED
+		_own_color.button_pressed = e.color.a > 0.0
+		if e.color.a > 0.0:
+			_color.color = e.color
+		_size.value = e.size
+		_seed.value = e.rng_seed
+	_filling = false
