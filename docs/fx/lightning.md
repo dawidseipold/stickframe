@@ -2,7 +2,8 @@
 
 Read [README.md](README.md) first (process, light, softness, freedom, delivery).
 
-## 1. Status (2026-12-20)
+## 1. Status (2026-12-21)
+- **Strike in the plugin** (#213, Dawid: "dobra jest ok"): `SFLightningSim` / `SFLightningSettings` port `Fulgur_Soft`. Phases from the Blender scene: leader 56 ticks, strike 184 ticks re-striking every 4 ticks (white core r 0.06-0.16 m at Fulgur's emission 37 plus a fan of glow, mid and deep bolts landing on a ~1.8 m ring, each with branches), ground corona arcs, ion sparks, debris, fade 60 ticks; two-level glow. Settings: direction and depth, height, roughness, fan, branches, radii, scale, timing, extras, colour presets/custom, bloom, bands. Preview: `tools/fx/lightning_preview.gd` (modes fulgur, side, bake). Known gaps: glow a little weaker and less violet than Blender; dark debris doesn't show in the bake; the floor glow isn't baked (side view).
 - **Base to build on: ChatGPT's `Fulgur_Soft`** (Blender, Dawid's first ChatGPT attempt, "FULGUR | Lightning attack"). Commit it to `fx_sources/lightning/Fulgur_Soft.blend` with its render settings. Dawid: if Claude's last round was weak, scrap it and use this one; it was (side by side: Claude's impact was blown out to white and its ground cracks looked like neon, Fulgur's bolts are soft and violet with a dark crater).
 - Claude's eight rounds (CPU flat bands, Godot 3D, Blender with six methods) were all rejected. Their lessons are in section 5 so they are not repeated.
 
