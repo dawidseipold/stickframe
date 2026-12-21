@@ -22,6 +22,8 @@ const STEEL_INK: Array = [[0, 0, 0], [0, 0, 0], [19, 19, 24]]
 ## Body smears: how far edges stretch back and bite in (v44 `edgeOut`, `edgeIn`).
 const SMEAR_OUT: float = 7.0
 const SMEAR_IN: float = 2.0
+## How far around its joints the body can have pixels (line radius and the head), stick pixels.
+const SMEAR_MARGIN: float = 8.0
 ## How far back in time the history is read (ms).
 const HISTORY_MS: float = 400.0
 
@@ -36,9 +38,14 @@ static func apply(image: Image, clip: SFStickClip, frame: int, view: SFStickView
 	var smears: Array[SFStickEffect] = []
 	var fires: Array[SFStickEffect] = []
 	var waves: Array[SFStickEffect] = []
+	var skills: Array[SFStickEffect] = []
 	for e in clip.effects:
+		if SFStickSkills.is_skill(e.kind):
+			# Skills burn and flicker on for a moment after they stop.
+			if frame >= e.frame and frame < e.end_frame(length) + SFStickSkills.after_frames(e, clip.rate):
+				skills.append(e)
 		# A fire wave's flames burn on for a moment after its front stops.
-		if e.kind == &"fire_wave" and frame >= e.frame and frame < e.end_frame(length) + ceili(WAVE_AFTER_MS * clip.rate / 1000.0):
+		elif e.kind == &"fire_wave" and frame >= e.frame and frame < e.end_frame(length) + ceili(WAVE_AFTER_MS * clip.rate / 1000.0):
 			waves.append(e)
 		elif e.is_on(frame, length):
 			if e.kind == &"weapon_trail":
@@ -47,9 +54,9 @@ static func apply(image: Image, clip: SFStickClip, frame: int, view: SFStickView
 				smears.append(e)
 			elif e.kind == &"fire_trail":
 				fires.append(e)
-	if trails.is_empty() and smears.is_empty() and fires.is_empty() and waves.is_empty():
+	if trails.is_empty() and smears.is_empty() and fires.is_empty() and waves.is_empty() and skills.is_empty():
 		return
-	var figure: Image = image.duplicate() if not fires.is_empty() or not waves.is_empty() else null
+	var figure: Image = image.duplicate() if not fires.is_empty() or not waves.is_empty() or not skills.is_empty() else null
 	var hist: Array = history(clip, frame)
 	# Time since the drawing on screen appeared: trails fade during a hold.
 	var start: int = frame
@@ -65,6 +72,8 @@ static func apply(image: Image, clip: SFStickClip, frame: int, view: SFStickView
 		fire(image, figure, hist, elapsed_ms, (start * 1000.0 / clip.rate + elapsed_ms) * 0.001, view, e, frame)
 	for e in waves:
 		fire_wave(image, figure, clip, frame, extra_ms, view, e)
+	for e in skills:
+		SFStickSkills.draw(image, figure, clip, frame, extra_ms, view, e)
 
 
 ## The drawings up to [param frame], newest first: [pose, duration ms]. Holds are one drawing.
@@ -484,8 +493,14 @@ static func smear(image: Image, hist: Array, time_ms: float, view: SFStickView, 
 	var body := func(z: int) -> bool:
 		return src[z + 3] > 0 and ((src[z] == c[0] and src[z + 1] == c[1] and src[z + 2] == c[2]) or (src[z] == d[0] and src[z + 1] == d[1] and src[z + 2] == d[2]))
 	var filled := func(x: int, y: int) -> bool: return ok.call(x, y) and src[pos.call(x, y) + 3] > 0
-	for y in h:
-		for x in w:
+	# Only the body's pixels smear: look around the figure, not the whole canvas (a zoomed-out
+	# stage is a big canvas).
+	var reach := Rect2(Vector2(stations[0][0], stations[0][1]), Vector2.ZERO)
+	for g: Array in stations:
+		reach = reach.expand(Vector2(g[0], g[1]))
+	var area: Rect2i = Rect2i(reach.grow(SMEAR_MARGIN)).intersection(Rect2i(0, 0, w, h))
+	for y in range(area.position.y, area.end.y):
+		for x in range(area.position.x, area.end.x):
 			var z: int = 4 * (y * w + x)
 			if not body.call(z):
 				continue

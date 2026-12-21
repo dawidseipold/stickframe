@@ -23,6 +23,7 @@ func _initialize() -> void:
 	_check_views()
 	_check_effects()
 	await _check_particles()
+	_check_skills()
 	await _check_bake()
 	await _check_workspace()
 	finish()
@@ -425,6 +426,36 @@ func _check_particles() -> void:
 	clip.effects.append(SFStickEffect.make(&"sparks", 26))
 	var fx_bake: SFSpriteBaker.Result = await SFStickBaker.new().bake(clip)
 	expect(fx_bake.animation != null and fx_bake.sheet.get_data() != plain_bake.sheet.get_data(), "the bake draws the sparks")
+
+
+## Every fire and lightning skill draws something while it runs, the same way every time.
+func _check_skills() -> void:
+	var base: SFStickClip = load("res://animations/legacy_2d/red/skill1.tres")
+	var start: int = base.keys[11].frame
+	var silent: PackedStringArray = []
+	var count: int = 0
+	for kind: StringName in SFStickEffect.KINDS:
+		if not SFStickSkills.is_skill(kind):
+			continue
+		count += 1
+		var clip: SFStickClip = base.duplicate(true)
+		clip.effects.clear()
+		clip.effects.append(SFStickEffect.make(kind, start))
+		var drew: bool = false
+		for d: int in [3, 8, 14, 22]:
+			var f: int = start + d
+			var pose: SFStickPose = SFStickTiming.pose_at(clip, f)
+			var view := SFStickView.new(0.0, Vector3(pose.points[2].x + 60.0, 0, 0), Vector2(150, 170), 0.0)
+			var plain: Image = SFStickRaster.render(pose, clip.color, Vector2i(300, 200), view)
+			var img: Image = plain.duplicate()
+			SFStickFx.apply(img, clip, f, view)
+			if _differing_pixels(img, plain) > 10:
+				drew = true
+				break
+		if not drew:
+			silent.append(String(kind))
+	expect(count >= 39, "there are about 20 fire and 20 lightning skills (%d)" % count)
+	expect(silent.is_empty(), "every skill draws while it runs (silent: %s)" % ", ".join(silent))
 
 
 func _check_bake() -> void:
