@@ -1,0 +1,374 @@
+extends RefCounted
+## Builds stick clips from short key lists (#231, blue's animation set). A clip is a list of key
+## poses in body terms (hips, lean, feet, hands along the spear); the kit solves the limbs, spaces
+## the drawings between the keys (strikes on ones, the rest on twos, holds on fours) and writes one
+## held key per drawing, like the v44 imports, so every drawing can be edited by hand afterwards.
+##
+## Lengths are stick pixels. Heights are above the ground (positive up), angles are degrees with
+## positive up. A key is [frame, {params}] or [frame, {params}, ease]; params not named keep their value.
+##   x, h        hips: forward, height          lean, bow, head   torso lean (forward +), back bow, neck
+##   f, b        front / back foot [x, height] on the ground; fa, ba = relative to the hips [x, down]
+##   r           right hand from the chest [forward, up]; R = [from the hips, height above ground]
+##   a, aim      spear angle; aim = point it at [from the hips, height above ground]
+##   l           free left hand from the chest [forward, up]; L = [from the hips, height]; grip = back on the shaft
+##   g           where the left hand holds the shaft (pixels from the right hand)
+##   yaw, flip   body turned about the vertical / rolled head over heels (degrees, may pass 360)
+##   tilt        spear towards the viewer       wl   weapon layer (NAN = automatic)
+##   ring        the spear shakes out by this many degrees from this key on
+## Eases: io, in, out, lin, snap (strike), up (rise of a jump), down (fall).
+
+const COLOR := Color("#46caff")
+const SPEAR_SIZE: float = 0.9
+const SPEAR_TIP: float = 57.0
+const SPEAR_BUTT: float = -19.0
+## Blue's bones: red's v44 proportions made taller and thinner (the tallest of the roster).
+const TORSO: float = 17.0
+const NECK: float = 9.5
+const UPPER_ARM: float = 11.5
+const FOREARM: float = 11.5
+const THIGH: float = 16.5
+const SHIN: float = 16.5
+const DEPTH: float = 3.0
+const LEG_REACH: float = THIGH + SHIN - 0.4
+const ARM_REACH: float = UPPER_ARM + FOREARM - 0.4
+## The guard every ground move starts from and returns to.
+const GUARD: Dictionary = {"x": 0.0, "h": 30.0, "lean": 6.0, "bow": -1.0, "head": 0.0, "f": [9, 0], "b": [-9, 0],
+	"r": [-5, -11], "a": 10.0, "grip": true, "g": 14.0, "yaw": 0.0, "flip": 0.0, "tilt": 0.0, "wl": NAN}
+const NUMBERS: PackedStringArray = ["x", "h", "lean", "bow", "head", "a", "g", "yaw", "flip", "tilt"]
+const RING_DECAY: float = 9.0
+const RING_SPEED: float = 0.55
+const BREATH_DEGREES: float = 1.1
+const BREATH_SPEED: float = 0.075
+## Last ticks of an ice effect, when only dust is left.
+const ICE_FADE: int = 35
+const STEP_LIFT: float = 0.22
+const STEP_LIFT_MAX: float = 6.0
+
+## What looked wrong while building (tip under the ground, hand off the shaft...), per clip.
+var warnings: PackedStringArray = PackedStringArray()
+
+
+## Builds a clip from [param spec]: {id, notes, keys, effects, markers, loop, start}.
+func build(spec: Dictionary) -> SFStickClip:
+	var clip := SFStickClip.new()
+	clip.id = StringName(spec["id"])
+	clip.character = &"blue"
+	clip.color = COLOR
+	clip.loop = spec.get("loop", false)
+	clip.notes = spec.get("notes", "")
+	clip.wall_x = spec.get("wall_x", NAN)
+	clip.wall_top = -float(spec["wall_top"]) if spec.has("wall_top") else NAN
+	for e: Dictionary in spec.get("effects", []):
+		clip.effects.append(_effect(e))
+	var states: Array = _states(spec)
+	var last: int = states[-1]["t"]
+	# The figure keeps breathing in its last pose until the effects are over, so a bake never cuts them.
+	var over: int = 0
+	for e in clip.effects:
+		if e.length > 0:
+			over = maxi(over, e.frame + e.length - (ICE_FADE if SFStickEffect.simulation_of(e.kind) == &"ice" else 0))
+	if over > last and spec.get("tail", true):
+		var rest: Dictionary = states[-1].duplicate(true)
+		rest["t"] = over
+		states.append(rest)
+	var frames: PackedInt32Array = _drawing_frames(states)
+	for i in frames.size():
+		var t: int = frames[i]
+		var key := SFStickKey.new()
+		key.frame = t
+		key.hold = (frames[i + 1] - t) if i + 1 < frames.size() else int(spec.get("end_hold", 4))
+		key.pose = _pose_at(states, t, clip.id, spec.get("dig", false))
+		clip.keys.append(key)
+	for name: StringName in [&"weapon_trail", &"body_smear"]:
+		var e := SFStickEffect.make(name, 0)
+		e.length = 0
+		clip.effects.append(e)
+	var marks: Dictionary = spec.get("markers", {})
+	for kind: String in marks:
+		for at: int in (marks[kind] if marks[kind] is Array else [marks[kind]]):
+			var m := SFMarker.new()
+			m.kind = StringName(kind)
+			m.frame = mini(at, last)
+			clip.markers.append(m)
+	return clip
+
+
+## Every key as a full state (params carried over from the key before).
+func _states(spec: Dictionary) -> Array:
+	var out: Array = []
+	var now: Dictionary = GUARD.duplicate(true)
+	now.merge(spec.get("start", {}), true)
+	for key: Array in spec["keys"]:
+		var p: Dictionary = key[1]
+		for name: String in p:
+			now[name] = p[name]
+			match name:
+				"f": now.erase("fa")
+				"fa": now.erase("f")
+				"b": now.erase("ba")
+				"ba": now.erase("b")
+				"r": now.erase("R")
+				"R": now.erase("r")
+				"l":
+					now.erase("L")
+					now["grip"] = false
+				"L":
+					now.erase("l")
+					now["grip"] = false
+		if p.get("grip", false):
+			now.erase("l")
+			now.erase("L")
+		now["h"] = _held_height(now)
+		var chest: Vector2 = _chest(now)
+		var hips := Vector2(now["x"], now["h"])
+		if now.has("R"):
+			now["r"] = [hips.x + now["R"][0] - chest.x, now["R"][1] - chest.y]
+			now.erase("R")
+		if now.has("L"):
+			now["l"] = [hips.x + now["L"][0] - chest.x, now["L"][1] - chest.y]
+			now.erase("L")
+		if p.has("aim"):
+			var hand: Vector2 = chest + _limit(Vector2(now["r"][0], now["r"][1]), ARM_REACH)
+			var to: Vector2 = Vector2(hips.x + p["aim"][0], p["aim"][1]) - hand
+			var before: float = out[-1]["a"] if not out.is_empty() else 0.0
+			now["a"] = before + wrapf(rad_to_deg(to.angle()) - before, -180.0, 180.0)
+			now.erase("aim")
+		var state: Dictionary = now.duplicate(true)
+		state["t"] = int(key[0])
+		state["ease"] = key[2] if key.size() > 2 else "io"
+		state["ring"] = p.get("ring", 0.0)
+		out.append(state)
+	return out
+
+
+static func _limit(v: Vector2, most: float) -> Vector2:
+	return v.limit_length(most)
+
+
+static func _chest(s: Dictionary) -> Vector2:
+	var lean: float = deg_to_rad(s["lean"])
+	return Vector2(s["x"], s["h"]) + Vector2(sin(lean), cos(lean)) * TORSO
+
+
+## Hips low enough for both planted feet to stay where they are.
+static func _held_height(s: Dictionary) -> float:
+	var h: float = s["h"]
+	for name: String in ["f", "b"]:
+		if s.has(name):
+			var dx: float = absf(float(s[name][0]) - float(s["x"]))
+			h = minf(h, float(s[name][1]) + sqrt(maxf(LEG_REACH * LEG_REACH - dx * dx, 16.0)))
+	return h
+
+
+static func _eased(u: float, ease: String) -> float:
+	match ease:
+		"in", "down": return u * u
+		"out", "up": return 1.0 - (1.0 - u) * (1.0 - u)
+		"lin": return u
+		"snap": return u * u * u * 0.4 + u * 0.6
+	return u * u * (3.0 - 2.0 * u)
+
+
+## The frames that get a drawing: ones in strikes, twos in movement, fours in holds.
+static func _drawing_frames(states: Array) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	for i in states.size() - 1:
+		var a: Dictionary = states[i]
+		var b: Dictionary = states[i + 1]
+		var span: int = b["t"] - a["t"]
+		var moves: float = Vector2(b["x"] - a["x"], b["h"] - a["h"]).length() + absf(b["a"] - a["a"]) * 0.4 \
+			+ Vector2(b["r"][0] - a["r"][0], b["r"][1] - a["r"][1]).length() + absf(b["yaw"] - a["yaw"]) * 0.2 + absf(b["flip"] - a["flip"]) * 0.2
+		var step: int = 2
+		if span <= 5 or b["ease"] == "snap" or moves / maxf(span, 1.0) > 4.0:
+			step = 1
+		elif moves < 4.0 and a["ring"] == 0.0:
+			step = 4
+		var t: int = a["t"]
+		while t < b["t"]:
+			out.append(t)
+			t += step
+	out.append(states[-1]["t"])
+	return out
+
+
+func _pose_at(states: Array, t: int, id: StringName, dig: bool) -> SFStickPose:
+	var i: int = 0
+	while i < states.size() - 2 and states[i + 1]["t"] <= t:
+		i += 1
+	var a: Dictionary = states[i]
+	var b: Dictionary = states[mini(i + 1, states.size() - 1)]
+	var u: float = clampf(float(t - a["t"]) / maxf(1.0, b["t"] - a["t"]), 0.0, 1.0)
+	var ease: String = b["ease"]
+	var w: float = _eased(u, ease)
+	var s: Dictionary = {}
+	for name in NUMBERS:
+		s[name] = lerpf(a[name], b[name], w)
+	if ease == "up" or ease == "down":
+		s["x"] = lerpf(a["x"], b["x"], u)
+	s["lean"] += BREATH_DEGREES * sin(t * BREATH_SPEED)
+	for k in i + 1:
+		var since: float = t - states[k]["t"]
+		if states[k]["ring"] != 0.0 and (k == i or states[k + 1]["ring"] == 0.0):
+			s["a"] += states[k]["ring"] * exp(-since / RING_DECAY) * sin(since * RING_SPEED)
+
+	# Feet first: the hips never pull a planted foot off its place.
+	var planted: Array[bool] = [false, false]
+	var feet: Array[Vector2] = []
+	for side in 2:
+		var world: String = "fb"[side]
+		var body: String = world + "a"
+		var hips := Vector2(s["x"], s["h"])
+		var from: Vector2 = Vector2(a[world][0], a[world][1]) if a.has(world) else hips + Vector2(a[body][0], -a[body][1])
+		var to: Vector2 = Vector2(b[world][0], b[world][1]) if b.has(world) else hips + Vector2(b[body][0], -b[body][1])
+		var at: Vector2 = from.lerp(to, w)
+		if a.has(world) and b.has(world):
+			if absf(to.x - from.x) > 2.0 and from.y < 0.5 and to.y < 0.5:
+				at.y += minf(absf(to.x - from.x) * STEP_LIFT, STEP_LIFT_MAX) * sin(PI * w)
+			var dx: float = absf(at.x - s["x"])
+			s["h"] = minf(s["h"], at.y + sqrt(maxf(LEG_REACH * LEG_REACH - dx * dx, 16.0)))
+		planted[side] = a.has(world) and b.has(world) and at.y < 0.05
+		feet.append(at)
+
+	var hips := Vector2(s["x"], s["h"])
+	var chest: Vector2 = _chest(s)
+	var neck: float = deg_to_rad(s["lean"] * 0.45 + 12.0 + s["head"])
+	var head: Vector2 = chest + Vector2(sin(neck), cos(neck)) * NECK
+	var ra := Vector2(a["r"][0], a["r"][1])
+	var rb := Vector2(b["r"][0], b["r"][1])
+	var hand_r: Vector2 = chest + _limit(ra.lerp(rb, w), ARM_REACH)
+	var dir := Vector2.from_angle(deg_to_rad(s["a"]))
+	var on_shaft: Vector2 = _shaft_grip(chest, hand_r, dir, s["g"])
+	var la: Vector2 = on_shaft if a["grip"] else chest + _limit(Vector2(a["l"][0], a["l"][1]), ARM_REACH)
+	var lb: Vector2 = on_shaft if b["grip"] else chest + _limit(Vector2(b["l"][0], b["l"][1]), ARM_REACH)
+	var hand_l: Vector2 = la.lerp(lb, w)
+
+	var pose := SFStickPose.new()
+	var pts := PackedVector3Array()
+	pts.resize(SFStickRig.COUNT)
+	pts[0] = _p(head, 0.0)
+	pts[1] = _p(chest, 0.0)
+	pts[2] = _p(hips, 0.0)
+	var arm_l: Array[Vector2] = _limb(chest, hand_l, UPPER_ARM, FOREARM, -1.0)
+	var arm_r: Array[Vector2] = _limb(chest, hand_r, UPPER_ARM, FOREARM, -1.0)
+	var leg_f: Array[Vector2] = _limb(hips, feet[0], THIGH, SHIN, 1.0)
+	var leg_b: Array[Vector2] = _limb(hips, feet[1], THIGH, SHIN, 1.0)
+	pts[3] = _p(arm_l[0], -DEPTH)
+	pts[4] = _p(arm_l[1], -DEPTH)
+	pts[5] = _p(arm_r[0], DEPTH)
+	pts[6] = _p(arm_r[1], DEPTH)
+	pts[7] = _p(leg_f[0], -DEPTH)
+	pts[8] = _p(leg_f[1], -DEPTH)
+	pts[9] = _p(leg_b[0], DEPTH)
+	pts[10] = _p(leg_b[1], DEPTH)
+
+	pose.weapon = SFStickPose.Weapon.SPEAR
+	pose.weapon_size = SPEAR_SIZE
+	pose.weapon_hand = 6
+	var tilt: float = deg_to_rad(s["tilt"])
+	var dir3 := Vector3(dir.x * cos(tilt), -dir.y * cos(tilt), sin(tilt))
+	var turn_all := Basis(Vector3.UP, deg_to_rad(-s["yaw"])) * Basis(Vector3.BACK, deg_to_rad(s["flip"]))
+	if absf(s["yaw"]) > 0.01 or absf(s["flip"]) > 0.01:
+		for k in pts.size():
+			pts[k] = pts[2] + turn_all * (pts[k] - pts[2])
+		dir3 = turn_all * dir3
+		# Planted feet stay on the ground while the body turns over them.
+		for k in [8, 10]:
+			if planted[0 if k == 8 else 1] and absf(s["flip"]) < 0.01:
+				pts[k].y = minf(pts[k].y, 0.0)
+	pose.points = pts
+	pose.set_weapon_direction(dir3)
+	pose.weapon_free = pts[6]
+	pose.both_hands = false
+	var facing: float = cos(deg_to_rad(s["yaw"]))
+	pose.turn = absf(sin(deg_to_rad(s["yaw"]))) * 0.9
+	pose.gaze = facing
+	pose.mirror_feet = facing < 0.0
+	pose.bend = s["bow"]
+	pose.weapon_layer = (5.5 if facing >= -0.05 else -1.0) if is_nan(b["wl"]) else b["wl"]
+	pose.airborne = a.has("fa") and b.has("fa") or (feet[0].y > 3.0 and feet[1].y > 3.0)
+	var pins := PackedInt32Array()
+	if planted[0] and absf(s["yaw"]) < 0.01:
+		pins.append(8)
+	if planted[1] and absf(s["yaw"]) < 0.01:
+		pins.append(10)
+	pose.pinned = pins
+	if a["grip"] and b["grip"]:
+		pose.both_hands = true
+		pose.grip_socket = (pts[4] - pts[6]).dot(dir3) / SPEAR_SIZE
+		var off: float = hand_l.distance_to(arm_l[1])
+		if off > 1.5:
+			warnings.append("%s @%d: left hand %.1f px off the shaft" % [id, t, off])
+	_check(pose, pts, dir3, id, t, dig)
+	return pose
+
+
+func _check(pose: SFStickPose, pts: PackedVector3Array, dir3: Vector3, id: StringName, t: int, dig: bool) -> void:
+	for end: float in [SPEAR_TIP, SPEAR_BUTT]:
+		var y: float = (pts[6] + dir3 * end * SPEAR_SIZE).y
+		if y > (14.0 if dig else 3.5):
+			warnings.append("%s @%d: spear %s %.0f px under the ground" % [id, t, "tip" if end > 0.0 else "butt", y])
+	for k in [0, 2, 4, 6, 7, 9]:
+		if pts[k].y > 1.5:
+			warnings.append("%s @%d: %s %.0f px under the ground" % [id, t, SFStickRig.NAMES[k], pts[k].y])
+
+
+## Where the left hand holds the shaft: as near [param socket] as its arm reaches (it slides).
+static func _shaft_grip(chest: Vector2, root: Vector2, dir: Vector2, socket: float) -> Vector2:
+	var want: float = socket * SPEAR_SIZE
+	var best: Vector2 = root + dir * want
+	if best.distance_to(chest) <= ARM_REACH:
+		return best
+	var along: float = (chest - root).dot(dir)
+	var off: float = (chest - root - dir * along).length()
+	if off >= ARM_REACH:
+		return root + dir * along
+	var half: float = sqrt(ARM_REACH * ARM_REACH - off * off)
+	return root + dir * clampf(want, along - half, along + half)
+
+
+## [middle joint, end] of a two-bone limb; [param side] 1 bends like a knee, -1 like an elbow.
+static func _limb(root: Vector2, end: Vector2, a: float, b: float, side: float) -> Array[Vector2]:
+	var to: Vector2 = end - root
+	var d: float = clampf(to.length(), absf(a - b) + 0.5, a + b - 0.05)
+	var dir: Vector2 = to.normalized() if to.length() > 1e-4 else Vector2.DOWN
+	var x: float = (a * a - b * b + d * d) / (2.0 * d)
+	var h: float = sqrt(maxf(a * a - x * x, 0.0))
+	return [root + dir * x + Vector2(-dir.y, dir.x) * h * side, root + dir * d]
+
+
+## Body space (y up) to clip space (y down).
+static func _p(v: Vector2, z: float) -> Vector3:
+	return Vector3(v.x, -v.y, z)
+
+
+## An effect from {k: kind, f: frame, ...}: at (anchor point) or spot [x, height], len, size, reach,
+## amount, angle (fixed, degrees up), seed, color, s: {settings of the simulation}.
+static func _effect(d: Dictionary) -> SFStickEffect:
+	var e := SFStickEffect.make(StringName(d["k"]), int(d["f"]))
+	e.anchor = d.get("at", e.anchor)
+	e.length = d.get("len", e.length)
+	e.size = d.get("size", 1.0)
+	e.reach = d.get("reach", 1.0)
+	e.amount = d.get("amount", 1.0)
+	e.rng_seed = d.get("seed", 1)
+	if d.has("spot"):
+		e.origin = SFStickEffect.Origin.SPOT
+		e.spot = Vector3(d["spot"][0], -float(d["spot"][1]), 0.0)
+	if d.has("angle"):
+		e.aim = SFStickEffect.Aim.FIXED
+		e.angle = -float(d["angle"])
+	if d.has("color"):
+		e.color = Color(d["color"])
+	if d.has("s"):
+		var settings: Resource = e.get_settings()
+		for name: String in d["s"]:
+			settings.set(name, d["s"][name])
+		# Changed timings change how long the simulation runs.
+		e.length = SFStickParticles.length_ticks(e)
+	for m: Array in d.get("moves", []):
+		var key := SFStickEffectKey.new()
+		key.frame = m[0]
+		key.spot = Vector3(m[1], -float(m[2]), 0.0)
+		key.angle = -float(m[3]) if m.size() > 3 else 0.0
+		e.moves.append(key)
+	return e

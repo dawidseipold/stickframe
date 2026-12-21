@@ -2,6 +2,10 @@
 
 Owner: Dawid. Newest first. A newer line wins over an older one and over everything in [legacy/](legacy/). Add a line whenever Dawid decides something; never rewrite history, strike it through instead.
 
+## 2026-12-22: blue's animation set (#231)
+- **Blue gets a full animation set in variants** (Dawid, 2026-12-21/22): 10 variants of each of his 3 skills, 20 ults, 5 variants of every other move in [ANIMATION_STATUS.md](ANIMATION_STATUS.md). He approved the storyboards and the full list of moves.
+- Part of the approved storyboards: his elements are **ice and lightning**, no fire (his old water theme waits until the water effect is finished); ults are one continuous stage action, cutscenes come later for the ones Dawid picks.
+
 ## 2026-12-21: back to the original stickman, Simple workspace (#228)
 - **The plugin got too hard to use** (Dawid 2026-12-21 00:53: "the first version was easy, the more we added the less I know what's going on"). A **very simple animation mode** comes first: the Simple workspace, the first tab ([STICK_MODEL.md](STICK_MODEL.md)). Everything else stays as the advanced workspaces.
 - **The original v44 stickman is the default model** ("the stickman from the original was better than what we have now"), so the prototype's animations move over **1:1**; the 3D body stays only as an option. **2D and 3D:** the side view is v44, every point has depth, so a leg can be posed from a better angle and the weapon foreshortens by turning in 3D, without another sprite (Dawid 01:06, confirmed 01:11).
