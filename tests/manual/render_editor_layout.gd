@@ -19,7 +19,8 @@ func _initialize() -> void:
 		root.add_child(screen)
 		screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		await process_frame
-		var ws: SFPoseWorkspace = screen.get_workspace(0)
+		var ws: SFPoseWorkspace = screen.get_workspace(1)
+		screen.show_workspace(1)
 		ws._library.root = DEMO_DIR
 		ws._library.refresh()
 		for i in ws._character_list.item_count:

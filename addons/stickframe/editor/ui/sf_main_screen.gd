@@ -1,8 +1,8 @@
 @tool
 class_name SFMainScreen
 extends VBoxContainer
-## The Stickframe main screen (#6, docs/EDITOR_UI.md): one top bar with the Pose / Weapon / Direct / Bake switch
-## and the tools of the workspace shown, and the workspace under it. Builds the editor theme from
+## The Stickframe main screen (#6, docs/EDITOR_UI.md): one top bar with the Simple / Pose / Weapon / Direct /
+## Bake switch and the tools of the workspace shown, and the workspace under it. Simple (#228) opens first. Builds the editor theme from
 ## [member style].
 
 ## Look of every Stickframe screen. Its ui_scale follows the editor's display scale in the editor.
@@ -32,6 +32,7 @@ func _ready() -> void:
 	_bar_row.add_theme_constant_override(&"separation", SFUiKit.px(6))
 	top.add_child(_bar_row)
 	_modes = SFUiKit.segmented([
+		[&"joint", "Simple", "Animate the stick figure the easy way: drag joints, keys, play"],
 		[&"person", "Pose", "Pose and animate a character"],
 		[&"sword", "Weapon", "Draw and tune weapons"],
 		[&"camera", "Direct", "Place, pilot and key cameras in a scene"],
@@ -39,6 +40,11 @@ func _ready() -> void:
 	], func(i: int) -> void: show_workspace(i))
 	_bar_row.add_child(_modes)
 	_bar_row.add_child(SFUiKit.separator())
+
+	var simple := SFSimpleWorkspace.new()
+	simple.name = "Simple"
+	_add_workspace(simple)
+	_toolbars.append(null)
 
 	var pose := SFPoseWorkspace.new()
 	pose.name = "Pose"
@@ -75,7 +81,7 @@ func _add_workspace(ws: Control) -> void:
 	_workspaces.append(ws)
 
 
-## Shows workspace [param index]: 0 Pose, 1 Weapon, 2 Direct, 3 Bake.
+## Shows workspace [param index]: 0 Simple, 1 Pose, 2 Weapon, 3 Direct, 4 Bake.
 func show_workspace(index: int) -> void:
 	SFUiKit.select_segment(_modes, index)
 	for i in _workspaces.size():

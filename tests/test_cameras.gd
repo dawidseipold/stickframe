@@ -320,10 +320,10 @@ func _check_main_screen() -> void:
 	var screen: Control = (load("res://addons/stickframe/editor/ui/sf_main_screen.tscn") as PackedScene).instantiate()
 	root.add_child(screen)
 	await process_frame
-	var direct: Control = screen.call(&"get_workspace", 2)
+	var direct: Control = screen.call(&"get_workspace", 3)
 	expect(direct is SFDirectWorkspace, "the main screen has a Direct workspace")
-	screen.call(&"show_workspace", 2)
-	expect(direct.visible and not (screen.call(&"get_workspace", 0) as Control).visible, "the Direct switch shows it and hides Pose")
+	screen.call(&"show_workspace", 3)
+	expect(direct.visible and not (screen.call(&"get_workspace", 1) as Control).visible, "the Direct switch shows it and hides Pose")
 	expect((direct as SFDirectWorkspace).get_toolbar().is_visible_in_tree(), "its tools are in the main top bar")
 	screen.free()
 

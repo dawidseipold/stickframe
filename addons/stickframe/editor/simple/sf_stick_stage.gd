@@ -1,0 +1,253 @@
+@tool
+class_name SFStickStage
+extends Control
+## The Simple workspace's stage (#228): the stick figure drawn the old v44 way, big pixels, with a
+## handle on every joint and on the weapon's tip. Left-drag a handle to pose (hands and feet reach
+## with the limb, other joints turn about their parent, the hips move everything, Shift turns the
+## end segment only); right-drag turns the view round the figure; wheel zooms; middle-drag pans.
+## With Follow on, the camera keeps the hips in the middle while playing and scrubbing.
+
+signal edit_started
+signal edit_finished
+signal view_changed
+
+## Index used for the weapon's tip handle.
+const WEAPON_TIP: int = 100
+const HANDLE_PICK_PX: float = 12.0
+const ORBIT_DEGREES_PER_PX: float = 0.6
+const MIN_ZOOM: int = 1
+const MAX_ZOOM: int = 12
+const ONION_PREV: Color = Color(0.35, 0.55, 1.0)
+const ONION_NEXT: Color = Color(0.35, 0.9, 0.5)
+const ONION_ALPHA: float = 0.35
+## Where the ground sits on the stage, as a share of its height from the top.
+const GROUND_AT: float = 0.78
+
+var workspace: SFSimpleWorkspace
+var zoom: int = 5
+var yaw: float = 0.0
+var follow: bool = true
+var onion: bool = true
+var show_handles: bool = true
+
+var _pan: Vector2 = Vector2.ZERO
+var _pinned_camera: Vector3 = Vector3.ZERO
+var _view: SFStickView
+var _canvas: Vector2i = Vector2i.ONE
+var _origin: Vector2 = Vector2.ZERO
+var _figure: ImageTexture
+var _onions: Array[ImageTexture] = []
+var _drag: int = -1
+var _drag_depth: float = 0.0
+var _hover: int = -1
+var _orbiting: bool = false
+var _panning: bool = false
+
+
+func _ready() -> void:
+	clip_contents = true
+	focus_mode = Control.FOCUS_CLICK
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	resized.connect(refresh)
+
+
+## Re-renders the figure at the workspace's current frame.
+func refresh() -> void:
+	if workspace == null or size.x < 2 or size.y < 2:
+		queue_redraw()
+		return
+	_canvas = Vector2i(maxi(ceili(size.x / zoom), 1), maxi(ceili(size.y / zoom), 1))
+	_origin = ((size - Vector2(_canvas * zoom)) * 0.5).floor()
+	var pose: SFStickPose = workspace.shown_pose()
+	_view = SFStickView.new(yaw, _camera_for(pose), Vector2(_canvas.x * 0.5, _canvas.y * GROUND_AT) + _pan / zoom)
+	_figure = null
+	_onions.clear()
+	if pose != null:
+		_figure = ImageTexture.create_from_image(SFStickRaster.render(pose, workspace.clip.color, _canvas, _view))
+		if onion and not workspace.playing:
+			for side: int in [-1, 1]:
+				var ghost: SFStickPose = workspace.neighbour_key_pose(side)
+				if ghost != null:
+					var tint: Color = ONION_PREV if side < 0 else ONION_NEXT
+					_onions.append(ImageTexture.create_from_image(SFStickRaster.render(ghost, tint, _canvas, _view)))
+	queue_redraw()
+
+
+## Pins the camera where it is now (used when Follow is switched off).
+func pin_camera() -> void:
+	if _view != null:
+		_pinned_camera = _view.camera
+
+
+func reset_view() -> void:
+	_pan = Vector2.ZERO
+	refresh()
+
+
+func _camera_for(pose: SFStickPose) -> Vector3:
+	if pose == null:
+		return Vector3.ZERO
+	# While a handle is dragged the camera stays put, so moving the hips shows them moving.
+	if _drag >= 0 and _view != null:
+		return _view.camera
+	if follow:
+		var hips: Vector3 = pose.points[SFStickRig.HIPS]
+		return Vector3(hips.x, 0.0, hips.z)
+	return _pinned_camera
+
+
+func _draw() -> void:
+	var style: SFUiStyle = SFUiKit.style
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.231, 0.239, 0.290))
+	if workspace == null or _view == null:
+		return
+	var ground_y: float = _origin.y + (_view.to_screen(Vector3.ZERO).y + 0.5) * zoom
+	draw_line(Vector2(0, ground_y), Vector2(size.x, ground_y), Color(1, 1, 1, 0.12), 1.0)
+	var rect := Rect2(_origin, Vector2(_canvas * zoom))
+	for ghost in _onions:
+		draw_texture_rect(ghost, rect, false, Color(1, 1, 1, ONION_ALPHA))
+	if _figure != null:
+		draw_texture_rect(_figure, rect, false)
+	if not show_handles or workspace.playing:
+		return
+	var pose: SFStickPose = workspace.shown_pose()
+	if pose == null:
+		return
+	var accent: Color = style.accent if style != null else Color(0.29, 0.52, 0.97)
+	for i in _handle_ids(pose):
+		var at: Vector2 = _handle_screen(pose, i)
+		var hot: bool = i == _hover or i == _drag
+		var r: float = 6.0 if hot else 4.0
+		var fill: Color = accent if hot else Color(1, 1, 1, 0.85)
+		if i == WEAPON_TIP:
+			var pts := PackedVector2Array([at + Vector2(0, -r - 1), at + Vector2(r + 1, 0), at + Vector2(0, r + 1), at + Vector2(-r - 1, 0)])
+			draw_colored_polygon(pts, fill)
+			draw_polyline(pts + PackedVector2Array([pts[0]]), Color(0, 0, 0, 0.8), 1.0)
+		else:
+			draw_circle(at, r, fill)
+			draw_arc(at, r, 0.0, TAU, 16, Color(0, 0, 0, 0.8), 1.0)
+	if _hover >= 0 and _drag < 0:
+		var name: String = "Weapon (turn)" if _hover == WEAPON_TIP else SFStickRig.NAMES[_hover]
+		var font: Font = get_theme_default_font()
+		draw_string(font, _handle_screen(pose, _hover) + Vector2(10, -10), name, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 1, 1, 0.9))
+
+
+func _handle_ids(pose: SFStickPose) -> Array[int]:
+	var ids: Array[int] = []
+	for i in SFStickRig.COUNT:
+		ids.append(i)
+	if pose.weapon != SFStickPose.Weapon.NONE:
+		ids.append(WEAPON_TIP)
+	return ids
+
+
+func _weapon_tip(pose: SFStickPose) -> Vector3:
+	var length: float = 30.0 * pose.weapon_size
+	return pose.weapon_root() + pose.weapon_direction() * length
+
+
+func _handle_point(pose: SFStickPose, id: int) -> Vector3:
+	return _weapon_tip(pose) if id == WEAPON_TIP else pose.points[id]
+
+
+## Stage position of a clip point (centre of its art pixel).
+func to_stage(p: Vector3) -> Vector2:
+	return _origin + (_view.to_screen(p) + Vector2(0.5, 0.5)) * zoom
+
+
+func _handle_screen(pose: SFStickPose, id: int) -> Vector2:
+	return to_stage(_handle_point(pose, id))
+
+
+func _pick(pos: Vector2) -> int:
+	var pose: SFStickPose = workspace.shown_pose() if workspace != null else null
+	if pose == null or _view == null:
+		return -1
+	var best: int = -1
+	var best_d: float = HANDLE_PICK_PX
+	# Nearer handles win ties, so the near hand is picked over the far one.
+	var ids: Array[int] = _handle_ids(pose)
+	ids.sort_custom(func(a: int, b: int) -> bool: return _view.depth(_handle_point(pose, a)) > _view.depth(_handle_point(pose, b)))
+	for i in ids:
+		var d: float = _handle_screen(pose, i).distance_to(pos)
+		if d < best_d - 0.5:
+			best_d = d
+			best = i
+	return best
+
+
+func _gui_input(event: InputEvent) -> void:
+	if workspace == null:
+		return
+	var mb := event as InputEventMouseButton
+	if mb != null:
+		if mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
+			zoom = mini(zoom + 1, MAX_ZOOM)
+			refresh()
+			accept_event()
+		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed:
+			zoom = maxi(zoom - 1, MIN_ZOOM)
+			refresh()
+			accept_event()
+		elif mb.button_index == MOUSE_BUTTON_RIGHT:
+			_orbiting = mb.pressed
+			accept_event()
+		elif mb.button_index == MOUSE_BUTTON_MIDDLE:
+			_panning = mb.pressed
+			accept_event()
+		elif mb.button_index == MOUSE_BUTTON_LEFT:
+			if mb.pressed:
+				grab_focus()
+				var id: int = _pick(mb.position)
+				if id >= 0 and not workspace.playing:
+					_drag = id
+					var pose: SFStickPose = workspace.shown_pose()
+					_drag_depth = _view.depth(_handle_point(pose, id))
+					edit_started.emit()
+			elif _drag >= 0:
+				_drag = -1
+				edit_finished.emit()
+				refresh()
+			accept_event()
+		return
+	var mm := event as InputEventMouseMotion
+	if mm == null:
+		return
+	if _orbiting:
+		yaw = wrapf(yaw + mm.relative.x * ORBIT_DEGREES_PER_PX, -180.0, 180.0)
+		view_changed.emit()
+		refresh()
+		return
+	if _panning:
+		_pan += mm.relative
+		refresh()
+		return
+	if _drag >= 0:
+		_drag_to(mm.position, mm.shift_pressed)
+		return
+	var h: int = _pick(mm.position)
+	if h != _hover:
+		_hover = h
+		queue_redraw()
+
+
+func _drag_to(pos: Vector2, shift: bool) -> void:
+	var pose: SFStickPose = workspace.editable_pose()
+	if pose == null:
+		return
+	var screen: Vector2 = (pos - _origin) / zoom - Vector2(0.5, 0.5)
+	var target: Vector3 = _view.from_screen(screen, _drag_depth)
+	apply_drag(pose, _drag, target, shift)
+	workspace.pose_changed()
+
+
+## Poses [param pose] by moving handle [param id] to clip point [param target] (also used by tests).
+static func apply_drag(pose: SFStickPose, id: int, target: Vector3, shift: bool = false) -> void:
+	if id == WEAPON_TIP:
+		pose.set_weapon_direction(target - pose.weapon_root())
+	elif id == SFStickRig.HIPS:
+		SFStickRig.move_all(pose, target - pose.points[id])
+	elif SFStickRig.LIMB_MIDDLE.has(id) and not shift:
+		SFStickRig.reach(pose, id, target)
+	else:
+		SFStickRig.rotate_to(pose, id, target)

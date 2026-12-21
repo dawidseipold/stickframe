@@ -1,0 +1,263 @@
+extends "res://tests/sf_test_suite.gd"
+## Stick model and Simple workspace (#228): v44's drawing pixel for pixel, the 1:1 import, posing
+## keeps bone lengths, timing (holds and inbetweens), views with depth, the bake, and the workspace's
+## keys, undo and saving.
+## Run: godot --headless --path . --script res://tests/test_stick.gd
+
+const DATA: String = "res://tools/legacy_import/v44_red.json"
+const REFS: String = "res://tests/data/stick_v44"
+const SAVE_DIR: String = "user://test_stick"
+
+var _data: Dictionary
+
+
+func _initialize() -> void:
+	_data = SFLegacyImporter.read_file(DATA)
+	_check_pixels_match_v44()
+	_check_import()
+	_check_posing()
+	_check_timing()
+	_check_views()
+	_check_bake()
+	await _check_workspace()
+	finish()
+
+
+func _clip(source: String) -> Dictionary:
+	for c: Dictionary in _data["clips"]:
+		if c["source"] == source:
+			return c
+	return {}
+
+
+## Renders a v44 frame of an imported clip where v44 drew it (frame pixels).
+func _render_v44_frame(imp: SFStickImporter, c: Dictionary, j: int, size: Vector2i) -> Image:
+	var clip: SFStickClip = imp.import_clip(c)
+	var frames: Array = c["frames"]
+	var origin_x: float = floorf(float(frames[0]["p"][2][0]) + float(frames[0].get("worldX", 0.0)))
+	var step_x: float = 0.0
+	for k in j:
+		step_x += float(frames[k].get("step", 0.0))
+	var f: Dictionary = frames[j]
+	var view := SFStickView.new()
+	view.snap = false
+	view.anchor = Vector2(origin_x - float(f.get("worldX", 0.0)) - step_x, imp.ground_of(f))
+	view.update()
+	return SFStickRaster.render(clip.keys[j].pose, clip.color, size, view)
+
+
+static func _differing_pixels(a: Image, b: Image) -> int:
+	var x: PackedByteArray = a.get_data()
+	var y: PackedByteArray = b.get_data()
+	if x.size() != y.size():
+		return -1
+	var n: int = 0
+	for z in range(0, x.size(), 4):
+		var xo: bool = x[z + 3] > 0
+		var yo: bool = y[z + 3] > 0
+		if xo != yo or (xo and (x[z] != y[z] or x[z + 1] != y[z + 1] or x[z + 2] != y[z + 2])):
+			n += 1
+	return n
+
+
+func _check_pixels_match_v44() -> void:
+	var imp := SFStickImporter.new()
+	var dir := DirAccess.open(REFS)
+	expect(dir != null, "reference frames from v44's own drawing code exist")
+	if dir == null:
+		return
+	var checked: int = 0
+	var worst: int = 0
+	var worst_name: String = ""
+	for file in dir.get_files():
+		if not file.ends_with(".png"):
+			continue
+		var stem: String = file.get_basename()
+		var cut: int = stem.rfind("_")
+		var source: String = stem.substr(0, cut)
+		var j: int = int(stem.substr(cut + 1))
+		var ref := Image.load_from_file(REFS.path_join(file))
+		ref.convert(Image.FORMAT_RGBA8)
+		var mine: Image = _render_v44_frame(imp, _clip(source), j, ref.get_size())
+		var diff: int = _differing_pixels(mine, ref)
+		if diff != 0 and (diff > worst or diff < 0):
+			worst = diff
+			worst_name = stem
+		checked += 1
+	expect(checked >= 10, "%d v44 reference frames checked" % checked)
+	expect(worst == 0, "every reference frame draws exactly like v44 (worst: %s, %d pixels)" % [worst_name, worst])
+
+
+func _check_import() -> void:
+	var imp := SFStickImporter.new()
+	var c: Dictionary = _clip("run")
+	var clip: SFStickClip = imp.import_clip(c)
+	var ms: float = 0.0
+	for f: Dictionary in c["frames"]:
+		ms += float(f["ms"])
+	expect(clip.keys.size() == 16 and clip.rate == 60, "run: one key per v44 frame at 60 drawings/s (%d keys)" % clip.keys.size())
+	var length_ms: float = clip.get_length_frames() * 1000.0 / clip.rate
+	expect(absf(length_ms - ms) <= 1000.0 / clip.rate, "run lasts as in v44 (%.0f vs %.0f ms)" % [length_ms, ms])
+	var held: bool = true
+	for k in clip.keys.size() - 1:
+		held = held and clip.keys[k].frame + clip.keys[k].hold == clip.keys[k + 1].frame
+	expect(held, "every key holds until the next one, so nothing is inbetweened")
+	var f0: Dictionary = c["frames"][0]
+	var p: SFStickPose = clip.keys[0].pose
+	var hips_v44 := Vector2(float(f0["p"][2][0]), float(f0["p"][2][1]))
+	var hand_v44 := Vector2(float(f0["p"][6][0]), float(f0["p"][6][1]))
+	var hips := Vector2(p.points[2].x, p.points[2].y)
+	var hand := Vector2(p.points[6].x, p.points[6].y)
+	expect((hand - hips).is_equal_approx(hand_v44 - hips_v44), "points keep v44's positions on the side view")
+	expect(p.points[2].y < 0.0 and is_equal_approx(p.points[2].y, hips_v44.y - imp.ground_of(f0)), "the ground is y 0")
+	expect(p.points[5].z > 0.0 and p.points[3].z < 0.0, "the sword arm v44 draws in front is nearer the viewer")
+	expect(is_equal_approx(p.weapon_angle, float(f0["a"])) and p.weapon_hand == 6, "the sword keeps v44's angle and hand")
+	var markers: Array = clip.markers.map(func(m: SFMarker) -> StringName: return m.kind)
+	expect(markers.has(&"in") and markers.has(&"out"), "v44's cut markers come along (%s)" % str(markers))
+	var files: PackedStringArray = DirAccess.get_files_at("res://animations/legacy_2d/red")
+	expect(Array(files).filter(func(n: String) -> bool: return n.ends_with(".tres")).size() == 98, "all 98 of red's clips are imported into animations/legacy_2d/red")
+
+
+func _check_posing() -> void:
+	var pose := SFStickPose.make_default()
+	var upper: float = pose.points[5].distance_to(pose.points[1])
+	var lower: float = pose.points[6].distance_to(pose.points[5])
+	var target: Vector3 = pose.points[6] + Vector3(6, -8, 4)
+	SFStickRig.reach(pose, 6, target)
+	expect(pose.points[6].distance_to(target) < 0.01, "a dragged hand reaches the target")
+	expect(absf(pose.points[5].distance_to(pose.points[1]) - upper) < 0.01 and absf(pose.points[6].distance_to(pose.points[5]) - lower) < 0.01, "both arm bones keep their length")
+	SFStickRig.reach(pose, 6, pose.points[1] + Vector3(200, 0, 0))
+	expect(absf(pose.points[6].distance_to(pose.points[1]) - (upper + lower)) < 0.01, "out of reach the arm stretches towards the target")
+	var before_angle: float = pose.weapon_angle
+	var knee: float = pose.points[7].distance_to(pose.points[2])
+	var foot: float = pose.points[8].distance_to(pose.points[7])
+	SFStickRig.rotate_to(pose, 7, pose.points[2] + Vector3(5, 5, 0))
+	expect(absf(pose.points[7].distance_to(pose.points[2]) - knee) < 0.01 and absf(pose.points[8].distance_to(pose.points[7]) - foot) < 0.01, "turning a knee keeps the leg's lengths and takes the foot along")
+	var hips: Vector3 = pose.points[2]
+	SFStickRig.move_all(pose, Vector3(10, -3, 0))
+	expect(pose.points[2].is_equal_approx(hips + Vector3(10, -3, 0)), "the hips move the whole figure")
+	pose.set_weapon_direction(Vector3(0, -1, 0))
+	expect(absf(pose.weapon_angle + 90.0) < 0.01 and absf(pose.weapon_pitch) < 0.01, "the weapon's direction gives its angle")
+	pose.set_weapon_direction(Vector3(1, 0, 1))
+	expect(absf(pose.weapon_pitch - 45.0) < 0.01, "tilting it towards the viewer gives pitch (foreshortening)")
+	var _unused: float = before_angle
+	SFStickStage.apply_drag(pose, SFStickStage.WEAPON_TIP, pose.weapon_root() + Vector3(0, 10, 0))
+	expect(absf(pose.weapon_angle - 90.0) < 0.01, "dragging the weapon tip turns the weapon")
+
+
+func _check_timing() -> void:
+	var clip := SFStickClip.make_new()
+	var a: SFStickKey = clip.keys[0]
+	a.hold = 4
+	var b := SFStickKey.new()
+	b.frame = 10
+	b.hold = 2
+	b.pose = a.pose.duplicate(true)
+	SFStickRig.move_all(b.pose, Vector3(30, 0, 0))
+	clip.add_key(b)
+	expect(clip.get_length_frames() == 12, "length = last key + its hold")
+	expect(SFStickTiming.pose_at(clip, 3) == a.pose, "a key shows during its hold")
+	var mid: SFStickPose = SFStickTiming.pose_at(clip, 7)
+	var hx: float = mid.points[2].x - a.pose.points[2].x
+	expect(hx > 0.0 and hx < 30.0, "after the hold the drawing inbetweens towards the next key (%.1f)" % hx)
+	expect(SFStickTiming.pose_at(clip, 10) == b.pose, "the next key shows on its frame")
+	var arm: float = mid.points[6].distance_to(mid.points[5])
+	expect(absf(arm - a.pose.points[6].distance_to(a.pose.points[5])) < 0.01, "inbetweens turn bones, lengths stay")
+	expect(SFStickTiming.length_ticks(clip) == 12, "at 60 drawings/s one frame is one tick")
+
+
+func _check_views() -> void:
+	var view := SFStickView.new(30.0, Vector3(2, -10, 1), Vector2(50, 60))
+	var p := Vector3(5, -20, 7)
+	var back: Vector3 = view.from_screen(view.to_screen(p), view.depth(p))
+	expect(back.is_equal_approx(p), "a point goes to the screen and back")
+	var pose: SFStickPose = SFStickImporter.new().import_clip(_clip("idle")).keys[0].pose
+	var size := Vector2i(140, 120)
+	var right: Image = SFStickRaster.render(pose, Color("#ff394b"), size, SFStickView.new(0.0, Vector3.ZERO, Vector2(70, 110)))
+	var left: Image = SFStickRaster.render(pose, Color("#ff394b"), size, SFStickView.new(180.0, Vector3.ZERO, Vector2(70, 110)))
+	var mirrored: Image = right.duplicate()
+	mirrored.flip_x()
+	expect(_differing_pixels(left, mirrored) > 0, "the other side is not a mirrored sprite: near and far limbs swap")
+	var front: Image = SFStickRaster.render(pose, Color("#ff394b"), size, SFStickView.new(90.0, Vector3.ZERO, Vector2(70, 110)))
+	expect(front.get_used_rect().size.x < right.get_used_rect().size.x + 30 and front.get_used_rect().size.x > 0, "the front view draws the figure")
+	var flat: SFStickPose = pose.duplicate(true)
+	flat.weapon_pitch = 0.0
+	var tilted: SFStickPose = pose.duplicate(true)
+	tilted.weapon_pitch = 60.0
+	var v := SFStickView.new(0.0, Vector3.ZERO, Vector2(70, 110))
+	var flat_len: float = v.direction_on_screen(flat.weapon_direction()).length()
+	var tilt_len: float = v.direction_on_screen(tilted.weapon_direction()).length()
+	expect(absf(tilt_len - 0.5 * flat_len) < 0.01, "a weapon tilted 60° towards the viewer looks half as long")
+
+
+func _check_bake() -> void:
+	var clip: SFStickClip = load("res://animations/legacy_2d/red/run.tres")
+	expect(clip != null, "the imported run loads")
+	if clip == null:
+		return
+	var result: SFSpriteBaker.Result = SFStickBaker.new().bake(clip)
+	var anim: SFGameAnimation = result.animation
+	expect(anim != null and result.sheet != null, "the stick bake makes a sheet and a game animation")
+	if anim == null:
+		return
+	expect(anim.get_length_ticks() == SFStickTiming.length_ticks(clip), "the animation lasts as long as the clip (%d ticks)" % anim.get_length_ticks())
+	expect(anim.get_frame_count() == clip.keys.size(), "one frame per drawing (%d)" % anim.get_frame_count())
+	expect(anim.frame_rects_left.size() == anim.frame_rects.size(), "both facings are baked")
+	expect(anim.loop_from_frame == 0, "a looping clip loops from its first frame")
+	expect(anim.item_points[0].has(&"RightHand/tip"), "the sword's tip is an item point")
+	var again: SFSpriteBaker.Result = SFStickBaker.new().bake(clip)
+	expect(again.sheet.get_data() == result.sheet.get_data(), "the same clip bakes to the same pixels")
+	var path: String = SAVE_DIR.path_join("run.png")
+	expect(SFSpriteBaker.save(result, path, SAVE_DIR.path_join("run.tres")) == OK, "the bake saves like the 3D bake")
+
+
+func _check_workspace() -> void:
+	var ws := SFSimpleWorkspace.new()
+	root.add_child(ws)
+	ws.size = Vector2(1400, 800)
+	await process_frame
+	expect(ws.clip != null and ws.clip.keys.size() == 1, "the workspace opens with a new clip")
+	expect(Array(ws.clip_paths()).any(func(p: String) -> bool: return p.ends_with("legacy_2d/red/run.tres")), "the clip list finds the imported clips")
+	ws.open_path("res://animations/legacy_2d/red/run.tres")
+	expect(ws.clip.keys.size() == 16, "a clip opens from the list")
+	# Auto key: posing a frame without a key makes one and splits the hold.
+	var clip: SFStickClip = SFStickClip.make_new()
+	clip.keys[0].hold = 20
+	ws.open_clip(clip, "")
+	ws.set_frame(8)
+	ws.push_undo()
+	var pose: SFStickPose = ws.editable_pose()
+	SFStickStage.apply_drag(pose, 6, pose.points[6] + Vector3(4, -6, 0))
+	ws.pose_changed()
+	expect(ws.clip.keys.size() == 2 and ws.clip.keys[1].frame == 8, "posing a frame without a key makes one there")
+	expect(ws.clip.keys[0].hold == 8 and ws.clip.keys[1].hold == 12, "the hold is split, so the timing stays (%d, %d)" % [ws.clip.keys[0].hold, ws.clip.keys[1].hold])
+	ws.undo()
+	expect(ws.clip.keys.size() == 1 and ws.clip.keys[0].hold == 20, "undo takes the edit back")
+	ws.redo()
+	expect(ws.clip.keys.size() == 2, "redo puts it back")
+	ws.move_key(1, 15)
+	expect(ws.clip.keys[1].frame == 15 and ws.clip.keys[0].hold <= 15, "a key moves along the timeline")
+	ws.set_key_hold(0, 99)
+	expect(ws.clip.keys[0].hold == 15, "a hold never runs into the next key")
+	ws.set_frame(15)
+	ws.delete_key()
+	expect(ws.clip.keys.size() == 1, "the key under the playhead can be deleted")
+	ws.set_frame(5)
+	ws.copy_pose()
+	ws.set_frame(10)
+	ws.paste_pose()
+	expect(ws.clip.key_at(10) >= 0, "a pasted pose makes a key")
+	ws._name.text = "test stick clip"
+	var old_folder: String = SFSimpleWorkspace.SAVE_FOLDER
+	expect(old_folder == "res://animations/ready", "edited clips are saved into animations/ready")
+	# Don't litter the repo: save through the same code into user://.
+	ws._clip_path = SAVE_DIR.path_join("test_stick_clip.tres")
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(SAVE_DIR))
+	expect(ws.save_clip() == OK and FileAccess.file_exists(SAVE_DIR.path_join("test_stick_clip.tres")), "Save writes the clip")
+	expect(SFSimpleWorkspace.is_stick_clip_file(SAVE_DIR.path_join("test_stick_clip.tres")), "a saved clip is recognised as a stick clip")
+	ws.set_follow(true)
+	ws.set_frame(0)
+	ws._stage.refresh()
+	expect(ws._stage._figure != null, "the stage draws the figure")
+	ws.queue_free()
+	await process_frame

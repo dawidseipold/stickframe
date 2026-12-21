@@ -1,0 +1,642 @@
+@tool
+class_name SFSimpleWorkspace
+extends HBoxContainer
+## The Simple workspace (#228, docs/EDITOR_UI.md "Simple"): the easy way to animate. The original
+## v44 stick figure, a list of clips, a stage where joints are dragged, one row of keys, play and a
+## camera that follows the figure. Everything else (physics, contacts, inbetween modes, cameras...)
+## stays in the other workspaces.
+##
+## Editing a frame that has no key makes one there (auto key), so posing never needs a key button
+## first. Undo / redo keep whole copies of the clip.
+
+## Folders searched for stick clips, besides the library folder.
+const CLIP_FOLDERS: PackedStringArray = ["res://animations"]
+## Where an edited clip is saved when it has no file yet or comes from an import folder.
+const SAVE_FOLDER: String = "res://animations/ready"
+const IMPORT_FOLDER_MARK: String = "/legacy_2d/"
+const MAX_UNDO: int = 200
+
+var clip: SFStickClip
+var frame: int = 0
+var playing: bool = false
+var dirty: bool = false
+
+var _clip_path: String = ""
+var _play_time: float = 0.0
+var _undo: Array[SFStickClip] = []
+var _redo: Array[SFStickClip] = []
+var _paths: PackedStringArray = []
+
+var _search: LineEdit
+var _list: ItemList
+var _name: LineEdit
+var _status: Label
+var _stage: SFStickStage
+var _strip: SFStickKeyStrip
+var _play_button: Button
+var _loop_button: Button
+var _follow_button: Button
+var _onion_button: Button
+var _frame_label: Label
+var _views: PanelContainer
+
+
+func _ready() -> void:
+	if SFUiKit.style == null:
+		SFUiKit.use(SFUiStyle.new())
+	add_theme_constant_override(&"separation", 0)
+	_build_library()
+	_build_main()
+	open_clip(SFStickClip.make_new(), "")
+	rescan()
+
+
+# --- Layout ---------------------------------------------------------------------------------------
+
+func _build_library() -> void:
+	var panel := PanelContainer.new()
+	panel.theme_type_variation = &"SFPanel"
+	panel.custom_minimum_size.x = SFUiKit.px(SFUiKit.style.library_width)
+	add_child(panel)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override(&"separation", SFUiKit.px(8))
+	panel.add_child(col)
+	col.add_child(SFUiKit.label("Clips", &"SFSectionLabel"))
+	_search = LineEdit.new()
+	_search.placeholder_text = "Search clips"
+	_search.right_icon = SFUiKit.icon(&"search")
+	_search.text_changed.connect(func(_t: String) -> void: _fill_list())
+	col.add_child(_search)
+	_list = ItemList.new()
+	_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_list.item_activated.connect(func(i: int) -> void: open_path(_list.get_item_metadata(i)))
+	_list.item_selected.connect(func(i: int) -> void: open_path(_list.get_item_metadata(i)))
+	col.add_child(_list)
+	_name = LineEdit.new()
+	_name.placeholder_text = "Clip name"
+	_name.tooltip_text = "Name of the clip; Save uses it for the file name."
+	_name.text_submitted.connect(func(_t: String) -> void: save_clip())
+	col.add_child(_name)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override(&"separation", SFUiKit.px(6))
+	col.add_child(row)
+	var new_b: Button = SFUiKit.button("New", &"plus", "Start a new clip from the standing pose", func() -> void: new_clip())
+	new_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(new_b)
+	var save_b: Button = SFUiKit.button("Save", &"save", "Save the clip (Ctrl+S). Imported clips are saved as your own copy in %s." % SAVE_FOLDER, func() -> void: save_clip(), &"SFAccentButton")
+	save_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(save_b)
+	var bake_b: Button = SFUiKit.button("Bake", &"bake", "Bake this clip into a sprite sheet and a game animation, drawn the old v44 way", func() -> void: bake_clip())
+	col.add_child(bake_b)
+	_status = SFUiKit.label("", &"SFDimLabel")
+	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	col.add_child(_status)
+
+
+func _build_main() -> void:
+	var col := VBoxContainer.new()
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.add_theme_constant_override(&"separation", 0)
+	add_child(col)
+	_stage = SFStickStage.new()
+	_stage.workspace = self
+	_stage.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_stage.edit_started.connect(push_undo)
+	_stage.edit_finished.connect(_refresh_all)
+	_stage.view_changed.connect(func() -> void: SFUiKit.select_segment(_views, -1))
+	col.add_child(_stage)
+
+	var bar_panel := PanelContainer.new()
+	bar_panel.theme_type_variation = &"SFStatusBar"
+	col.add_child(bar_panel)
+	var bar := HBoxContainer.new()
+	bar.add_theme_constant_override(&"separation", SFUiKit.px(4))
+	bar_panel.add_child(bar)
+	bar.add_child(SFUiKit.icon_button(&"first", "First frame (Home)", func() -> void: set_frame(0)))
+	bar.add_child(SFUiKit.icon_button(&"pk", "Previous key (Shift+Left)", func() -> void: jump_key(-1)))
+	bar.add_child(SFUiKit.icon_button(&"prev", "Previous frame (Left)", func() -> void: step(-1)))
+	_play_button = SFUiKit.icon_button(&"play", "Play / pause (Space)", func() -> void: toggle_play())
+	bar.add_child(_play_button)
+	bar.add_child(SFUiKit.icon_button(&"next", "Next frame (Right)", func() -> void: step(1)))
+	bar.add_child(SFUiKit.icon_button(&"nk", "Next key (Shift+Right)", func() -> void: jump_key(1)))
+	_loop_button = SFUiKit.icon_button(&"loop", "Loop", func() -> void: _set_loop(_loop_button.button_pressed), true)
+	bar.add_child(_loop_button)
+	_frame_label = SFUiKit.label("0 / 0")
+	_frame_label.custom_minimum_size.x = SFUiKit.px(84)
+	_frame_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	bar.add_child(_frame_label)
+	bar.add_child(SFUiKit.separator())
+	bar.add_child(SFUiKit.button("Key", &"key", "Put a key on this frame (K)", func() -> void: add_key()))
+	bar.add_child(SFUiKit.icon_button(&"trash", "Delete the key under the playhead (Delete)", func() -> void: delete_key()))
+	bar.add_child(SFUiKit.icon_button(&"copy", "Copy this frame's pose (Ctrl+C)", func() -> void: copy_pose()))
+	bar.add_child(SFUiKit.icon_button(&"paste", "Paste the pose on this frame (Ctrl+V)", func() -> void: paste_pose()))
+	bar.add_child(SFUiKit.label("Hold", &"SFDimLabel"))
+	bar.add_child(SFUiKit.button("−", &"", "Shorter hold for this key (-)", func() -> void: change_hold(-1)))
+	bar.add_child(SFUiKit.button("+", &"", "Longer hold for this key (+)", func() -> void: change_hold(1)))
+	bar.add_child(SFUiKit.spacer())
+	_views = SFUiKit.segmented([
+		[&"", "Side", "The game's view (1)"],
+		[&"", "Front", "From the front, to pose depth (2)"],
+		[&"", "Other side", "The other side (3)"],
+	], func(i: int) -> void: set_view([0.0, 90.0, 180.0][i]))
+	_views.tooltip_text = "Right-drag on the stage turns the view freely"
+	bar.add_child(_views)
+	_follow_button = SFUiKit.icon_button(&"camera", "Camera follows the figure (F)", func() -> void: set_follow(_follow_button.button_pressed), true)
+	bar.add_child(_follow_button)
+	_onion_button = SFUiKit.icon_button(&"layers", "Onion skin: the keys before and after (O)", func() -> void: set_onion(_onion_button.button_pressed), true)
+	bar.add_child(_onion_button)
+	bar.add_child(SFUiKit.separator())
+	bar.add_child(SFUiKit.icon_button(&"undo", "Undo (Ctrl+Z)", func() -> void: undo()))
+	bar.add_child(SFUiKit.icon_button(&"redo", "Redo (Ctrl+Shift+Z)", func() -> void: redo()))
+
+	_strip = SFStickKeyStrip.new()
+	_strip.workspace = self
+	_strip.custom_minimum_size.y = SFUiKit.px(72)
+	_strip.edit_started.connect(push_undo)
+	_strip.edit_finished.connect(_refresh_all)
+	col.add_child(_strip)
+	_follow_button.set_pressed_no_signal(true)
+	_onion_button.set_pressed_no_signal(true)
+	SFUiKit.select_segment(_views, 0)
+
+
+# --- Clip, frame and playback ---------------------------------------------------------------------
+
+func shown_pose() -> SFStickPose:
+	return SFStickTiming.pose_at(clip, frame)
+
+
+## The pose of the key before the one on screen (side -1) or after the playhead (side 1), or null.
+func neighbour_key_pose(side: int) -> SFStickPose:
+	if clip == null:
+		return null
+	var here: int = clip.key_before(frame)
+	if side < 0:
+		return clip.keys[here - 1].pose if here >= 1 else null
+	for key in clip.keys:
+		if key.frame > frame:
+			return key.pose
+	return null
+
+
+func open_clip(new_clip: SFStickClip, path: String) -> void:
+	stop()
+	clip = new_clip
+	_clip_path = path
+	frame = 0
+	dirty = false
+	_undo.clear()
+	_redo.clear()
+	if _name != null:
+		_name.text = String(clip.id)
+	if _loop_button != null:
+		_loop_button.set_pressed_no_signal(clip.loop)
+	_set_status(clip.notes.get_slice("\n", 0) if not clip.notes.is_empty() else "")
+	_refresh_all()
+
+
+func open_path(path: String) -> void:
+	if path == _clip_path:
+		return
+	var loaded := SFData.load_resource(path) as SFStickClip
+	if loaded == null:
+		_set_status("Not a stick clip: %s" % path)
+		return
+	open_clip(loaded, path)
+
+
+func new_clip() -> void:
+	open_clip(SFStickClip.make_new(clip.character if clip != null else &"stick", clip.color if clip != null else Color("#ff394b")), "")
+
+
+func set_frame(f: int) -> void:
+	var length: int = clip.get_length_frames() if clip != null else 1
+	frame = clampi(f, 0, maxi(length - 1, 0))
+	_refresh_view()
+
+
+func step(by: int) -> void:
+	stop()
+	var length: int = maxi(clip.get_length_frames(), 1)
+	set_frame(posmod(frame + by, length) if clip.loop else frame + by)
+
+
+func jump_key(side: int) -> void:
+	stop()
+	if side < 0:
+		for i in range(clip.keys.size() - 1, -1, -1):
+			if clip.keys[i].frame < frame:
+				set_frame(clip.keys[i].frame)
+				return
+	else:
+		for key in clip.keys:
+			if key.frame > frame:
+				set_frame(key.frame)
+				return
+
+
+func toggle_play() -> void:
+	if playing:
+		stop()
+	else:
+		if not clip.loop and frame >= clip.get_length_frames() - 1:
+			frame = 0
+		playing = true
+		_play_time = frame / float(clip.rate)
+		_play_button.icon = SFUiKit.icon(&"pause")
+		_refresh_view()
+
+
+func stop() -> void:
+	if not playing:
+		return
+	playing = false
+	if _play_button != null:
+		_play_button.icon = SFUiKit.icon(&"play")
+	_refresh_view()
+
+
+func _process(delta: float) -> void:
+	if not playing or clip == null or not is_visible_in_tree():
+		return
+	_play_time += delta
+	var length: int = maxi(clip.get_length_frames(), 1)
+	# Stepped like the game: whole ticks, then the frame shown on that tick.
+	var tick: int = floori(_play_time * SFStickTiming.TICKS_PER_SECOND)
+	var f: int = floori(tick * float(clip.rate) / SFStickTiming.TICKS_PER_SECOND)
+	if f >= length:
+		if clip.loop:
+			_play_time = fmod(_play_time, length / float(clip.rate))
+			f = posmod(f, length)
+		else:
+			f = length - 1
+			frame = f
+			stop()
+			return
+	if f != frame:
+		frame = f
+		_refresh_view()
+
+
+func set_view(yaw_degrees: float) -> void:
+	_stage.yaw = yaw_degrees
+	SFUiKit.select_segment(_views, [0.0, 90.0, 180.0].find(yaw_degrees))
+	_stage.refresh()
+
+
+func set_follow(on: bool) -> void:
+	if not on:
+		_stage.pin_camera()
+	_stage.follow = on
+	_follow_button.set_pressed_no_signal(on)
+	_stage.reset_view()
+
+
+func set_onion(on: bool) -> void:
+	_stage.onion = on
+	_onion_button.set_pressed_no_signal(on)
+	_stage.refresh()
+
+
+func _set_loop(on: bool) -> void:
+	clip.loop = on
+	dirty = true
+
+
+# --- Editing --------------------------------------------------------------------------------------
+
+func push_undo() -> void:
+	_undo.append(clip.duplicate(true) as SFStickClip)
+	if _undo.size() > MAX_UNDO:
+		_undo.pop_front()
+	_redo.clear()
+
+
+func undo() -> void:
+	if _undo.is_empty():
+		return
+	stop()
+	_redo.append(clip)
+	clip = _undo.pop_back()
+	dirty = true
+	_refresh_all()
+
+
+func redo() -> void:
+	if _redo.is_empty():
+		return
+	stop()
+	_undo.append(clip)
+	clip = _redo.pop_back()
+	dirty = true
+	_refresh_all()
+
+
+## The pose of the key on the playhead; makes that key first when there is none (auto key).
+func editable_pose() -> SFStickPose:
+	var i: int = clip.key_at(frame)
+	if i >= 0:
+		return clip.keys[i].pose
+	return _insert_key(shown_pose().duplicate(true) as SFStickPose).pose
+
+
+func _insert_key(pose: SFStickPose) -> SFStickKey:
+	var key := SFStickKey.new()
+	key.frame = frame
+	key.pose = pose
+	key.hold = 1
+	var prev_i: int = clip.key_before(frame)
+	if prev_i >= 0:
+		var prev: SFStickKey = clip.keys[prev_i]
+		var end: int = prev.frame + prev.hold
+		if frame < end:
+			key.hold = end - frame
+			prev.hold = frame - prev.frame
+	elif not clip.keys.is_empty():
+		key.hold = maxi(clip.keys[0].frame - frame, 1)
+	clip.add_key(key)
+	dirty = true
+	return key
+
+
+func pose_changed() -> void:
+	dirty = true
+	_stage.refresh()
+
+
+func add_key() -> void:
+	stop()
+	if clip.key_at(frame) >= 0:
+		_set_status("There is already a key on frame %d." % frame)
+		return
+	push_undo()
+	_insert_key(shown_pose().duplicate(true) as SFStickPose)
+	_refresh_all()
+
+
+func delete_key() -> void:
+	stop()
+	var i: int = clip.key_before(frame)
+	if i < 0 or clip.keys.size() < 2:
+		_set_status("A clip needs at least one key.")
+		return
+	push_undo()
+	var gone: SFStickKey = clip.keys[i]
+	# The drawing before takes over the frames of the deleted one, so the timing stays.
+	if i > 0:
+		var prev: SFStickKey = clip.keys[i - 1]
+		if prev.frame + prev.hold == gone.frame:
+			prev.hold += gone.hold
+	clip.keys.remove_at(i)
+	dirty = true
+	_refresh_all()
+
+
+func change_hold(by: int) -> void:
+	var i: int = clip.key_before(frame)
+	if i < 0:
+		return
+	push_undo()
+	set_key_hold(i, clip.keys[i].hold + by)
+	_refresh_all()
+
+
+## Sets key [param i]'s hold (at least 1, never into the next key).
+func set_key_hold(i: int, hold: int) -> void:
+	var key: SFStickKey = clip.keys[i]
+	var most: int = clip.keys[i + 1].frame - key.frame if i + 1 < clip.keys.size() else 100000
+	key.hold = clampi(hold, 1, most)
+	dirty = true
+	_refresh_view()
+
+
+## Moves key [param i] to [param to], between its neighbours; its hold shrinks to fit.
+func move_key(i: int, to: int) -> void:
+	var lo: int = clip.keys[i - 1].frame + 1 if i > 0 else 0
+	var hi: int = clip.keys[i + 1].frame - 1 if i + 1 < clip.keys.size() else 100000
+	var key: SFStickKey = clip.keys[i]
+	key.frame = clampi(to, lo, hi)
+	if i + 1 < clip.keys.size():
+		key.hold = clampi(key.hold, 1, clip.keys[i + 1].frame - key.frame)
+	if i > 0:
+		var prev: SFStickKey = clip.keys[i - 1]
+		prev.hold = mini(prev.hold, key.frame - prev.frame)
+	dirty = true
+	frame = key.frame
+	_refresh_view()
+
+
+var _clipboard: SFStickPose
+
+
+func copy_pose() -> void:
+	_clipboard = shown_pose().duplicate(true) as SFStickPose
+	_set_status("Pose of frame %d copied." % frame)
+
+
+func paste_pose() -> void:
+	if _clipboard == null:
+		return
+	stop()
+	push_undo()
+	var i: int = clip.key_at(frame)
+	if i >= 0:
+		clip.keys[i].pose = _clipboard.duplicate(true) as SFStickPose
+	else:
+		_insert_key(_clipboard.duplicate(true) as SFStickPose)
+	dirty = true
+	_refresh_all()
+
+
+# --- Files ----------------------------------------------------------------------------------------
+
+func save_clip() -> Error:
+	var id: String = _name.text.strip_edges().to_snake_case().validate_filename() if _name != null else String(clip.id)
+	if id.is_empty():
+		id = String(clip.id) if not String(clip.id).is_empty() else "new_clip"
+	clip.id = StringName(id)
+	var path: String = _clip_path
+	if path.is_empty() or path.contains(IMPORT_FOLDER_MARK) or path.get_file().get_basename() != id:
+		path = SAVE_FOLDER.path_join(id + ".tres")
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path.get_base_dir()))
+	var err: Error = ResourceSaver.save(clip, path)
+	if err != OK:
+		_set_status("Could not save %s (error %d)." % [path, err])
+		return err
+	_clip_path = path
+	dirty = false
+	_set_status("Saved %s." % path)
+	_rescan_editor()
+	rescan()
+	return OK
+
+
+func bake_clip() -> Error:
+	stop()
+	var result: SFSpriteBaker.Result = SFStickBaker.new().bake(clip)
+	if result.animation == null:
+		_set_status("Bake failed: %s" % "; ".join(result.warnings))
+		return FAILED
+	var profile := SFBakeProfile.new()
+	var png: String = profile.get_output_path(clip.character, clip.id, "png")
+	var tres: String = profile.get_output_path(clip.character, clip.id, "tres")
+	var err: Error = SFSpriteBaker.save(result, png, tres)
+	_set_status(("Baked %d frames into %s." % [result.animation.get_frame_count(), png]) if err == OK else "Could not write the bake (error %d)." % err)
+	_rescan_editor()
+	return err
+
+
+func _rescan_editor() -> void:
+	if Engine.is_editor_hint() and ClassDB.class_exists(&"EditorInterface"):
+		EditorInterface.get_resource_filesystem().scan()
+
+
+## Finds every stick clip under the clip folders and the library folder.
+func rescan() -> void:
+	_paths = PackedStringArray()
+	var roots: PackedStringArray = CLIP_FOLDERS.duplicate()
+	var library: String = SFPosingSettings.new().library_root
+	if not roots.has(library):
+		roots.append(library)
+	for root in roots:
+		_scan(root, _paths)
+	_paths.sort()
+	_fill_list()
+
+
+static func _scan(dir_path: String, out: PackedStringArray) -> void:
+	var dir := DirAccess.open(dir_path)
+	if dir == null:
+		return
+	for sub in dir.get_directories():
+		if not sub.begins_with("."):
+			_scan(dir_path.path_join(sub), out)
+	for file in dir.get_files():
+		if file.ends_with(".tres") and is_stick_clip_file(dir_path.path_join(file)):
+			out.append(dir_path.path_join(file))
+
+
+## Whether a .tres file holds a stick clip (reads only its header line).
+static func is_stick_clip_file(path: String) -> bool:
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return false
+	return f.get_line().contains("script_class=\"SFStickClip\"")
+
+
+func _fill_list() -> void:
+	if _list == null:
+		return
+	_list.clear()
+	var filter: String = _search.text.strip_edges().to_lower() if _search != null else ""
+	for path in _paths:
+		var name: String = path.get_file().get_basename()
+		if not filter.is_empty() and not name.to_lower().contains(filter):
+			continue
+		var folder: String = path.get_base_dir().get_file()
+		var i: int = _list.add_item("%s  ·  %s" % [name, folder])
+		_list.set_item_metadata(i, path)
+		_list.set_item_tooltip(i, path)
+		if path == _clip_path:
+			_list.select(i)
+
+
+func clip_paths() -> PackedStringArray:
+	return _paths
+
+
+func _set_status(text: String) -> void:
+	if _status != null:
+		_status.text = text
+
+
+# --- Refresh and keys -----------------------------------------------------------------------------
+
+func _refresh_view() -> void:
+	if _stage == null:
+		return
+	_stage.refresh()
+	_strip.queue_redraw()
+	var key: int = clip.key_at(frame)
+	_frame_label.text = "%d / %d%s" % [frame, maxi(clip.get_length_frames() - 1, 0), "  ◆" if key >= 0 else ""]
+
+
+func _refresh_all() -> void:
+	if clip != null:
+		frame = clampi(frame, 0, maxi(clip.get_length_frames() - 1, 0))
+	_refresh_view()
+
+
+func _typing() -> bool:
+	var owner: Control = get_viewport().gui_get_focus_owner() if get_viewport() != null else null
+	return owner is LineEdit or owner is TextEdit
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if not is_visible_in_tree() or _typing():
+		return
+	var k := event as InputEventKey
+	if k == null or not k.pressed:
+		return
+	var handled: bool = true
+	var ctrl: bool = k.ctrl_pressed or k.meta_pressed
+	match k.keycode:
+		KEY_SPACE:
+			toggle_play()
+		KEY_LEFT, KEY_RIGHT:
+			var side: int = -1 if k.keycode == KEY_LEFT else 1
+			if k.shift_pressed:
+				jump_key(side)
+			else:
+				step(side)
+		KEY_HOME:
+			set_frame(0)
+		KEY_K:
+			add_key()
+		KEY_DELETE:
+			delete_key()
+		KEY_F:
+			set_follow(not _stage.follow)
+		KEY_O:
+			set_onion(not _stage.onion)
+		KEY_1:
+			set_view(0.0)
+		KEY_2:
+			set_view(90.0)
+		KEY_3:
+			set_view(180.0)
+		KEY_MINUS:
+			change_hold(-1)
+		KEY_EQUAL, KEY_PLUS:
+			change_hold(1)
+		KEY_Z:
+			if ctrl and k.shift_pressed:
+				redo()
+			elif ctrl:
+				undo()
+			else:
+				handled = false
+		KEY_Y:
+			if ctrl:
+				redo()
+			else:
+				handled = false
+		KEY_S:
+			if ctrl:
+				save_clip()
+			else:
+				handled = false
+		KEY_C:
+			if ctrl:
+				copy_pose()
+			else:
+				handled = false
+		KEY_V:
+			if ctrl:
+				paste_pose()
+			else:
+				handled = false
+		_:
+			handled = false
+	if handled:
+		get_viewport().set_input_as_handled()
