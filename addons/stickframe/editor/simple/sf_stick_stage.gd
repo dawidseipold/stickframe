@@ -49,6 +49,9 @@ var _pan: Vector2 = Vector2.ZERO
 var _pinned_camera: Vector3 = Vector3.ZERO
 var _view: SFStickView
 var _canvas: Vector2i = Vector2i.ONE
+## Simulated effects of the open clip (cheap explosion grid), and which refresh drew last.
+var _particles := SFStickParticles.new()
+var _serial: int = 0
 var _origin: Vector2 = Vector2.ZERO
 var _figure: ImageTexture
 var _onions: Array[ImageTexture] = []
@@ -63,6 +66,7 @@ var _pins_at_start: Dictionary = {}
 
 
 func _ready() -> void:
+	_particles.preview = true
 	clip_contents = true
 	# The editor's canvas filters textures smoothly by default, which blurs the art pixels: keep them sharp.
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -103,8 +107,10 @@ func refresh() -> void:
 		var hinted: bool = depth_hint and not workspace.playing
 		var picture: Image = SFStickRaster.render(pose, workspace.clip.color, _canvas, _view, hinted)
 		# Effects draw on the real colours: while playing, or with depth colours off.
+		_serial += 1
 		if not hinted:
 			SFStickFx.apply(picture, workspace.clip, workspace.frame, _view)
+			_add_particles(picture, _serial)
 		_figure = ImageTexture.create_from_image(picture)
 		if onion and not workspace.playing:
 			for side: int in [-1, 1]:
@@ -113,6 +119,20 @@ func refresh() -> void:
 					var tint: Color = ONION_PREV if side < 0 else ONION_NEXT
 					_onions.append(ImageTexture.create_from_image(SFStickRaster.render(ghost, tint, _canvas, _view)))
 	queue_redraw()
+
+
+## Draws the simulated effects (sparks, ice...) on [param picture]; lightning renders in its own
+## viewport, so the figure shows at once and the effect joins it when ready (unless the frame moved on).
+func _add_particles(picture: Image, serial: int) -> void:
+	var tick: int = roundi(workspace.frame * float(SFStickTiming.TICKS_PER_SECOND) / workspace.clip.rate)
+	await _particles.draw(picture, workspace.clip, tick, _view)
+	if serial == _serial and _figure != null:
+		_figure.update(picture)
+		queue_redraw()
+
+
+func _exit_tree() -> void:
+	_particles.clear()
 
 
 ## Pins the camera where it is now (used when Follow is switched off).
@@ -218,9 +238,7 @@ func _draw_effects() -> void:
 
 ## Where an effect hangs: a stick point or the weapon's tip.
 static func effect_anchor(pose: SFStickPose, anchor: int) -> Vector3:
-	if anchor == SFStickEffect.WEAPON_TIP:
-		return pose.weapon_root() + pose.weapon_direction() * 30.0 * pose.weapon_size
-	return pose.points[clampi(anchor, 0, SFStickRig.COUNT - 1)]
+	return SFStickEffect.anchor_point(pose, anchor)
 
 
 ## Where an effect aims at [param at]: along its anchor's motion (from the drawing before to the one

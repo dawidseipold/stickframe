@@ -19,6 +19,7 @@ var _own_color: CheckBox
 var _color: ColorPickerButton
 var _size: HSlider
 var _seed: SpinBox
+var _all_settings: Button
 var _filling: bool = false
 
 
@@ -89,6 +90,13 @@ func _ready() -> void:
 	_card.add_child(color_row)
 	_size = SFUiKit.slider_row(_card, "Size", 0.1, 4.0, 0.05, 1.0, func(v: float) -> void: _edit(func(e: SFStickEffect) -> void: e.size = v), "×")
 	_seed = _spin(_card, "Seed", 0, 99999, func(v: float) -> void: _edit(func(e: SFStickEffect) -> void: e.rng_seed = int(v)))
+	_all_settings = SFUiKit.button("All settings…", &"gear", "Every control of this effect, in Godot's Inspector", func() -> void:
+		var e: SFStickEffect = workspace.selected_effect()
+		if e != null and e.get_settings() != null and Engine.is_editor_hint():
+			EditorInterface.inspect_object(e.get_settings(), "", true))
+	_card.add_child(_all_settings)
+	if Engine.is_editor_hint():
+		EditorInterface.get_inspector().property_edited.connect(_on_inspector_edited)
 	var actions := HBoxContainer.new()
 	actions.add_child(SFUiKit.button("Go to start", &"first", "Move the playhead to where it starts", func() -> void:
 		var e: SFStickEffect = workspace.selected_effect()
@@ -97,6 +105,13 @@ func _ready() -> void:
 	actions.add_child(SFUiKit.spacer())
 	actions.add_child(SFUiKit.button("Delete", &"trash", "Remove this effect", func() -> void: workspace.remove_effect()))
 	_card.add_child(actions)
+
+
+## A control of the picked effect's settings changed in the Inspector: draw it again.
+func _on_inspector_edited(_property: String) -> void:
+	var e: SFStickEffect = workspace.selected_effect() if workspace != null else null
+	if e != null and e.settings != null and EditorInterface.get_inspector().get_edited_object() == e.settings:
+		workspace.effect_changed()
 
 
 func _spin(parent: Control, text: String, lo: float, hi: float, on_change: Callable) -> SpinBox:
@@ -152,4 +167,9 @@ func refresh() -> void:
 			_color.color = e.color
 		_size.value = e.size
 		_seed.value = e.rng_seed
+		# Simulated effects keep their colour and size in their own settings (All settings…).
+		var simulated: bool = SFStickParticles.is_simulated(e.kind)
+		_own_color.get_parent().visible = not simulated
+		_size.get_parent().visible = not simulated
+		_all_settings.visible = simulated
 	_filling = false

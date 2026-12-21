@@ -564,7 +564,7 @@ func save_clip() -> Error:
 
 func bake_clip() -> Error:
 	stop()
-	var result: SFSpriteBaker.Result = SFStickBaker.new().bake(clip)
+	var result: SFSpriteBaker.Result = await SFStickBaker.new().bake(clip)
 	if result.animation == null:
 		_set_status("Bake failed: %s" % "; ".join(result.warnings))
 		return FAILED

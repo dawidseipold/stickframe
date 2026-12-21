@@ -12,7 +12,7 @@ const KINDS: Dictionary = {
 	&"sparks": ["Sparks", &"bolt", 20, 100, "Sparks from a blade hit or scrape"],
 	&"lightning": ["Lightning", &"bolt", 30, 100, "Lightning strike"],
 	&"explosion": ["Explosion", &"warn", 60, 100, "Fire explosion"],
-	&"fire": ["Fire", &"warn", 60, 100, "Flames"],
+	&"fire": ["Fire", &"warn", 60, 100, "Flames on the weapon (drawn in a later update)"],
 	&"ice": ["Ice", &"pin", 60, 8, "Ice crystals from the ground"],
 	&"water": ["Water", &"roll", 40, 100, "Water slash"],
 	&"wind": ["Wind", &"loop", 40, 100, "Wind slash"],
@@ -35,10 +35,32 @@ enum Aim { FOLLOW_MOTION, FIXED }
 @export var color: Color = Color(0, 0, 0, 0)
 @export_range(0.1, 4.0) var size: float = 1.0
 @export var rng_seed: int = 1
+## The plugin's own settings of a simulated effect (SFSparkSettings, SFIceSettings...; see
+## SFStickParticles): every control of the effect. Null for the v44 trail and smear.
+@export var settings: Resource
 
 
 func get_current_version() -> int:
-	return 1
+	return 2
+
+
+func _migrate_step(from: int) -> bool:
+	# 1 -> 2: settings added; a null one is made with the defaults when needed.
+	return from == 1
+
+
+## [member settings], made with the plugin's defaults the first time a simulated effect needs them.
+func get_settings() -> Resource:
+	if settings == null and SFStickParticles.is_simulated(kind):
+		settings = SFStickParticles.make_settings(kind)
+	return settings
+
+
+## Where an effect hangs from on [param pose]: an SFStickRig point or the weapon's tip.
+static func anchor_point(pose: SFStickPose, at: int) -> Vector3:
+	if at == WEAPON_TIP:
+		return pose.weapon_root() + pose.weapon_direction() * 30.0 * pose.weapon_size
+	return pose.points[clampi(at, 0, SFStickRig.COUNT - 1)]
 
 
 static func make(effect_kind: StringName, at_frame: int) -> SFStickEffect:
@@ -48,6 +70,10 @@ static func make(effect_kind: StringName, at_frame: int) -> SFStickEffect:
 	var info: Array = KINDS.get(effect_kind, ["", &"", 20, WEAPON_TIP, ""])
 	e.length = info[2]
 	e.anchor = info[3]
+	if SFStickParticles.is_simulated(effect_kind):
+		# A simulated effect runs as long as its settings say (clips draw 60 frames a second).
+		e.get_settings()
+		e.length = maxi(SFStickParticles.length_ticks(e), 1)
 	return e
 
 

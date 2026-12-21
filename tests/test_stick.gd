@@ -21,7 +21,8 @@ func _initialize() -> void:
 	_check_timing()
 	_check_views()
 	_check_effects()
-	_check_bake()
+	await _check_particles()
+	await _check_bake()
 	await _check_workspace()
 	finish()
 
@@ -296,12 +297,76 @@ static func _opaque(img: Image) -> int:
 	return n
 
 
+## The plugin's simulated effects on the stick model: each kind has the plugin's settings, sparks
+## and ice draw where they start, ice behind the figure and sparks in front, the same every time,
+## and a moved anchor or changed setting runs the simulation again.
+func _check_particles() -> void:
+	var clip: SFStickClip = load("res://animations/legacy_2d/red/attack1.tres").duplicate(true)
+	for kind: StringName in SFStickParticles.KINDS:
+		var e := SFStickEffect.make(kind, 0)
+		expect(e.get_settings() != null and e.length == SFStickParticles.length_ticks(e), "%s gets the plugin's settings and their length" % kind)
+	expect(SFStickEffect.make(&"weapon_trail", 0).get_settings() == null, "the v44 trail has no simulation")
+	var size := Vector2i(260, 150)
+	var view := SFStickView.new(0.0, Vector3.ZERO, Vector2(110, 130))
+	var bare: Image = SFStickRaster.render(SFStickTiming.pose_at(clip, 30), clip.color, size, view)
+	var sparks := SFStickEffect.make(&"sparks", 26)
+	clip.effects.append(sparks)
+	var parts := SFStickParticles.new()
+	var a: Image = bare.duplicate()
+	await parts.draw(a, clip, 30, view)
+	expect(_opaque(a) > _opaque(bare) + 20, "sparks fly from the blade (%d px)" % (_opaque(a) - _opaque(bare)))
+	var tip: Vector2 = view.to_screen(SFStickParticles.source_of(clip, sparks))
+	var near: int = 0
+	var d: PackedByteArray = a.get_data()
+	var b0: PackedByteArray = bare.get_data()
+	for y in size.y:
+		for x in size.x:
+			var z: int = 4 * (y * size.x + x)
+			if d[z + 3] > 0 and b0[z + 3] == 0 and Vector2(x, y).distance_to(tip) < 40.0:
+				near += 1
+	expect(near > 20, "the sparks are around the weapon's tip")
+	var again: Image = bare.duplicate()
+	await SFStickParticles.new().draw(again, clip, 30, view)
+	expect(again.get_data() == a.get_data(), "the same clip draws the same sparks")
+	var before: Image = bare.duplicate()
+	await parts.draw(before, clip, 25, view)
+	expect(before.get_data() == bare.get_data(), "nothing before the effect starts")
+	sparks.rng_seed = 77
+	var reseeded: Image = bare.duplicate()
+	await parts.draw(reseeded, clip, 30, view)
+	expect(reseeded.get_data() != a.get_data(), "a new seed runs the sparks again")
+	clip.effects.clear()
+	var ice := SFStickEffect.make(&"ice", 20)
+	clip.effects.append(ice)
+	var iced: Image = bare.duplicate()
+	await SFStickParticles.new().draw(iced, clip, 40, view)
+	expect(_opaque(iced) > _opaque(bare) + 200, "ice grows from the ground")
+	var figure_kept: bool = true
+	var di: PackedByteArray = iced.get_data()
+	for z in range(0, b0.size(), 4):
+		if b0[z + 3] > 0 and (di[z] != b0[z] or di[z + 1] != b0[z + 1] or di[z + 2] != b0[z + 2]):
+			figure_kept = false
+			break
+	expect(figure_kept, "ice stays behind the figure")
+	var turned := SFStickView.new(70.0, Vector3.ZERO, Vector2(130, 130))
+	var side_on: Image = SFStickRaster.render(SFStickTiming.pose_at(clip, 40), clip.color, size, turned)
+	var plain_turned: int = _opaque(side_on)
+	await SFStickParticles.new().draw(side_on, clip, 40, turned)
+	expect(_opaque(side_on) > plain_turned + 100, "a turned view sees the ice too")
+	var plain_clip: SFStickClip = load("res://animations/legacy_2d/red/attack1.tres")
+	var plain_bake: SFSpriteBaker.Result = await SFStickBaker.new().bake(plain_clip)
+	clip.effects.clear()
+	clip.effects.append(SFStickEffect.make(&"sparks", 26))
+	var fx_bake: SFSpriteBaker.Result = await SFStickBaker.new().bake(clip)
+	expect(fx_bake.animation != null and fx_bake.sheet.get_data() != plain_bake.sheet.get_data(), "the bake draws the sparks")
+
+
 func _check_bake() -> void:
 	var clip: SFStickClip = load("res://animations/legacy_2d/red/run.tres")
 	expect(clip != null, "the imported run loads")
 	if clip == null:
 		return
-	var result: SFSpriteBaker.Result = SFStickBaker.new().bake(clip)
+	var result: SFSpriteBaker.Result = await SFStickBaker.new().bake(clip)
 	var anim: SFGameAnimation = result.animation
 	expect(anim != null and result.sheet != null, "the stick bake makes a sheet and a game animation")
 	if anim == null:
@@ -311,7 +376,7 @@ func _check_bake() -> void:
 	expect(anim.frame_rects_left.size() == anim.frame_rects.size(), "both facings are baked")
 	expect(anim.loop_from_frame == 0, "a looping clip loops from its first frame")
 	expect(anim.item_points[0].has(&"RightHand/tip"), "the sword's tip is an item point")
-	var again: SFSpriteBaker.Result = SFStickBaker.new().bake(clip)
+	var again: SFSpriteBaker.Result = await SFStickBaker.new().bake(clip)
 	expect(again.sheet.get_data() == result.sheet.get_data(), "the same clip bakes to the same pixels")
 	var path: String = SAVE_DIR.path_join("run.png")
 	expect(SFSpriteBaker.save(result, path, SAVE_DIR.path_join("run.tres")) == OK, "the bake saves like the 3D bake")
