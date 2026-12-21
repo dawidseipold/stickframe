@@ -2,6 +2,11 @@
 
 Owner: Dawid. Newest first. A newer line wins over an older one and over everything in [legacy/](legacy/). Add a line whenever Dawid decides something; never rewrite history, strike it through instead.
 
+## 2026-12-21: red's v44 animations are imported (#226)
+- **Red's prototype clips are brought into the plugin as starting points** (Dawid 2026-12-21 01:20: "port the animations from the original Stickframe, I'll polish them later in the current Stickframe"). This replaces "the v45 clip list is not a backlog" and "v45 clips are references only" for red: every one of the 98 v44 clips is imported. Dawid checks them and saves the finished ones as ready.
+- **Where:** a separate animations folder: imports land in `animations/legacy_import/red/`, finished clips go to `animations/ready/` (Dawid 01:26).
+- **What carries over:** body, sword, facing, travel, timing, markers, walls; **not** effects. Proportions differ from v44 (red's 3D body), so the importer adapts as well as it can and the automatic systems plus Dawid's own posing do the rest. Fitted to the plugin's timeline: one key per v44 frame, held for that frame's v44 time (60 drawings/s, since v44 frames are often 12-25 ms). How: [legacy/V45.md](legacy/V45.md) §10.
+
 ## 2026-12-21: lightning ported to Godot (#213)
 - **Effects made in Blender are ported to Godot as real Stickframe effects with live settings** (Dawid 2026-12-21 00:26: "I want to choose the direction etc. in Stickframe"; this replaces the 2026-12-20 23:03 choice of importing rendered frames). ChatGPT may make the look in Blender; the port lives in `core/fx` like every other effect.
 - **Lightning is ChatGPT's `Fulgur_Soft` ported** (`SFLightningSim`, `SFLightningSettings`): direction (lean and depth), colour presets or custom, size, timing, fan, branches, extras; HDR glow rendered in its own viewport, flat bands at bake. Dawid: "dobra jest ok".
@@ -225,7 +230,7 @@ Owner: Dawid. Newest first. A newer line wins over an older one and over everyth
 - **AI via MCP:** an AI can create keyframes from references and add inbetweens following documented best practices. The docs must contain the practices **with images** so an AI sees them every time.
 - **Ults:** probably pre-rendered per character, because some shots can't be done live; the background is the problem (generic background, or per-map backgrounds chosen in advance). A hybrid (engine for shots touching the opponent, pre-rendered close-ups and FX) is possible. Not final, see [ULTS.md](ULTS.md).
 - **Characters:** only red has animations (from v45, placeholders, to be replaced). An animation status table per character is kept ([ANIMATION_STATUS.md](ANIMATION_STATUS.md)). Green wields **two** knuckle-guard curved blades (a bit like Cyberpunk mantis blades); the v45 half-moons are dropped. Green is meant to be "cracked".
-- The v45 clip list is **not** a backlog to recreate.
+- ~~The v45 clip list is **not** a backlog to recreate.~~ Red's clips are imported as starting points (2026-12-21, #226).
 - Solo project: teammates don't work on Stickframe. No onboarding docs.
 - Yellow's original sprite sheets (the inspiration) are someone else's work under a free licence (link to be added to the credits); red is Dawid's. Sample frames may be committed as references.
 
