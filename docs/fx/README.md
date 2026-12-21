@@ -8,7 +8,7 @@ This folder is the single source of truth for effect work. Each effect has its o
 
 | Brief | Status (2026-12-20) | Issue |
 |---|---|---|
-| [lightning.md](lightning.md) | ChatGPT's `Fulgur_Soft` accepted as the base; attacks and colours to do | #214 strike, #215 orb, #213 pipeline |
+| [lightning.md](lightning.md) | Strike ported from `Fulgur_Soft` into `SFLightningSim` (#213), Dawid OK; orb and auras to do | #214 strike, #215 orb, #213 pipeline |
 | [fire.md](fire.md) | Explosion merged (#179), Dawid happy; needs more emitted light | #217 light |
 | [sparks.md](sparks.md) | Merged (#181, #201, #203), Dawid OK | #217 light |
 | [ice.md](ice.md) | Merged (#209), accepted for now; needs light, reflections, inner depth; lance tail to improve | #218 material and light, #219 lance tail |
@@ -44,10 +44,10 @@ Dawid was upset every time this order was skipped. Follow it for every effect.
 
 ## 3. How a finished effect gets into Stickframe
 
-**Decided (Dawid 2026-12-20 23:03): option A.** Effects are rendered in Blender and imported; they are not ported to GDScript. Option B is kept below only as a description of how the existing effects work.
+**Decided (Dawid 2026-12-21 00:26): option B, port to Godot.** The look may be made in Blender, but the effect ships as a GDScript effect with live settings (direction, colour...) in `core/fx`. Example: lightning ([lightning.md](lightning.md)).
 
-- **A. Blender renders, Stickframe imports (chosen, issue #213).** The `.blend` plus a Python render script with parameters (attack, colour preset or custom colour, seed, size, toggles) renders image sequences with alpha (and an optional light pass). Stickframe gets one import path: an effect resource that points to a rendered sequence, is started by an `fx` event like today's effects, and is quantised into flat bands at bake. Spec: [pipeline.md](pipeline.md).
-- **B. Port to Godot (not chosen).** Each effect is rewritten as a GDScript simulation in `addons/stickframe/core/fx/` like the existing ones (`SFIceSim`, `SFSparkSim`...). Contract below.
+- **A. Blender renders, Stickframe imports (replaced, see [pipeline.md](pipeline.md)).** The `.blend` plus a Python render script with parameters (attack, colour preset or custom colour, seed, size, toggles) renders image sequences with alpha (and an optional light pass). Stickframe gets one import path: an effect resource that points to a rendered sequence, is started by an `fx` event like today's effects, and is quantised into flat bands at bake. Spec: [pipeline.md](pipeline.md).
+- **B. Port to Godot (chosen).** Each effect is rewritten as a GDScript simulation in `addons/stickframe/core/fx/` like the existing ones (`SFIceSim`, `SFSparkSim`...). Contract below.
 
 Either way: Blender sources live in the repo under `fx_sources/<effect>/` (the `.blend`, the render script and a README with how to render), so anyone can re-render.
 

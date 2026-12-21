@@ -1,6 +1,6 @@
 # Blender to Stickframe pipeline (option A, chosen)
 
-Status: **chosen by Dawid 2026-12-20 23:03.** Implementation: issue #213. Every effect issue delivers its effect through this path.
+Status: **replaced 2026-12-21.** Dawid wants live settings in Stickframe, so effects made in Blender are ported to Godot instead (see [../DECISIONS.md](../DECISIONS.md)). Kept only as a record.
 
 ## Idea
 The look is made in Blender, so the plugin should play exactly what Blender rendered instead of re-simulating it. Blender is the source; Stickframe imports the frames, places them with an `fx` event, and turns them into the house pixel look at bake.
