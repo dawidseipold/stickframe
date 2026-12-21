@@ -454,7 +454,14 @@ func _check_skills() -> void:
 				break
 		if not drew:
 			silent.append(String(kind))
-	expect(count >= 39, "there are about 20 fire and 20 lightning skills (%d)" % count)
+	expect(count >= 19, "there are about 20 lightning skills (%d)" % count)
+	var blasts: int = 0
+	for kind: StringName in SFStickEffect.KINDS:
+		if SFStickEffect.category_of(kind) == &"fire" and SFStickEffect.simulation_of(kind) == &"explosion":
+			blasts += 1
+			var s: SFExplosionSettings = SFStickParticles.make_settings(kind)
+			expect(s.length_ticks > 0 and s.area.x > 0.0, "%s has explosion settings" % kind)
+	expect(blasts >= 19, "about 20 fire skills built on the explosion (%d)" % blasts)
 	expect(silent.is_empty(), "every skill draws while it runs (silent: %s)" % ", ".join(silent))
 
 
