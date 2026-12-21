@@ -259,5 +259,6 @@ func _check_workspace() -> void:
 	ws.set_frame(0)
 	ws._stage.refresh()
 	expect(ws._stage._figure != null, "the stage draws the figure")
+	expect(ws._stage.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST, "the stage shows sharp pixels, never filtered (the editor filters smoothly by default)")
 	ws.queue_free()
 	await process_frame

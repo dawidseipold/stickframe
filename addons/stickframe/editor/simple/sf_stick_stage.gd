@@ -46,6 +46,8 @@ var _panning: bool = false
 
 func _ready() -> void:
 	clip_contents = true
+	# The editor's canvas filters textures smoothly by default, which blurs the art pixels: keep them sharp.
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	focus_mode = Control.FOCUS_CLICK
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	resized.connect(refresh)
