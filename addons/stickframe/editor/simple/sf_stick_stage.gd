@@ -67,6 +67,8 @@ var _onions: Array = []
 var _drag: int = -1
 ## The handle grabbed last (the Stick button sticks or frees it when it is a hand or foot).
 var last_handle: int = -1
+## The next left click picks the start spot of the effect being edited.
+var picking_spot: bool = false
 var _drag_depth: float = 0.0
 var _hover: int = -1
 var _orbiting: bool = false
@@ -239,7 +241,9 @@ func _draw_effects() -> void:
 		var e: SFStickEffect = clip.effects[i]
 		if not e.is_on(workspace.frame, length):
 			continue
-		var at3: Vector3 = effect_anchor(pose, e.anchor)
+		# Trails hang on the moving point; skills start where they were launched.
+		var launched: bool = e.origin != SFStickEffect.Origin.DEFAULT or SFStickParticles.is_simulated(e.kind) or e.kind == &"fire_wave"
+		var at3: Vector3 = SFStickEffect.start_point(clip, e, SFStickParticles.is_simulated(e.kind) and SFStickParticles.starts_on_ground(e)) if launched else effect_anchor(pose, e.anchor)
 		var at: Vector2 = to_stage(at3)
 		var dir3: Vector3 = effect_direction(clip, e, workspace.frame)
 		var tip: Vector2 = to_stage(at3 + dir3 * 14.0 * e.size)
@@ -261,16 +265,7 @@ static func effect_anchor(pose: SFStickPose, anchor: int) -> Vector3:
 ## Where an effect aims at [param at]: along its anchor's motion (from the drawing before to the one
 ## after) or at its fixed angle. Falls back to the weapon's direction when the anchor stands still.
 static func effect_direction(clip: SFStickClip, e: SFStickEffect, at: int) -> Vector3:
-	if e.aim == SFStickEffect.Aim.FIXED:
-		var a: float = deg_to_rad(e.angle)
-		return Vector3(cos(a), sin(a), 0.0)
-	var before: SFStickPose = SFStickTiming.pose_at(clip, maxi(at - 2, 0))
-	var after: SFStickPose = SFStickTiming.pose_at(clip, at + 1)
-	var move: Vector3 = effect_anchor(after, e.anchor) - effect_anchor(before, e.anchor)
-	if move.length_squared() > 0.25:
-		return move.normalized()
-	var now: SFStickPose = SFStickTiming.pose_at(clip, at)
-	return now.weapon_direction()
+	return SFStickEffect.direction(clip, e, at)
 
 
 static func handle_name(pose: SFStickPose, id: int) -> String:
@@ -336,6 +331,11 @@ func to_stage(p: Vector3) -> Vector2:
 	return _origin + (_view.to_screen(p) + Vector2(0.5, 0.5)) * zoom
 
 
+## Canvas pixel under stage position [param pos] (inverse of [method to_stage]).
+func from_stage(pos: Vector2) -> Vector2:
+	return (pos - _origin) / zoom - Vector2(0.5, 0.5)
+
+
 func _handle_screen(pose: SFStickPose, id: int) -> Vector2:
 	return to_stage(_handle_point(pose, id))
 
@@ -382,6 +382,13 @@ func _gui_input(event: InputEvent) -> void:
 			_panning = mb.pressed
 			accept_event()
 		elif mb.button_index == MOUSE_BUTTON_LEFT:
+			if mb.pressed and picking_spot:
+				picking_spot = false
+				var pose: SFStickPose = workspace.shown_pose()
+				var depth: float = _view.depth(pose.points[SFStickRig.HIPS]) if pose != null else 0.0
+				workspace.set_effect_spot(_view.from_screen(from_stage(mb.position), depth))
+				accept_event()
+				return
 			if mb.pressed:
 				grab_focus()
 				var id: int = _pick(mb.position)

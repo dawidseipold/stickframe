@@ -8,7 +8,8 @@ extends RefCounted
 
 ## v44 `physicsDefaults` (curve = tangent smoothing %, life = trail life in ms, width %, pulse %).
 const CURVE: float = 0.88
-const LIFE_MS: float = 125.0
+## v44's trail life (ms) when the effect doesn't set one.
+const TRAIL_LIFE_MS: float = 125.0
 const PULSE: float = 0.9
 ## Per weapon kind (v44 `w`): speed threshold (px/s), tip distance, ribbon radius, ribbon span.
 const THRESHOLD: PackedFloat32Array = [270.0, 390.0, 535.0, 325.0, 310.0, 470.0]
@@ -33,14 +34,22 @@ static func apply(image: Image, clip: SFStickClip, frame: int, view: SFStickView
 	var length: int = clip.get_length_frames()
 	var trails: Array[SFStickEffect] = []
 	var smears: Array[SFStickEffect] = []
+	var fires: Array[SFStickEffect] = []
+	var waves: Array[SFStickEffect] = []
 	for e in clip.effects:
-		if e.is_on(frame, length):
+		# A fire wave's flames burn on for a moment after its front stops.
+		if e.kind == &"fire_wave" and frame >= e.frame and frame < e.end_frame(length) + ceili(WAVE_AFTER_MS * clip.rate / 1000.0):
+			waves.append(e)
+		elif e.is_on(frame, length):
 			if e.kind == &"weapon_trail":
 				trails.append(e)
 			elif e.kind == &"body_smear":
 				smears.append(e)
-	if trails.is_empty() and smears.is_empty():
+			elif e.kind == &"fire_trail":
+				fires.append(e)
+	if trails.is_empty() and smears.is_empty() and fires.is_empty() and waves.is_empty():
 		return
+	var figure: Image = image.duplicate() if not fires.is_empty() or not waves.is_empty() else null
 	var hist: Array = history(clip, frame)
 	# Time since the drawing on screen appeared: trails fade during a hold.
 	var start: int = frame
@@ -51,7 +60,11 @@ static func apply(image: Image, clip: SFStickClip, frame: int, view: SFStickView
 	for e in smears:
 		smear(image, hist, frame * 1000.0 / clip.rate + elapsed_ms, view, clip.color, e)
 	for e in trails:
-		trail(image, hist, elapsed_ms, view, e)
+		trail(image, hist, elapsed_ms, view, e, frame)
+	for e in fires:
+		fire(image, figure, hist, elapsed_ms, (start * 1000.0 / clip.rate + elapsed_ms) * 0.001, view, e, frame)
+	for e in waves:
+		fire_wave(image, figure, clip, frame, extra_ms, view, e)
 
 
 ## The drawings up to [param frame], newest first: [pose, duration ms]. Holds are one drawing.
@@ -133,30 +146,31 @@ static func _path(hist: Array, m: int, view: SFStickView, amount: float) -> Call
 		var dy: float = vel.call(1)
 		var vx: float = dx + vel.call(3) * c - rr * vel.call(2) * s
 		var vy: float = dy + vel.call(3) * s + rr * vel.call(2) * c
-		return {&"c": c, &"s": s, &"r": rr, &"vx": vx, &"vy": vy, &"speed": Vector2(vx, vy).length(), &"tx": x + c * rr, &"ty": y + s * rr}
+		return {&"x": x, &"y": y, &"dx": dx, &"dy": dy, &"c": c, &"s": s, &"r": rr, &"vx": vx, &"vy": vy, &"speed": Vector2(vx, vy).length(), &"tx": x + c * rr, &"ty": y + s * rr}
 
 
-static func trail(image: Image, hist: Array, elapsed_ms: float, view: SFStickView, e: SFStickEffect) -> void:
+static func trail(image: Image, hist: Array, elapsed_ms: float, view: SFStickView, e: SFStickEffect, at: int = 0) -> void:
 	if hist.size() < 2:
 		return
 	var w: int = (hist[0][0] as SFStickPose).weapon
-	var threshold: float = THRESHOLD[w]
-	var width: float = 100.0 * e.size
+	var threshold: float = e.threshold if e.threshold > 0.0 else THRESHOLD[w]
+	var life: float = e.life_ms if e.life_ms > 0.0 else TRAIL_LIFE_MS
+	var width: float = 100.0 * e.size_at(at)
 	var data: Array = []  # [x, y, dx, dy, speed, age_s, radius]
 	var age: float = elapsed_ms
 	var m: int = 0
-	while m + 1 < hist.size() and age < LIFE_MS:
+	while m + 1 < hist.size() and age < life:
 		if (hist[m + 1][0] as SFStickPose).weapon != w:
 			break
 		var dt: float = hist[m + 1][1]
 		var path: Callable = _path(hist, m, view, CURVE)
 		var speed: float = maxf(maxf(path.call(0.0)[&"speed"], path.call(0.5)[&"speed"]), path.call(1.0)[&"speed"])
 		var steps: int = mini(520, ceili(speed * dt / 410.0) + 1)
-		if speed > threshold and age < LIFE_MS:
+		if speed > threshold and age < life:
 			for k in steps + 1:
 				var t: float = 1.0 - float(k) / steps
 				var a: float = age + dt * (1.0 - t)
-				if a >= LIFE_MS:
+				if a >= life:
 					break
 				var q: Dictionary = path.call(t)
 				if q[&"speed"] <= threshold:
@@ -165,7 +179,7 @@ static func trail(image: Image, hist: Array, elapsed_ms: float, view: SFStickVie
 				var cross: float = absf(q[&"vx"] * q[&"s"] - q[&"vy"] * q[&"c"]) / maxf(q[&"speed"], 1.0)
 				var radius: float = RADIUS[w] * width / 100.0
 				var span: float = q[&"r"] * cross * SPAN[w] * width / 100.0
-				var intensity: float = 1.0 - a / LIFE_MS
+				var intensity: float = 1.0 - a / life
 				var pulse: float = 1.0 + 0.22 * sin(16.0 * intensity + q[&"c"] * 2.0) + 0.18 * cos(8.0 * intensity + q[&"s"] * 3.0)
 				if w == SFStickPose.Weapon.CLEAVER:
 					var ww: float = span * (0.15 + 0.34 * intensity) * pulse
@@ -185,7 +199,7 @@ static func trail(image: Image, hist: Array, elapsed_ms: float, view: SFStickVie
 	field.resize(iw * ih)
 	var box := Rect2i()
 	for s: Array in data:
-		var value: float = (1.0 - s[5] * 1000.0 / LIFE_MS) * sqrt(clampf((s[4] - threshold) / (0.95 * threshold), 0.0, 1.0))
+		var value: float = (1.0 - s[5] * 1000.0 / life) * sqrt(clampf((s[4] - threshold) / (0.95 * threshold), 0.0, 1.0))
 		var r: float = s[6] * (0.23 + 0.82 * value)
 		var dx: float = -s[2] * (0.18 + 0.82 * value)
 		var dy: float = -s[3] * (0.18 + 0.82 * value)
@@ -231,6 +245,199 @@ static func trail(image: Image, hist: Array, elapsed_ms: float, view: SFStickVie
 				col = ink[0] if v > 166 else (ink[1] if v > 74 else ink[2])
 			if not col.is_empty():
 				image.set_pixel(xx, yy, Color8(col[0], col[1], col[2]))
+
+
+# --- Fire trail (v44 fieldInput flames / cpuFlow heat / firePalette) ------------------------------
+
+## v44's flame colours, coolest first.
+const FIRE_PALETTE: Array = [[180, 28, 8], [240, 49, 7], [255, 91, 9], [255, 145, 8], [255, 197, 17], [255, 228, 70], [255, 249, 163]]
+## How long flames live behind the blade (ms), as in v44.
+const FIRE_WINDOW_MS: float = 360.0
+## Flame strength at size 1: red's skills in v44 (fire 0.82 × flames 62 %).
+const FIRE_ENERGY: float = 0.51
+
+
+## A still blade: the emitter where it is, not moving.
+static func _still_path(pose: SFStickPose, view: SFStickView) -> Callable:
+	var e: PackedFloat32Array = _emitter(pose, view)
+	var c: float = cos(e[2])
+	var sn: float = sin(e[2])
+	return func(_t: float) -> Dictionary:
+		return {&"x": e[0], &"y": e[1], &"dx": 0.0, &"dy": 0.0, &"c": c, &"s": sn, &"r": e[3], &"vx": 0.0, &"vy": 0.0, &"speed": 0.0, &"tx": e[0] + c * e[3], &"ty": e[1] + sn * e[3]}
+
+
+## v44 fieldInput's flames along the blade between [param age_start] and its end, born at clip
+## time [param seconds] minus their age. Appends [x, y, speed, age, radius, vx, vy, life, turb].
+static func _emit_flames(out: Array, path: Callable, age_start: float, dt: float, seconds: float, energy: float, quick: bool) -> void:
+	if energy <= 0.0:
+		return
+	var speed: float = maxf(maxf(path.call(0.0)[&"speed"], path.call(0.5)[&"speed"]), path.call(1.0)[&"speed"])
+	var end: float = minf(FIRE_WINDOW_MS, age_start + dt)
+	var sampling: float = clampf(750.0 / maxf(1.0, speed), 0.17, 10.0)
+	var ms: float = age_start
+	while ms < end:
+		var q: Dictionary = path.call(1.0 - (ms - age_start) / dt)
+		var birth: float = seconds - ms * 0.001
+		for l in 14:
+			var u: float = 0.23 + 0.77 * l / 13.0
+			var sd: float = l * 37.18 + birth * 13.0
+			var x: float = q[&"x"] + q[&"c"] * q[&"r"] * u
+			var y: float = q[&"y"] + q[&"s"] * q[&"r"] * u
+			var vx: float = q[&"dx"] * (1.0 - u) + q[&"vx"] * u
+			var vy: float = q[&"dy"] * (1.0 - u) + q[&"vy"] * u
+			var heat: float = energy
+			var wave: float = sin(sd + sin(birth * 10.0 + l * 0.9)) + cos(birth * 18.0 - l * 0.73)
+			var turbulence: float = sin(sd * 0.35 + birth * 4.0) * 0.68 + sin(birth * 11.0 - l * 0.87) * 0.32
+			var life_s: float = clampf((0.165 + 0.054 * wave) * (0.72 + 0.36 * heat) / (1.0 + 0.00052 * minf(1800.0, speed)), 0.072, 0.35)
+			if quick:
+				life_s *= 0.32
+			if ms * 0.001 >= life_s:
+				continue
+			var r: float = (2.65 + heat * 1.39 + wave * 0.48) * (0.78 if l == 13 else 1.0) * (0.64 + 0.36 * minf(1.0, heat))
+			out.append([x, y, Vector2(vx, vy).length(), ms * 0.001, r, vx, vy, life_s, turbulence])
+		ms += sampling
+
+
+## Flames licking along the weapon and streaming off it when it swings (v44's fire on red's
+## cleaver). [param size] of the effect scales the fire's strength (1 = red's skills in v44);
+## its colour, when set, replaces the flame colours (dark to light).
+static func fire(image: Image, figure: Image, hist: Array, elapsed_ms: float, seconds: float, view: SFStickView, e: SFStickEffect, at: int = 0) -> void:
+	if hist.is_empty():
+		return
+	var energy: float = FIRE_ENERGY * e.size_at(at)
+	var flames: Array = []
+	var w: int = (hist[0][0] as SFStickPose).weapon
+	# Licks on the blade as it is now.
+	_emit_flames(flames, _still_path(hist[0][0], view), 0.0, maxf(1.0, elapsed_ms), seconds, energy, false)
+	var age: float = elapsed_ms
+	var m: int = 0
+	while m + 1 < hist.size() and age < FIRE_WINDOW_MS:
+		if (hist[m + 1][0] as SFStickPose).weapon != w:
+			break
+		var dt: float = hist[m + 1][1]
+		_emit_flames(flames, _path(hist, m, view, CURVE), age, dt, seconds, energy, false)
+		age += dt
+		m += 1
+	_raster_flames(image, figure, flames, _palette(e))
+
+
+## The flame colours of [param e]: v44's, or dark to white through the effect's own colour.
+static func _palette(e: SFStickEffect) -> Array:
+	if e.color.a <= 0.0:
+		return FIRE_PALETTE
+	var out: Array = []
+	for k in FIRE_PALETTE.size():
+		var t: float = float(k) / (FIRE_PALETTE.size() - 1)
+		out.append(_rgb(e.color.darkened(0.55 * (1.0 - t * 2.0)) if t < 0.5 else e.color.lerp(Color.WHITE, (t - 0.5) * 1.5)))
+	return out
+
+
+## v44 cpuFlow's heat for [param flames] ([x, y, speed, age, radius, vx, vy, life, turb]: they
+## drift, rise and shrink as they cool), softened by filter18 and drawn in [param palette] on
+## pixels the figure doesn't cover (steel ink stays unless the fire is at its hottest).
+static func _raster_flames(image: Image, figure: Image, flames: Array, palette: Array) -> void:
+	if flames.is_empty():
+		return
+	var iw: int = image.get_width()
+	var ih: int = image.get_height()
+	var field := PackedByteArray()
+	field.resize(iw * ih)
+	var box := Rect2i()
+	var lift: float = 1.0
+	for f: Array in flames:
+		var a: float = f[3]
+		var drag: float = (1.0 - exp(-a * 12.0)) / 12.0
+		var u: float = a / f[7]
+		var turb: float = f[8]
+		var boost: float = minf(1.0, 380.0 / maxf(1.0, f[2])) * 0.29 * drag
+		var x: float = f[0] + f[5] * boost + a * (20.0 * turb) + sin(a * 29.0 + turb * 3.0) * u * 2.7
+		var y: float = f[1] + f[6] * boost - lift * (41.0 * a + 117.0 * a * a)
+		var r: float = f[4] * (1.0 - 0.82 * u)
+		var value: float = (1.0 - u) * (0.92 + minf(f[2] / 1800.0, 0.28))
+		if r <= 0.0 or value <= 0.0:
+			continue
+		var x0: int = maxi(0, floori(x - r))
+		var x1: int = mini(iw - 1, ceili(x + r))
+		var y0: int = maxi(0, floori(y - r))
+		var y1: int = mini(ih - 1, ceili(y + r))
+		if x0 > x1 or y0 > y1:
+			continue
+		var piece := Rect2i(x0, y0, x1 - x0 + 1, y1 - y0 + 1)
+		box = piece if box.size == Vector2i.ZERO else box.merge(piece)
+		for yy in range(y0, y1 + 1):
+			for xx in range(x0, x1 + 1):
+				var v: float = value * (1.0 - ((xx - x) * (xx - x) + (yy - y) * (yy - y)) / (r * r))
+				if v > 0.0:
+					var z: int = yy * iw + xx
+					field[z] = maxi(field[z], mini(255, roundi(v * 255.0)))
+	if box.size == Vector2i.ZERO:
+		return
+	_filter(field, iw, ih, CURVE, box.grow(1))
+	var area: Rect2i = box.grow(1).intersection(Rect2i(0, 0, iw, ih))
+	for yy in range(area.position.y, area.end.y):
+		for xx in range(area.position.x, area.end.x):
+			var heat: int = field[yy * iw + xx]
+			if heat <= 21 or figure.get_pixel(xx, yy).a > 0.0:
+				continue
+			if image.get_pixel(xx, yy).a > 0.0 and heat <= 226:
+				continue
+			var col: Array = palette[mini(palette.size() - 1, floori(heat / 37.0))]
+			image.set_pixel(xx, yy, Color8(col[0], col[1], col[2]))
+
+
+# --- Fire wave (a skill built on v44's flames) -----------------------------------------------------
+
+## How fast the wave's front flies (screen pixels per second at size 1) and how tall it is.
+const WAVE_SPEED: float = 260.0
+const WAVE_HALF_HEIGHT: float = 15.0
+const WAVE_FLAMES_ACROSS: int = 17
+## A new row of flames every this many ms while the front flies.
+const WAVE_ROW_MS: float = 6.0
+## How long flames burn on after the front stops (ms).
+const WAVE_AFTER_MS: float = 450.0
+
+
+## A straight wave of v44 fire: its front leaves the anchor (where it was on the effect's first
+## frame) along the strike (or the fixed angle), flies for the effect's length, and leaves rows
+## of flames across its path that rise, drift and cool exactly like v44's flames. Seen through
+## [param view], so it flies in depth when the strike does.
+static func fire_wave(image: Image, figure: Image, clip: SFStickClip, frame: int, extra_ms: float, view: SFStickView, e: SFStickEffect) -> void:
+	var t: float = (frame - e.frame) * 1000.0 / clip.rate + extra_ms
+	if t < 0.0:
+		return
+	var size: float = e.size_at(frame)
+	var start: Vector2 = view.to_screen(SFStickEffect.start_point(clip, e))
+	var dir3: Vector3 = SFStickEffect.direction(clip, e, e.frame)
+	var dir: Vector2 = view.direction_on_screen(dir3)
+	if dir.length_squared() < 1e-6:
+		dir = Vector2.RIGHT
+	var flat: float = dir.length()
+	dir = dir.normalized()
+	var across := Vector2(-dir.y, dir.x)
+	var speed: float = WAVE_SPEED * size * flat
+	var travel_ms: float = e.length * 1000.0 / clip.rate if e.length > 0 else INF
+	var flames: Array = []
+	var b: float = 0.0
+	var energy: float = FIRE_ENERGY * size
+	while b <= minf(t, travel_ms):
+		var age: float = (t - b) * 0.001
+		var front: Vector2 = start + dir * speed * b * 0.001
+		# The band grows a little as the wave flies.
+		var half: float = WAVE_HALF_HEIGHT * size * (0.55 + 0.45 * minf(1.0, b / 120.0))
+		for l in WAVE_FLAMES_ACROSS:
+			var u: float = (float(l) / (WAVE_FLAMES_ACROSS - 1)) * 2.0 - 1.0
+			var sd: float = l * 37.18 + b * 0.013 + float(e.rng_seed) * 7.31
+			var wave: float = sin(sd + sin(b * 0.01 + l * 0.9)) + cos(b * 0.018 - l * 0.73)
+			var turb: float = sin(sd * 0.35 + b * 0.004) * 0.68 + sin(b * 0.011 - l * 0.87) * 0.32
+			var life_s: float = clampf((0.2 + 0.06 * wave) * (0.72 + 0.36 * energy) * (1.0 - 0.35 * absf(u)), 0.08, 0.42)
+			if age >= life_s:
+				continue
+			var p: Vector2 = front + across * half * u * (0.85 + 0.15 * sin(sd))
+			var v: Vector2 = dir * speed * 0.35
+			var r: float = (2.65 + energy * 1.39 + wave * 0.48) * (1.25 - 0.45 * absf(u)) * size
+			flames.append([p.x, p.y, v.length(), age, r, v.x, v.y, life_s, turb])
+		b += WAVE_ROW_MS
+	_raster_flames(image, figure, flames, _palette(e))
 
 
 static func _rgb(c: Color) -> Array:

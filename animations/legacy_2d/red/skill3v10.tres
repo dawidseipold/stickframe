@@ -7,6 +7,31 @@
 [ext_resource type="Script" path="res://addons/stickframe/core/stick/sf_stick_clip.gd" id="5_4rcj6"]
 
 [sub_resource type="Resource" id="Resource_ffjgx"]
+script = ExtResource("1_ewecx")
+kind = &"weapon_trail"
+length = 0
+size = 0.8
+life_ms = 83.0
+size_track = PackedVector2Array()
+format_version = 3
+
+[sub_resource type="Resource" id="Resource_tdcre"]
+script = ExtResource("1_ewecx")
+kind = &"body_smear"
+length = 0
+anchor = 2
+size_track = PackedVector2Array()
+format_version = 3
+
+[sub_resource type="Resource" id="Resource_ua0g2"]
+script = ExtResource("1_ewecx")
+kind = &"fire_trail"
+length = 276
+size = 0.875
+size_track = PackedVector2Array(0, 0.875, 3, 0.438, 27, 1.216, 34, 0.438, 49, 1.216, 55, 0.438, 74, 1.216, 84, 0.438, 101, 1.216, 104, 0.608, 133, 0.34, 215, 0.875)
+format_version = 3
+
+[sub_resource type="Resource" id="Resource_cc1ds"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(6, -144, 0, -1, -138, 0, 0, -123, 0, 2, -127, -3, 9, -123, -3, -4, -128, 3, 9, -122, 3, 6.894, -110.357, -3, 8, -96, -3, -0.029, -108.6, 3, -7, -96, 3)
 weapon = 2
@@ -14,18 +39,19 @@ weapon_angle = -107.0
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(9, -122, 3)
+grip_socket = nan
 bend = -1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_tdcre"]
+[sub_resource type="Resource" id="Resource_proed"]
 script = ExtResource("2_nvdxk")
 hold = 3
-pose = SubResource("Resource_ffjgx")
+pose = SubResource("Resource_cc1ds")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_ua0g2"]
+[sub_resource type="Resource" id="Resource_k8vdj"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(1.297, -150.143, 0, -0.91, -137.636, 0, -0.388, -122.645, 0, 5.447, -129.917, -3, 12.061, -121.884, -3, 0.513, -127.738, 3, 10.407, -126.284, 3, 7.148, -110.375, -3, 8, -96, -3, 0.529, -108.275, 3, -7, -96, 3)
 weapon = 2
@@ -34,19 +60,20 @@ weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(10.407, -126.284, 3)
 both_hands = true
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_cc1ds"]
+[sub_resource type="Resource" id="Resource_a0ahb"]
 script = ExtResource("2_nvdxk")
 frame = 3
 hold = 2
-pose = SubResource("Resource_ua0g2")
+pose = SubResource("Resource_k8vdj")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_proed"]
+[sub_resource type="Resource" id="Resource_0ero4"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-2.079, -149.394, 0, -3.2, -136.744, 0, -1.388, -121.854, 0, 5.047, -131.088, -3, 14.75, -128.669, -3, 3.133, -129.005, 3, 12.408, -132.743, 3, 7.319, -110.384, -3, 8, -96, -3, 1.367, -107.72, 3, -7, -96, 3)
 weapon = 2
@@ -55,19 +82,20 @@ weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(12.408, -132.743, 3)
 both_hands = true
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_k8vdj"]
+[sub_resource type="Resource" id="Resource_fkfvi"]
 script = ExtResource("2_nvdxk")
 frame = 5
 hold = 2
-pose = SubResource("Resource_proed")
+pose = SubResource("Resource_0ero4")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_a0ahb"]
+[sub_resource type="Resource" id="Resource_tusfc"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-6.659, -148.071, 0, -6.294, -135.376, 0, -2.755, -120.8, 0, 3.466, -133.198, -3, 11.275, -139.445, -3, 3.606, -133.969, 3, 8.094, -142.905, 3, 7.181, -110.377, -3, 8, -96, -3, 2.029, -107.218, 3, -7, -96, 3)
 weapon = 2
@@ -76,19 +104,20 @@ weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(8.094, -142.905, 3)
 both_hands = true
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_0ero4"]
+[sub_resource type="Resource" id="Resource_6bxsh"]
 script = ExtResource("2_nvdxk")
 frame = 7
 hold = 2
-pose = SubResource("Resource_a0ahb")
+pose = SubResource("Resource_tusfc")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_fkfvi"]
+[sub_resource type="Resource" id="Resource_m4lsy"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-11.576, -146.215, 0, -9.604, -133.669, 0, -4.245, -119.659, 0, -0.114, -136.823, -3, -0.997, -146.784, -3, -1.774, -139.889, 3, -4.913, -149.384, 3, 6.737, -110.345, -3, 8, -96, -3, 2.418, -106.893, 3, -7, -96, 3)
 weapon = 2
@@ -97,19 +126,20 @@ weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-4.913, -149.384, 3)
 both_hands = true
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_tusfc"]
+[sub_resource type="Resource" id="Resource_ryoyv"]
 script = ExtResource("2_nvdxk")
 frame = 9
 hold = 2
-pose = SubResource("Resource_fkfvi")
+pose = SubResource("Resource_m4lsy")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_6bxsh"]
+[sub_resource type="Resource" id="Resource_3akkd"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-15.98, -144.13, 0, -12.563, -131.898, 0, -5.612, -118.606, 0, -6.732, -140.021, -3, -15.281, -145.209, -3, -11.069, -141.786, 3, -19.672, -146.884, 3, 6.136, -110.279, -3, 8, -96, -3, 2.572, -106.758, 3, -7, -96, 3)
 weapon = 2
@@ -118,19 +148,20 @@ weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-19.672, -146.884, 3)
 both_hands = true
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_m4lsy"]
+[sub_resource type="Resource" id="Resource_d0p0s"]
 script = ExtResource("2_nvdxk")
 frame = 11
 hold = 2
-pose = SubResource("Resource_6bxsh")
+pose = SubResource("Resource_3akkd")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_ryoyv"]
+[sub_resource type="Resource" id="Resource_lrh7r"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-19.112, -142.366, 0, -14.668, -130.469, 0, -6.612, -117.816, 0, -14.121, -140.454, -3, -23.998, -138.891, -3, -18.604, -139.662, 3, -28.602, -139.836, 3, 5.609, -110.2, -3, 8, -96, -3, 2.591, -106.741, 3, -7, -96, 3)
 weapon = 2
@@ -139,19 +170,20 @@ weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-28.602, -139.836, 3)
 both_hands = true
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_3akkd"]
+[sub_resource type="Resource" id="Resource_v25dd"]
 script = ExtResource("2_nvdxk")
 frame = 13
 hold = 2
-pose = SubResource("Resource_ryoyv")
+pose = SubResource("Resource_lrh7r")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_d0p0s"]
+[sub_resource type="Resource" id="Resource_d2l5v"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-20.304, -141.588, 0, -15.469, -129.844, 0, -7, -117.464, 0, -17.451, -139.646, -3, -26.577, -135.558, -3, -21.377, -137.912, 3, -31.232, -136.212, 3, 6.167, -111.633, -3, 9.148, -97.545, -3, 2.601, -106.732, 3, -7, -96, 3)
 weapon = 2
@@ -160,19 +192,20 @@ weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-31.232, -136.212, 3)
 both_hands = true
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_lrh7r"]
+[sub_resource type="Resource" id="Resource_yxrlu"]
 script = ExtResource("2_nvdxk")
 frame = 15
 hold = 2
-pose = SubResource("Resource_d0p0s")
+pose = SubResource("Resource_d2l5v")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_v25dd"]
+[sub_resource type="Resource" id="Resource_clhn3"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-17.965, -142.285, 0, -13.756, -130.302, 0, -5.95, -117.493, 0, -15.521, -140.145, -3, -24.893, -136.657, -3, -19.587, -138.426, 3, -29.534, -137.398, 3, 7.576, -112.555, -3, 12.264, -98.939, -3, 3.084, -106.28, 3, -7, -96, 3)
 weapon = 2
@@ -181,19 +214,20 @@ weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-29.534, -137.398, 3)
 both_hands = true
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_d2l5v"]
+[sub_resource type="Resource" id="Resource_ifpuj"]
 script = ExtResource("2_nvdxk")
 frame = 17
 hold = 2
-pose = SubResource("Resource_v25dd")
+pose = SubResource("Resource_clhn3")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_yxrlu"]
+[sub_resource type="Resource" id="Resource_cy7tl"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-11.843, -143.83, 0, -9.255, -131.397, 0, -3.211, -117.668, 0, -10.187, -141.353, -3, -19.981, -139.33, -3, -14.587, -139.856, 3, -24.576, -140.314, 3, 10.379, -112.906, -3, 16.856, -100.045, -3, 4.05, -105.233, 3, -7, -96, 3)
 weapon = 2
@@ -202,19 +236,20 @@ weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-24.576, -140.314, 3)
 both_hands = true
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_clhn3"]
+[sub_resource type="Resource" id="Resource_rqlf5"]
 script = ExtResource("2_nvdxk")
 frame = 19
 hold = 2
-pose = SubResource("Resource_yxrlu")
+pose = SubResource("Resource_cy7tl")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_ifpuj"]
+[sub_resource type="Resource" id="Resource_8ossy"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-3.379, -145.152, 0, -2.977, -132.458, 0, 0.603, -117.892, 0, -2.63, -142.452, -3, -12.629, -142.554, -3, -7.449, -141.403, 3, -17.129, -143.91, 3, 13.895, -112.352, -3, 22.432, -100.755, -3, 4.878, -104.141, 3, -7, -96, 3)
 weapon = 2
@@ -223,19 +258,20 @@ weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-17.129, -143.91, 3)
 both_hands = true
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_cy7tl"]
+[sub_resource type="Resource" id="Resource_2q5pn"]
 script = ExtResource("2_nvdxk")
 frame = 21
 hold = 2
-pose = SubResource("Resource_ifpuj")
+pose = SubResource("Resource_8ossy")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_rqlf5"]
+[sub_resource type="Resource" id="Resource_t3udn"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(5.724, -145.605, 0, 3.899, -133.036, 0, 4.878, -118.068, 0, 5.801, -142.854, -3, -3.866, -145.413, -3, 0.595, -142.475, 3, -8.198, -147.237, 3, 17.027, -110.337, -3, 28.182, -101.23, -3, 5.186, -103.672, 3, -7, -96, 3)
 weapon = 2
@@ -244,19 +280,20 @@ weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-8.198, -147.237, 3)
 both_hands = true
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_8ossy"]
+[sub_resource type="Resource" id="Resource_56exk"]
 script = ExtResource("2_nvdxk")
 frame = 23
 hold = 2
-pose = SubResource("Resource_rqlf5")
+pose = SubResource("Resource_t3udn")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_2q5pn"]
+[sub_resource type="Resource" id="Resource_sk6i2"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(13.641, -145.258, 0, 10.098, -133.062, 0, 9, -118.102, 0, 7.528, -140.196, -3, 4.957, -147.33, -3, 5.492, -141.371, 3, 0.887, -149.68, 3, 21.372, -110.734, -3, 32.791, -101.961, -3, 7.208, -103.814, 3, -5.834, -97.71, 3)
 weapon = 2
@@ -265,19 +302,20 @@ weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(0.887, -149.68, 3)
 both_hands = true
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_t3udn"]
+[sub_resource type="Resource" id="Resource_7utr8"]
 script = ExtResource("2_nvdxk")
 frame = 25
 hold = 2
-pose = SubResource("Resource_2q5pn")
+pose = SubResource("Resource_sk6i2")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_56exk"]
+[sub_resource type="Resource" id="Resource_o1vbc"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(20.978, -144.573, 0, 16.208, -132.803, 0, 13.588, -118.034, 0, 15.847, -140.507, -3, 15.486, -148.21, -3, 14.262, -142.242, 3, 12.317, -151.681, 3, 25.965, -110.674, -3, 37.391, -101.91, -3, 10.912, -103.885, 3, -2.709, -99.214, 3)
 weapon = 2
@@ -286,18 +324,19 @@ weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(12.317, -151.681, 3)
 both_hands = true
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_sk6i2"]
+[sub_resource type="Resource" id="Resource_4ri5j"]
 script = ExtResource("2_nvdxk")
 frame = 27
-pose = SubResource("Resource_56exk")
+pose = SubResource("Resource_o1vbc")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_7utr8"]
+[sub_resource type="Resource" id="Resource_wbrmr"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(28.964, -143.695, 0, 23.111, -132.425, 0, 19.116, -117.967, 0, 25.849, -139.612, -3, 28.588, -146.799, -3, 25.414, -141.921, 3, 27.718, -151.418, 3, 31.162, -110.077, -3, 42.197, -100.825, -3, 15.748, -103.966, 3, 1.815, -100.33, 3)
 weapon = 2
@@ -306,18 +345,19 @@ weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(27.718, -151.418, 3)
 both_hands = true
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_o1vbc"]
+[sub_resource type="Resource" id="Resource_p2svq"]
 script = ExtResource("2_nvdxk")
 frame = 28
-pose = SubResource("Resource_7utr8")
+pose = SubResource("Resource_wbrmr")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_4ri5j"]
+[sub_resource type="Resource" id="Resource_smv1v"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(36.792, -142.679, 0, 29.983, -131.958, 0, 24.749, -117.901, 0, 35.455, -137.29, -3, 40.926, -142.621, -3, 36.502, -139.393, 3, 43.021, -146.828, 3, 36.096, -109.034, -3, 46.321, -98.894, -3, 21.261, -103.93, 3, 7.178, -100.924, 3)
 weapon = 2
@@ -326,18 +366,19 @@ weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(43.021, -146.828, 3)
 both_hands = true
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_wbrmr"]
+[sub_resource type="Resource" id="Resource_cx2pi"]
 script = ExtResource("2_nvdxk")
 frame = 29
-pose = SubResource("Resource_4ri5j")
+pose = SubResource("Resource_smv1v")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_p2svq"]
+[sub_resource type="Resource" id="Resource_x8372"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(43.658, -141.563, 0, 36.006, -131.426, 0, 29.656, -117.837, 0, 43.042, -134.384, -3, 50.078, -137.342, -3, 45.083, -135.55, 3, 54.159, -139.673, 3, 39.822, -107.639, -3, 48.72, -96.317, -3, 26.953, -103.693, 3, 12.822, -100.924, 3)
 weapon = 2
@@ -346,18 +387,19 @@ weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(54.159, -139.673, 3)
 both_hands = true
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_smv1v"]
+[sub_resource type="Resource" id="Resource_1wqxc"]
 script = ExtResource("2_nvdxk")
 frame = 30
-pose = SubResource("Resource_p2svq")
+pose = SubResource("Resource_x8372")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_cx2pi"]
+[sub_resource type="Resource" id="Resource_7ohqe"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(48.758, -140.372, 0, 40.361, -130.844, 0, 33, -117.775, 0, 47.911, -132.082, -3, 55.461, -133.319, -3, 50.238, -132.409, 3, 60.115, -133.973, 3, 45.015, -109.838, -3, 49, -96, -3, 32.255, -103.394, 3, 18.185, -100.33, 3)
 weapon = 2
@@ -366,18 +408,19 @@ weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(60.115, -133.973, 3)
 both_hands = true
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_x8372"]
+[sub_resource type="Resource" id="Resource_qhpu0"]
 script = ExtResource("2_nvdxk")
 frame = 31
-pose = SubResource("Resource_cx2pi")
+pose = SubResource("Resource_7ohqe")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_1wqxc"]
+[sub_resource type="Resource" id="Resource_t5csq"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(52.619, -138.681, 0, 43.494, -129.848, 0, 35.121, -117.402, 0, 51.148, -130.141, -3, 58.803, -130.435, -3, 53.493, -129.981, 3, 63.492, -130.114, 3, 47.67, -110.338, -3, 49, -96, -3, 36.582, -103.076, 3, 22.709, -99.214, 3)
 weapon = 2
@@ -386,18 +429,19 @@ weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(63.492, -130.114, 3)
 both_hands = true
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_7ohqe"]
+[sub_resource type="Resource" id="Resource_y2mtm"]
 script = ExtResource("2_nvdxk")
 frame = 32
-pose = SubResource("Resource_1wqxc")
+pose = SubResource("Resource_t5csq")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_qhpu0"]
+[sub_resource type="Resource" id="Resource_lduea"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(55.972, -136.507, 0, 46.187, -128.412, 0, 36.87, -116.656, 0, 53.854, -127.965, -3, 61.52, -127.519, -3, 56.136, -127.407, 3, 66.086, -126.402, 3, 49.829, -110.376, -3, 49, -96, -3, 39.42, -102.484, 3, 25.834, -97.71, 3)
 weapon = 2
@@ -406,18 +450,19 @@ weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(66.086, -126.402, 3)
 both_hands = true
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_t5csq"]
+[sub_resource type="Resource" id="Resource_b4fsu"]
 script = ExtResource("2_nvdxk")
 frame = 33
-pose = SubResource("Resource_qhpu0")
+pose = SubResource("Resource_lduea")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_y2mtm"]
+[sub_resource type="Resource" id="Resource_aoie1"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(58.407, -134.621, 0, 48.168, -127.107, 0, 38.184, -115.912, 0, 55.801, -126.097, -3, 63.433, -125.087, -3, 57.995, -125.257, 3, 67.823, -123.407, 3, 51.402, -110.198, -3, 49, -96, -3, 40.241, -101.66, 3, 27, -96, 3)
 weapon = 2
@@ -426,18 +471,19 @@ weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(67.823, -123.407, 3)
 both_hands = true
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_lduea"]
+[sub_resource type="Resource" id="Resource_675gn"]
 script = ExtResource("2_nvdxk")
 frame = 34
-pose = SubResource("Resource_y2mtm")
+pose = SubResource("Resource_aoie1")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_b4fsu"]
+[sub_resource type="Resource" id="Resource_cysj3"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(59.59, -133.848, 0, 49.204, -126.54, 0, 39, -115.545, 0, 56.777, -125.114, -3, 64.35, -123.687, -3, 58.907, -124.12, 3, 68.61, -121.701, 3, 52.297, -110.018, -3, 49, -96, -3, 40.422, -101.216, 3, 27, -96, 3)
 weapon = 2
@@ -446,19 +492,20 @@ weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(68.61, -121.701, 3)
 both_hands = true
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_aoie1"]
+[sub_resource type="Resource" id="Resource_fyl8h"]
 script = ExtResource("2_nvdxk")
 frame = 35
 hold = 2
-pose = SubResource("Resource_b4fsu")
+pose = SubResource("Resource_cysj3")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_675gn"]
+[sub_resource type="Resource" id="Resource_er1bk"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(59.823, -134.094, 0, 49.545, -126.635, 0, 39.502, -115.493, 0, 57.068, -124.961, -3, 64.592, -123.286, -3, 59.161, -123.892, 3, 68.777, -121.148, 3, 52.77, -109.898, -3, 49, -96, -3, 40.457, -101.125, 3, 27, -96, 3)
 weapon = 2
@@ -467,18 +514,19 @@ weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(68.777, -121.148, 3)
 both_hands = true
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_cysj3"]
+[sub_resource type="Resource" id="Resource_l6goc"]
 script = ExtResource("2_nvdxk")
 frame = 37
-pose = SubResource("Resource_675gn")
+pose = SubResource("Resource_er1bk")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_fyl8h"]
+[sub_resource type="Resource" id="Resource_yq83c"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(59.617, -134.645, 0, 49.567, -126.881, 0, 39.862, -115.443, 0, 57.052, -125.039, -3, 64.537, -123.197, -3, 59.118, -123.918, 3, 68.669, -120.956, 3, 53.11, -109.801, -3, 49, -96, -3, 40.483, -101.057, 3, 27, -96, 3)
 weapon = 2
@@ -487,19 +535,20 @@ weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(68.669, -120.956, 3)
 both_hands = true
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_er1bk"]
+[sub_resource type="Resource" id="Resource_kfwwt"]
 script = ExtResource("2_nvdxk")
 frame = 38
 hold = 2
-pose = SubResource("Resource_fyl8h")
+pose = SubResource("Resource_yq83c")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_l6goc"]
+[sub_resource type="Resource" id="Resource_xc8na"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(58.963, -135.38, 0, 49.234, -127.216, 0, 40, -115.396, 0, 56.634, -125.1, -3, 64.034, -122.984, -3, 58.69, -123.961, 3, 68.145, -120.705, 3, 53.251, -109.758, -3, 49, -96, -3, 40.502, -101.005, 3, 27, -96, 3)
 weapon = 2
@@ -508,18 +557,19 @@ weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(68.145, -120.705, 3)
 both_hands = true
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_yq83c"]
+[sub_resource type="Resource" id="Resource_m5ame"]
 script = ExtResource("2_nvdxk")
 frame = 40
-pose = SubResource("Resource_l6goc")
+pose = SubResource("Resource_xc8na")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_kfwwt"]
+[sub_resource type="Resource" id="Resource_fp0vd"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(56.619, -136.74, 0, 47.513, -127.887, 0, 39.168, -115.423, 0, 54.382, -125.266, -3, 61.25, -122.646, -3, 56.458, -124.166, 3, 65.403, -120.445, 3, 52.495, -109.969, -3, 49, -96, -3, 41.366, -101.191, 3, 27.344, -97.913, 3)
 weapon = 2
@@ -528,19 +578,20 @@ weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(65.403, -120.445, 3)
 both_hands = true
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_xc8na"]
+[sub_resource type="Resource" id="Resource_lshky"]
 script = ExtResource("2_nvdxk")
 frame = 41
 hold = 2
-pose = SubResource("Resource_kfwwt")
+pose = SubResource("Resource_fp0vd")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_m5ame"]
+[sub_resource type="Resource" id="Resource_vql6o"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(52.142, -138.699, 0, 44.083, -128.883, 0, 37.184, -115.564, 0, 49.873, -125.72, -3, 55.662, -122.557, -3, 52, -124.721, 3, 59.916, -120.559, 3, 50.592, -110.312, -3, 49, -96, -3, 42.411, -102.146, 3, 28.25, -99.536, 3)
 weapon = 2
@@ -549,18 +600,19 @@ weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(59.916, -120.559, 3)
 both_hands = true
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_fp0vd"]
+[sub_resource type="Resource" id="Resource_xn24c"]
 script = ExtResource("2_nvdxk")
 frame = 43
-pose = SubResource("Resource_m5ame")
+pose = SubResource("Resource_vql6o")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_lshky"]
+[sub_resource type="Resource" id="Resource_hxwqp"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(46.859, -140.55, 0, 40.05, -129.829, 0, 34.816, -115.772, 0, 44.612, -126.29, -3, 49.174, -122.751, -3, 46.799, -125.431, 3, 53.549, -121.033, 3, 48.167, -110.376, -3, 49, -96, -3, 43.464, -104.258, 3, 29.531, -100.619, 3)
 weapon = 2
@@ -569,18 +621,19 @@ weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(53.549, -121.033, 3)
 both_hands = true
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_vql6o"]
+[sub_resource type="Resource" id="Resource_llhsh"]
 script = ExtResource("2_nvdxk")
 frame = 44
-pose = SubResource("Resource_lshky")
+pose = SubResource("Resource_hxwqp")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_xn24c"]
+[sub_resource type="Resource" id="Resource_hc457"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(42.303, -141.869, 0, 36.615, -130.514, 0, 32.832, -115.998, 0, 40.19, -126.789, -3, 43.765, -123.064, -3, 42.432, -126.083, 3, 48.248, -121.652, 3, 46.744, -112.281, -3, 49.609, -98.169, -3, 44.085, -107.013, 3, 31, -101, 3)
 weapon = 2
@@ -589,18 +642,19 @@ weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(48.248, -121.652, 3)
 both_hands = true
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_hxwqp"]
+[sub_resource type="Resource" id="Resource_qiln2"]
 script = ExtResource("2_nvdxk")
 frame = 45
-pose = SubResource("Resource_xn24c")
+pose = SubResource("Resource_hc457")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_llhsh"]
+[sub_resource type="Resource" id="Resource_qej76"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(40.114, -142.523, 0, 35.024, -130.888, 0, 32, -116.196, 0, 38.184, -127.051, -3, 41.344, -123.214, -3, 40.464, -126.482, 3, 45.904, -122.077, 3, 46.124, -113.392, -3, 51.181, -99.909, -3, 44.339, -108.772, 3, 32.469, -100.619, 3)
 weapon = 2
@@ -609,18 +663,19 @@ weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(45.904, -122.077, 3)
 both_hands = true
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_hc457"]
+[sub_resource type="Resource" id="Resource_wxsmh"]
 script = ExtResource("2_nvdxk")
 frame = 46
-pose = SubResource("Resource_llhsh")
+pose = SubResource("Resource_qej76")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_qiln2"]
+[sub_resource type="Resource" id="Resource_2pvac"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(41.569, -142.614, 0, 36.375, -131.025, 0, 33.22, -116.36, 0, 40.021, -127.22, -3, 43.667, -123.415, -3, 42.33, -126.781, 3, 48.284, -122.538, 3, 47.427, -114.009, -3, 53.329, -100.875, -3, 45.164, -108.316, 3, 33.75, -99.536, 3)
 weapon = 2
@@ -629,19 +684,20 @@ weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(48.284, -122.538, 3)
 both_hands = true
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_qej76"]
+[sub_resource type="Resource" id="Resource_u3lny"]
 script = ExtResource("2_nvdxk")
 frame = 47
 hold = 2
-pose = SubResource("Resource_qiln2")
+pose = SubResource("Resource_2pvac")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_wxsmh"]
+[sub_resource type="Resource" id="Resource_6q1rw"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(45.863, -142.33, 0, 40.1, -131.013, 0, 36.221, -116.524, 0, 44.948, -127.656, -3, 49.796, -124.299, -3, 47.279, -127.358, 3, 54.458, -123.704, 3, 50.447, -114.294, -3, 55.671, -100.875, -3, 46.362, -106.3, 3, 34.656, -97.913, 3)
 weapon = 2
@@ -650,18 +706,19 @@ weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(54.458, -123.704, 3)
 both_hands = true
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_2pvac"]
+[sub_resource type="Resource" id="Resource_uif86"]
 script = ExtResource("2_nvdxk")
 frame = 49
-pose = SubResource("Resource_wxsmh")
+pose = SubResource("Resource_6q1rw")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_u3lny"]
+[sub_resource type="Resource" id="Resource_q0mh5"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(51.503, -141.73, 0, 44.933, -130.861, 0, 40.011, -116.692, 0, 51.157, -128.459, -3, 57.382, -126.057, -3, 53.502, -128.299, 3, 62.071, -125.736, 3, 54.123, -113.827, -3, 57.819, -99.909, -3, 46.931, -104.063, 3, 35, -96, 3)
 weapon = 2
@@ -670,18 +727,19 @@ weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(62.071, -125.736, 3)
 both_hands = true
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_6q1rw"]
+[sub_resource type="Resource" id="Resource_7gqy6"]
 script = ExtResource("2_nvdxk")
 frame = 50
-pose = SubResource("Resource_u3lny")
+pose = SubResource("Resource_q0mh5")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_uif86"]
+[sub_resource type="Resource" id="Resource_sgerj"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(57.003, -140.94, 0, 49.608, -130.614, 0, 43.601, -116.87, 0, 56.861, -129.373, -3, 64.114, -128.133, -3, 59.211, -129.331, 3, 68.813, -128.047, 3, 57.295, -112.416, -3, 59.391, -98.169, -3, 47.569, -103.027, 3, 35, -96, 3)
 weapon = 2
@@ -690,18 +748,19 @@ weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(68.813, -128.047, 3)
 both_hands = true
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_q0mh5"]
+[sub_resource type="Resource" id="Resource_lk3rw"]
 script = ExtResource("2_nvdxk")
 frame = 51
-pose = SubResource("Resource_uif86")
+pose = SubResource("Resource_sgerj")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_7gqy6"]
+[sub_resource type="Resource" id="Resource_rtc7h"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(60.926, -140.218, 0, 52.881, -130.392, 0, 46, -117.063, 0, 60.518, -129.827, -3, 68.155, -129.263, -3, 62.868, -129.868, 3, 72.854, -129.345, 3, 58.736, -110.344, -3, 60, -96, -3, 47.712, -102.765, 3, 35, -96, 3)
 weapon = 2
@@ -710,18 +769,19 @@ weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(72.854, -129.345, 3)
 both_hands = true
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_sgerj"]
+[sub_resource type="Resource" id="Resource_mts2m"]
 script = ExtResource("2_nvdxk")
 frame = 52
-pose = SubResource("Resource_7gqy6")
+pose = SubResource("Resource_rtc7h")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_lk3rw"]
+[sub_resource type="Resource" id="Resource_cwqem"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(63.691, -139.583, 0, 55.092, -130.236, 0, 47.454, -117.327, 0, 62.739, -129.835, -3, 70.387, -129.434, -3, 65.088, -129.928, 3, 75.083, -129.619, 3, 60.079, -110.4, -3, 60, -96, -3, 47.624, -102.928, 3, 35, -96, 3)
 weapon = 2
@@ -730,18 +790,19 @@ weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(75.083, -129.619, 3)
 both_hands = true
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_rtc7h"]
+[sub_resource type="Resource" id="Resource_0688w"]
 script = ExtResource("2_nvdxk")
 frame = 53
-pose = SubResource("Resource_lk3rw")
+pose = SubResource("Resource_cwqem")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_mts2m"]
+[sub_resource type="Resource" id="Resource_wb7qm"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(67.579, -138.853, 0, 58.42, -130.055, 0, 50, -117.641, 0, 66.073, -129.782, -3, 73.725, -129.508, -3, 68.419, -129.912, 3, 78.418, -129.769, 3, 62.334, -110.21, -3, 60, -96, -3, 47.294, -103.498, 3, 35, -96, 3)
 weapon = 2
@@ -750,18 +811,19 @@ weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(78.418, -129.769, 3)
 both_hands = true
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_cwqem"]
+[sub_resource type="Resource" id="Resource_oyfey"]
 script = ExtResource("2_nvdxk")
 frame = 54
-pose = SubResource("Resource_mts2m")
+pose = SubResource("Resource_wb7qm")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_0688w"]
+[sub_resource type="Resource" id="Resource_jbboo"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(69.637, -138.137, 0, 59.376, -129.845, 0, 50.25, -117.904, 0, 67.122, -129.644, -3, 74.867, -129.442, -3, 69.46, -129.808, 3, 79.543, -129.771, 3, 62.231, -110.12, -3, 59.749, -96.05, -3, 47.227, -103.879, 3, 35.238, -96, 3)
 weapon = 2
@@ -770,20 +832,21 @@ weapon_size = 0.937
 weapon_second_angle = nan
 weapon_free = Vector3(79.543, -129.771, 3)
 both_hands = true
+grip_socket = nan
 bend = 1.0
 gaze = 0.996
 turn = 0.074
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_wb7qm"]
+[sub_resource type="Resource" id="Resource_atpxb"]
 script = ExtResource("2_nvdxk")
 frame = 55
-pose = SubResource("Resource_0688w")
+pose = SubResource("Resource_jbboo")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_oyfey"]
+[sub_resource type="Resource" id="Resource_s0g6c"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(71.041, -137.594, 0, 60.004, -129.635, 0, 50.5, -118.009, 0, 67.808, -129.43, -3, 75.612, -129.225, -3, 70.111, -129.635, 3, 80.217, -129.635, 3, 61.794, -109.85, -3, 59.01, -96.198, -3, 47.554, -104.138, 3, 35.941, -96, 3)
 weapon = 2
@@ -792,20 +855,21 @@ weapon_size = 0.925
 weapon_second_angle = nan
 weapon_free = Vector3(80.217, -129.635, 3)
 both_hands = true
+grip_socket = nan
 bend = 1.0
 gaze = 0.982
 turn = 0.18
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_jbboo"]
+[sub_resource type="Resource" id="Resource_q6q62"]
 script = ExtResource("2_nvdxk")
 frame = 56
-pose = SubResource("Resource_oyfey")
+pose = SubResource("Resource_s0g6c")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_atpxb"]
+[sub_resource type="Resource" id="Resource_w6y6e"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(71.504, -137.407, 0, 60.167, -129.54, 0, 50.75, -118.003, 0, 67.845, -129.252, -3, 75.523, -128.965, -3, 70.062, -129.514, 3, 79.958, -129.487, 3, 60.87, -109.378, -3, 57.818, -96.436, -3, 48.087, -104.406, 3, 37.073, -96, 3)
 weapon = 2
@@ -814,20 +878,21 @@ weapon_size = 0.893
 weapon_second_angle = nan
 weapon_free = Vector3(79.958, -129.487, 3)
 both_hands = true
+grip_socket = nan
 bend = 1.0
 gaze = 0.945
 turn = 0.314
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_s0g6c"]
+[sub_resource type="Resource" id="Resource_a7g6q"]
 script = ExtResource("2_nvdxk")
 frame = 57
-pose = SubResource("Resource_atpxb")
+pose = SubResource("Resource_w6y6e")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_q6q62"]
+[sub_resource type="Resource" id="Resource_m1gpf"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(70.977, -137.553, 0, 59.867, -129.61, 0, 51, -118, 0, 67.124, -129.182, -3, 74.381, -128.753, -3, 69.182, -129.512, 3, 78.497, -129.414, 3, 59.285, -108.773, -3, 56.235, -96.753, -3, 48.541, -104.881, 3, 38.577, -96, 3)
 weapon = 2
@@ -836,21 +901,22 @@ weapon_size = 0.834
 weapon_second_angle = nan
 weapon_free = Vector3(78.497, -129.414, 3)
 both_hands = true
+grip_socket = nan
 bend = 1.0
 gaze = 0.874
 turn = 0.467
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_w6y6e"]
+[sub_resource type="Resource" id="Resource_vurs5"]
 script = ExtResource("2_nvdxk")
 frame = 58
 hold = 2
-pose = SubResource("Resource_q6q62")
+pose = SubResource("Resource_m1gpf")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_a7g6q"]
+[sub_resource type="Resource" id="Resource_gbfoe"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(69.422, -137.901, 0, 59.112, -129.78, 0, 51.25, -118, 0, 65.648, -129.175, -3, 72.184, -128.57, -3, 67.452, -129.577, 3, 75.791, -129.375, 3, 57.002, -108.189, -3, 54.339, -97.132, -3, 48.746, -105.551, 3, 40.378, -96, 3)
 weapon = 2
@@ -859,20 +925,21 @@ weapon_size = 0.739
 weapon_second_angle = nan
 weapon_free = Vector3(75.791, -129.375, 3)
 both_hands = true
+grip_socket = nan
 bend = 1.0
 gaze = 0.758
 turn = 0.627
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_m1gpf"]
+[sub_resource type="Resource" id="Resource_t03r2"]
 script = ExtResource("2_nvdxk")
 frame = 60
-pose = SubResource("Resource_a7g6q")
+pose = SubResource("Resource_gbfoe")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_vurs5"]
+[sub_resource type="Resource" id="Resource_dkjor"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(66.875, -138.315, 0, 57.94, -129.983, 0, 51.5, -118.003, 0, 63.466, -129.187, -3, 68.993, -128.392, -3, 64.911, -129.653, 3, 71.882, -129.323, 3, 54.116, -107.859, -3, 52.225, -97.555, -3, 48.608, -106.312, 3, 42.386, -96, 3)
 weapon = 2
@@ -881,20 +948,21 @@ weapon_size = 0.607
 weapon_second_angle = nan
 weapon_free = Vector3(71.882, -129.323, 3)
 both_hands = true
+grip_socket = nan
 bend = 1.0
 gaze = 0.588
 turn = 0.779
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_gbfoe"]
+[sub_resource type="Resource" id="Resource_lbrcx"]
 script = ExtResource("2_nvdxk")
 frame = 61
-pose = SubResource("Resource_vurs5")
+pose = SubResource("Resource_dkjor")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_t03r2"]
+[sub_resource type="Resource" id="Resource_asqmj"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(63.446, -138.669, 0, 56.416, -130.157, 0, 51.75, -118.009, 0, 60.666, -129.174, -3, 64.916, -128.19, -3, 61.647, -129.685, 3, 66.877, -129.213, 3, 50.875, -108.005, -3, 50, -98, -3, 48.125, -107.005, 3, 44.5, -96, 3)
 weapon = 2
@@ -903,20 +971,21 @@ weapon_size = 0.442
 weapon_second_angle = nan
 weapon_free = Vector3(66.877, -129.213, 3)
 both_hands = true
+grip_socket = nan
 bend = 1.0
 gaze = 0.365
 turn = 0.904
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_dkjor"]
+[sub_resource type="Resource" id="Resource_ni7f2"]
 script = ExtResource("2_nvdxk")
 frame = 62
-pose = SubResource("Resource_t03r2")
+pose = SubResource("Resource_asqmj")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_lbrcx"]
+[sub_resource type="Resource" id="Resource_p5f0d"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(59.273, -138.845, 0, 54.604, -130.247, 0, 52, -118.018, 0, 57.326, -129.091, -3, 60.048, -127.934, -3, 57.753, -129.619, 3, 60.903, -128.991, 3, 47.636, -108.718, 3, 47.775, -98.445, 3, 47.387, -107.479, -3, 46.614, -96, -3)
 weapon = 2
@@ -925,20 +994,21 @@ weapon_size = 0.272
 weapon_second_angle = nan
 weapon_free = Vector3(60.903, -128.991, 3)
 both_hands = true
+grip_socket = nan
 bend = 1.0
 gaze = 0.098
 turn = 0.982
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_asqmj"]
+[sub_resource type="Resource" id="Resource_oolkl"]
 script = ExtResource("2_nvdxk")
 frame = 63
-pose = SubResource("Resource_lbrcx")
+pose = SubResource("Resource_p5f0d")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_ni7f2"]
+[sub_resource type="Resource" id="Resource_2qkmu"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(54.481, -138.746, 0, 52.54, -130.129, 0, 52.25, -117.882, 0, 53.491, -128.711, -3, 54.442, -127.293, -3, 53.304, -129.226, 3, 54.068, -128.323, 3, 44.732, -109.838, 3, 45.661, -98.868, 3, 46.504, -107.593, -3, 48.622, -96, -3)
 weapon = 2
@@ -947,21 +1017,22 @@ weapon_size = 0.219
 weapon_second_angle = nan
 weapon_free = Vector3(54.068, -128.323, 3)
 both_hands = true
+grip_socket = nan
 bend = 1.0
 gaze = -0.193
 turn = 0.997
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_p5f0d"]
+[sub_resource type="Resource" id="Resource_6sr1v"]
 script = ExtResource("2_nvdxk")
 frame = 64
 hold = 2
-pose = SubResource("Resource_ni7f2")
+pose = SubResource("Resource_2qkmu")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_oolkl"]
+[sub_resource type="Resource" id="Resource_uxgsm"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(49.399, -138.452, 0, 50.365, -129.803, 0, 52.5, -117.527, 0, 49.417, -127.985, -3, 48.468, -126.167, -3, 48.598, -128.464, 3, 46.83, -127.126, 3, 42.375, -111.138, 3, 43.765, -99.247, 3, 45.56, -107.333, -3, 50.423, -96, -3)
 weapon = 2
@@ -970,20 +1041,21 @@ weapon_size = 0.38
 weapon_second_angle = nan
 weapon_free = Vector3(46.83, -127.126, 3)
 both_hands = true
+grip_socket = nan
 bend = 1.0
 gaze = -0.48
 turn = 0.934
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_2qkmu"]
+[sub_resource type="Resource" id="Resource_e37ov"]
 script = ExtResource("2_nvdxk")
 frame = 66
-pose = SubResource("Resource_oolkl")
+pose = SubResource("Resource_uxgsm")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_6sr1v"]
+[sub_resource type="Resource" id="Resource_jfyxn"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(44.556, -138.105, 0, 48.328, -129.395, 0, 52.75, -117.063, 0, 45.548, -127.127, -3, 42.767, -124.86, -3, 44.137, -127.558, 3, 39.946, -125.721, 3, 40.678, -112.413, 3, 42.182, -99.564, 3, 44.673, -106.831, -3, 51.927, -96, -3)
 weapon = 2
@@ -992,20 +1064,21 @@ weapon_size = 0.59
 weapon_second_angle = nan
 weapon_free = Vector3(39.946, -125.721, 3)
 both_hands = true
+grip_socket = nan
 bend = 1.0
 gaze = -0.73
 turn = 0.792
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_uxgsm"]
+[sub_resource type="Resource" id="Resource_hka7u"]
 script = ExtResource("2_nvdxk")
 frame = 67
-pose = SubResource("Resource_6sr1v")
+pose = SubResource("Resource_jfyxn")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_e37ov"]
+[sub_resource type="Resource" id="Resource_ouxil"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(40.534, -137.843, 0, 46.708, -129.03, 0, 53, -116.603, 0, 42.356, -126.349, -3, 38.003, -123.669, -3, 40.459, -126.726, 3, 34.21, -124.422, 3, 39.639, -113.461, 3, 40.99, -99.802, 3, 43.964, -106.275, -3, 53.059, -96, -3)
 weapon = 2
@@ -1014,20 +1087,21 @@ weapon_size = 0.773
 weapon_second_angle = nan
 weapon_free = Vector3(34.21, -124.422, 3)
 both_hands = true
+grip_socket = nan
 bend = 1.0
 gaze = -0.91
 turn = 0.576
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_jfyxn"]
+[sub_resource type="Resource" id="Resource_phy1p"]
 script = ExtResource("2_nvdxk")
 frame = 68
-pose = SubResource("Resource_e37ov")
+pose = SubResource("Resource_ouxil")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_hka7u"]
+[sub_resource type="Resource" id="Resource_wgl38"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(37.854, -137.795, 0, 45.754, -128.826, 0, 53.25, -116.256, 0, 40.23, -125.853, -3, 34.706, -122.88, -3, 38.012, -126.179, 3, 30.27, -123.531, 3, 39.179, -114.139, 3, 40.251, -99.95, 3, 43.532, -105.876, -3, 53.762, -96, -3)
 weapon = 2
@@ -1036,20 +1110,21 @@ weapon_size = 0.897
 weapon_second_angle = nan
 weapon_free = Vector3(30.27, -123.531, 3)
 both_hands = true
+grip_socket = nan
 bend = 1.0
 gaze = -0.995
 turn = 0.303
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_ouxil"]
+[sub_resource type="Resource" id="Resource_gi7th"]
 script = ExtResource("2_nvdxk")
 frame = 69
-pose = SubResource("Resource_hka7u")
+pose = SubResource("Resource_wgl38")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_phy1p"]
+[sub_resource type="Resource" id="Resource_nm1rh"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(36.85, -138.083, 0, 45.622, -128.899, 0, 53.5, -116.134, 0, 39.395, -125.831, 3, 33.168, -122.764, 3, 37.062, -126.118, -3, 28.503, -123.336, -3, 39.207, -114.378, 3, 40, -100, 3, 43.46, -105.812, -3, 54, -96, -3)
 weapon = 2
@@ -1058,20 +1133,21 @@ weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(28.503, -123.336, -3)
 both_hands = true
+grip_socket = nan
 bend = 1.0
 gaze = -0.973
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_wgl38"]
+[sub_resource type="Resource" id="Resource_ruwy2"]
 script = ExtResource("2_nvdxk")
 frame = 70
 hold = 2
-pose = SubResource("Resource_phy1p")
+pose = SubResource("Resource_nm1rh")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_gi7th"]
+[sub_resource type="Resource" id="Resource_1sjmi"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(37.659, -138.756, 0, 46.372, -129.269, 0, 53.75, -116.236, 0, 39.943, -126.252, 3, 33.515, -123.235, 3, 37.718, -126.511, -3, 29.063, -123.752, -3, 39.665, -114.173, 3, 40.251, -99.95, 3, 43.766, -106.112, -3, 53.762, -96, -3)
 weapon = 2
@@ -1080,21 +1156,22 @@ weapon_size = 0.896
 weapon_second_angle = nan
 weapon_free = Vector3(29.063, -123.752, -3)
 both_hands = true
+grip_socket = nan
 weapon_layer = -1.0
 bend = 1.0
 gaze = -0.848
 turn = 0.303
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_nm1rh"]
+[sub_resource type="Resource" id="Resource_3beij"]
 script = ExtResource("2_nvdxk")
 frame = 72
-pose = SubResource("Resource_gi7th")
+pose = SubResource("Resource_1sjmi")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_ruwy2"]
+[sub_resource type="Resource" id="Resource_65ajj"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(39.986, -139.659, 0, 47.837, -129.804, 0, 54, -116.452, 0, 41.754, -126.875, 3, 35.672, -123.946, 3, 39.843, -127.11, -3, 31.849, -124.416, -3, 40.548, -113.555, 3, 40.99, -99.802, 3, 44.414, -106.645, -3, 53.059, -96, -3)
 weapon = 2
@@ -1103,21 +1180,22 @@ weapon_size = 0.77
 weapon_second_angle = nan
 weapon_free = Vector3(31.849, -124.416, -3)
 both_hands = true
+grip_socket = nan
 weapon_layer = -1.0
 bend = 1.0
 gaze = -0.637
 turn = 0.576
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_1sjmi"]
+[sub_resource type="Resource" id="Resource_cfofk"]
 script = ExtResource("2_nvdxk")
 frame = 73
-pose = SubResource("Resource_ruwy2")
+pose = SubResource("Resource_65ajj")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_3beij"]
+[sub_resource type="Resource" id="Resource_yns4r"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(43.196, -140.611, 0, 49.671, -130.392, 0, 54.25, -116.734, 0, 44.489, -127.587, 3, 39.308, -124.782, 3, 43.06, -127.799, -3, 36.45, -125.207, -3, 41.908, -112.582, 3, 42.182, -99.564, 3, 45.376, -107.231, -3, 51.927, -96, -3)
 weapon = 2
@@ -1126,21 +1204,22 @@ weapon_size = 0.578
 weapon_second_angle = nan
 weapon_free = Vector3(36.45, -125.207, -3)
 both_hands = true
+grip_socket = nan
 weapon_layer = -1.0
 bend = 1.0
 gaze = -0.368
 turn = 0.792
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_65ajj"]
+[sub_resource type="Resource" id="Resource_21cwj"]
 script = ExtResource("2_nvdxk")
 frame = 74
-pose = SubResource("Resource_3beij")
+pose = SubResource("Resource_yns4r")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_cfofk"]
+[sub_resource type="Resource" id="Resource_d8ftd"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(46.681, -141.458, 0, 51.559, -130.937, 0, 54.5, -117.036, 0, 47.767, -128.29, 3, 43.974, -125.642, 3, 46.933, -128.48, -3, 42.306, -126.022, -3, 43.809, -111.354, 3, 43.765, -99.247, 3, 46.572, -107.659, -3, 50.423, -96, -3)
 weapon = 2
@@ -1149,21 +1228,22 @@ weapon_size = 0.342
 weapon_second_angle = nan
 weapon_free = Vector3(42.306, -126.022, -3)
 both_hands = true
+grip_socket = nan
 weapon_layer = -1.0
 bend = 1.0
 gaze = -0.076
 turn = 0.934
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_yns4r"]
+[sub_resource type="Resource" id="Resource_o6mhb"]
 script = ExtResource("2_nvdxk")
 frame = 75
-pose = SubResource("Resource_cfofk")
+pose = SubResource("Resource_d8ftd")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_21cwj"]
+[sub_resource type="Resource" id="Resource_jiy8w"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(50.066, -142.08, 0, 53.326, -131.363, 0, 54.75, -117.308, 0, 51.453, -128.743, 3, 49.58, -126.124, 3, 51.078, -129.065, -3, 48.831, -126.766, -3, 46.281, -110.022, 3, 45.661, -98.868, 3, 47.854, -107.756, -3, 48.622, -96, -3)
 weapon = 2
@@ -1172,21 +1252,22 @@ weapon_size = 0.197
 weapon_second_angle = nan
 weapon_free = Vector3(48.831, -126.766, -3)
 both_hands = true
+grip_socket = nan
 weapon_layer = -1.0
 bend = 1.0
 gaze = 0.209
 turn = 0.997
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_d8ftd"]
+[sub_resource type="Resource" id="Resource_pekrf"]
 script = ExtResource("2_nvdxk")
 frame = 76
-pose = SubResource("Resource_21cwj")
+pose = SubResource("Resource_jiy8w")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_o6mhb"]
+[sub_resource type="Resource" id="Resource_jdru7"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(53.294, -142.482, 0, 54.968, -131.692, 0, 55, -117.583, 0, 54.779, -129.549, 3, 54.59, -127.406, 3, 55.25, -129.696, -3, 55.532, -127.699, -3, 49.277, -108.811, 3, 47.775, -98.445, 3, 49.031, -107.481, -3, 46.614, -96, -3)
 weapon = 2
@@ -1195,21 +1276,22 @@ weapon_size = 0.197
 weapon_second_angle = nan
 weapon_free = Vector3(55.532, -127.699, -3)
 both_hands = true
+grip_socket = nan
 weapon_layer = -1.0
 bend = 1.0
 gaze = 0.46
 turn = 0.982
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_jiy8w"]
+[sub_resource type="Resource" id="Resource_3jwsj"]
 script = ExtResource("2_nvdxk")
 frame = 77
-pose = SubResource("Resource_o6mhb")
+pose = SubResource("Resource_jdru7")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_pekrf"]
+[sub_resource type="Resource" id="Resource_pnjsi"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(56.432, -142.741, 0, 56.548, -131.98, 0, 55.25, -117.892, 0, 58.306, -130.361, 3, 60.064, -128.743, 3, 59.309, -130.47, -3, 62.071, -128.96, -3, 52.625, -107.946, 3, 50, -98, 3, 49.875, -106.946, -3, 44.5, -96, -3)
 weapon = 2
@@ -1218,21 +1300,22 @@ weapon_size = 0.404
 weapon_second_angle = nan
 weapon_free = Vector3(62.071, -128.96, -3)
 both_hands = true
+grip_socket = nan
 weapon_layer = -1.0
 bend = 1.0
 gaze = 0.662
 turn = 0.904
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_jdru7"]
+[sub_resource type="Resource" id="Resource_nw80a"]
 script = ExtResource("2_nvdxk")
 frame = 78
-pose = SubResource("Resource_pekrf")
+pose = SubResource("Resource_pnjsi")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_3jwsj"]
+[sub_resource type="Resource" id="Resource_bs58y"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(59.499, -142.847, 0, 58.089, -132.193, 0, 55.5, -118.187, 0, 61.608, -131.143, 3, 65.127, -130.094, 3, 63.08, -131.221, -3, 68.072, -130.25, -3, 56.041, -107.525, -3, 52.225, -97.555, -3, 50.174, -106.366, 3, 42.386, -96, 3)
 weapon = 2
@@ -1241,21 +1324,22 @@ weapon_size = 0.59
 weapon_second_angle = nan
 weapon_free = Vector3(68.072, -130.25, -3)
 both_hands = true
+grip_socket = nan
 weapon_layer = -1.0
 bend = 1.0
 gaze = 0.81
 turn = 0.779
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_pnjsi"]
+[sub_resource type="Resource" id="Resource_aqbkm"]
 script = ExtResource("2_nvdxk")
 frame = 79
-pose = SubResource("Resource_3jwsj")
+pose = SubResource("Resource_bs58y")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_nw80a"]
+[sub_resource type="Resource" id="Resource_3ehpb"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(62.44, -142.784, 0, 59.563, -132.296, 0, 55.75, -118.421, 0, 64.544, -131.722, 3, 69.524, -131.149, 3, 66.374, -131.765, -3, 73.185, -131.234, -3, 59.232, -107.499, -3, 54.339, -97.132, -3, 49.766, -106.044, 3, 40.378, -96, 3)
 weapon = 2
@@ -1264,21 +1348,22 @@ weapon_size = 0.732
 weapon_second_angle = nan
 weapon_free = Vector3(73.185, -131.234, -3)
 both_hands = true
+grip_socket = nan
 weapon_layer = -1.0
 bend = 1.0
 gaze = 0.908
 turn = 0.627
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_bs58y"]
+[sub_resource type="Resource" id="Resource_4futs"]
 script = ExtResource("2_nvdxk")
 frame = 80
-pose = SubResource("Resource_nw80a")
+pose = SubResource("Resource_3ehpb")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_aqbkm"]
+[sub_resource type="Resource" id="Resource_ng2v6"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(65.156, -142.542, 0, 60.912, -132.257, 0, 56, -118.545, 0, 66.973, -131.908, 3, 73.034, -131.559, 3, 69.052, -131.908, -3, 77.191, -131.559, -3, 61.987, -107.712, -3, 56.235, -96.753, -3, 48.323, -106.473, 3, 38.577, -96, 3)
 weapon = 2
@@ -1286,21 +1371,22 @@ weapon_size = 0.831
 weapon_second_angle = nan
 weapon_free = Vector3(77.191, -131.559, -3)
 both_hands = true
+grip_socket = nan
 weapon_layer = -1.0
 bend = 1.0
 gaze = 0.963
 turn = 0.467
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_3ehpb"]
+[sub_resource type="Resource" id="Resource_ce6qm"]
 script = ExtResource("2_nvdxk")
 frame = 81
-pose = SubResource("Resource_aqbkm")
+pose = SubResource("Resource_ng2v6")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_4futs"]
+[sub_resource type="Resource" id="Resource_n1dhq"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(67.845, -141.762, 0, 62.244, -131.793, 0, 56.25, -118.344, 0, 69.028, -131.399, 3, 75.813, -131.005, 3, 71.259, -131.342, -3, 80.275, -130.89, -3, 64.298, -107.91, -3, 57.818, -96.436, -3, 46.871, -107.417, 3, 37.073, -96, 3)
 weapon = 2
@@ -1309,21 +1395,22 @@ weapon_size = 0.893
 weapon_second_angle = nan
 weapon_free = Vector3(80.275, -130.89, -3)
 both_hands = true
+grip_socket = nan
 weapon_layer = -1.0
 bend = 1.0
 gaze = 0.99
 turn = 0.314
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_ng2v6"]
+[sub_resource type="Resource" id="Resource_7pltk"]
 script = ExtResource("2_nvdxk")
 frame = 82
-pose = SubResource("Resource_4futs")
+pose = SubResource("Resource_n1dhq")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_ce6qm"]
+[sub_resource type="Resource" id="Resource_538bu"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(70.619, -140.296, 0, 63.619, -130.806, 0, 56.5, -117.769, 0, 70.853, -130.219, -3, 78.086, -129.632, -3, 73.161, -130.087, 3, 82.702, -129.367, 3, 66.219, -107.968, -3, 59.01, -96.198, -3, 46.613, -107.3, 3, 35.941, -96, 3)
 weapon = 2
@@ -1332,20 +1419,21 @@ weapon_size = 0.925
 weapon_second_angle = nan
 weapon_free = Vector3(82.702, -129.367, 3)
 both_hands = true
+grip_socket = nan
 bend = 1.0
 gaze = 0.998
 turn = 0.18
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_n1dhq"]
+[sub_resource type="Resource" id="Resource_yy35l"]
 script = ExtResource("2_nvdxk")
 frame = 83
-pose = SubResource("Resource_ce6qm")
+pose = SubResource("Resource_538bu")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_7pltk"]
+[sub_resource type="Resource" id="Resource_5ox87"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(73.218, -138.5, 0, 64.886, -129.564, 0, 56.75, -117.025, 0, 72.355, -128.692, -3, 79.824, -127.821, -3, 74.688, -128.473, 3, 84.491, -127.381, 3, 67.663, -107.883, -3, 59.749, -96.05, -3, 46.452, -106.96, 3, 35.238, -96, 3)
 weapon = 2
@@ -1354,19 +1442,20 @@ weapon_size = 0.937
 weapon_second_angle = nan
 weapon_free = Vector3(84.491, -127.381, 3)
 both_hands = true
+grip_socket = nan
 bend = 1.0
 turn = 0.074
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_538bu"]
+[sub_resource type="Resource" id="Resource_enl1d"]
 script = ExtResource("2_nvdxk")
 frame = 84
-pose = SubResource("Resource_7pltk")
+pose = SubResource("Resource_5ox87")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_yy35l"]
+[sub_resource type="Resource" id="Resource_qpcet"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(75.418, -136.801, 0, 65.913, -128.378, 0, 57, -116.313, 0, 73.469, -127.183, -3, 81.026, -125.989, -3, 75.798, -126.87, 3, 85.684, -125.362, 3, 68.489, -107.632, -3, 60, -96, -3, 46.42, -106.544, 3, 35, -96, 3)
 weapon = 2
@@ -1375,18 +1464,19 @@ weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(85.684, -125.362, 3)
 both_hands = true
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_5ox87"]
+[sub_resource type="Resource" id="Resource_5bf7x"]
 script = ExtResource("2_nvdxk")
 frame = 85
-pose = SubResource("Resource_yy35l")
+pose = SubResource("Resource_qpcet")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_enl1d"]
+[sub_resource type="Resource" id="Resource_wamd3"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(73.109, -135.681, 0, 63.321, -127.589, 0, 54, -115.837, 0, 70.823, -126.089, -3, 78.325, -124.589, -3, 73.137, -125.681, 3, 82.954, -123.773, 3, 67.26, -110.222, -3, 65, -96, -3, 55.634, -101.53, 3, 41.247, -100.924, 3)
 weapon = 2
@@ -1395,18 +1485,19 @@ weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(82.954, -123.773, 3)
 both_hands = true
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_qpcet"]
+[sub_resource type="Resource" id="Resource_r1krl"]
 script = ExtResource("2_nvdxk")
 frame = 86
-pose = SubResource("Resource_enl1d")
+pose = SubResource("Resource_wamd3")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_5bf7x"]
+[sub_resource type="Resource" id="Resource_f1on0"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(73.904, -135.046, 0, 63.96, -127.146, 0, 54.411, -115.578, 0, 71.382, -125.346, -3, 78.804, -123.546, -3, 73.675, -124.831, 3, 83.389, -122.515, 3, 67.743, -110.136, -3, 65, -96, -3, 57.026, -101.418, 3, 42.667, -100.33, 3)
 weapon = 2
@@ -1415,19 +1506,20 @@ weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(83.389, -122.515, 3)
 both_hands = true
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_wamd3"]
+[sub_resource type="Resource" id="Resource_isrrx"]
 script = ExtResource("2_nvdxk")
 frame = 87
 hold = 2
-pose = SubResource("Resource_5bf7x")
+pose = SubResource("Resource_f1on0")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_r1krl"]
+[sub_resource type="Resource" id="Resource_h6up8"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(74.653, -134.462, 0, 64.559, -126.755, 0, 54.79, -115.372, 0, 71.855, -124.624, -3, 79.151, -122.494, -3, 74.115, -123.98, 3, 83.671, -121.206, 3, 68.169, -110.047, -3, 65, -96, -3, 58.104, -101.359, 3, 43.864, -99.214, 3)
 weapon = 2
@@ -1436,18 +1528,19 @@ weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(83.671, -121.206, 3)
 both_hands = true
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_f1on0"]
+[sub_resource type="Resource" id="Resource_nvyc4"]
 script = ExtResource("2_nvdxk")
 frame = 89
-pose = SubResource("Resource_r1krl")
+pose = SubResource("Resource_h6up8")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_isrrx"]
+[sub_resource type="Resource" id="Resource_aqbks"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(75.334, -133.933, 0, 65.102, -126.409, 0, 55.13, -115.204, 0, 72.231, -123.934, -3, 79.36, -121.46, -3, 74.447, -123.153, 3, 83.793, -119.898, 3, 68.54, -109.958, -3, 65, -96, -3, 58.652, -101.241, 3, 44.691, -97.71, 3)
 weapon = 2
@@ -1456,18 +1549,19 @@ weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(83.793, -119.898, 3)
 both_hands = true
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_h6up8"]
+[sub_resource type="Resource" id="Resource_x0l8w"]
 script = ExtResource("2_nvdxk")
 frame = 90
-pose = SubResource("Resource_isrrx")
+pose = SubResource("Resource_aqbks")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_nvyc4"]
+[sub_resource type="Resource" id="Resource_le5m6"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(75.924, -133.461, 0, 65.574, -126.102, 0, 55.424, -115.057, 0, 72.501, -123.285, -3, 79.427, -120.469, -3, 74.665, -122.369, 3, 83.755, -118.637, 3, 68.859, -109.873, -3, 65, -96, -3, 58.507, -100.991, 3, 45, -96, 3)
 weapon = 2
@@ -1476,18 +1570,19 @@ weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(83.755, -118.637, 3)
 both_hands = true
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_aqbks"]
+[sub_resource type="Resource" id="Resource_0bwls"]
 script = ExtResource("2_nvdxk")
 frame = 91
-pose = SubResource("Resource_nvyc4")
+pose = SubResource("Resource_le5m6")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_x0l8w"]
+[sub_resource type="Resource" id="Resource_pqged"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(76.408, -133.048, 0, 65.961, -125.826, 0, 55.665, -114.918, 0, 72.659, -122.684, -3, 79.358, -119.543, -3, 74.767, -121.646, 3, 83.574, -117.465, 3, 69.124, -109.797, -3, 65, -96, -3, 58.572, -100.814, 3, 45, -96, 3)
 weapon = 2
@@ -1496,18 +1591,19 @@ weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(83.574, -117.465, 3)
 both_hands = true
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_le5m6"]
+[sub_resource type="Resource" id="Resource_n0kbq"]
 script = ExtResource("2_nvdxk")
 frame = 92
-pose = SubResource("Resource_x0l8w")
+pose = SubResource("Resource_pqged")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_0bwls"]
+[sub_resource type="Resource" id="Resource_g3ryt"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(76.771, -132.691, 0, 66.252, -125.574, 0, 55.847, -114.77, 0, 72.707, -122.133, -3, 79.162, -118.693, -3, 74.762, -120.994, 3, 83.272, -116.413, 3, 69.336, -109.732, -3, 65, -96, -3, 58.631, -100.642, 3, 45, -96, 3)
 weapon = 2
@@ -1516,18 +1612,19 @@ weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(83.272, -116.413, 3)
 both_hands = true
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_pqged"]
+[sub_resource type="Resource" id="Resource_36sea"]
 script = ExtResource("2_nvdxk")
 frame = 93
-pose = SubResource("Resource_0bwls")
+pose = SubResource("Resource_g3ryt")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_n0kbq"]
+[sub_resource type="Resource" id="Resource_yioqu"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(77.002, -132.382, 0, 66.436, -125.335, 0, 55.96, -114.599, 0, 72.645, -121.63, -3, 78.854, -117.925, -3, 74.659, -120.419, 3, 82.882, -115.503, 3, 69.495, -109.681, -3, 65, -96, -3, 58.692, -100.46, 3, 45, -96, 3)
 weapon = 2
@@ -1536,18 +1633,19 @@ weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(82.882, -115.503, 3)
 both_hands = true
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_g3ryt"]
+[sub_resource type="Resource" id="Resource_gogtq"]
 script = ExtResource("2_nvdxk")
 frame = 94
-pose = SubResource("Resource_n0kbq")
+pose = SubResource("Resource_yioqu")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_36sea"]
+[sub_resource type="Resource" id="Resource_dl4fd"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(77.093, -132.11, 0, 66.507, -125.094, 0, 56, -114.389, 0, 72.482, -121.166, -3, 78.456, -117.237, -3, 74.475, -119.92, 3, 82.442, -114.746, 3, 69.597, -109.647, -3, 65, -96, -3, 58.757, -100.256, 3, 45, -96, 3)
 weapon = 2
@@ -1556,18 +1654,19 @@ weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(82.442, -114.746, 3)
 both_hands = true
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_yioqu"]
+[sub_resource type="Resource" id="Resource_hilm5"]
 script = ExtResource("2_nvdxk")
 frame = 95
-pose = SubResource("Resource_36sea")
+pose = SubResource("Resource_dl4fd")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_gogtq"]
+[sub_resource type="Resource" id="Resource_y0pav"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(76.47, -132.223, 0, 66.035, -124.984, 0, 55.757, -114.059, 0, 71.756, -120.862, -3, 77.478, -116.74, -3, 73.742, -119.605, 3, 81.449, -114.225, 3, 69.477, -109.686, -3, 65, -96, -3, 58.836, -99.992, 3, 45, -96, 3)
 weapon = 2
@@ -1576,18 +1675,19 @@ weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(81.449, -114.225, 3)
 both_hands = true
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_dl4fd"]
+[sub_resource type="Resource" id="Resource_fh3fg"]
 script = ExtResource("2_nvdxk")
 frame = 96
-pose = SubResource("Resource_gogtq")
+pose = SubResource("Resource_y0pav")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_hilm5"]
+[sub_resource type="Resource" id="Resource_c25nm"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(74.795, -132.887, 0, 64.774, -125.086, 0, 55.111, -113.613, 0, 70.216, -120.801, -3, 75.658, -116.516, -3, 72.195, -119.534, 3, 79.617, -113.982, 3, 69.006, -109.832, -3, 65, -96, -3, 58.55, -99.63, 3, 44.224, -98.169, 3)
 weapon = 2
@@ -1596,18 +1696,19 @@ weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(79.617, -113.982, 3)
 both_hands = true
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_y0pav"]
+[sub_resource type="Resource" id="Resource_dfsp4"]
 script = ExtResource("2_nvdxk")
 frame = 97
-pose = SubResource("Resource_hilm5")
+pose = SubResource("Resource_c25nm")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_fh3fg"]
+[sub_resource type="Resource" id="Resource_p5ebw"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(72.434, -133.811, 0, 62.999, -125.309, 0, 54.186, -113.171, 0, 68.184, -120.903, -3, 73.368, -116.497, -3, 70.158, -119.629, 3, 77.318, -113.949, 3, 68.24, -110.031, -3, 65, -96, -3, 56.594, -98.974, 3, 42.224, -99.909, 3)
 weapon = 2
@@ -1616,18 +1717,19 @@ weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(77.318, -113.949, 3)
 both_hands = true
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_c25nm"]
+[sub_resource type="Resource" id="Resource_u7whi"]
 script = ExtResource("2_nvdxk")
 frame = 98
-pose = SubResource("Resource_fh3fg")
+pose = SubResource("Resource_p5ebw")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_dfsp4"]
+[sub_resource type="Resource" id="Resource_7x0g7"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(69.815, -134.755, 0, 61.02, -125.594, 0, 53.108, -112.85, 0, 66.016, -121.114, -3, 71.012, -116.634, -3, 67.988, -119.835, 3, 74.956, -114.077, 3, 67.266, -110.221, -3, 65, -96, -3, 53.686, -98.461, 3, 39.49, -100.875, 3)
 weapon = 2
@@ -1636,18 +1738,19 @@ weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(74.956, -114.077, 3)
 both_hands = true
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_p5ebw"]
+[sub_resource type="Resource" id="Resource_ctu48"]
 script = ExtResource("2_nvdxk")
 frame = 99
-pose = SubResource("Resource_dfsp4")
+pose = SubResource("Resource_7x0g7")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_u7whi"]
+[sub_resource type="Resource" id="Resource_syh6m"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(67.455, -135.573, 0, 59.186, -125.934, 0, 52, -112.768, 0, 64.11, -121.429, -3, 69.033, -116.924, -3, 66.081, -120.149, 3, 72.975, -114.364, 3, 66.196, -110.35, -3, 65, -96, -3, 50.701, -98.427, 3, 36.51, -100.875, 3)
 weapon = 2
@@ -1656,18 +1759,19 @@ weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(72.975, -114.364, 3)
 both_hands = true
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_7x0g7"]
+[sub_resource type="Resource" id="Resource_dxj0n"]
 script = ExtResource("2_nvdxk")
 frame = 100
-pose = SubResource("Resource_u7whi")
+pose = SubResource("Resource_syh6m")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_ctu48"]
+[sub_resource type="Resource" id="Resource_t6kwl"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(64.664, -137.343, 0, 56.826, -127.351, 0, 50.223, -113.882, 0, 62.119, -123.029, -3, 67.413, -118.707, -3, 64.25, -122.037, 3, 71.674, -116.724, 3, 64.19, -110.377, -3, 65, -96, -3, 48.173, -99.629, 3, 33.776, -99.909, 3)
 weapon = 2
@@ -1676,18 +1780,19 @@ weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(71.674, -116.724, 3)
 both_hands = true
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_syh6m"]
+[sub_resource type="Resource" id="Resource_wvw6v"]
 script = ExtResource("2_nvdxk")
 frame = 101
-pose = SubResource("Resource_ctu48")
+pose = SubResource("Resource_t6kwl")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_dxj0n"]
+[sub_resource type="Resource" id="Resource_qvfdm"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(61.607, -139.871, 0, 54.149, -129.592, 0, 48.056, -115.885, 0, 60.153, -125.689, -3, 66.158, -121.785, -3, 62.467, -125.279, 3, 70.786, -120.966, 3, 61.141, -109.873, -3, 65, -96, -3, 45.743, -101.672, 3, 31.776, -98.169, 3)
 weapon = 2
@@ -1696,18 +1801,19 @@ weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(70.786, -120.966, 3)
 both_hands = true
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_t6kwl"]
+[sub_resource type="Resource" id="Resource_bpfs6"]
 script = ExtResource("2_nvdxk")
 frame = 102
-pose = SubResource("Resource_dxj0n")
+pose = SubResource("Resource_qvfdm")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_wvw6v"]
+[sub_resource type="Resource" id="Resource_5gjow"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(60.145, -141.211, 0, 52.861, -130.808, 0, 47, -117, 0, 59.257, -127.178, -3, 65.653, -123.548, -3, 61.606, -127.096, 3, 70.351, -123.384, 3, 59.047, -109.112, -3, 65, -96, -3, 43.577, -103.013, 3, 31, -96, 3)
 weapon = 2
@@ -1716,18 +1822,19 @@ weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(70.351, -123.384, 3)
 both_hands = true
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_qvfdm"]
+[sub_resource type="Resource" id="Resource_m0y4b"]
 script = ExtResource("2_nvdxk")
 frame = 103
-pose = SubResource("Resource_wvw6v")
+pose = SubResource("Resource_5gjow")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_bpfs6"]
+[sub_resource type="Resource" id="Resource_sapji"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(55.06, -149.475, 0, 48.058, -138.879, 0, 42.571, -124.918, 0, 48.562, -128.892, -3, 57.73, -124.898, -3, 57.222, -136.373, 3, 66.385, -133.866, 3, 56.572, -121.55, -3, 56.467, -107.15, -3, 47, -111.216, 3, 33.363, -106.59, 3)
 weapon = 2
@@ -1735,19 +1842,20 @@ weapon_angle = -5.66
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(66.385, -133.866, 3)
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 airborne = true
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_5gjow"]
+[sub_resource type="Resource" id="Resource_ijsvy"]
 script = ExtResource("2_nvdxk")
 frame = 104
-pose = SubResource("Resource_bpfs6")
+pose = SubResource("Resource_sapji")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_m0y4b"]
+[sub_resource type="Resource" id="Resource_eum6h"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(49.035, -157.549, 0, 42.726, -146.528, 0, 38.143, -132.245, 0, 41.669, -136.584, -3, 50.103, -131.212, -3, 52.225, -146.604, 3, 61.725, -146.681, 3, 52.38, -130.082, -3, 52.923, -115.693, -3, 44.328, -119.241, 3, 30.703, -114.58, 3)
 weapon = 2
@@ -1755,19 +1863,20 @@ weapon_angle = -21.962
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(61.725, -146.681, 3)
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 airborne = true
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_sapji"]
+[sub_resource type="Resource" id="Resource_fx14a"]
 script = ExtResource("2_nvdxk")
 frame = 105
-pose = SubResource("Resource_m0y4b")
+pose = SubResource("Resource_eum6h")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_ijsvy"]
+[sub_resource type="Resource" id="Resource_n2aby"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(42.66, -165.036, 0, 37.203, -153.568, 0, 33.714, -138.98, 0, 33.928, -144.12, -3, 40.932, -136.982, -3, 46.45, -155.745, 3, 55.697, -157.922, 3, 48.078, -137.956, -3, 49.357, -123.613, -3, 41.531, -126.886, 3, 27.999, -121.961, 3)
 weapon = 2
@@ -1775,19 +1884,20 @@ weapon_angle = -36.891
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(55.697, -157.922, 3)
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 airborne = true
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_eum6h"]
+[sub_resource type="Resource" id="Resource_dfuhg"]
 script = ExtResource("2_nvdxk")
 frame = 106
-pose = SubResource("Resource_ijsvy")
+pose = SubResource("Resource_n2aby")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_fx14a"]
+[sub_resource type="Resource" id="Resource_xli4f"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(36.186, -171.794, 0, 31.633, -159.938, 0, 29.286, -145.122, 0, 25.938, -151.718, -3, 30.764, -142.96, -3, 40.76, -162.576, 3, 49.886, -165.214, 3, 43.686, -145.145, -3, 45.757, -130.895, -3, 38.578, -134.122, 3, 25.228, -128.726, 3)
 weapon = 2
@@ -1795,19 +1905,20 @@ weapon_angle = -43.898
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(49.886, -165.214, 3)
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 airborne = true
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_n2aby"]
+[sub_resource type="Resource" id="Resource_ev1bc"]
 script = ExtResource("2_nvdxk")
 frame = 107
-pose = SubResource("Resource_fx14a")
+pose = SubResource("Resource_xli4f")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_dfuhg"]
+[sub_resource type="Resource" id="Resource_p8e1l"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(28.96, -177.916, 0, 25.659, -165.652, 0, 24.857, -150.673, 0, 17.849, -159.406, -3, 19.967, -149.633, -3, 34.717, -168.517, 3, 43.774, -171.382, 3, 39.225, -151.633, -3, 42.113, -137.526, -3, 35.44, -140.908, 3, 22.37, -134.866, 3)
 weapon = 2
@@ -1815,19 +1926,20 @@ weapon_angle = -49.472
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(43.774, -171.382, 3)
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 airborne = true
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_xli4f"]
+[sub_resource type="Resource" id="Resource_cwury"]
 script = ExtResource("2_nvdxk")
 frame = 108
-pose = SubResource("Resource_dfuhg")
+pose = SubResource("Resource_p8e1l")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_ev1bc"]
+[sub_resource type="Resource" id="Resource_0s2iv"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(21.836, -183.146, 0, 19.756, -170.618, 0, 20.429, -155.633, 0, 10.519, -166.785, -3, 9.84, -156.809, -3, 28.763, -173.636, 3, 37.771, -176.655, 3, 34.719, -157.408, -3, 38.416, -143.491, -3, 32.091, -147.186, 3, 19.404, -140.374, 3)
 weapon = 2
@@ -1835,19 +1947,20 @@ weapon_angle = -53.728
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(37.771, -176.655, 3)
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 airborne = true
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_p8e1l"]
+[sub_resource type="Resource" id="Resource_hjv2v"]
 script = ExtResource("2_nvdxk")
 frame = 109
-pose = SubResource("Resource_ev1bc")
+pose = SubResource("Resource_0s2iv")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_cwury"]
+[sub_resource type="Resource" id="Resource_vs8ig"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(15.852, -187.549, 0, 14.482, -174.923, 0, 16, -160, 0, 4.591, -173.452, -3, 1.507, -163.939, -3, 23.466, -178.012, 3, 32.449, -181.101, 3, 30.187, -162.467, -3, 34.657, -148.778, -3, 28.519, -152.884, 3, 16.314, -145.243, 3)
 weapon = 2
@@ -1855,19 +1968,20 @@ weapon_angle = -55.881
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(32.449, -181.101, 3)
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 airborne = true
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_0s2iv"]
+[sub_resource type="Resource" id="Resource_v75k5"]
 script = ExtResource("2_nvdxk")
 frame = 110
-pose = SubResource("Resource_cwury")
+pose = SubResource("Resource_vs8ig")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_hjv2v"]
+[sub_resource type="Resource" id="Resource_1wjh0"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(11.421, -191.324, 0, 10.052, -178.698, 0, 11.571, -163.776, 0, 0.059, -179.052, -3, -4.705, -170.26, -3, 19.046, -181.758, 3, 28.04, -184.818, 3, 25.648, -166.812, -3, 30.826, -153.376, -3, 24.731, -157.93, 3, 13.081, -149.466, 3)
 weapon = 2
@@ -1875,19 +1989,20 @@ weapon_angle = -55.361
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(28.04, -184.818, 3)
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 airborne = true
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_vs8ig"]
+[sub_resource type="Resource" id="Resource_43sik"]
 script = ExtResource("2_nvdxk")
 frame = 111
-pose = SubResource("Resource_hjv2v")
+pose = SubResource("Resource_1wjh0")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_v75k5"]
+[sub_resource type="Resource" id="Resource_fl65r"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(7.392, -194.507, 0, 5.84, -181.903, 0, 7.143, -166.959, 0, -4.077, -183.19, -3, -9.643, -174.883, -3, 14.882, -184.818, 3, 23.923, -187.733, 3, 21.113, -170.452, -3, 26.917, -157.273, -3, 20.754, -162.257, 3, 9.69, -153.04, 3)
 weapon = 2
@@ -1895,19 +2010,20 @@ weapon_angle = -52.529
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(23.923, -187.733, 3)
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 airborne = true
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_1wjh0"]
+[sub_resource type="Resource" id="Resource_5qh7d"]
 script = ExtResource("2_nvdxk")
 frame = 112
-pose = SubResource("Resource_v75k5")
+pose = SubResource("Resource_fl65r")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_43sik"]
+[sub_resource type="Resource" id="Resource_e6kxv"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(3.63, -197.085, 0, 1.774, -184.522, 0, 2.714, -169.551, 0, -8.134, -185.877, -3, -13.756, -177.607, -3, 10.89, -187.194, 3, 20.007, -189.866, 3, 16.592, -173.396, -3, 22.922, -160.462, -3, 16.622, -165.819, 3, 6.13, -155.957, 3)
 weapon = 2
@@ -1915,19 +2031,20 @@ weapon_angle = -47.767
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(20.007, -189.866, 3)
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 airborne = true
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_fl65r"]
+[sub_resource type="Resource" id="Resource_jv6oi"]
 script = ExtResource("2_nvdxk")
 frame = 113
-pose = SubResource("Resource_43sik")
+pose = SubResource("Resource_e6kxv")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_5qh7d"]
+[sub_resource type="Resource" id="Resource_sw3vl"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(0.083, -199.042, 0, -2.175, -186.544, 0, -1.714, -171.551, 0, -12.083, -187.899, -3, -17.705, -179.629, -3, 7.03, -188.895, 3, 16.234, -191.246, 3, 12.089, -175.655, -3, 18.837, -162.934, -3, 12.377, -168.586, 3, 2.388, -158.214, 3)
 weapon = 2
@@ -1935,19 +2052,20 @@ weapon_angle = -41.434
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(16.234, -191.246, 3)
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 airborne = true
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_e6kxv"]
+[sub_resource type="Resource" id="Resource_iycjw"]
 script = ExtResource("2_nvdxk")
 frame = 114
-pose = SubResource("Resource_5qh7d")
+pose = SubResource("Resource_sw3vl")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_jv6oi"]
+[sub_resource type="Resource" id="Resource_j8ms8"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-3.307, -200.362, 0, -6.036, -187.959, 0, -6.143, -172.959, 0, -15.944, -189.314, -3, -21.566, -181.044, -3, 3.257, -189.929, 3, 12.551, -191.9, 3, 7.606, -177.239, -3, 14.657, -164.683, -3, 8.053, -170.544, 3, -1.544, -159.809, 3)
 weapon = 2
@@ -1955,19 +2073,20 @@ weapon_angle = -33.893
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(12.551, -191.9, 3)
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 airborne = true
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_sw3vl"]
+[sub_resource type="Resource" id="Resource_gsu47"]
 script = ExtResource("2_nvdxk")
 frame = 115
-pose = SubResource("Resource_jv6oi")
+pose = SubResource("Resource_j8ms8")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_iycjw"]
+[sub_resource type="Resource" id="Resource_pjll6"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-6.596, -201.036, 0, -9.84, -188.758, 0, -10.571, -173.776, 0, -19.747, -190.113, -3, -25.37, -181.843, -3, -0.467, -190.309, 3, 8.905, -191.861, 3, 3.145, -178.158, -3, 10.378, -165.706, -3, 3.677, -171.69, 3, -5.672, -160.738, 3)
 weapon = 2
@@ -1975,19 +2094,20 @@ weapon_angle = -25.506
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(8.905, -191.861, 3)
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 airborne = true
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_j8ms8"]
+[sub_resource type="Resource" id="Resource_013ei"]
 script = ExtResource("2_nvdxk")
 frame = 116
-pose = SubResource("Resource_iycjw")
+pose = SubResource("Resource_pjll6")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_gsu47"]
+[sub_resource type="Resource" id="Resource_iaj42"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-9.841, -201.062, 0, -13.616, -188.936, 0, -15, -174, 0, -23.524, -190.291, -3, -29.146, -182.022, -3, -4.182, -190.053, 3, 5.252, -191.17, 3, -1.294, -178.416, -3, 6, -166, -3, -0.736, -172.025, 3, -10, -161, 3)
 weapon = 2
@@ -1995,19 +2115,20 @@ weapon_angle = -16.633
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(5.252, -191.17, 3)
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 airborne = true
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_pjll6"]
+[sub_resource type="Resource" id="Resource_in67c"]
 script = ExtResource("2_nvdxk")
 frame = 117
-pose = SubResource("Resource_gsu47")
+pose = SubResource("Resource_iaj42")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_013ei"]
+[sub_resource type="Resource" id="Resource_4kjah"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-13.098, -200.445, 0, -17.397, -188.494, 0, -19.429, -173.633, 0, -27.304, -189.85, -3, -32.927, -181.58, -3, -7.922, -189.183, 3, 1.553, -189.871, 3, -5.712, -178.015, -3, 1.521, -165.563, -3, -5.18, -171.548, 3, -14.529, -160.595, 3)
 weapon = 2
@@ -2015,19 +2136,20 @@ weapon_angle = -7.637
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(1.553, -189.871, 3)
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 airborne = true
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_iaj42"]
+[sub_resource type="Resource" id="Resource_6v2wl"]
 script = ExtResource("2_nvdxk")
 frame = 118
-pose = SubResource("Resource_013ei")
+pose = SubResource("Resource_4kjah")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_in67c"]
+[sub_resource type="Resource" id="Resource_gpiii"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-16.421, -199.2, 0, -21.211, -187.438, 0, -23.857, -172.673, 0, -31.119, -188.793, -3, -36.741, -180.524, -3, -11.715, -187.727, 3, -2.22, -188.016, 3, -10.108, -176.954, -3, -3.058, -164.398, -3, -9.661, -170.259, 3, -19.258, -159.523, 3)
 weapon = 2
@@ -2035,19 +2157,20 @@ weapon_angle = 1.121
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-2.22, -188.016, 3)
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 airborne = true
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_4kjah"]
+[sub_resource type="Resource" id="Resource_xwiy5"]
 script = ExtResource("2_nvdxk")
 frame = 119
-pose = SubResource("Resource_in67c")
+pose = SubResource("Resource_gpiii")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_6v2wl"]
+[sub_resource type="Resource" id="Resource_o4rhd"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-19.861, -197.352, 0, -25.089, -185.778, 0, -28.286, -171.122, 0, -34.997, -187.133, -3, -40.619, -178.863, -3, -15.589, -185.72, 3, -6.089, -185.662, 3, -14.483, -175.226, -3, -7.735, -162.505, -3, -14.194, -168.158, 3, -24.184, -157.786, 3)
 weapon = 2
@@ -2055,20 +2178,21 @@ weapon_angle = 9.28
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-6.089, -185.662, 3)
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 airborne = true
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_gpiii"]
+[sub_resource type="Resource" id="Resource_f57uu"]
 script = ExtResource("2_nvdxk")
 frame = 120
 hold = 2
-pose = SubResource("Resource_6v2wl")
+pose = SubResource("Resource_o4rhd")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_xwiy5"]
+[sub_resource type="Resource" id="Resource_yikn0"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-23.428, -194.917, 0, -29.035, -183.521, 0, -32.714, -168.98, 0, -38.943, -184.876, -3, -44.565, -176.607, -3, -19.541, -183.166, 3, -10.048, -182.81, 3, -18.837, -172.824, -3, -12.507, -159.89, -3, -18.806, -165.248, 3, -29.299, -155.385, 3)
 weapon = 2
@@ -2076,19 +2200,20 @@ weapon_angle = 16.975
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-10.048, -182.81, 3)
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 airborne = true
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_o4rhd"]
+[sub_resource type="Resource" id="Resource_w4wl0"]
 script = ExtResource("2_nvdxk")
 frame = 122
-pose = SubResource("Resource_xwiy5")
+pose = SubResource("Resource_yikn0")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_f57uu"]
+[sub_resource type="Resource" id="Resource_iovet"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-27.002, -191.86, 0, -32.984, -180.657, 0, -37.143, -166.245, 0, -42.892, -182.012, -3, -48.514, -173.742, -3, -23.508, -179.982, 3, -14.032, -179.307, 3, -23.173, -169.737, -3, -17.369, -156.559, -3, -23.532, -161.543, 3, -34.595, -152.325, 3)
 weapon = 2
@@ -2096,19 +2221,20 @@ weapon_angle = 25.613
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-14.032, -179.307, 3)
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 airborne = true
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_yikn0"]
+[sub_resource type="Resource" id="Resource_32rfk"]
 script = ExtResource("2_nvdxk")
 frame = 123
-pose = SubResource("Resource_f57uu")
+pose = SubResource("Resource_iovet")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_w4wl0"]
+[sub_resource type="Resource" id="Resource_0q08s"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-30.581, -188.18, 0, -36.933, -177.183, 0, -41.571, -162.918, 0, -46.841, -178.538, -3, -52.463, -170.269, -3, -27.487, -176.175, 3, -18.04, -175.168, 3, -27.495, -165.955, -3, -22.317, -152.519, -3, -28.411, -157.072, 3, -40.062, -148.609, 3)
 weapon = 2
@@ -2116,19 +2242,20 @@ weapon_angle = 34.967
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-18.04, -175.168, 3)
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 airborne = true
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_iovet"]
+[sub_resource type="Resource" id="Resource_e0ly2"]
 script = ExtResource("2_nvdxk")
 frame = 124
-pose = SubResource("Resource_w4wl0")
+pose = SubResource("Resource_0q08s")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_32rfk"]
+[sub_resource type="Resource" id="Resource_h3o8r"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-34.171, -183.88, 0, -40.887, -173.102, 0, -46, -159, 0, -50.795, -174.457, -3, -56.418, -166.187, -3, -31.482, -171.763, 3, -22.077, -170.424, 3, -31.813, -161.467, -3, -27.343, -147.778, -3, -33.481, -151.884, 3, -45.686, -144.243, 3)
 weapon = 2
@@ -2136,19 +2263,20 @@ weapon_angle = 44.652
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-22.077, -170.424, 3)
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 airborne = true
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_0q08s"]
+[sub_resource type="Resource" id="Resource_rlb7y"]
 script = ExtResource("2_nvdxk")
 frame = 125
-pose = SubResource("Resource_32rfk")
+pose = SubResource("Resource_h3o8r")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_e0ly2"]
+[sub_resource type="Resource" id="Resource_j442i"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-37.78, -178.964, 0, -44.851, -168.414, 0, -50.429, -154.49, 0, -54.758, -169.769, -3, -60.381, -161.5, -3, -35.495, -166.761, 3, -26.14, -165.108, 3, -36.138, -156.265, -3, -32.441, -142.348, -3, -38.766, -146.043, 3, -51.453, -139.231, 3)
 weapon = 2
@@ -2156,19 +2284,20 @@ weapon_angle = 54.284
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-26.14, -165.108, 3)
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 airborne = true
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_h3o8r"]
+[sub_resource type="Resource" id="Resource_2acw0"]
 script = ExtResource("2_nvdxk")
 frame = 126
-pose = SubResource("Resource_e0ly2")
+pose = SubResource("Resource_j442i")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_rlb7y"]
+[sub_resource type="Resource" id="Resource_cfyv7"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-41.414, -173.435, 0, -48.826, -163.122, 0, -54.857, -149.388, 0, -58.734, -164.477, -3, -64.357, -156.208, -3, -39.526, -161.187, 3, -30.225, -159.252, 3, -40.489, -150.347, -3, -37.601, -136.24, -3, -44.274, -139.623, 3, -57.345, -133.58, 3)
 weapon = 2
@@ -2176,19 +2305,20 @@ weapon_angle = 63.478
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-30.225, -159.252, 3)
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 airborne = true
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_j442i"]
+[sub_resource type="Resource" id="Resource_y22r2"]
 script = ExtResource("2_nvdxk")
 frame = 127
-pose = SubResource("Resource_rlb7y")
+pose = SubResource("Resource_cfyv7")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_2acw0"]
+[sub_resource type="Resource" id="Resource_i7erd"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-45.081, -167.299, 0, -52.819, -157.228, 0, -59.286, -143.694, 0, -62.727, -158.583, -3, -68.349, -150.314, -3, -43.57, -155.059, 3, -34.321, -152.889, 3, -44.886, -143.717, -3, -42.815, -129.467, -3, -49.993, -132.694, 3, -63.344, -127.297, 3)
 weapon = 2
@@ -2196,19 +2326,20 @@ weapon_angle = 71.848
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-34.321, -152.889, 3)
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 airborne = true
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_cfyv7"]
+[sub_resource type="Resource" id="Resource_j1y0v"]
 script = ExtResource("2_nvdxk")
 frame = 128
-pose = SubResource("Resource_2acw0")
+pose = SubResource("Resource_i7erd")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_y22r2"]
+[sub_resource type="Resource" id="Resource_cs8ch"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-48.785, -160.561, 0, -56.831, -150.736, 0, -63.714, -137.408, 0, -66.739, -152.091, -3, -72.361, -143.821, -3, -47.625, -148.392, 3, -38.418, -146.049, 3, -49.351, -136.384, -3, -48.072, -122.041, -3, -55.898, -125.314, 3, -69.43, -120.39, 3)
 weapon = 2
@@ -2216,19 +2347,20 @@ weapon_angle = 79.011
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-38.418, -146.049, 3)
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 airborne = true
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_i7erd"]
+[sub_resource type="Resource" id="Resource_65heo"]
 script = ExtResource("2_nvdxk")
 frame = 129
-pose = SubResource("Resource_y22r2")
+pose = SubResource("Resource_cs8ch")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_j1y0v"]
+[sub_resource type="Resource" id="Resource_en2gg"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-52.531, -153.23, 0, -60.867, -143.648, 0, -68.143, -130.531, 0, -70.774, -145.003, -3, -76.397, -136.733, -3, -51.686, -141.206, 3, -42.505, -138.764, 3, -53.906, -128.368, -3, -53.363, -113.978, -3, -61.958, -117.527, 3, -75.583, -112.866, 3)
 weapon = 2
@@ -2236,19 +2368,20 @@ weapon_angle = 84.582
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-42.505, -138.764, 3)
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 airborne = true
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_cs8ch"]
+[sub_resource type="Resource" id="Resource_phqlg"]
 script = ExtResource("2_nvdxk")
 frame = 130
-pose = SubResource("Resource_j1y0v")
+pose = SubResource("Resource_en2gg")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_65heo"]
+[sub_resource type="Resource" id="Resource_asiv8"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-56.291, -145.285, 0, -64.908, -135.956, 0, -72.571, -123.061, 0, -74.815, -137.311, -3, -80.438, -129.041, -3, -55.731, -133.497, 3, -46.555, -131.038, 3, -58.571, -119.692, -3, -58.676, -105.293, -3, -68.143, -109.359, 3, -81.78, -104.733, 3)
 weapon = 2
@@ -2256,19 +2389,20 @@ weapon_angle = 88.287
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-46.555, -131.038, 3)
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 airborne = true
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_en2gg"]
+[sub_resource type="Resource" id="Resource_nn03m"]
 script = ExtResource("2_nvdxk")
 frame = 131
-pose = SubResource("Resource_65heo")
+pose = SubResource("Resource_asiv8")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_phqlg"]
+[sub_resource type="Resource" id="Resource_onrt5"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-60.229, -136.856, 0, -69.051, -127.721, 0, -77, -115, 0, -78.959, -129.076, -3, -84.581, -120.806, -3, -60.683, -122.246, 3, -50.699, -122.803, 3, -63.359, -110.386, -3, -64, -96, -3, -74.434, -100.83, 3, -88, -96, 3)
 weapon = 2
@@ -2276,18 +2410,19 @@ weapon_angle = 90.0
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-50.699, -122.803, 3)
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_asiv8"]
+[sub_resource type="Resource" id="Resource_mxm3n"]
 script = ExtResource("2_nvdxk")
 frame = 132
-pose = SubResource("Resource_phqlg")
+pose = SubResource("Resource_onrt5")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_nn03m"]
+[sub_resource type="Resource" id="Resource_8b7bi"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-60.229, -136.856, 0, -69.051, -127.721, 0, -77, -115, 0, -78.924, -126.132, -3, -83, -117, -3, -62.783, -119.929, 3, -53, -122, 3, -63.359, -110.386, -3, -64, -96, -3, -74.434, -100.83, 3, -88, -96, 3)
 weapon = 2
@@ -2295,18 +2430,19 @@ weapon_angle = 90.0
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-53, -122, 3)
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_onrt5"]
+[sub_resource type="Resource" id="Resource_konce"]
 script = ExtResource("2_nvdxk")
 frame = 133
-pose = SubResource("Resource_nn03m")
+pose = SubResource("Resource_8b7bi")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_mxm3n"]
+[sub_resource type="Resource" id="Resource_n3gnr"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-67.444, -133.329, 0, -76.599, -124.527, 0, -85.015, -112.11, 0, -86.486, -123.026, -3, -91.015, -114.11, -3, -69.789, -117.204, 3, -61.015, -122, 3, -70.724, -110.342, -3, -72.015, -96, -3, -81.766, -98.081, 3, -96.015, -96, 3)
 weapon = 2
@@ -2314,18 +2450,19 @@ weapon_angle = 90.0
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-61.015, -122, 3)
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_8b7bi"]
+[sub_resource type="Resource" id="Resource_qyict"]
 script = ExtResource("2_nvdxk")
 frame = 134
-pose = SubResource("Resource_mxm3n")
+pose = SubResource("Resource_n3gnr")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_konce"]
+[sub_resource type="Resource" id="Resource_xfvyp"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-74.373, -131.533, 0, -83.844, -123.073, 0, -92.709, -110.973, 0, -93.743, -121.652, -3, -98.709, -112.973, -3, -76.737, -116.038, 3, -68.709, -122, 3, -78.323, -110.333, -3, -79.709, -96, -3, -91.209, -99, 3, -103.709, -96, 3)
 weapon = 2
@@ -2333,19 +2470,20 @@ weapon_angle = 90.0
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-68.709, -122, 3)
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_n3gnr"]
+[sub_resource type="Resource" id="Resource_m1dt4"]
 script = ExtResource("2_nvdxk")
 frame = 135
 hold = 2
-pose = SubResource("Resource_konce")
+pose = SubResource("Resource_xfvyp")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_qyict"]
+[sub_resource type="Resource" id="Resource_rfm3p"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-81.026, -130.12, 0, -90.793, -122.003, 0, -100.085, -110.228, 0, -100.702, -120.655, -3, -106.085, -112.228, -3, -83.441, -115.226, 3, -76.085, -122, 3, -85.685, -110.332, -3, -87.085, -96, -3, -98.585, -99, 3, -111.085, -96, 3)
 weapon = 2
@@ -2353,18 +2491,19 @@ weapon_angle = 90.0
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-76.085, -122, 3)
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_xfvyp"]
+[sub_resource type="Resource" id="Resource_m7uls"]
 script = ExtResource("2_nvdxk")
 frame = 137
-pose = SubResource("Resource_qyict")
+pose = SubResource("Resource_rfm3p")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_m1dt4"]
+[sub_resource type="Resource" id="Resource_ynjhi"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-87.412, -128.942, 0, -97.453, -121.165, 0, -107.143, -109.716, 0, -107.37, -119.881, -3, -113.143, -111.716, -3, -89.892, -114.621, 3, -83.143, -122, 3, -92.757, -110.333, -3, -94.143, -96, -3, -105.643, -99, 3, -118.143, -96, 3)
 weapon = 2
@@ -2372,19 +2511,20 @@ weapon_angle = 90.0
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-83.143, -122, 3)
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_rfm3p"]
+[sub_resource type="Resource" id="Resource_mrwts"]
 script = ExtResource("2_nvdxk")
 frame = 138
 hold = 2
-pose = SubResource("Resource_m1dt4")
+pose = SubResource("Resource_ynjhi")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_m7uls"]
+[sub_resource type="Resource" id="Resource_hrs7a"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-93.539, -127.943, 0, -103.827, -120.498, 0, -113.885, -109.37, 0, -113.751, -119.267, -3, -119.885, -111.37, -3, -96.092, -114.16, 3, -89.885, -122, 3, -99.518, -110.335, -3, -100.885, -96, -3, -112.385, -99, 3, -124.885, -96, 3)
 weapon = 2
@@ -2392,18 +2532,19 @@ weapon_angle = 90.0
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-89.885, -122, 3)
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_ynjhi"]
+[sub_resource type="Resource" id="Resource_xlokd"]
 script = ExtResource("2_nvdxk")
 frame = 140
-pose = SubResource("Resource_m7uls")
+pose = SubResource("Resource_hrs7a")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_mrwts"]
+[sub_resource type="Resource" id="Resource_26enk"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-99.412, -127.098, 0, -109.922, -119.968, 0, -120.313, -109.15, 0, -119.851, -118.782, -3, -126.313, -111.15, -3, -102.046, -113.807, 3, -96.313, -122, 3, -105.962, -110.336, -3, -107.313, -96, -3, -118.813, -99, 3, -131.313, -96, 3)
 weapon = 2
@@ -2411,18 +2552,19 @@ weapon_angle = 90.0
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-96.313, -122, 3)
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_hrs7a"]
+[sub_resource type="Resource" id="Resource_bb8td"]
 script = ExtResource("2_nvdxk")
 frame = 141
-pose = SubResource("Resource_mrwts")
+pose = SubResource("Resource_26enk")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_xlokd"]
+[sub_resource type="Resource" id="Resource_csbfw"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-105.036, -126.395, 0, -115.739, -119.559, 0, -126.426, -109.033, 0, -125.673, -118.408, -3, -132.426, -111.033, -3, -107.755, -113.538, 3, -102.426, -122, 3, -112.085, -110.337, -3, -113.426, -96, -3, -124.926, -99, 3, -137.426, -96, 3)
 weapon = 2
@@ -2430,19 +2572,20 @@ weapon_angle = 90.0
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-102.426, -122, 3)
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_26enk"]
+[sub_resource type="Resource" id="Resource_e37xe"]
 script = ExtResource("2_nvdxk")
 frame = 142
 hold = 2
-pose = SubResource("Resource_xlokd")
+pose = SubResource("Resource_csbfw")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_bb8td"]
+[sub_resource type="Resource" id="Resource_2jk8h"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-110.414, -125.826, 0, -121.283, -119.258, 0, -132.228, -109, 0, -131.22, -118.134, -3, -138.228, -111, -3, -113.224, -113.338, 3, -108.228, -122, 3, -117.89, -110.338, -3, -119.228, -96, -3, -130.728, -99, 3, -143.228, -96, 3)
 weapon = 2
@@ -2450,18 +2593,19 @@ weapon_angle = 90.0
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-108.228, -122, 3)
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_csbfw"]
+[sub_resource type="Resource" id="Resource_xclcj"]
 script = ExtResource("2_nvdxk")
 frame = 144
-pose = SubResource("Resource_bb8td")
+pose = SubResource("Resource_2jk8h")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_e37xe"]
+[sub_resource type="Resource" id="Resource_hx6sf"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-115.548, -125.391, 0, -126.556, -119.058, 0, -137.719, -109.038, 0, -136.495, -117.953, -3, -143.719, -111.038, -3, -118.456, -113.193, 3, -113.719, -122, 3, -123.378, -110.337, -3, -124.719, -96, -3, -136.219, -99, 3, -148.719, -96, 3)
 weapon = 2
@@ -2469,19 +2613,20 @@ weapon_angle = 90.0
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-113.719, -122, 3)
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_2jk8h"]
+[sub_resource type="Resource" id="Resource_sxe8w"]
 script = ExtResource("2_nvdxk")
 frame = 145
 hold = 2
-pose = SubResource("Resource_e37xe")
+pose = SubResource("Resource_hx6sf")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_xclcj"]
+[sub_resource type="Resource" id="Resource_3v7fa"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-120.44, -125.086, 0, -131.56, -118.952, 0, -142.901, -109.135, 0, -141.5, -117.86, -3, -148.901, -111.135, -3, -123.454, -113.097, 3, -118.901, -122, 3, -128.551, -110.337, -3, -129.901, -96, -3, -141.401, -99, 3, -153.901, -96, 3)
 weapon = 2
@@ -2489,18 +2634,19 @@ weapon_angle = 90.0
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-118.901, -122, 3)
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_hx6sf"]
+[sub_resource type="Resource" id="Resource_voyo3"]
 script = ExtResource("2_nvdxk")
 frame = 147
-pose = SubResource("Resource_xclcj")
+pose = SubResource("Resource_3v7fa")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_sxe8w"]
+[sub_resource type="Resource" id="Resource_21lu5"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-125.09, -124.913, 0, -136.296, -118.938, 0, -147.776, -109.283, 0, -146.237, -117.854, -3, -153.776, -111.283, -3, -128.22, -113.042, 3, -123.776, -122, 3, -133.414, -110.335, -3, -134.776, -96, -3, -146.276, -99, 3, -158.776, -96, 3)
 weapon = 2
@@ -2508,18 +2654,19 @@ weapon_angle = 90.0
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-123.776, -122, 3)
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_3v7fa"]
+[sub_resource type="Resource" id="Resource_eas2y"]
 script = ExtResource("2_nvdxk")
 frame = 148
-pose = SubResource("Resource_sxe8w")
+pose = SubResource("Resource_21lu5")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_voyo3"]
+[sub_resource type="Resource" id="Resource_pk6ek"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-129.499, -124.871, 0, -140.767, -119.011, 0, -152.345, -109.475, 0, -150.708, -117.931, -3, -158.345, -111.475, -3, -132.756, -113.025, 3, -128.345, -122, 3, -137.971, -110.334, -3, -139.345, -96, -3, -150.845, -99, 3, -163.345, -96, 3)
 weapon = 2
@@ -2527,19 +2674,20 @@ weapon_angle = 90.0
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-128.345, -122, 3)
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_21lu5"]
+[sub_resource type="Resource" id="Resource_uklly"]
 script = ExtResource("2_nvdxk")
 frame = 149
 hold = 2
-pose = SubResource("Resource_voyo3")
+pose = SubResource("Resource_pk6ek")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_eas2y"]
+[sub_resource type="Resource" id="Resource_mdla3"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-133.67, -124.957, 0, -144.973, -119.168, 0, -156.611, -109.704, 0, -154.915, -118.089, -3, -162.611, -111.704, -3, -137.066, -113.047, 3, -132.611, -122, 3, -142.225, -110.333, -3, -143.611, -96, -3, -155.111, -99, 3, -167.611, -96, 3)
 weapon = 2
@@ -2547,18 +2695,19 @@ weapon_angle = 90.0
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-132.611, -122, 3)
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_pk6ek"]
+[sub_resource type="Resource" id="Resource_0mpjq"]
 script = ExtResource("2_nvdxk")
 frame = 151
-pose = SubResource("Resource_eas2y")
+pose = SubResource("Resource_mdla3")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_uklly"]
+[sub_resource type="Resource" id="Resource_xhphn"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-137.602, -125.17, 0, -148.918, -119.405, 0, -160.575, -109.965, 0, -158.859, -118.326, -3, -166.575, -111.965, -3, -141.149, -113.108, 3, -136.575, -122, 3, -146.18, -110.332, -3, -147.575, -96, -3, -159.075, -99, 3, -171.575, -96, 3)
 weapon = 2
@@ -2566,18 +2715,19 @@ weapon_angle = 90.0
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-136.575, -122, 3)
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_mdla3"]
+[sub_resource type="Resource" id="Resource_sktmn"]
 script = ExtResource("2_nvdxk")
 frame = 152
-pose = SubResource("Resource_uklly")
+pose = SubResource("Resource_xhphn")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_0mpjq"]
+[sub_resource type="Resource" id="Resource_npta7"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-141.298, -125.506, 0, -152.602, -119.717, 0, -164.239, -110.253, 0, -162.543, -118.638, -3, -170.239, -112.253, -3, -145.008, -113.21, 3, -140.239, -122, 3, -149.839, -110.332, -3, -151.239, -96, -3, -162.739, -99, 3, -175.239, -96, 3)
 weapon = 2
@@ -2585,19 +2735,20 @@ weapon_angle = 90.0
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-140.239, -122, 3)
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_xhphn"]
+[sub_resource type="Resource" id="Resource_d3pjl"]
 script = ExtResource("2_nvdxk")
 frame = 153
 hold = 2
-pose = SubResource("Resource_0mpjq")
+pose = SubResource("Resource_npta7")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_sktmn"]
+[sub_resource type="Resource" id="Resource_ehil2"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-144.76, -125.959, 0, -156.028, -120.1, 0, -167.606, -110.563, 0, -165.969, -119.019, -3, -173.606, -112.563, -3, -148.64, -113.36, 3, -143.606, -122, 3, -153.208, -110.332, -3, -154.606, -96, -3, -166.106, -99, 3, -178.606, -96, 3)
 weapon = 2
@@ -2605,18 +2756,19 @@ weapon_angle = 90.0
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-143.606, -122, 3)
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_npta7"]
+[sub_resource type="Resource" id="Resource_r1028"]
 script = ExtResource("2_nvdxk")
 frame = 155
-pose = SubResource("Resource_sktmn")
+pose = SubResource("Resource_ehil2")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_d3pjl"]
+[sub_resource type="Resource" id="Resource_hqj43"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-147.992, -126.523, 0, -159.198, -120.548, 0, -170.678, -110.893, 0, -169.139, -119.463, -3, -176.678, -112.893, -3, -152.044, -113.561, 3, -146.678, -122, 3, -156.289, -110.333, -3, -157.678, -96, -3, -169.178, -99, 3, -181.678, -96, 3)
 weapon = 2
@@ -2624,19 +2776,20 @@ weapon_angle = 90.0
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-146.678, -122, 3)
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_ehil2"]
+[sub_resource type="Resource" id="Resource_aand3"]
 script = ExtResource("2_nvdxk")
 frame = 156
 hold = 2
-pose = SubResource("Resource_d3pjl")
+pose = SubResource("Resource_hqj43")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_r1028"]
+[sub_resource type="Resource" id="Resource_dnvq0"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-150.996, -127.189, 0, -162.116, -121.055, 0, -173.457, -111.238, 0, -172.056, -119.963, -3, -179.457, -113.238, -3, -155.212, -113.822, 3, -149.457, -122, 3, -159.086, -110.335, -3, -160.457, -96, -3, -171.957, -99, 3, -184.457, -96, 3)
 weapon = 2
@@ -2644,18 +2797,19 @@ weapon_angle = 90.0
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-149.457, -122, 3)
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_hqj43"]
+[sub_resource type="Resource" id="Resource_o1t5a"]
 script = ExtResource("2_nvdxk")
 frame = 158
-pose = SubResource("Resource_r1028")
+pose = SubResource("Resource_dnvq0")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_aand3"]
+[sub_resource type="Resource" id="Resource_r8bc6"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-153.776, -127.948, 0, -164.784, -121.615, 0, -175.947, -111.595, 0, -174.723, -120.51, -3, -181.947, -113.595, -3, -158.136, -114.145, 3, -151.947, -122, 3, -161.602, -110.337, -3, -162.947, -96, -3, -174.447, -99, 3, -186.947, -96, 3)
 weapon = 2
@@ -2663,18 +2817,19 @@ weapon_angle = 90.0
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-151.947, -122, 3)
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_dnvq0"]
+[sub_resource type="Resource" id="Resource_iq3v6"]
 script = ExtResource("2_nvdxk")
 frame = 159
-pose = SubResource("Resource_aand3")
+pose = SubResource("Resource_r8bc6")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_o1t5a"]
+[sub_resource type="Resource" id="Resource_46c1t"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-156.336, -128.789, 0, -167.205, -122.221, 0, -178.15, -111.963, 0, -177.142, -121.097, -3, -184.15, -113.963, -3, -160.806, -114.537, 3, -154.15, -122, 3, -163.841, -110.34, -3, -165.15, -96, -3, -176.65, -99, 3, -189.15, -96, 3)
 weapon = 2
@@ -2682,19 +2837,20 @@ weapon_angle = 90.0
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-154.15, -122, 3)
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_r8bc6"]
+[sub_resource type="Resource" id="Resource_7er2t"]
 script = ExtResource("2_nvdxk")
 frame = 160
 hold = 2
-pose = SubResource("Resource_o1t5a")
+pose = SubResource("Resource_46c1t")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_iq3v6"]
+[sub_resource type="Resource" id="Resource_ek8wl"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-158.679, -129.699, 0, -169.383, -122.863, 0, -180.069, -112.338, 0, -179.316, -121.713, -3, -186.069, -114.338, -3, -163.208, -114.997, 3, -156.069, -122, 3, -165.808, -110.345, -3, -167.069, -96, -3, -176.854, -98.301, 3, -191.069, -96, 3)
 weapon = 2
@@ -2702,18 +2858,19 @@ weapon_angle = 90.0
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-156.069, -122, 3)
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_46c1t"]
+[sub_resource type="Resource" id="Resource_bd5ht"]
 script = ExtResource("2_nvdxk")
 frame = 162
-pose = SubResource("Resource_iq3v6")
+pose = SubResource("Resource_ek8wl")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_7er2t"]
+[sub_resource type="Resource" id="Resource_liq48"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-160.809, -130.665, 0, -171.319, -123.536, 0, -181.709, -112.718, 0, -181.248, -122.35, -3, -187.709, -114.718, -3, -165.331, -115.526, 3, -157.709, -122, 3, -167.505, -110.35, -3, -168.709, -96, -3, -178.558, -98.666, 3, -192.709, -96, 3)
 weapon = 2
@@ -2721,18 +2878,19 @@ weapon_angle = 90.0
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-157.709, -122, 3)
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_ek8wl"]
+[sub_resource type="Resource" id="Resource_pi0d7"]
 script = ExtResource("2_nvdxk")
 frame = 163
-pose = SubResource("Resource_7er2t")
+pose = SubResource("Resource_liq48")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_bd5ht"]
+[sub_resource type="Resource" id="Resource_m6shb"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-162.728, -131.674, 0, -173.016, -124.228, 0, -183.074, -113.1, 0, -182.94, -122.998, -3, -189.074, -115.1, -3, -167.163, -116.12, 3, -159.074, -122, 3, -168.938, -110.355, -3, -170.074, -96, -3, -179.997, -99.033, 3, -194.074, -96, 3)
 weapon = 2
@@ -2740,19 +2898,20 @@ weapon_angle = 90.0
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-159.074, -122, 3)
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_liq48"]
+[sub_resource type="Resource" id="Resource_tsrgv"]
 script = ExtResource("2_nvdxk")
 frame = 164
 hold = 2
-pose = SubResource("Resource_bd5ht")
+pose = SubResource("Resource_m6shb")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_pi0d7"]
+[sub_resource type="Resource" id="Resource_r3sfo"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-164.437, -132.71, 0, -174.478, -124.934, 0, -184.169, -113.484, 0, -184.395, -123.649, -3, -190.169, -115.484, -3, -168.696, -116.775, 3, -160.169, -122, 3, -170.112, -110.361, -3, -171.169, -96, -3, -181.176, -99.399, 3, -195.169, -96, 3)
 weapon = 2
@@ -2760,18 +2919,19 @@ weapon_angle = 90.0
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-160.169, -122, 3)
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_m6shb"]
+[sub_resource type="Resource" id="Resource_0pffd"]
 script = ExtResource("2_nvdxk")
 frame = 166
-pose = SubResource("Resource_pi0d7")
+pose = SubResource("Resource_r3sfo")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_tsrgv"]
+[sub_resource type="Resource" id="Resource_6ufrf"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-165.94, -133.76, 0, -175.708, -125.643, 0, -184.999, -113.868, 0, -185.616, -124.295, -3, -190.999, -115.868, -3, -169.923, -117.487, 3, -160.999, -122, 3, -171.031, -110.367, -3, -171.999, -96, -3, -182.099, -99.763, 3, -195.999, -96, 3)
 weapon = 2
@@ -2779,19 +2939,20 @@ weapon_angle = 90.0
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-160.999, -122, 3)
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_r3sfo"]
+[sub_resource type="Resource" id="Resource_d32m7"]
 script = ExtResource("2_nvdxk")
 frame = 167
 hold = 2
-pose = SubResource("Resource_tsrgv")
+pose = SubResource("Resource_6ufrf")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_0pffd"]
+[sub_resource type="Resource" id="Resource_1ei0o"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-167.236, -134.81, 0, -176.708, -126.349, 0, -185.573, -114.249, 0, -186.606, -124.929, -3, -191.573, -116.249, -3, -170.843, -118.25, 3, -161.573, -122, 3, -171.704, -110.374, -3, -172.573, -96, -3, -182.776, -100.123, 3, -196.573, -96, 3)
 weapon = 2
@@ -2799,18 +2960,19 @@ weapon_angle = 90.0
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-161.573, -122, 3)
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_6ufrf"]
+[sub_resource type="Resource" id="Resource_3krnn"]
 script = ExtResource("2_nvdxk")
 frame = 169
-pose = SubResource("Resource_0pffd")
+pose = SubResource("Resource_1ei0o")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_d32m7"]
+[sub_resource type="Resource" id="Resource_7bhyy"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-168.33, -135.846, 0, -177.485, -127.044, 0, -185.9, -114.627, 0, -187.372, -125.543, -3, -191.9, -116.627, -3, -171.459, -119.063, 3, -161.9, -122, 3, -172.141, -110.38, -3, -172.9, -96, -3, -183.215, -100.48, 3, -196.9, -96, 3)
 weapon = 2
@@ -2818,18 +2980,19 @@ weapon_angle = 90.0
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-161.9, -122, 3)
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_1ei0o"]
+[sub_resource type="Resource" id="Resource_rcfb3"]
 script = ExtResource("2_nvdxk")
 frame = 170
-pose = SubResource("Resource_d32m7")
+pose = SubResource("Resource_7bhyy")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_3krnn"]
+[sub_resource type="Resource" id="Resource_8qang"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-169.229, -136.856, 0, -178.051, -127.721, 0, -186, -115, 0, -187.924, -126.132, -3, -192, -117, -3, -171.783, -119.929, 3, -162, -122, 3, -172.359, -110.386, -3, -173, -96, -3, -183.434, -100.83, 3, -197, -96, 3)
 weapon = 2
@@ -2837,19 +3000,20 @@ weapon_angle = 90.0
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-162, -122, 3)
+grip_socket = nan
 bend = 1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_7bhyy"]
+[sub_resource type="Resource" id="Resource_vpllb"]
 script = ExtResource("2_nvdxk")
 frame = 171
 hold = 2
-pose = SubResource("Resource_3krnn")
+pose = SubResource("Resource_8qang")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_rcfb3"]
+[sub_resource type="Resource" id="Resource_hu4mr"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-169.292, -136.867, 0, -178.104, -127.754, 0, -186, -115, 0, -187.947, -125.991, -3, -191.982, -116.841, -3, -170.051, -121.824, 3, -162.18, -127.992, 3, -172.03, -111.506, -3, -173.476, -97.179, -3, -183.434, -100.83, 3, -197, -96, 3)
 weapon = 2
@@ -2857,19 +3021,20 @@ weapon_angle = 88.702
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-162.18, -127.992, 3)
+grip_socket = nan
 bend = 0.987
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_8qang"]
+[sub_resource type="Resource" id="Resource_8rn0k"]
 script = ExtResource("2_nvdxk")
 frame = 173
 hold = 2
-pose = SubResource("Resource_rcfb3")
+pose = SubResource("Resource_hu4mr")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_vpllb"]
+[sub_resource type="Resource" id="Resource_v844i"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-169.472, -136.897, 0, -178.254, -127.846, 0, -186, -115, 0, -188.099, -126.092, -3, -191.712, -116.768, -3, -170.154, -121.982, 3, -162.076, -127.877, 3, -171.82, -112.494, -3, -173.952, -98.253, -3, -183.434, -100.83, 3, -197, -96, 3)
 weapon = 2
@@ -2877,19 +3042,20 @@ weapon_angle = 84.98
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-162.076, -127.877, 3)
+grip_socket = nan
 bend = 0.949
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_hu4mr"]
+[sub_resource type="Resource" id="Resource_kkut0"]
 script = ExtResource("2_nvdxk")
 frame = 175
 hold = 2
-pose = SubResource("Resource_vpllb")
+pose = SubResource("Resource_v844i")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_8rn0k"]
+[sub_resource type="Resource" id="Resource_6yrn1"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-169.76, -136.941, 0, -178.495, -127.99, 0, -186, -115, 0, -188.338, -126.225, -3, -191.283, -116.668, -3, -170.933, -121.447, 3, -162.914, -127.421, 3, -171.705, -113.267, -3, -174.429, -99.127, -3, -183.434, -100.83, 3, -197, -96, 3)
 weapon = 2
@@ -2897,19 +3063,20 @@ weapon_angle = 79.087
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-162.914, -127.421, 3)
+grip_socket = nan
 bend = 0.889
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_v844i"]
+[sub_resource type="Resource" id="Resource_nqmm2"]
 script = ExtResource("2_nvdxk")
 frame = 177
 hold = 2
-pose = SubResource("Resource_8rn0k")
+pose = SubResource("Resource_6yrn1")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_kkut0"]
+[sub_resource type="Resource" id="Resource_hs70x"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-170.147, -137.993, 0, -178.819, -129.173, 0, -186, -116, 0, -188.396, -126.294, -3, -190.713, -116.566, -3, -172.451, -121.462, 3, -163.703, -126.307, 3, -171.772, -113.779, -3, -174.905, -99.723, -3, -183.806, -101.768, 3, -197, -96, 3)
 weapon = 2
@@ -2917,19 +3084,20 @@ weapon_angle = 71.281
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-163.703, -126.307, 3)
+grip_socket = nan
 bend = 0.81
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_6yrn1"]
+[sub_resource type="Resource" id="Resource_8j8ng"]
 script = ExtResource("2_nvdxk")
 frame = 179
 hold = 2
-pose = SubResource("Resource_kkut0")
+pose = SubResource("Resource_hs70x")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_nqmm2"]
+[sub_resource type="Resource" id="Resource_hlp7r"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-170.623, -138.046, 0, -179.217, -129.384, 0, -186, -116, 0, -188.788, -126.487, -3, -189.02, -116.489, -3, -173.079, -121.49, 3, -163.455, -124.206, 3, -171.75, -113.924, -3, -175.381, -99.989, -3, -182.883, -101.941, 3, -196, -96, 3)
 weapon = 2
@@ -2937,19 +3105,20 @@ weapon_angle = 61.815
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-163.455, -124.206, 3)
+grip_socket = nan
 bend = 0.714
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_hs70x"]
+[sub_resource type="Resource" id="Resource_l7r6n"]
 script = ExtResource("2_nvdxk")
 frame = 181
 hold = 2
-pose = SubResource("Resource_nqmm2")
+pose = SubResource("Resource_hlp7r")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_8j8ng"]
+[sub_resource type="Resource" id="Resource_07d48"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-171.179, -139.094, 0, -179.682, -130.612, 0, -186, -117, 0, -188.774, -126.448, -3, -188.228, -116.463, -3, -174.161, -122.273, 3, -164.18, -122.884, 3, -171.968, -113.765, -3, -175.857, -99.9, -3, -183.333, -102.849, 3, -196, -96, 3)
 weapon = 2
@@ -2957,19 +3126,20 @@ weapon_angle = 50.945
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-164.18, -122.884, 3)
+grip_socket = nan
 bend = 0.603
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_hlp7r"]
+[sub_resource type="Resource" id="Resource_2x6j5"]
 script = ExtResource("2_nvdxk")
 frame = 183
 hold = 2
-pose = SubResource("Resource_8j8ng")
+pose = SubResource("Resource_07d48")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_l7r6n"]
+[sub_resource type="Resource" id="Resource_02xgp"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-171.804, -139.128, 0, -180.204, -130.845, 0, -186, -117, 0, -189.138, -126.351, -3, -187.364, -116.509, -3, -175.87, -121.833, 3, -165.891, -122.472, 3, -172.103, -113.229, -3, -176.333, -99.464, -3, -183.333, -102.849, 3, -196, -96, 3)
 weapon = 2
@@ -2977,19 +3147,20 @@ weapon_angle = 38.926
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-165.891, -122.472, 3)
+grip_socket = nan
 bend = 0.481
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_07d48"]
+[sub_resource type="Resource" id="Resource_1a1fp"]
 script = ExtResource("2_nvdxk")
 frame = 185
 hold = 2
-pose = SubResource("Resource_l7r6n")
+pose = SubResource("Resource_02xgp")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_2x6j5"]
+[sub_resource type="Resource" id="Resource_yg00w"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-172.488, -140.145, 0, -180.776, -132.072, 0, -186, -118, 0, -188.96, -126.327, -3, -186.456, -116.645, -3, -176.598, -122.987, 3, -166.598, -123.005, 3, -172.685, -112.517, -3, -176.81, -98.721, -3, -183.869, -103.759, 3, -196, -96, 3)
 weapon = 2
@@ -2997,19 +3168,20 @@ weapon_angle = 26.014
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-166.598, -123.005, 3)
+grip_socket = nan
 bend = 0.35
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_02xgp"]
+[sub_resource type="Resource" id="Resource_gjlug"]
 script = ExtResource("2_nvdxk")
 frame = 187
 hold = 3
-pose = SubResource("Resource_2x6j5")
+pose = SubResource("Resource_yg00w")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_1a1fp"]
+[sub_resource type="Resource" id="Resource_y3g7m"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-173.217, -140.139, 0, -181.385, -132.286, 0, -186, -118, 0, -189.013, -125.821, -3, -184.534, -116.88, -3, -177.289, -123.163, 3, -167.312, -122.489, 3, -173.138, -111.525, -3, -177.286, -97.736, -3, -182.975, -103.921, 3, -195, -96, 3)
 weapon = 2
@@ -3017,19 +3189,20 @@ weapon_angle = 12.464
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-167.312, -122.489, 3)
+grip_socket = nan
 bend = 0.213
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_yg00w"]
+[sub_resource type="Resource" id="Resource_8awfb"]
 script = ExtResource("2_nvdxk")
 frame = 190
 hold = 2
-pose = SubResource("Resource_1a1fp")
+pose = SubResource("Resource_y3g7m")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_gjlug"]
+[sub_resource type="Resource" id="Resource_0g410"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-173.979, -141.107, 0, -182.02, -133.478, 0, -186, -119, 0, -189.201, -126.519, -3, -183.631, -118.214, -3, -177.942, -124.348, 3, -168.043, -122.933, 3, -174.319, -110.579, -3, -177.762, -96.596, -3, -183.603, -104.801, 3, -195, -96, 3)
 weapon = 2
@@ -3037,19 +3210,20 @@ weapon_angle = -1.47
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-168.043, -122.933, 3)
+grip_socket = nan
 bend = 0.071
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_y3g7m"]
+[sub_resource type="Resource" id="Resource_asn36"]
 script = ExtResource("2_nvdxk")
 frame = 192
 hold = 2
-pose = SubResource("Resource_gjlug")
+pose = SubResource("Resource_0g410")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_8awfb"]
+[sub_resource type="Resource" id="Resource_dfene"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-174.758, -141.049, 0, -182.669, -133.644, 0, -186, -119, 0, -189.332, -126.187, -3, -182.772, -118.639, -3, -179.641, -124.113, 3, -169.799, -122.346, 3, -174.738, -110.026, -3, -178, -96, -3, -183.603, -104.801, 3, -195, -96, 3)
 weapon = 2
@@ -3057,19 +3231,20 @@ weapon_angle = -15.53
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-169.799, -122.346, 3)
+grip_socket = nan
 bend = -0.071
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_0g410"]
+[sub_resource type="Resource" id="Resource_jb11s"]
 script = ExtResource("2_nvdxk")
 frame = 194
 hold = 2
-pose = SubResource("Resource_8awfb")
+pose = SubResource("Resource_dfene")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_asn36"]
+[sub_resource type="Resource" id="Resource_lxd6s"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-175.54, -141.964, 0, -183.319, -134.779, 0, -186, -120, 0, -188.828, -126.433, -3, -181.984, -119.142, -3, -180.264, -125.257, 3, -170.586, -122.74, 3, -175.471, -110.176, -3, -178, -96, -3, -184.352, -105.695, 3, -195, -96, 3)
 weapon = 2
@@ -3077,19 +3252,20 @@ weapon_angle = -29.464
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-170.586, -122.74, 3)
+grip_socket = nan
 bend = -0.213
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_dfene"]
+[sub_resource type="Resource" id="Resource_1daxk"]
 script = ExtResource("2_nvdxk")
 frame = 196
 hold = 2
-pose = SubResource("Resource_asn36")
+pose = SubResource("Resource_lxd6s")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_jb11s"]
+[sub_resource type="Resource" id="Resource_fnofd"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-176.308, -141.856, 0, -183.956, -134.883, 0, -186, -120, 0, -188.189, -125.823, -3, -180.283, -119.7, -3, -180.867, -125.372, 3, -171.408, -122.129, 3, -175.471, -110.176, -3, -178, -96, -3, -183.471, -105.824, 3, -194, -96, 3)
 weapon = 2
@@ -3097,19 +3273,20 @@ weapon_angle = -43.014
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-171.408, -122.129, 3)
+grip_socket = nan
 bend = -0.35
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_lxd6s"]
+[sub_resource type="Resource" id="Resource_34ej3"]
 script = ExtResource("2_nvdxk")
 frame = 198
 hold = 2
-pose = SubResource("Resource_jb11s")
+pose = SubResource("Resource_fnofd")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_1daxk"]
+[sub_resource type="Resource" id="Resource_vlkee"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-177.046, -142.729, 0, -184.568, -135.956, 0, -186, -121, 0, -187.579, -126.42, -3, -179.68, -120.288, -3, -181.465, -126.45, 3, -172.267, -122.528, 3, -176.357, -110.306, -3, -178, -96, -3, -184.357, -106.694, 3, -194, -96, 3)
 weapon = 2
@@ -3117,19 +3294,20 @@ weapon_angle = -55.926
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-172.267, -122.528, 3)
+grip_socket = nan
 bend = -0.481
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_fnofd"]
+[sub_resource type="Resource" id="Resource_316c5"]
 script = ExtResource("2_nvdxk")
 frame = 200
 hold = 2
-pose = SubResource("Resource_1daxk")
+pose = SubResource("Resource_vlkee")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_34ej3"]
+[sub_resource type="Resource" id="Resource_yyyqp"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-177.737, -142.59, 0, -185.139, -136.002, 0, -186, -121, 0, -187.581, -126.305, -3, -179.181, -120.877, -3, -182.076, -126.482, 3, -173.161, -121.953, 3, -176.357, -110.306, -3, -178, -96, -3, -184.357, -106.694, 3, -194, -96, 3)
 weapon = 2
@@ -3137,19 +3315,20 @@ weapon_angle = -67.945
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-173.161, -121.953, 3)
+grip_socket = nan
 bend = -0.603
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_vlkee"]
+[sub_resource type="Resource" id="Resource_djbn7"]
 script = ExtResource("2_nvdxk")
 frame = 202
 hold = 2
-pose = SubResource("Resource_34ej3")
+pose = SubResource("Resource_yyyqp")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_316c5"]
+[sub_resource type="Resource" id="Resource_8833w"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-178.364, -143.448, 0, -185.656, -137.025, 0, -186, -122, 0, -187.016, -127.117, -3, -178.784, -121.441, -3, -182.723, -127.465, 3, -174.087, -122.422, 3, -177.48, -110.391, -3, -178, -96, -3, -185.48, -107.609, 3, -194, -96, 3)
 weapon = 2
@@ -3157,19 +3336,20 @@ weapon_angle = -78.815
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-174.087, -122.422, 3)
+grip_socket = nan
 bend = -0.714
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_yyyqp"]
+[sub_resource type="Resource" id="Resource_smhub"]
 script = ExtResource("2_nvdxk")
 frame = 204
 hold = 2
-pose = SubResource("Resource_316c5")
+pose = SubResource("Resource_8833w")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_djbn7"]
+[sub_resource type="Resource" id="Resource_8o1k5"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-178.913, -143.31, 0, -186.108, -137.03, 0, -186, -122, 0, -186.094, -127.03, -3, -177.48, -121.951, -3, -183.43, -127.395, 3, -175.041, -121.951, 3, -177.48, -110.391, -3, -178, -96, -3, -184.566, -107.672, 3, -193, -96, 3)
 weapon = 2
@@ -3177,19 +3357,20 @@ weapon_angle = -88.281
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-175.041, -121.951, 3)
+grip_socket = nan
 bend = -0.81
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_8833w"]
+[sub_resource type="Resource" id="Resource_mwnj1"]
 script = ExtResource("2_nvdxk")
 frame = 206
 hold = 2
-pose = SubResource("Resource_djbn7")
+pose = SubResource("Resource_8o1k5")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_smhub"]
+[sub_resource type="Resource" id="Resource_0h6aw"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-179.366, -144.186, 0, -186.48, -138.024, 0, -186, -123, 0, -185.483, -128.074, -3, -177.26, -122.383, -3, -184.214, -128.284, 3, -176.016, -122.558, 3, -179.106, -110.357, -3, -178, -96, -3, -186.029, -108.6, 3, -193, -96, 3)
 weapon = 2
@@ -3197,19 +3378,20 @@ weapon_angle = -96.087
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-176.016, -122.558, 3)
+grip_socket = nan
 bend = -0.889
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_8o1k5"]
+[sub_resource type="Resource" id="Resource_c748r"]
 script = ExtResource("2_nvdxk")
 frame = 208
 hold = 3
-pose = SubResource("Resource_smhub")
+pose = SubResource("Resource_0h6aw")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_mwnj1"]
+[sub_resource type="Resource" id="Resource_qdt4l"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-179.708, -144.088, 0, -186.761, -138.013, 0, -186, -123, 0, -185.547, -128.087, -3, -177.113, -122.714, -3, -185.08, -128.155, 3, -177.004, -122.258, 3, -179.106, -110.357, -3, -178, -96, -3, -186.029, -108.6, 3, -193, -96, 3)
 weapon = 2
@@ -3217,19 +3399,20 @@ weapon_angle = -101.98
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-177.004, -122.258, 3)
+grip_socket = nan
 bend = -0.949
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_0h6aw"]
+[sub_resource type="Resource" id="Resource_sm2im"]
 script = ExtResource("2_nvdxk")
 frame = 211
 hold = 2
-pose = SubResource("Resource_mwnj1")
+pose = SubResource("Resource_qdt4l")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_c748r"]
+[sub_resource type="Resource" id="Resource_ovgd3"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-179.925, -144.023, 0, -186.938, -138.004, 0, -186, -123, 0, -185.588, -128.095, -3, -177.028, -122.926, -3, -184.886, -128.217, 3, -177.001, -122.067, 3, -179.106, -110.357, -3, -178, -96, -3, -186.029, -108.6, 3, -193, -96, 3)
 weapon = 2
@@ -3237,59 +3420,20 @@ weapon_angle = -105.702
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-177.001, -122.067, 3)
+grip_socket = nan
 bend = -0.987
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
-format_version = 1
+format_version = 2
 
-[sub_resource type="Resource" id="Resource_qdt4l"]
+[sub_resource type="Resource" id="Resource_tldeq"]
 script = ExtResource("2_nvdxk")
 frame = 213
 hold = 2
-pose = SubResource("Resource_c748r")
-format_version = 1
-
-[sub_resource type="Resource" id="Resource_sm2im"]
-script = ExtResource("3_ulnbm")
-points = PackedVector3Array(-180, -144, 0, -187, -138, 0, -186, -123, 0, -184, -127, -3, -177, -123, -3, -190, -128, 3, -177, -122, 3, -179.106, -110.357, -3, -178, -96, -3, -186.029, -108.6, 3, -193, -96, 3)
-weapon = 2
-weapon_angle = -107.0
-weapon_size = 0.94
-weapon_second_angle = nan
-weapon_free = Vector3(-177, -122, 3)
-bend = -1.0
-toes = PackedFloat32Array()
-pinned = PackedInt32Array()
-format_version = 1
-
-[sub_resource type="Resource" id="Resource_ovgd3"]
-script = ExtResource("2_nvdxk")
-frame = 215
-hold = 4
-pose = SubResource("Resource_sm2im")
-format_version = 1
-
-[sub_resource type="Resource" id="Resource_tldeq"]
-script = ExtResource("3_ulnbm")
-points = PackedVector3Array(-180, -144, 0, -187, -138, 0, -186, -123, 0, -184, -127, -3, -177, -123, -3, -190, -128, 3, -177, -122, 3, -179.106, -110.357, -3, -178, -96, -3, -186.029, -108.6, 3, -193, -96, 3)
-weapon = 2
-weapon_angle = -107.0
-weapon_size = 0.94
-weapon_second_angle = nan
-weapon_free = Vector3(-177, -122, 3)
-bend = -1.0
-toes = PackedFloat32Array()
-pinned = PackedInt32Array()
+pose = SubResource("Resource_ovgd3")
 format_version = 1
 
 [sub_resource type="Resource" id="Resource_qabxl"]
-script = ExtResource("2_nvdxk")
-frame = 219
-hold = 3
-pose = SubResource("Resource_tldeq")
-format_version = 1
-
-[sub_resource type="Resource" id="Resource_mhup5"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-180, -144, 0, -187, -138, 0, -186, -123, 0, -184, -127, -3, -177, -123, -3, -190, -128, 3, -177, -122, 3, -179.106, -110.357, -3, -178, -96, -3, -186.029, -108.6, 3, -193, -96, 3)
 weapon = 2
@@ -3297,19 +3441,20 @@ weapon_angle = -107.0
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-177, -122, 3)
+grip_socket = nan
 bend = -1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
+format_version = 2
+
+[sub_resource type="Resource" id="Resource_mhup5"]
+script = ExtResource("2_nvdxk")
+frame = 215
+hold = 4
+pose = SubResource("Resource_qabxl")
 format_version = 1
 
 [sub_resource type="Resource" id="Resource_6617g"]
-script = ExtResource("2_nvdxk")
-frame = 222
-hold = 3
-pose = SubResource("Resource_mhup5")
-format_version = 1
-
-[sub_resource type="Resource" id="Resource_qo74l"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-180, -144, 0, -187, -138, 0, -186, -123, 0, -184, -127, -3, -177, -123, -3, -190, -128, 3, -177, -122, 3, -179.106, -110.357, -3, -178, -96, -3, -186.029, -108.6, 3, -193, -96, 3)
 weapon = 2
@@ -3317,19 +3462,20 @@ weapon_angle = -107.0
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-177, -122, 3)
+grip_socket = nan
 bend = -1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
+format_version = 2
+
+[sub_resource type="Resource" id="Resource_qo74l"]
+script = ExtResource("2_nvdxk")
+frame = 219
+hold = 3
+pose = SubResource("Resource_6617g")
 format_version = 1
 
 [sub_resource type="Resource" id="Resource_oy3xj"]
-script = ExtResource("2_nvdxk")
-frame = 225
-hold = 3
-pose = SubResource("Resource_qo74l")
-format_version = 1
-
-[sub_resource type="Resource" id="Resource_vtr7r"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-180, -144, 0, -187, -138, 0, -186, -123, 0, -184, -127, -3, -177, -123, -3, -190, -128, 3, -177, -122, 3, -179.106, -110.357, -3, -178, -96, -3, -186.029, -108.6, 3, -193, -96, 3)
 weapon = 2
@@ -3337,19 +3483,20 @@ weapon_angle = -107.0
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-177, -122, 3)
+grip_socket = nan
 bend = -1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
+format_version = 2
+
+[sub_resource type="Resource" id="Resource_vtr7r"]
+script = ExtResource("2_nvdxk")
+frame = 222
+hold = 3
+pose = SubResource("Resource_oy3xj")
 format_version = 1
 
 [sub_resource type="Resource" id="Resource_6n0je"]
-script = ExtResource("2_nvdxk")
-frame = 228
-hold = 3
-pose = SubResource("Resource_vtr7r")
-format_version = 1
-
-[sub_resource type="Resource" id="Resource_vturr"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-180, -144, 0, -187, -138, 0, -186, -123, 0, -184, -127, -3, -177, -123, -3, -190, -128, 3, -177, -122, 3, -179.106, -110.357, -3, -178, -96, -3, -186.029, -108.6, 3, -193, -96, 3)
 weapon = 2
@@ -3357,19 +3504,20 @@ weapon_angle = -107.0
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-177, -122, 3)
+grip_socket = nan
 bend = -1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
+format_version = 2
+
+[sub_resource type="Resource" id="Resource_vturr"]
+script = ExtResource("2_nvdxk")
+frame = 225
+hold = 3
+pose = SubResource("Resource_6n0je")
 format_version = 1
 
 [sub_resource type="Resource" id="Resource_q0pob"]
-script = ExtResource("2_nvdxk")
-frame = 231
-hold = 3
-pose = SubResource("Resource_vturr")
-format_version = 1
-
-[sub_resource type="Resource" id="Resource_r4u7e"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-180, -144, 0, -187, -138, 0, -186, -123, 0, -184, -127, -3, -177, -123, -3, -190, -128, 3, -177, -122, 3, -179.106, -110.357, -3, -178, -96, -3, -186.029, -108.6, 3, -193, -96, 3)
 weapon = 2
@@ -3377,19 +3525,20 @@ weapon_angle = -107.0
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-177, -122, 3)
+grip_socket = nan
 bend = -1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
+format_version = 2
+
+[sub_resource type="Resource" id="Resource_r4u7e"]
+script = ExtResource("2_nvdxk")
+frame = 228
+hold = 3
+pose = SubResource("Resource_q0pob")
 format_version = 1
 
 [sub_resource type="Resource" id="Resource_13du6"]
-script = ExtResource("2_nvdxk")
-frame = 234
-hold = 3
-pose = SubResource("Resource_r4u7e")
-format_version = 1
-
-[sub_resource type="Resource" id="Resource_f7ued"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-180, -144, 0, -187, -138, 0, -186, -123, 0, -184, -127, -3, -177, -123, -3, -190, -128, 3, -177, -122, 3, -179.106, -110.357, -3, -178, -96, -3, -186.029, -108.6, 3, -193, -96, 3)
 weapon = 2
@@ -3397,19 +3546,20 @@ weapon_angle = -107.0
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-177, -122, 3)
+grip_socket = nan
 bend = -1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
+format_version = 2
+
+[sub_resource type="Resource" id="Resource_f7ued"]
+script = ExtResource("2_nvdxk")
+frame = 231
+hold = 3
+pose = SubResource("Resource_13du6")
 format_version = 1
 
 [sub_resource type="Resource" id="Resource_1pob2"]
-script = ExtResource("2_nvdxk")
-frame = 237
-hold = 3
-pose = SubResource("Resource_f7ued")
-format_version = 1
-
-[sub_resource type="Resource" id="Resource_glv3d"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-180, -144, 0, -187, -138, 0, -186, -123, 0, -184, -127, -3, -177, -123, -3, -190, -128, 3, -177, -122, 3, -179.106, -110.357, -3, -178, -96, -3, -186.029, -108.6, 3, -193, -96, 3)
 weapon = 2
@@ -3417,19 +3567,20 @@ weapon_angle = -107.0
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-177, -122, 3)
+grip_socket = nan
 bend = -1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
+format_version = 2
+
+[sub_resource type="Resource" id="Resource_glv3d"]
+script = ExtResource("2_nvdxk")
+frame = 234
+hold = 3
+pose = SubResource("Resource_1pob2")
 format_version = 1
 
 [sub_resource type="Resource" id="Resource_l8515"]
-script = ExtResource("2_nvdxk")
-frame = 240
-hold = 3
-pose = SubResource("Resource_glv3d")
-format_version = 1
-
-[sub_resource type="Resource" id="Resource_ovsfa"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-180, -144, 0, -187, -138, 0, -186, -123, 0, -184, -127, -3, -177, -123, -3, -190, -128, 3, -177, -122, 3, -179.106, -110.357, -3, -178, -96, -3, -186.029, -108.6, 3, -193, -96, 3)
 weapon = 2
@@ -3437,19 +3588,20 @@ weapon_angle = -107.0
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-177, -122, 3)
+grip_socket = nan
 bend = -1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
+format_version = 2
+
+[sub_resource type="Resource" id="Resource_ovsfa"]
+script = ExtResource("2_nvdxk")
+frame = 237
+hold = 3
+pose = SubResource("Resource_l8515")
 format_version = 1
 
 [sub_resource type="Resource" id="Resource_rrnke"]
-script = ExtResource("2_nvdxk")
-frame = 243
-hold = 3
-pose = SubResource("Resource_ovsfa")
-format_version = 1
-
-[sub_resource type="Resource" id="Resource_hsw1s"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-180, -144, 0, -187, -138, 0, -186, -123, 0, -184, -127, -3, -177, -123, -3, -190, -128, 3, -177, -122, 3, -179.106, -110.357, -3, -178, -96, -3, -186.029, -108.6, 3, -193, -96, 3)
 weapon = 2
@@ -3457,19 +3609,20 @@ weapon_angle = -107.0
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-177, -122, 3)
+grip_socket = nan
 bend = -1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
+format_version = 2
+
+[sub_resource type="Resource" id="Resource_hsw1s"]
+script = ExtResource("2_nvdxk")
+frame = 240
+hold = 3
+pose = SubResource("Resource_rrnke")
 format_version = 1
 
 [sub_resource type="Resource" id="Resource_6ytby"]
-script = ExtResource("2_nvdxk")
-frame = 246
-hold = 3
-pose = SubResource("Resource_hsw1s")
-format_version = 1
-
-[sub_resource type="Resource" id="Resource_n0766"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-180, -144, 0, -187, -138, 0, -186, -123, 0, -184, -127, -3, -177, -123, -3, -190, -128, 3, -177, -122, 3, -179.106, -110.357, -3, -178, -96, -3, -186.029, -108.6, 3, -193, -96, 3)
 weapon = 2
@@ -3477,19 +3630,20 @@ weapon_angle = -107.0
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-177, -122, 3)
+grip_socket = nan
 bend = -1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
+format_version = 2
+
+[sub_resource type="Resource" id="Resource_n0766"]
+script = ExtResource("2_nvdxk")
+frame = 243
+hold = 3
+pose = SubResource("Resource_6ytby")
 format_version = 1
 
 [sub_resource type="Resource" id="Resource_ispdk"]
-script = ExtResource("2_nvdxk")
-frame = 249
-hold = 3
-pose = SubResource("Resource_n0766")
-format_version = 1
-
-[sub_resource type="Resource" id="Resource_sdqxl"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-180, -144, 0, -187, -138, 0, -186, -123, 0, -184, -127, -3, -177, -123, -3, -190, -128, 3, -177, -122, 3, -179.106, -110.357, -3, -178, -96, -3, -186.029, -108.6, 3, -193, -96, 3)
 weapon = 2
@@ -3497,19 +3651,20 @@ weapon_angle = -107.0
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-177, -122, 3)
+grip_socket = nan
 bend = -1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
+format_version = 2
+
+[sub_resource type="Resource" id="Resource_sdqxl"]
+script = ExtResource("2_nvdxk")
+frame = 246
+hold = 3
+pose = SubResource("Resource_ispdk")
 format_version = 1
 
 [sub_resource type="Resource" id="Resource_6ic7l"]
-script = ExtResource("2_nvdxk")
-frame = 252
-hold = 3
-pose = SubResource("Resource_sdqxl")
-format_version = 1
-
-[sub_resource type="Resource" id="Resource_ualhu"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-180, -144, 0, -187, -138, 0, -186, -123, 0, -184, -127, -3, -177, -123, -3, -190, -128, 3, -177, -122, 3, -179.106, -110.357, -3, -178, -96, -3, -186.029, -108.6, 3, -193, -96, 3)
 weapon = 2
@@ -3517,19 +3672,20 @@ weapon_angle = -107.0
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-177, -122, 3)
+grip_socket = nan
 bend = -1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
+format_version = 2
+
+[sub_resource type="Resource" id="Resource_ualhu"]
+script = ExtResource("2_nvdxk")
+frame = 249
+hold = 3
+pose = SubResource("Resource_6ic7l")
 format_version = 1
 
 [sub_resource type="Resource" id="Resource_rpy4w"]
-script = ExtResource("2_nvdxk")
-frame = 255
-hold = 3
-pose = SubResource("Resource_ualhu")
-format_version = 1
-
-[sub_resource type="Resource" id="Resource_oi6md"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-180, -144, 0, -187, -138, 0, -186, -123, 0, -184, -127, -3, -177, -123, -3, -190, -128, 3, -177, -122, 3, -179.106, -110.357, -3, -178, -96, -3, -186.029, -108.6, 3, -193, -96, 3)
 weapon = 2
@@ -3537,19 +3693,20 @@ weapon_angle = -107.0
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-177, -122, 3)
+grip_socket = nan
 bend = -1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
+format_version = 2
+
+[sub_resource type="Resource" id="Resource_oi6md"]
+script = ExtResource("2_nvdxk")
+frame = 252
+hold = 3
+pose = SubResource("Resource_rpy4w")
 format_version = 1
 
 [sub_resource type="Resource" id="Resource_yun67"]
-script = ExtResource("2_nvdxk")
-frame = 258
-hold = 3
-pose = SubResource("Resource_oi6md")
-format_version = 1
-
-[sub_resource type="Resource" id="Resource_gmd6i"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-180, -144, 0, -187, -138, 0, -186, -123, 0, -184, -127, -3, -177, -123, -3, -190, -128, 3, -177, -122, 3, -179.106, -110.357, -3, -178, -96, -3, -186.029, -108.6, 3, -193, -96, 3)
 weapon = 2
@@ -3557,19 +3714,20 @@ weapon_angle = -107.0
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-177, -122, 3)
+grip_socket = nan
 bend = -1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
+format_version = 2
+
+[sub_resource type="Resource" id="Resource_gmd6i"]
+script = ExtResource("2_nvdxk")
+frame = 255
+hold = 3
+pose = SubResource("Resource_yun67")
 format_version = 1
 
 [sub_resource type="Resource" id="Resource_ltrtg"]
-script = ExtResource("2_nvdxk")
-frame = 261
-hold = 3
-pose = SubResource("Resource_gmd6i")
-format_version = 1
-
-[sub_resource type="Resource" id="Resource_jfvlt"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-180, -144, 0, -187, -138, 0, -186, -123, 0, -184, -127, -3, -177, -123, -3, -190, -128, 3, -177, -122, 3, -179.106, -110.357, -3, -178, -96, -3, -186.029, -108.6, 3, -193, -96, 3)
 weapon = 2
@@ -3577,19 +3735,20 @@ weapon_angle = -107.0
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-177, -122, 3)
+grip_socket = nan
 bend = -1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
+format_version = 2
+
+[sub_resource type="Resource" id="Resource_jfvlt"]
+script = ExtResource("2_nvdxk")
+frame = 258
+hold = 3
+pose = SubResource("Resource_ltrtg")
 format_version = 1
 
 [sub_resource type="Resource" id="Resource_ens5h"]
-script = ExtResource("2_nvdxk")
-frame = 264
-hold = 3
-pose = SubResource("Resource_jfvlt")
-format_version = 1
-
-[sub_resource type="Resource" id="Resource_vlt7h"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-180, -144, 0, -187, -138, 0, -186, -123, 0, -184, -127, -3, -177, -123, -3, -190, -128, 3, -177, -122, 3, -179.106, -110.357, -3, -178, -96, -3, -186.029, -108.6, 3, -193, -96, 3)
 weapon = 2
@@ -3597,19 +3756,20 @@ weapon_angle = -107.0
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-177, -122, 3)
+grip_socket = nan
 bend = -1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
+format_version = 2
+
+[sub_resource type="Resource" id="Resource_vlt7h"]
+script = ExtResource("2_nvdxk")
+frame = 261
+hold = 3
+pose = SubResource("Resource_ens5h")
 format_version = 1
 
 [sub_resource type="Resource" id="Resource_j1lch"]
-script = ExtResource("2_nvdxk")
-frame = 267
-hold = 3
-pose = SubResource("Resource_vlt7h")
-format_version = 1
-
-[sub_resource type="Resource" id="Resource_rwhkd"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-180, -144, 0, -187, -138, 0, -186, -123, 0, -184, -127, -3, -177, -123, -3, -190, -128, 3, -177, -122, 3, -179.106, -110.357, -3, -178, -96, -3, -186.029, -108.6, 3, -193, -96, 3)
 weapon = 2
@@ -3617,19 +3777,20 @@ weapon_angle = -107.0
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-177, -122, 3)
+grip_socket = nan
 bend = -1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
+format_version = 2
+
+[sub_resource type="Resource" id="Resource_rwhkd"]
+script = ExtResource("2_nvdxk")
+frame = 264
+hold = 3
+pose = SubResource("Resource_j1lch")
 format_version = 1
 
 [sub_resource type="Resource" id="Resource_frb8t"]
-script = ExtResource("2_nvdxk")
-frame = 270
-hold = 3
-pose = SubResource("Resource_rwhkd")
-format_version = 1
-
-[sub_resource type="Resource" id="Resource_ygkgr"]
 script = ExtResource("3_ulnbm")
 points = PackedVector3Array(-180, -144, 0, -187, -138, 0, -186, -123, 0, -184, -127, -3, -177, -123, -3, -190, -128, 3, -177, -122, 3, -179.106, -110.357, -3, -178, -96, -3, -186.029, -108.6, 3, -193, -96, 3)
 weapon = 2
@@ -3637,36 +3798,79 @@ weapon_angle = -107.0
 weapon_size = 0.94
 weapon_second_angle = nan
 weapon_free = Vector3(-177, -122, 3)
+grip_socket = nan
 bend = -1.0
 toes = PackedFloat32Array()
 pinned = PackedInt32Array()
+format_version = 2
+
+[sub_resource type="Resource" id="Resource_ygkgr"]
+script = ExtResource("2_nvdxk")
+frame = 267
+hold = 3
+pose = SubResource("Resource_frb8t")
 format_version = 1
 
 [sub_resource type="Resource" id="Resource_akw40"]
+script = ExtResource("3_ulnbm")
+points = PackedVector3Array(-180, -144, 0, -187, -138, 0, -186, -123, 0, -184, -127, -3, -177, -123, -3, -190, -128, 3, -177, -122, 3, -179.106, -110.357, -3, -178, -96, -3, -186.029, -108.6, 3, -193, -96, 3)
+weapon = 2
+weapon_angle = -107.0
+weapon_size = 0.94
+weapon_second_angle = nan
+weapon_free = Vector3(-177, -122, 3)
+grip_socket = nan
+bend = -1.0
+toes = PackedFloat32Array()
+pinned = PackedInt32Array()
+format_version = 2
+
+[sub_resource type="Resource" id="Resource_wwmkn"]
+script = ExtResource("2_nvdxk")
+frame = 270
+hold = 3
+pose = SubResource("Resource_akw40")
+format_version = 1
+
+[sub_resource type="Resource" id="Resource_qlr87"]
+script = ExtResource("3_ulnbm")
+points = PackedVector3Array(-180, -144, 0, -187, -138, 0, -186, -123, 0, -184, -127, -3, -177, -123, -3, -190, -128, 3, -177, -122, 3, -179.106, -110.357, -3, -178, -96, -3, -186.029, -108.6, 3, -193, -96, 3)
+weapon = 2
+weapon_angle = -107.0
+weapon_size = 0.94
+weapon_second_angle = nan
+weapon_free = Vector3(-177, -122, 3)
+grip_socket = nan
+bend = -1.0
+toes = PackedFloat32Array()
+pinned = PackedInt32Array()
+format_version = 2
+
+[sub_resource type="Resource" id="Resource_0da3b"]
 script = ExtResource("2_nvdxk")
 frame = 273
 hold = 3
-pose = SubResource("Resource_ygkgr")
+pose = SubResource("Resource_qlr87")
 format_version = 1
 
-[sub_resource type="Resource" id="Resource_wwmkn"]
+[sub_resource type="Resource" id="Resource_bks4n"]
 script = ExtResource("4_xj3a2")
 kind = &"in"
 format_version = 2
 
-[sub_resource type="Resource" id="Resource_qlr87"]
+[sub_resource type="Resource" id="Resource_l2fnq"]
 script = ExtResource("4_xj3a2")
 kind = &"air_cut"
 frame = 116
 format_version = 2
 
-[sub_resource type="Resource" id="Resource_0da3b"]
+[sub_resource type="Resource" id="Resource_y6egr"]
 script = ExtResource("4_xj3a2")
 kind = &"return"
 frame = 173
 format_version = 2
 
-[sub_resource type="Resource" id="Resource_bks4n"]
+[sub_resource type="Resource" id="Resource_0g6pb"]
 script = ExtResource("4_xj3a2")
 kind = &"out"
 frame = 273
@@ -3676,10 +3880,11 @@ format_version = 2
 script = ExtResource("5_4rcj6")
 id = &"skill3v10"
 character = &"red"
-keys = Array[ExtResource("2_nvdxk")]([SubResource("Resource_tdcre"), SubResource("Resource_cc1ds"), SubResource("Resource_k8vdj"), SubResource("Resource_0ero4"), SubResource("Resource_tusfc"), SubResource("Resource_m4lsy"), SubResource("Resource_3akkd"), SubResource("Resource_lrh7r"), SubResource("Resource_d2l5v"), SubResource("Resource_clhn3"), SubResource("Resource_cy7tl"), SubResource("Resource_8ossy"), SubResource("Resource_t3udn"), SubResource("Resource_sk6i2"), SubResource("Resource_o1vbc"), SubResource("Resource_wbrmr"), SubResource("Resource_smv1v"), SubResource("Resource_x8372"), SubResource("Resource_7ohqe"), SubResource("Resource_t5csq"), SubResource("Resource_lduea"), SubResource("Resource_aoie1"), SubResource("Resource_cysj3"), SubResource("Resource_er1bk"), SubResource("Resource_yq83c"), SubResource("Resource_xc8na"), SubResource("Resource_fp0vd"), SubResource("Resource_vql6o"), SubResource("Resource_hxwqp"), SubResource("Resource_hc457"), SubResource("Resource_qej76"), SubResource("Resource_2pvac"), SubResource("Resource_6q1rw"), SubResource("Resource_q0mh5"), SubResource("Resource_sgerj"), SubResource("Resource_rtc7h"), SubResource("Resource_cwqem"), SubResource("Resource_wb7qm"), SubResource("Resource_jbboo"), SubResource("Resource_s0g6c"), SubResource("Resource_w6y6e"), SubResource("Resource_m1gpf"), SubResource("Resource_gbfoe"), SubResource("Resource_dkjor"), SubResource("Resource_asqmj"), SubResource("Resource_p5f0d"), SubResource("Resource_2qkmu"), SubResource("Resource_uxgsm"), SubResource("Resource_jfyxn"), SubResource("Resource_ouxil"), SubResource("Resource_wgl38"), SubResource("Resource_nm1rh"), SubResource("Resource_1sjmi"), SubResource("Resource_65ajj"), SubResource("Resource_yns4r"), SubResource("Resource_d8ftd"), SubResource("Resource_jiy8w"), SubResource("Resource_jdru7"), SubResource("Resource_pnjsi"), SubResource("Resource_bs58y"), SubResource("Resource_3ehpb"), SubResource("Resource_ng2v6"), SubResource("Resource_n1dhq"), SubResource("Resource_538bu"), SubResource("Resource_5ox87"), SubResource("Resource_qpcet"), SubResource("Resource_wamd3"), SubResource("Resource_f1on0"), SubResource("Resource_h6up8"), SubResource("Resource_aqbks"), SubResource("Resource_le5m6"), SubResource("Resource_pqged"), SubResource("Resource_g3ryt"), SubResource("Resource_yioqu"), SubResource("Resource_dl4fd"), SubResource("Resource_y0pav"), SubResource("Resource_c25nm"), SubResource("Resource_p5ebw"), SubResource("Resource_7x0g7"), SubResource("Resource_syh6m"), SubResource("Resource_t6kwl"), SubResource("Resource_qvfdm"), SubResource("Resource_5gjow"), SubResource("Resource_sapji"), SubResource("Resource_eum6h"), SubResource("Resource_n2aby"), SubResource("Resource_xli4f"), SubResource("Resource_p8e1l"), SubResource("Resource_0s2iv"), SubResource("Resource_vs8ig"), SubResource("Resource_1wjh0"), SubResource("Resource_fl65r"), SubResource("Resource_e6kxv"), SubResource("Resource_sw3vl"), SubResource("Resource_j8ms8"), SubResource("Resource_pjll6"), SubResource("Resource_iaj42"), SubResource("Resource_4kjah"), SubResource("Resource_gpiii"), SubResource("Resource_o4rhd"), SubResource("Resource_yikn0"), SubResource("Resource_iovet"), SubResource("Resource_0q08s"), SubResource("Resource_h3o8r"), SubResource("Resource_j442i"), SubResource("Resource_cfyv7"), SubResource("Resource_i7erd"), SubResource("Resource_cs8ch"), SubResource("Resource_en2gg"), SubResource("Resource_asiv8"), SubResource("Resource_onrt5"), SubResource("Resource_8b7bi"), SubResource("Resource_n3gnr"), SubResource("Resource_xfvyp"), SubResource("Resource_rfm3p"), SubResource("Resource_ynjhi"), SubResource("Resource_hrs7a"), SubResource("Resource_26enk"), SubResource("Resource_csbfw"), SubResource("Resource_2jk8h"), SubResource("Resource_hx6sf"), SubResource("Resource_3v7fa"), SubResource("Resource_21lu5"), SubResource("Resource_pk6ek"), SubResource("Resource_mdla3"), SubResource("Resource_xhphn"), SubResource("Resource_npta7"), SubResource("Resource_ehil2"), SubResource("Resource_hqj43"), SubResource("Resource_dnvq0"), SubResource("Resource_r8bc6"), SubResource("Resource_46c1t"), SubResource("Resource_ek8wl"), SubResource("Resource_liq48"), SubResource("Resource_m6shb"), SubResource("Resource_r3sfo"), SubResource("Resource_6ufrf"), SubResource("Resource_1ei0o"), SubResource("Resource_7bhyy"), SubResource("Resource_8qang"), SubResource("Resource_hu4mr"), SubResource("Resource_v844i"), SubResource("Resource_6yrn1"), SubResource("Resource_hs70x"), SubResource("Resource_hlp7r"), SubResource("Resource_07d48"), SubResource("Resource_02xgp"), SubResource("Resource_yg00w"), SubResource("Resource_y3g7m"), SubResource("Resource_0g410"), SubResource("Resource_dfene"), SubResource("Resource_lxd6s"), SubResource("Resource_fnofd"), SubResource("Resource_vlkee"), SubResource("Resource_yyyqp"), SubResource("Resource_8833w"), SubResource("Resource_8o1k5"), SubResource("Resource_0h6aw"), SubResource("Resource_qdt4l"), SubResource("Resource_ovgd3"), SubResource("Resource_qabxl"), SubResource("Resource_6617g"), SubResource("Resource_oy3xj"), SubResource("Resource_6n0je"), SubResource("Resource_q0pob"), SubResource("Resource_13du6"), SubResource("Resource_1pob2"), SubResource("Resource_l8515"), SubResource("Resource_rrnke"), SubResource("Resource_6ytby"), SubResource("Resource_ispdk"), SubResource("Resource_6ic7l"), SubResource("Resource_rpy4w"), SubResource("Resource_yun67"), SubResource("Resource_ltrtg"), SubResource("Resource_ens5h"), SubResource("Resource_j1lch"), SubResource("Resource_frb8t"), SubResource("Resource_akw40")])
-markers = Array[ExtResource("4_xj3a2")]([SubResource("Resource_wwmkn"), SubResource("Resource_qlr87"), SubResource("Resource_0da3b"), SubResource("Resource_bks4n")])
+keys = Array[ExtResource("2_nvdxk")]([SubResource("Resource_proed"), SubResource("Resource_a0ahb"), SubResource("Resource_fkfvi"), SubResource("Resource_6bxsh"), SubResource("Resource_ryoyv"), SubResource("Resource_d0p0s"), SubResource("Resource_v25dd"), SubResource("Resource_yxrlu"), SubResource("Resource_ifpuj"), SubResource("Resource_rqlf5"), SubResource("Resource_2q5pn"), SubResource("Resource_56exk"), SubResource("Resource_7utr8"), SubResource("Resource_4ri5j"), SubResource("Resource_p2svq"), SubResource("Resource_cx2pi"), SubResource("Resource_1wqxc"), SubResource("Resource_qhpu0"), SubResource("Resource_y2mtm"), SubResource("Resource_b4fsu"), SubResource("Resource_675gn"), SubResource("Resource_fyl8h"), SubResource("Resource_l6goc"), SubResource("Resource_kfwwt"), SubResource("Resource_m5ame"), SubResource("Resource_lshky"), SubResource("Resource_xn24c"), SubResource("Resource_llhsh"), SubResource("Resource_qiln2"), SubResource("Resource_wxsmh"), SubResource("Resource_u3lny"), SubResource("Resource_uif86"), SubResource("Resource_7gqy6"), SubResource("Resource_lk3rw"), SubResource("Resource_mts2m"), SubResource("Resource_0688w"), SubResource("Resource_oyfey"), SubResource("Resource_atpxb"), SubResource("Resource_q6q62"), SubResource("Resource_a7g6q"), SubResource("Resource_vurs5"), SubResource("Resource_t03r2"), SubResource("Resource_lbrcx"), SubResource("Resource_ni7f2"), SubResource("Resource_oolkl"), SubResource("Resource_6sr1v"), SubResource("Resource_e37ov"), SubResource("Resource_hka7u"), SubResource("Resource_phy1p"), SubResource("Resource_gi7th"), SubResource("Resource_ruwy2"), SubResource("Resource_3beij"), SubResource("Resource_cfofk"), SubResource("Resource_21cwj"), SubResource("Resource_o6mhb"), SubResource("Resource_pekrf"), SubResource("Resource_3jwsj"), SubResource("Resource_nw80a"), SubResource("Resource_aqbkm"), SubResource("Resource_4futs"), SubResource("Resource_ce6qm"), SubResource("Resource_7pltk"), SubResource("Resource_yy35l"), SubResource("Resource_enl1d"), SubResource("Resource_5bf7x"), SubResource("Resource_r1krl"), SubResource("Resource_isrrx"), SubResource("Resource_nvyc4"), SubResource("Resource_x0l8w"), SubResource("Resource_0bwls"), SubResource("Resource_n0kbq"), SubResource("Resource_36sea"), SubResource("Resource_gogtq"), SubResource("Resource_hilm5"), SubResource("Resource_fh3fg"), SubResource("Resource_dfsp4"), SubResource("Resource_u7whi"), SubResource("Resource_ctu48"), SubResource("Resource_dxj0n"), SubResource("Resource_wvw6v"), SubResource("Resource_bpfs6"), SubResource("Resource_m0y4b"), SubResource("Resource_ijsvy"), SubResource("Resource_fx14a"), SubResource("Resource_dfuhg"), SubResource("Resource_ev1bc"), SubResource("Resource_cwury"), SubResource("Resource_hjv2v"), SubResource("Resource_v75k5"), SubResource("Resource_43sik"), SubResource("Resource_5qh7d"), SubResource("Resource_jv6oi"), SubResource("Resource_iycjw"), SubResource("Resource_gsu47"), SubResource("Resource_013ei"), SubResource("Resource_in67c"), SubResource("Resource_6v2wl"), SubResource("Resource_xwiy5"), SubResource("Resource_f57uu"), SubResource("Resource_w4wl0"), SubResource("Resource_32rfk"), SubResource("Resource_e0ly2"), SubResource("Resource_rlb7y"), SubResource("Resource_2acw0"), SubResource("Resource_y22r2"), SubResource("Resource_j1y0v"), SubResource("Resource_65heo"), SubResource("Resource_phqlg"), SubResource("Resource_nn03m"), SubResource("Resource_mxm3n"), SubResource("Resource_konce"), SubResource("Resource_qyict"), SubResource("Resource_m1dt4"), SubResource("Resource_m7uls"), SubResource("Resource_mrwts"), SubResource("Resource_xlokd"), SubResource("Resource_bb8td"), SubResource("Resource_e37xe"), SubResource("Resource_xclcj"), SubResource("Resource_sxe8w"), SubResource("Resource_voyo3"), SubResource("Resource_eas2y"), SubResource("Resource_uklly"), SubResource("Resource_0mpjq"), SubResource("Resource_sktmn"), SubResource("Resource_d3pjl"), SubResource("Resource_r1028"), SubResource("Resource_aand3"), SubResource("Resource_o1t5a"), SubResource("Resource_iq3v6"), SubResource("Resource_7er2t"), SubResource("Resource_bd5ht"), SubResource("Resource_pi0d7"), SubResource("Resource_tsrgv"), SubResource("Resource_0pffd"), SubResource("Resource_d32m7"), SubResource("Resource_3krnn"), SubResource("Resource_rcfb3"), SubResource("Resource_vpllb"), SubResource("Resource_8rn0k"), SubResource("Resource_kkut0"), SubResource("Resource_nqmm2"), SubResource("Resource_8j8ng"), SubResource("Resource_l7r6n"), SubResource("Resource_2x6j5"), SubResource("Resource_1a1fp"), SubResource("Resource_gjlug"), SubResource("Resource_8awfb"), SubResource("Resource_asn36"), SubResource("Resource_jb11s"), SubResource("Resource_1daxk"), SubResource("Resource_34ej3"), SubResource("Resource_316c5"), SubResource("Resource_djbn7"), SubResource("Resource_smhub"), SubResource("Resource_mwnj1"), SubResource("Resource_c748r"), SubResource("Resource_sm2im"), SubResource("Resource_tldeq"), SubResource("Resource_mhup5"), SubResource("Resource_qo74l"), SubResource("Resource_vtr7r"), SubResource("Resource_vturr"), SubResource("Resource_r4u7e"), SubResource("Resource_f7ued"), SubResource("Resource_glv3d"), SubResource("Resource_ovsfa"), SubResource("Resource_hsw1s"), SubResource("Resource_n0766"), SubResource("Resource_sdqxl"), SubResource("Resource_ualhu"), SubResource("Resource_oi6md"), SubResource("Resource_gmd6i"), SubResource("Resource_jfvlt"), SubResource("Resource_vlt7h"), SubResource("Resource_rwhkd"), SubResource("Resource_ygkgr"), SubResource("Resource_wwmkn"), SubResource("Resource_0da3b")])
+markers = Array[ExtResource("4_xj3a2")]([SubResource("Resource_bks4n"), SubResource("Resource_l2fnq"), SubResource("Resource_y6egr"), SubResource("Resource_0g6pb")])
+effects = Array[ExtResource("1_ewecx")]([SubResource("Resource_ffjgx"), SubResource("Resource_tdcre"), SubResource("Resource_ua0g2")])
 wall_x = nan
 wall_top = nan
-notes = "Imported 1:1 from the v44 prototype (#228): skill3v10 \"E10 · Egzekucja\", 179 frames (v44 20 fps), one key per frame with v44's frame time at 60 drawings/s. Effects left out.
+notes = "Imported 1:1 from the v44 prototype (#228): skill3v10 \"E10 · Egzekucja\", 179 frames (v44 20 fps), one key per frame with v44's frame time at 60 drawings/s. v44's trail, smears and weapon fire come as effect lanes.
 Phases (v44): 0-2 Postawa, 3-26 Napięcie, 27-42 Przeciągnięcie, 43-55 Wypad, 56-85 Obrót, 86-103 Zejście, 104-132 Odrzut, 133-172 Hamowanie, 173-214 Powrót, 215-218 Postawa, 219-275 Wygasanie"
 format_version = 1

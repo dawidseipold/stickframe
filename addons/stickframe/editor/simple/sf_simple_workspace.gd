@@ -418,6 +418,27 @@ func remove_effect() -> void:
 	_refresh_all()
 
 
+## The next click on the stage puts the picked effect's start there.
+func pick_effect_spot() -> void:
+	if selected_effect() == null:
+		return
+	_stage.picking_spot = true
+	_set_status("Click on the stage where the effect should start.")
+
+
+## Puts the picked effect's start at clip point [param at] (from the stage).
+func set_effect_spot(at: Vector3) -> void:
+	var e: SFStickEffect = selected_effect()
+	if e == null:
+		return
+	push_undo()
+	e = selected_effect()
+	e.origin = SFStickEffect.Origin.SPOT
+	e.spot = at
+	_set_status("The effect starts at the spot you clicked.")
+	effect_changed()
+
+
 ## Sets effect [param i]'s start and length in frames (at least one frame).
 func set_effect_span(i: int, start: int, length: int) -> void:
 	var e: SFStickEffect = clip.effects[i]

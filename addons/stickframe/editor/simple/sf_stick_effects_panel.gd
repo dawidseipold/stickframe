@@ -9,10 +9,15 @@ extends PanelContainer
 var workspace: SFSimpleWorkspace
 
 var _list: ItemList
+var _tabs: PanelContainer
+var _tiles: VBoxContainer
+var _tab: int = 0
 var _card: VBoxContainer
 var _start: SpinBox
 var _length: SpinBox
 var _anchor: OptionButton
+var _origin: OptionButton
+var _pick_spot: Button
 var _aim: PanelContainer
 var _angle: HSlider
 var _own_color: CheckBox
@@ -37,15 +42,17 @@ func _ready() -> void:
 	head.add_child(SFUiKit.spacer())
 	head.add_child(SFUiKit.icon_button(&"fold", "Close the Effects window (E)", func() -> void: workspace.show_effects(false)))
 	col.add_child(head)
+	# Trails, smears, sparks and skills each have their own tab (Dawid 2026-12-21).
+	var tabs: Array = []
+	for t: Array in SFStickEffect.TABS:
+		tabs.append([&"", t[0], "Effects: " + t[0]])
+	_tabs = SFUiKit.segmented(tabs, func(i: int) -> void: _show_tab(i))
+	col.add_child(_tabs)
 	col.add_child(SFUiKit.label("Click one to add it on this frame.", &"SFDimLabel"))
-	var grid := GridContainer.new()
-	grid.columns = 3
-	grid.add_theme_constant_override(&"h_separation", SFUiKit.px(6))
-	grid.add_theme_constant_override(&"v_separation", SFUiKit.px(6))
-	col.add_child(grid)
-	for kind: StringName in SFStickEffect.KINDS:
-		var info: Array = SFStickEffect.KINDS[kind]
-		grid.add_child(SFUiKit.tile(info[0], info[1], info[4], func() -> void: workspace.add_effect(kind)))
+	_tiles = VBoxContainer.new()
+	_tiles.add_theme_constant_override(&"separation", SFUiKit.px(6))
+	col.add_child(_tiles)
+	_show_tab(0)
 
 	col.add_child(SFUiKit.label("On this clip", &"SFSectionLabel"))
 	_list = ItemList.new()
@@ -68,6 +75,27 @@ func _ready() -> void:
 	_anchor.item_selected.connect(func(i: int) -> void: _edit(func(e: SFStickEffect) -> void: e.anchor = _anchor.get_item_id(i)))
 	anchor_row.add_child(_anchor)
 	_card.add_child(anchor_row)
+	var origin_row := HBoxContainer.new()
+	origin_row.add_child(SFUiKit.label("Starts"))
+	_origin = OptionButton.new()
+	_origin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_origin.add_item("As the effect does", SFStickEffect.Origin.DEFAULT)
+	_origin.add_item("At the point", SFStickEffect.Origin.POINT)
+	_origin.add_item("On the ground below it", SFStickEffect.Origin.GROUND)
+	_origin.add_item("At a spot on the stage", SFStickEffect.Origin.SPOT)
+	_origin.tooltip_text = "Where it starts: at the point it hangs from (in the air too), on the ground below it, or at a spot you click on the stage"
+	_origin.item_selected.connect(func(i: int) -> void:
+		var o: int = _origin.get_item_id(i)
+		_edit(func(e: SFStickEffect) -> void:
+			if o == SFStickEffect.Origin.SPOT and e.origin != SFStickEffect.Origin.SPOT:
+				e.spot = SFStickEffect.start_point(workspace.clip, e)
+			e.origin = o as SFStickEffect.Origin)
+		if o == SFStickEffect.Origin.SPOT:
+			workspace.pick_effect_spot())
+	origin_row.add_child(_origin)
+	_pick_spot = SFUiKit.icon_button(&"pin", "Click on the stage to put the start there", func() -> void: workspace.pick_effect_spot())
+	origin_row.add_child(_pick_spot)
+	_card.add_child(origin_row)
 	_aim = SFUiKit.segmented([
 		[&"", "Follows motion", "Aims where the point it hangs from moves"],
 		[&"", "Fixed angle", "Aims at the angle below"],
@@ -112,6 +140,30 @@ func _on_inspector_edited(_property: String) -> void:
 	var e: SFStickEffect = workspace.selected_effect() if workspace != null else null
 	if e != null and e.settings != null and EditorInterface.get_inspector().get_edited_object() == e.settings:
 		workspace.effect_changed()
+
+
+## Shows the tiles of tab [param i] (SFStickEffect.TABS), grouped by category.
+func _show_tab(i: int) -> void:
+	_tab = i
+	for c in _tiles.get_children():
+		c.queue_free()
+	var cats: Array = SFStickEffect.TABS[i][1]
+	for cat: StringName in cats:
+		if cats.size() > 1:
+			for pair: Array in SFStickEffect.CATEGORIES:
+				if pair[0] == cat:
+					_tiles.add_child(SFUiKit.label(pair[1], &"SFDimLabel"))
+		var grid := GridContainer.new()
+		grid.columns = 3
+		grid.add_theme_constant_override(&"h_separation", SFUiKit.px(6))
+		grid.add_theme_constant_override(&"v_separation", SFUiKit.px(6))
+		_tiles.add_child(grid)
+		for kind: StringName in SFStickEffect.KINDS:
+			var info: Array = SFStickEffect.KINDS[kind]
+			if info[5] == cat:
+				grid.add_child(SFUiKit.tile(info[0], info[1], info[4], func() -> void: workspace.add_effect(kind)))
+	if _tabs != null:
+		SFUiKit.select_segment(_tabs, i)
 
 
 func _spin(parent: Control, text: String, lo: float, hi: float, on_change: Callable) -> SpinBox:
@@ -159,6 +211,8 @@ func refresh() -> void:
 		_start.value = e.frame
 		_length.value = e.length
 		_anchor.select(_anchor.get_item_index(e.anchor))
+		_origin.select(_origin.get_item_index(int(e.origin)))
+		_pick_spot.visible = e.origin == SFStickEffect.Origin.SPOT
 		SFUiKit.select_segment(_aim, int(e.aim))
 		_angle.value = e.angle
 		_angle.get_parent().visible = e.aim == SFStickEffect.Aim.FIXED

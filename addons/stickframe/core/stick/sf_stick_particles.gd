@@ -16,8 +16,8 @@ const AIM_TICKS: int = 3
 ## Smallest anchor move (stick pixels) that still aims an effect; below it the settings' angle wins.
 const AIM_MIN_MOVE: float = 0.8
 
-## Kinds drawn by a simulation.
-const KINDS: Array[StringName] = [&"sparks", &"lightning", &"explosion", &"ice", &"water", &"wind"]
+## Simulations that draw stick effects (SFStickEffect.KINDS names which kind runs which).
+const SIMULATIONS: Array[StringName] = [&"sparks", &"lightning", &"explosion", &"ice", &"water", &"wind"]
 
 ## The cheaper explosion grid (preview); a bake uses the full one.
 var preview: bool = false
@@ -27,12 +27,22 @@ var _runs: Dictionary = {}
 
 
 static func is_simulated(kind: StringName) -> bool:
-	return KINDS.has(kind)
+	return SIMULATIONS.has(SFStickEffect.simulation_of(kind))
 
 
-## A fresh settings resource for [param kind] with the plugin's defaults (null if not simulated).
+## A fresh settings resource for [param kind]: the plugin's defaults with the kind's own presets
+## (e.g. the ice attack). Null if the kind isn't simulated.
 static func make_settings(kind: StringName) -> Resource:
-	match kind:
+	var s: Resource = _plain_settings(SFStickEffect.simulation_of(kind))
+	if s != null:
+		var preset: Dictionary = SFStickEffect.KINDS[kind][7]
+		for key: StringName in preset:
+			s.set(key, preset[key])
+	return s
+
+
+static func _plain_settings(simulation: StringName) -> Resource:
+	match simulation:
 		&"sparks":
 			return SFSparkSettings.new()
 		&"lightning":
@@ -68,11 +78,7 @@ static func starts_on_ground(e: SFStickEffect) -> bool:
 ## Where the effect starts, in clip space: its anchor on its first frame (on the ground below it
 ## for effects that rise from the ground).
 static func source_of(clip: SFStickClip, e: SFStickEffect) -> Vector3:
-	var pose: SFStickPose = SFStickTiming.pose_at(clip, e.frame)
-	var p: Vector3 = SFStickEffect.anchor_point(pose, e.anchor)
-	if starts_on_ground(e):
-		p.y = 0.0
-	return p
+	return SFStickEffect.start_point(clip, e, starts_on_ground(e))
 
 
 ## The camera basis of [param view] in the simulations' world (x forward, y up, z to the side viewer).
@@ -116,7 +122,7 @@ func draw(image: Image, clip: SFStickClip, tick: int, view: SFStickView) -> void
 		var local: int = tick - roundi(e.frame * float(SFStickTiming.TICKS_PER_SECOND) / clip.rate)
 		if local < 0 or local >= length_ticks(e):
 			continue
-		if e.kind == &"explosion" and not SFExplosionSim.is_supported():
+		if SFStickEffect.simulation_of(e.kind) == &"explosion" and not SFExplosionSim.is_supported():
 			continue
 		alive[e.get_instance_id()] = true
 		var layer: Array = await _layer(clip, e, local, view)
@@ -211,9 +217,9 @@ func _run_for(clip: SFStickClip, e: SFStickEffect) -> Dictionary:
 	if s is SFSparkSettings:
 		sim = SFSparkSim.new(s, height, aim / PIXELS_PER_METRE)
 	elif s is SFWaterSettings:
-		sim = SFWaterSim.new(s, 0.0 if starts_on_ground(e) else height)
+		sim = SFWaterSim.new(s, height)
 	elif s is SFWindSettings:
-		sim = SFWindSim.new(s, 0.0 if starts_on_ground(e) else height)
+		sim = SFWindSim.new(s, height)
 	elif s is SFIceSettings:
 		sim = SFIceSim.new(s)
 	elif s is SFLightningSettings:
@@ -241,7 +247,7 @@ static func _effective_settings(e: SFStickEffect, aim: Vector2) -> Resource:
 ## Sparks fly along the anchor's motion over the ticks before they start (world: x forward, y up,
 ## stick pixels); zero when it barely moved or the effect has a fixed angle.
 static func _aim(clip: SFStickClip, e: SFStickEffect) -> Vector2:
-	if e.aim != SFStickEffect.Aim.FOLLOW_MOTION or e.kind != &"sparks":
+	if e.aim != SFStickEffect.Aim.FOLLOW_MOTION or SFStickEffect.simulation_of(e.kind) != &"sparks":
 		return Vector2.ZERO
 	var start_tick: int = roundi(e.frame * float(SFStickTiming.TICKS_PER_SECOND) / clip.rate)
 	if start_tick <= 0:

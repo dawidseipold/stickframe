@@ -23,6 +23,9 @@ var movie_ground: float = 177.0
 var ground_margin: float = 4.0
 ## A hand or foot this close to the floor or the wall (stick pixels) is pinned there.
 var pin_margin: float = 0.6
+## Bring v44's own effects along as effect lanes: the steel trail and body smears it drew on every
+## clip, and the fire on red's cleaver where v44 had it (Dawid 2026-12-21: red must burn).
+var with_effects: bool = true
 
 var _character: StringName
 var _color: Color
@@ -81,7 +84,7 @@ func import_clip(c: Dictionary) -> SFStickClip:
 	SFLegacyImporter._add_markers(temp, frames, frame_at)
 	clip.markers = temp.markers
 	var v44_fps: int = roundi(float(c.get("fps", 20)))
-	clip.notes = "Imported 1:1 from the v44 prototype (#228): %s \"%s\", %d frames (v44 %d fps), one key per frame with v44's frame time at %d drawings/s. Effects left out." % [source, c.get("name", ""), frames.size(), v44_fps, rate]
+	clip.notes = "Imported 1:1 from the v44 prototype (#228): %s \"%s\", %d frames (v44 %d fps), one key per frame with v44's frame time at %d drawings/s. v44's trail, smears and weapon fire come as effect lanes." % [source, c.get("name", ""), frames.size(), v44_fps, rate]
 	var phases: String = SFLegacyImporter._phase_notes(frames, frame_at)
 	if not phases.is_empty():
 		clip.notes += "\nPhases (v44): " + phases
@@ -105,7 +108,53 @@ func import_clip(c: Dictionary) -> SFStickClip:
 					pins.append(i)
 		key.pose.pinned = pins
 	clip.loop = not source.begins_with("ult")
+	if with_effects:
+		_add_effects(clip, c, frame_at)
 	return clip
+
+
+## v44's effects of clip [param c] as effect lanes. v44 trails every weapon swing (its `physics`
+## sets the trail's life, width and speed threshold), smears fast limbs unless `edgeOff`, and puts
+## flames on the cleaver on frames with `fire` (strength fire × flames %).
+func _add_effects(clip: SFStickClip, c: Dictionary, frame_at: PackedInt32Array) -> void:
+	var frames: Array = c["frames"]
+	var physics: Dictionary = c.get("physics", {})
+	var armed: bool = frames.any(func(f: Dictionary) -> bool: return int(f.get("w", 0)) != 0)
+	if armed:
+		var t := SFStickEffect.make(&"weapon_trail", 0)
+		t.length = 0
+		t.size = float(physics.get("width", 100.0)) / 100.0
+		t.life_ms = float(physics.get("life", 0.0))
+		t.threshold = float(physics.get("threshold", 0.0))
+		clip.effects.append(t)
+	if not bool(c.get("edgeOff", false)):
+		var sm := SFStickEffect.make(&"body_smear", 0)
+		sm.length = 0
+		clip.effects.append(sm)
+	var flames: float = float(physics.get("flames", 100.0)) / 100.0
+	var first: int = -1
+	var last: int = -1
+	for j in frames.size():
+		var f: Dictionary = frames[j]
+		if float(f.get("fire", 0.0)) > 0.0 and int(f.get("w", 0)) == SFStickPose.Weapon.CLEAVER and not f.get("muteArt", false):
+			if first < 0:
+				first = j
+			last = j
+	if first < 0:
+		return
+	var fire := SFStickEffect.make(&"fire_trail", frame_at[first])
+	fire.length = frame_at[last + 1] - frame_at[first]
+	var track := PackedVector2Array()
+	var prev: float = -1.0
+	for j in range(first, last + 1):
+		var strength: float = float(frames[j].get("fire", 0.0)) * flames / SFStickFx.FIRE_ENERGY
+		if not is_equal_approx(strength, prev):
+			track.append(Vector2(frame_at[j] - frame_at[first], snappedf(strength, 0.001)))
+			prev = strength
+	fire.size = track[0].y
+	if track.size() > 1:
+		fire.size_track = track
+	clip.effects.append(fire)
 
 
 func ground_of(f: Dictionary) -> float:

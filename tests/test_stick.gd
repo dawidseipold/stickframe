@@ -313,12 +313,14 @@ func _check_effects() -> void:
 	var imp := SFStickImporter.new()
 	var c: Dictionary = _clip("attack1")
 	var clip: SFStickClip = imp.import_clip(c)
+	var kinds: Array = clip.effects.map(func(e: SFStickEffect) -> StringName: return e.kind)
+	expect(kinds.has(&"weapon_trail") and kinds.has(&"body_smear") and kinds.has(&"fire_trail"), "the import brings v44's trail, smears and cleaver fire as effects (%s)" % [kinds])
 	var bare: Image = _render_v44_frame(imp, c, 5, Vector2i(224, 128))
 	var plain: Image = bare.duplicate()
-	SFStickFx.apply(plain, clip, clip.keys[5].frame, _v44_view(imp, c, 5))
+	var no_fx: SFStickClip = clip.duplicate(true)
+	no_fx.effects.clear()
+	SFStickFx.apply(plain, no_fx, clip.keys[5].frame, _v44_view(imp, c, 5))
 	expect(plain.get_data() == bare.get_data(), "no effect, no trail")
-	clip.effects.append(SFStickEffect.make(&"weapon_trail", 0))
-	clip.effects.append(SFStickEffect.make(&"body_smear", 0))
 	for j: int in [5, 7]:
 		var img: Image = _render_v44_frame(imp, c, j, Vector2i(224, 128))
 		var before: int = _opaque(img)
@@ -328,7 +330,7 @@ func _check_effects() -> void:
 		var added: int = _opaque(img) - before
 		var off: int = _differing_pixels(img, ref)
 		expect(added > 300, "frame %d of the lunge gets a trail (%d px)" % [j, added])
-		expect(off >= 0 and off < 700, "frame %d trail is close to v44's (%d px differ)" % [j, off])
+		expect(off >= 0 and off < 1500, "frame %d trail and fire are close to v44's (%d px differ)" % [j, off])
 	var a: Image = _render_v44_frame(imp, c, 5, Vector2i(224, 128))
 	var b: Image = a.duplicate()
 	SFStickFx.apply(a, clip, clip.keys[5].frame, _v44_view(imp, c, 5))
@@ -363,7 +365,10 @@ static func _opaque(img: Image) -> int:
 ## and a moved anchor or changed setting runs the simulation again.
 func _check_particles() -> void:
 	var clip: SFStickClip = load("res://animations/legacy_2d/red/attack1.tres").duplicate(true)
-	for kind: StringName in SFStickParticles.KINDS:
+	clip.effects.clear()
+	for kind: StringName in SFStickEffect.KINDS:
+		if not SFStickParticles.is_simulated(kind):
+			continue
 		var e := SFStickEffect.make(kind, 0)
 		expect(e.get_settings() != null and e.length == SFStickParticles.length_ticks(e), "%s gets the plugin's settings and their length" % kind)
 	expect(SFStickEffect.make(&"weapon_trail", 0).get_settings() == null, "the v44 trail has no simulation")
@@ -397,7 +402,7 @@ func _check_particles() -> void:
 	await parts.draw(reseeded, clip, 30, view)
 	expect(reseeded.get_data() != a.get_data(), "a new seed runs the sparks again")
 	clip.effects.clear()
-	var ice := SFStickEffect.make(&"ice", 20)
+	var ice := SFStickEffect.make(&"ice_wave", 20)
 	clip.effects.append(ice)
 	var iced: Image = bare.duplicate()
 	await SFStickParticles.new().draw(iced, clip, 40, view)
@@ -423,10 +428,13 @@ func _check_particles() -> void:
 
 
 func _check_bake() -> void:
-	var clip: SFStickClip = load("res://animations/legacy_2d/red/run.tres")
-	expect(clip != null, "the imported run loads")
-	if clip == null:
+	var loaded: SFStickClip = load("res://animations/legacy_2d/red/run.tres")
+	expect(loaded != null, "the imported run loads")
+	if loaded == null:
 		return
+	# Effects redraw every tick; without them each drawing is one frame.
+	var clip: SFStickClip = loaded.duplicate(true)
+	clip.effects.clear()
 	var result: SFSpriteBaker.Result = await SFStickBaker.new().bake(clip)
 	var anim: SFGameAnimation = result.animation
 	expect(anim != null and result.sheet != null, "the stick bake makes a sheet and a game animation")
