@@ -173,7 +173,7 @@ func _layer(clip: SFStickClip, e: SFStickEffect, local: int, view: SFStickView) 
 	var bounds: Rect2 = bounds_of_settings(sim.get(&"settings"))
 	var size := Vector2i(ceili(bounds.size.x), ceili(bounds.size.y))
 	var origin: Vector2 = -bounds.position
-	var key: String = "%.2f|%.2f" % [view.yaw, view.pitch]
+	var key: String = "%.2f|%.2f|%.2f" % [view.yaw, view.pitch, e.turn]
 	var images: Dictionary = run[&"images"]
 	var cached: Array = images.get(key, [])
 	var picture: Image
@@ -183,12 +183,23 @@ func _layer(clip: SFStickClip, e: SFStickEffect, local: int, view: SFStickView) 
 		if int(sim.get(&"tick")) > shown:
 			sim.call(&"reset")
 		sim.call(&"run_to", shown)
-		picture = await sim.call(&"render", size, 1.0 / PIXELS_PER_METRE, origin, 1, view_basis(view))
+		picture = await sim.call(&"render", size, 1.0 / PIXELS_PER_METRE, origin, 1, _turned_basis(e, view))
 		images[key] = [shown, picture]
 	if picture == null:
 		return []
 	var at: Vector2 = view.to_screen(run[&"source"]) - origin
 	return [picture, Vector2i(at.round())]
+
+
+## The camera an effect is drawn with: the view's, turned the other way for ice skills aimed in 3D
+## (their simulation always heads forward, so the camera turns round it instead).
+static func _turned_basis(e: SFStickEffect, view: SFStickView) -> Basis:
+	var b: Basis = view_basis(view)
+	if SFStickEffect.simulation_of(e.kind) == &"ice":
+		var turn: float = e.turn if e.moves.is_empty() else float(e.move_at(0.0)[2])
+		if e.aim == SFStickEffect.Aim.FIXED or not e.moves.is_empty():
+			b = Basis(Vector3.UP, deg_to_rad(turn)) * b
+	return b
 
 
 func _shown(sim: Object, local: int) -> int:
