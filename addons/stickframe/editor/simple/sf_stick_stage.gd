@@ -13,6 +13,9 @@ signal view_changed
 
 ## Index used for the weapon's tip handle.
 const WEAPON_TIP: int = 100
+## Index used for the middle-of-the-back handle: dragging it bows the spine (v44 `bend`).
+const SPINE: int = 101
+const MAX_BEND: float = 14.0
 const HANDLE_PICK_PX: float = 12.0
 const ORBIT_DEGREES_PER_PX: float = 0.6
 const MIN_ZOOM: int = 1
@@ -29,6 +32,8 @@ var yaw: float = 0.0
 var follow: bool = true
 var onion: bool = true
 var show_handles: bool = true
+## Parts behind the body in negative colours while animating (never in a bake or while playing).
+var depth_hint: bool = true
 
 var _pan: Vector2 = Vector2.ZERO
 var _pinned_camera: Vector3 = Vector3.ZERO
@@ -65,7 +70,7 @@ func refresh() -> void:
 	_figure = null
 	_onions.clear()
 	if pose != null:
-		_figure = ImageTexture.create_from_image(SFStickRaster.render(pose, workspace.clip.color, _canvas, _view))
+		_figure = ImageTexture.create_from_image(SFStickRaster.render(pose, workspace.clip.color, _canvas, _view, depth_hint and not workspace.playing))
 		if onion and not workspace.playing:
 			for side: int in [-1, 1]:
 				var ghost: SFStickPose = workspace.neighbour_key_pose(side)
@@ -121,7 +126,10 @@ func _draw() -> void:
 		var hot: bool = i == _hover or i == _drag
 		var r: float = 6.0 if hot else 4.0
 		var fill: Color = accent if hot else Color(1, 1, 1, 0.85)
-		if i == WEAPON_TIP:
+		if i == SPINE:
+			draw_rect(Rect2(at - Vector2(r, r), Vector2(r, r) * 2.0), fill)
+			draw_rect(Rect2(at - Vector2(r, r), Vector2(r, r) * 2.0), Color(0, 0, 0, 0.8), false, 1.0)
+		elif i == WEAPON_TIP:
 			var pts := PackedVector2Array([at + Vector2(0, -r - 1), at + Vector2(r + 1, 0), at + Vector2(0, r + 1), at + Vector2(-r - 1, 0)])
 			draw_colored_polygon(pts, fill)
 			draw_polyline(pts + PackedVector2Array([pts[0]]), Color(0, 0, 0, 0.8), 1.0)
@@ -129,7 +137,7 @@ func _draw() -> void:
 			draw_circle(at, r, fill)
 			draw_arc(at, r, 0.0, TAU, 16, Color(0, 0, 0, 0.8), 1.0)
 	if _hover >= 0 and _drag < 0:
-		var name: String = "Weapon (turn)" if _hover == WEAPON_TIP else SFStickRig.NAMES[_hover]
+		var name: String = "Weapon (turn)" if _hover == WEAPON_TIP else ("Back (bow the spine)" if _hover == SPINE else SFStickRig.NAMES[_hover])
 		var font: Font = get_theme_default_font()
 		draw_string(font, _handle_screen(pose, _hover) + Vector2(10, -10), name, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 1, 1, 0.9))
 
@@ -138,6 +146,7 @@ func _handle_ids(pose: SFStickPose) -> Array[int]:
 	var ids: Array[int] = []
 	for i in SFStickRig.COUNT:
 		ids.append(i)
+	ids.append(SPINE)
 	if pose.weapon != SFStickPose.Weapon.NONE:
 		ids.append(WEAPON_TIP)
 	return ids
@@ -149,7 +158,22 @@ func _weapon_tip(pose: SFStickPose) -> Vector3:
 
 
 func _handle_point(pose: SFStickPose, id: int) -> Vector3:
+	if id == SPINE:
+		return spine_point(pose)
 	return _weapon_tip(pose) if id == WEAPON_TIP else pose.points[id]
+
+
+## Sideways direction of the back on the side view (v44 bows the spine along it by `bend`).
+static func spine_side(pose: SFStickPose) -> Vector3:
+	var up: Vector3 = pose.points[SFStickRig.TORSO] - pose.points[SFStickRig.HIPS]
+	var a: float = atan2(up.y, up.x) + PI * 0.5
+	return Vector3(cos(a), sin(a), 0.0)
+
+
+## The middle of the bowed back.
+static func spine_point(pose: SFStickPose) -> Vector3:
+	var mid: Vector3 = (pose.points[SFStickRig.TORSO] + pose.points[SFStickRig.HIPS]) * 0.5
+	return mid + spine_side(pose) * pose.bend
 
 
 ## Stage position of a clip point (centre of its art pixel).
@@ -245,7 +269,10 @@ func _drag_to(pos: Vector2, shift: bool) -> void:
 
 ## Poses [param pose] by moving handle [param id] to clip point [param target] (also used by tests).
 static func apply_drag(pose: SFStickPose, id: int, target: Vector3, shift: bool = false) -> void:
-	if id == WEAPON_TIP:
+	if id == SPINE:
+		var mid: Vector3 = (pose.points[SFStickRig.TORSO] + pose.points[SFStickRig.HIPS]) * 0.5
+		pose.bend = clampf((target - mid).dot(spine_side(pose)), -MAX_BEND, MAX_BEND)
+	elif id == WEAPON_TIP:
 		pose.set_weapon_direction(target - pose.weapon_root())
 	elif id == SFStickRig.HIPS:
 		SFStickRig.move_all(pose, target - pose.points[id])

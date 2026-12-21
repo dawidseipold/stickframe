@@ -143,6 +143,9 @@ func _check_posing() -> void:
 	var _unused: float = before_angle
 	SFStickStage.apply_drag(pose, SFStickStage.WEAPON_TIP, pose.weapon_root() + Vector3(0, 10, 0))
 	expect(absf(pose.weapon_angle - 90.0) < 0.01, "dragging the weapon tip turns the weapon")
+	pose.bend = 0.0
+	SFStickStage.apply_drag(pose, SFStickStage.SPINE, SFStickStage.spine_point(pose) + SFStickStage.spine_side(pose) * 3.0)
+	expect(absf(pose.bend - 3.0) < 0.01 and SFStickStage.spine_point(pose).distance_to((pose.points[1] + pose.points[2]) * 0.5) > 2.9, "the back handle bows the spine")
 
 
 func _check_timing() -> void:
@@ -180,6 +183,16 @@ func _check_views() -> void:
 	expect(_differing_pixels(left, mirrored) > 0, "the other side is not a mirrored sprite: near and far limbs swap")
 	var front: Image = SFStickRaster.render(pose, Color("#ff394b"), size, SFStickView.new(90.0, Vector3.ZERO, Vector2(70, 110)))
 	expect(front.get_used_rect().size.x < right.get_used_rect().size.x + 30 and front.get_used_rect().size.x > 0, "the front view draws the figure")
+	var plain_img: Image = SFStickRaster.render(pose, Color("#ff394b"), size, SFStickView.new(90.0, Vector3.ZERO, Vector2(70, 110)))
+	var hinted: Image = SFStickRaster.render(pose, Color("#ff394b"), size, SFStickView.new(90.0, Vector3.ZERO, Vector2(70, 110)), true)
+	# Red's negative is cyan: green above red only happens in hinted parts.
+	var found_negative: bool = false
+	for y in size.y:
+		for x in size.x:
+			var px: Color = hinted.get_pixel(x, y)
+			found_negative = found_negative or (px.a > 0.0 and px.g > px.r + 0.3)
+	expect(found_negative and _differing_pixels(plain_img, hinted) > 0, "with the depth hint the parts behind the body are drawn in the negative colour")
+	expect(hinted.get_used_rect() == plain_img.get_used_rect(), "the depth hint only changes colours, not the drawing")
 	var flat: SFStickPose = pose.duplicate(true)
 	flat.weapon_pitch = 0.0
 	var tilted: SFStickPose = pose.duplicate(true)

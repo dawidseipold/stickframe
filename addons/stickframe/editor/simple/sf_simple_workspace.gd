@@ -37,6 +37,7 @@ var _play_button: Button
 var _loop_button: Button
 var _follow_button: Button
 var _onion_button: Button
+var _depth_button: Button
 var _frame_label: Label
 var _views: PanelContainer
 
@@ -145,6 +146,8 @@ func _build_main() -> void:
 	bar.add_child(_follow_button)
 	_onion_button = SFUiKit.icon_button(&"layers", "Onion skin: the keys before and after (O)", func() -> void: set_onion(_onion_button.button_pressed), true)
 	bar.add_child(_onion_button)
+	_depth_button = SFUiKit.icon_button(&"eye", "Depth colours: bones behind the body in negative colours, only while animating (N)", func() -> void: set_depth_hint(_depth_button.button_pressed), true)
+	bar.add_child(_depth_button)
 	bar.add_child(SFUiKit.separator())
 	bar.add_child(SFUiKit.icon_button(&"undo", "Undo (Ctrl+Z)", func() -> void: undo()))
 	bar.add_child(SFUiKit.icon_button(&"redo", "Redo (Ctrl+Shift+Z)", func() -> void: redo()))
@@ -157,6 +160,7 @@ func _build_main() -> void:
 	col.add_child(_strip)
 	_follow_button.set_pressed_no_signal(true)
 	_onion_button.set_pressed_no_signal(true)
+	_depth_button.set_pressed_no_signal(true)
 	SFUiKit.select_segment(_views, 0)
 
 
@@ -295,6 +299,12 @@ func set_follow(on: bool) -> void:
 func set_onion(on: bool) -> void:
 	_stage.onion = on
 	_onion_button.set_pressed_no_signal(on)
+	_stage.refresh()
+
+
+func set_depth_hint(on: bool) -> void:
+	_stage.depth_hint = on
+	_depth_button.set_pressed_no_signal(on)
 	_stage.refresh()
 
 
@@ -599,6 +609,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			set_follow(not _stage.follow)
 		KEY_O:
 			set_onion(not _stage.onion)
+		KEY_N:
+			set_depth_hint(not _stage.depth_hint)
 		KEY_1:
 			set_view(0.0)
 		KEY_2:
