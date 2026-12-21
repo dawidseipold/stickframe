@@ -100,7 +100,12 @@ func refresh() -> void:
 	_figure = null
 	_onions.clear()
 	if pose != null:
-		_figure = ImageTexture.create_from_image(SFStickRaster.render(pose, workspace.clip.color, _canvas, _view, depth_hint and not workspace.playing))
+		var hinted: bool = depth_hint and not workspace.playing
+		var picture: Image = SFStickRaster.render(pose, workspace.clip.color, _canvas, _view, hinted)
+		# Effects draw on the real colours: while playing, or with depth colours off.
+		if not hinted:
+			SFStickFx.apply(picture, workspace.clip, workspace.frame, _view)
+		_figure = ImageTexture.create_from_image(picture)
 		if onion and not workspace.playing:
 			for side: int in [-1, 1]:
 				var ghost: SFStickPose = workspace.neighbour_key_pose(side)

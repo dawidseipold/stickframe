@@ -46,6 +46,8 @@ func bake(clip: SFStickClip, profile: SFBakeProfile = null) -> SFSpriteBaker.Res
 			var cam: Vector3 = ground[tick] if travels else ground[0]
 			var view := SFStickView.new(yaw, cam, anchor)
 			var image: Image = SFStickRaster.render(poses[tick], clip.color, size, view)
+			var frame: int = floori(tick * float(clip.rate) / SFStickTiming.TICKS_PER_SECOND)
+			SFStickFx.apply(image, clip, frame, view, tick * 1000.0 / SFStickTiming.TICKS_PER_SECOND - frame * 1000.0 / clip.rate)
 			facing.append({&"image": image, &"pivot": view.to_screen(cam), &"points": item_points(poses[tick], view)})
 		shots.append(facing)
 

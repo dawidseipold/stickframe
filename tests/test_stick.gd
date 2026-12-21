@@ -6,6 +6,7 @@ extends "res://tests/sf_test_suite.gd"
 
 const DATA: String = "res://tools/legacy_import/v44_red.json"
 const REFS: String = "res://tests/data/stick_v44"
+const FX_REFS: String = "res://tests/data/stick_v44_fx"
 const SAVE_DIR: String = "user://test_stick"
 
 var _data: Dictionary
@@ -19,6 +20,7 @@ func _initialize() -> void:
 	_check_contacts()
 	_check_timing()
 	_check_views()
+	_check_effects()
 	_check_bake()
 	await _check_workspace()
 	finish()
@@ -241,6 +243,57 @@ func _check_views() -> void:
 	var flat_len: float = v.direction_on_screen(flat.weapon_direction()).length()
 	var tilt_len: float = v.direction_on_screen(tilted.weapon_direction()).length()
 	expect(absf(tilt_len - 0.5 * flat_len) < 0.01, "a weapon tilted 60° towards the viewer looks half as long")
+
+
+## The weapon trail and body smears are v44's own (fieldInput, cpuFlow, filter18, edge17): the
+## trail of red's lunge matches v44's full render closely, and nothing is added without an effect.
+func _check_effects() -> void:
+	var imp := SFStickImporter.new()
+	var c: Dictionary = _clip("attack1")
+	var clip: SFStickClip = imp.import_clip(c)
+	var bare: Image = _render_v44_frame(imp, c, 5, Vector2i(224, 128))
+	var plain: Image = bare.duplicate()
+	SFStickFx.apply(plain, clip, clip.keys[5].frame, _v44_view(imp, c, 5))
+	expect(plain.get_data() == bare.get_data(), "no effect, no trail")
+	clip.effects.append(SFStickEffect.make(&"weapon_trail", 0))
+	clip.effects.append(SFStickEffect.make(&"body_smear", 0))
+	for j: int in [5, 7]:
+		var img: Image = _render_v44_frame(imp, c, j, Vector2i(224, 128))
+		var before: int = _opaque(img)
+		SFStickFx.apply(img, clip, clip.keys[j].frame, _v44_view(imp, c, j))
+		var ref: Image = Image.load_from_file(ProjectSettings.globalize_path(FX_REFS.path_join("fx_attack1_%d.png" % j)))
+		ref.convert(Image.FORMAT_RGBA8)
+		var added: int = _opaque(img) - before
+		var off: int = _differing_pixels(img, ref)
+		expect(added > 300, "frame %d of the lunge gets a trail (%d px)" % [j, added])
+		expect(off >= 0 and off < 700, "frame %d trail is close to v44's (%d px differ)" % [j, off])
+	var a: Image = _render_v44_frame(imp, c, 5, Vector2i(224, 128))
+	var b: Image = a.duplicate()
+	SFStickFx.apply(a, clip, clip.keys[5].frame, _v44_view(imp, c, 5))
+	SFStickFx.apply(b, clip, clip.keys[5].frame, _v44_view(imp, c, 5))
+	expect(a.get_data() == b.get_data(), "effects are deterministic")
+
+
+func _v44_view(imp: SFStickImporter, c: Dictionary, j: int) -> SFStickView:
+	var frames: Array = c["frames"]
+	var origin_x: float = floorf(float(frames[0]["p"][2][0]) + float(frames[0].get("worldX", 0.0)))
+	var step_x: float = 0.0
+	for k in j:
+		step_x += float(frames[k].get("step", 0.0))
+	var view := SFStickView.new()
+	view.snap = false
+	view.anchor = Vector2(origin_x - float(frames[j].get("worldX", 0.0)) - step_x, imp.ground_of(frames[j]))
+	view.update()
+	return view
+
+
+static func _opaque(img: Image) -> int:
+	var n: int = 0
+	var d: PackedByteArray = img.get_data()
+	for i in range(3, d.size(), 4):
+		if d[i] > 0:
+			n += 1
+	return n
 
 
 func _check_bake() -> void:
