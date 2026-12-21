@@ -35,6 +35,9 @@ const ARM_REACH: float = UPPER_ARM + FOREARM - 0.4
 ## The guard every ground move starts from and returns to.
 const GUARD: Dictionary = {"x": 0.0, "h": 30.0, "lean": 6.0, "bow": -1.0, "head": 0.0, "f": [9, 0], "b": [-9, 0],
 	"r": [-5, -11], "a": 10.0, "grip": true, "g": 14.0, "yaw": 0.0, "flip": 0.0, "tilt": 0.0, "wl": NAN}
+## In the air: long, tucked a little, the spear ready. The clip stays at one height; the game moves him.
+const AIR: Dictionary = {"x": 0.0, "h": 84.0, "lean": 8.0, "bow": -1.0, "head": 0.0, "fa": [10, 23], "ba": [-7, 28],
+	"r": [-3, -8], "a": 10.0, "grip": true, "g": 14.0}
 const NUMBERS: PackedStringArray = ["x", "h", "lean", "bow", "head", "a", "g", "yaw", "flip", "tilt"]
 const RING_DECAY: float = 9.0
 const RING_SPEED: float = 0.55
@@ -68,6 +71,86 @@ static func guard(x: float = 0.0, more: Dictionary = {}) -> Dictionary:
 ## Loaded for a thrust at [param x]: weight on the back leg, the spear drawn back along its line.
 static func load_up(x: float, a: float = 2.0, more: Dictionary = {}) -> Dictionary:
 	return mix({"x": x, "h": 25.0, "lean": -6.0, "bow": 1.0, "head": 0.0, "f": [x + 13, 0], "b": [x - 12, 0], "r": [-14, -8], "a": a, "g": 14.0}, more)
+
+
+## A clip from phases that follow each other: [ticks, {params}, ease, marker]. The ease "hit" is a
+## strike (snap) that also sets an impact marker. Unless [param more] says "back": false the clip
+## closes with "back" ticks (12) to the pose it began with, the spear passing over the top.
+static func seq(id: String, notes: String, phases: Array, more: Dictionary = {}) -> Dictionary:
+	var first: Dictionary = mix(GUARD, more.get("start", {}))
+	var keys: Array = [[0, {}]]
+	var marks: Dictionary = more.get("markers", {}).duplicate(true)
+	var hits: Array = []
+	var at: int = 0
+	var angles: Dictionary = {"a": first["a"], "yaw": first["yaw"], "flip": first["flip"]}
+	for phase: Array in phases:
+		at += int(phase[0])
+		var ease_name: String = phase[2] if phase.size() > 2 else "io"
+		if ease_name == "hit":
+			hits.append(at)
+			ease_name = "snap"
+		if phase.size() > 3:
+			marks[phase[3]] = at
+		for name: String in angles:
+			angles[name] = phase[1].get(name, angles[name])
+		keys.append([at, phase[1], ease_name])
+	if not hits.is_empty():
+		marks["impact"] = hits
+	var back: Variant = more.get("back", 12)
+	if back is int:
+		marks["out"] = at
+		marks["return"] = at
+		var home: Dictionary = first.duplicate(true)
+		if home.get("grip", false):
+			home["grip"] = true
+		var x: float = more.get("end_x", 0.0)
+		home["x"] = float(home["x"]) + x
+		for foot: String in ["f", "b"]:
+			if home.has(foot):
+				home[foot] = [home[foot][0] + x, home[foot][1]]
+		if home.has("fa"):
+			home.erase("f")
+			home.erase("b")
+		home["a"] = _over_the_top(angles["a"], first["a"])
+		home["yaw"] = first["yaw"] + 360.0 * roundf((float(angles["yaw"]) - first["yaw"]) / 360.0)
+		home["flip"] = first["flip"] + 360.0 * roundf((float(angles["flip"]) - first["flip"]) / 360.0)
+		if phases.any(func(ph: Array) -> bool: return ph[1].has("W")):
+			home["hold"] = true
+		keys.append([at + int(back), home])
+	var out: Dictionary = {"id": id, "notes": notes, "keys": keys, "markers": marks}
+	for name: String in more:
+		if name not in ["back", "end_x", "markers"]:
+			out[name] = more[name]
+	return out
+
+
+## [param to] as the turn from [param from] that never points the spear at the ground on its way.
+static func _over_the_top(from: float, to: float) -> float:
+	var near: float = from + wrapf(to - from, -180.0, 180.0)
+	var low: float = 270.0 + 360.0 * roundf(((from + near) * 0.5 - 270.0) / 360.0)
+	if low > minf(from, near) + 1.0 and low < maxf(from, near) - 1.0:
+		near += 360.0 if near < from else -360.0
+	return near
+
+
+## Running steps as keys: [param steps] steps of [param stride] pixels from the hips at [param x], one
+## every [param ticks], from frame [param at]. The ground may climb [param rise] pixels per step.
+static func run(at: int, x: float, steps: int, stride: float, ticks: int, more: Dictionary = {}, rise: float = 0.0, front_first: bool = true) -> Array:
+	var keys: Array = []
+	for i in steps:
+		var on: String = "f" if (i % 2 == 0) == front_first else "b"
+		var off: String = "b" if on == "f" else "f"
+		var spot: float = x + stride * (i + 0.55)
+		var up: float = rise * (i + 1)
+		var low := {"x": spot - stride * 0.3, "h": 26.0 + up, "lean": 22.0, "bow": -2.0}
+		low[on] = [spot, up]
+		low[off] = [spot - stride * 0.3 - 17.0, up + 13.0]
+		var high := {"x": spot + stride * 0.35, "h": 30.0 + up, "lean": 20.0}
+		high[on] = [spot, up + 1.0]
+		high[off] = [spot + stride * 0.35 + 14.0, up + 11.0]
+		keys.append([at + ticks * i + ticks / 2, mix(low, more)])
+		keys.append([at + ticks * (i + 1), mix(high, more)])
+	return keys
 
 
 ## A full thrust with the hips at [param x]: front leg bent under him, back leg long.
@@ -157,7 +240,13 @@ static func _paced(spec: Dictionary) -> Dictionary:
 func _states(spec: Dictionary) -> Array:
 	var out: Array = []
 	var now: Dictionary = GUARD.duplicate(true)
-	now.merge(spec.get("start", {}), true)
+	var start: Dictionary = spec.get("start", {})
+	now.merge(start, true)
+	for pair: Array in [["fa", "f"], ["ba", "b"], ["R", "r"]]:
+		if start.has(pair[0]):
+			now.erase(pair[1])
+	if start.has("l") or start.has("L") or start.get("grip", true) == false:
+		now["grip"] = false
 	for key: Array in spec["keys"]:
 		var p: Dictionary = key[1]
 		for name: String in p:
