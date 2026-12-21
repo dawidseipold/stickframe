@@ -408,6 +408,7 @@ func add_effect(kind: StringName) -> SFStickEffect:
 	e.rng_seed = clip.effects.size() + 1
 	clip.effects.append(e)
 	selected_effect_index = clip.effects.size() - 1
+	selected_keys = PackedInt32Array()
 	dirty = true
 	_refresh_all()
 	return e
@@ -415,6 +416,8 @@ func add_effect(kind: StringName) -> SFStickEffect:
 
 func select_effect(i: int) -> void:
 	selected_effect_index = i
+	if i >= 0:
+		selected_keys = PackedInt32Array()
 	if not _effects.visible:
 		show_effects(true)
 	_refresh_all()
@@ -607,6 +610,15 @@ func add_key() -> void:
 	_refresh_all()
 
 
+## Delete: removes what is picked: the picked effect, else the picked keys, else the key under the
+## playhead (Dawid 2026-12-21: never a frame when an effect is picked).
+func delete_picked() -> void:
+	if selected_effect() != null and selected_keys.is_empty():
+		remove_effect()
+		return
+	delete_key()
+
+
 func delete_key() -> void:
 	stop()
 	if selected_keys.size() > 1:
@@ -641,6 +653,10 @@ func select_keys(indices: PackedInt32Array) -> void:
 	var sorted: Array = Array(indices)
 	sorted.sort()
 	selected_keys = PackedInt32Array(sorted)
+	# One thing is picked at a time, so Delete removes what is highlighted.
+	if not selected_keys.is_empty() and selected_effect_index >= 0:
+		selected_effect_index = -1
+		_refresh_all()
 	_strip.queue_redraw()
 
 
@@ -1008,8 +1024,8 @@ func handle_key(event: InputEvent) -> bool:
 			set_frame(0)
 		KEY_K:
 			add_key()
-		KEY_DELETE:
-			delete_key()
+		KEY_DELETE, KEY_BACKSPACE:
+			delete_picked()
 		KEY_F:
 			set_follow(not _stage.follow)
 		KEY_O:

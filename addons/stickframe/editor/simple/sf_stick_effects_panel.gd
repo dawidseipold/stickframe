@@ -101,7 +101,7 @@ func _ready() -> void:
 		[&"", "Fixed angle", "Aims at the angle below"],
 	], func(i: int) -> void: _edit(func(e: SFStickEffect) -> void: e.aim = i as SFStickEffect.Aim))
 	_card.add_child(_aim)
-	_angle = SFUiKit.slider_row(_card, "Angle", -180.0, 180.0, 1.0, 0.0, func(v: float) -> void: _edit(func(e: SFStickEffect) -> void: e.angle = v), "°")
+	_angle = _number_row("Angle", -180.0, 180.0, 0.1, 0.0, func(v: float) -> void: _edit(func(e: SFStickEffect) -> void: e.angle = v), "°")
 	var color_row := HBoxContainer.new()
 	_own_color = CheckBox.new()
 	_own_color.text = "Own colour"
@@ -116,7 +116,7 @@ func _ready() -> void:
 			_edit(func(e: SFStickEffect) -> void: e.color = c))
 	color_row.add_child(_color)
 	_card.add_child(color_row)
-	_size = SFUiKit.slider_row(_card, "Size", 0.1, 4.0, 0.05, 1.0, func(v: float) -> void: _edit(func(e: SFStickEffect) -> void: e.size = v), "×")
+	_size = _number_row("Size", 0.1, 4.0, 0.01, 1.0, func(v: float) -> void: _edit(func(e: SFStickEffect) -> void: e.size = v), "×")
 	_seed = _spin(_card, "Seed", 0, 99999, func(v: float) -> void: _edit(func(e: SFStickEffect) -> void: e.rng_seed = int(v)))
 	_all_settings = SFUiKit.button("All settings…", &"gear", "Every control of this effect, in Godot's Inspector", func() -> void:
 		var e: SFStickEffect = workspace.selected_effect()
@@ -227,3 +227,26 @@ func refresh() -> void:
 		_size.get_parent().visible = not simulated
 		_all_settings.visible = simulated
 	_filling = false
+
+
+## A slider with a number box beside it, so an exact value can be typed (Dawid 2026-12-21: the
+## slider alone isn't precise enough). Both stay in step; Enter or leaving the box applies it.
+func _number_row(text: String, from: float, to: float, step: float, value: float, on_change: Callable, unit: String = "") -> HSlider:
+	var s: HSlider = SFUiKit.slider_row(_card, text, from, to, step, value, on_change, unit)
+	var row: Control = s.get_parent()
+	var old: Node = row.get_child(row.get_child_count() - 1)
+	row.remove_child(old)
+	old.queue_free()
+	var box := SpinBox.new()
+	box.min_value = from
+	box.max_value = to
+	box.step = step
+	box.value = value
+	box.suffix = unit
+	box.select_all_on_focus = true
+	box.update_on_text_changed = false
+	box.custom_minimum_size.x = SFUiKit.px(84)
+	box.tooltip_text = "Type an exact %s." % text.to_lower()
+	box.share(s)
+	row.add_child(box)
+	return s
