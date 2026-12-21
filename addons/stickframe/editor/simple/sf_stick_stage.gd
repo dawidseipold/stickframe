@@ -29,6 +29,8 @@ const GROUND_AT: float = 0.78
 var workspace: SFSimpleWorkspace
 var zoom: int = 5
 var yaw: float = 0.0
+## Tilt over the figure: 0 level, 90 from the top.
+var pitch: float = 0.0
 var follow: bool = true
 var onion: bool = true
 var show_handles: bool = true
@@ -47,6 +49,7 @@ var _drag_depth: float = 0.0
 var _hover: int = -1
 var _orbiting: bool = false
 var _panning: bool = false
+var _cube: SFStickViewCube
 
 
 func _ready() -> void:
@@ -56,6 +59,19 @@ func _ready() -> void:
 	focus_mode = Control.FOCUS_CLICK
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	resized.connect(refresh)
+	_cube = SFStickViewCube.new()
+	_cube.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	_cube.position = Vector2(-SFStickViewCube.SIZE_PX - 10.0, 10.0)
+	add_child(_cube)
+	_cube.picked.connect(func(y: float, p: float) -> void: set_view(y, p))
+
+
+## Looks from [param new_yaw] / [param new_pitch] (the cube and the views of the workspace).
+func set_view(new_yaw: float, new_pitch: float) -> void:
+	yaw = new_yaw
+	pitch = clampf(new_pitch, -90.0, 90.0)
+	view_changed.emit()
+	refresh()
 
 
 ## Re-renders the figure at the workspace's current frame.
@@ -66,7 +82,11 @@ func refresh() -> void:
 	_canvas = Vector2i(maxi(ceili(size.x / zoom), 1), maxi(ceili(size.y / zoom), 1))
 	_origin = ((size - Vector2(_canvas * zoom)) * 0.5).floor()
 	var pose: SFStickPose = workspace.shown_pose()
-	_view = SFStickView.new(yaw, _camera_for(pose), Vector2(_canvas.x * 0.5, _canvas.y * GROUND_AT) + _pan / zoom)
+	# Level views stand the figure on the ground low on the stage; from above it sits in the middle.
+	var ground_at: float = lerpf(GROUND_AT, 0.5, clampf(absf(pitch) / 90.0, 0.0, 1.0))
+	_view = SFStickView.new(yaw, _camera_for(pose), Vector2(_canvas.x * 0.5, _canvas.y * ground_at) + _pan / zoom, pitch)
+	if _cube != null:
+		_cube.set_view(yaw, pitch)
 	_figure = null
 	_onions.clear()
 	if pose != null:
@@ -108,8 +128,9 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.231, 0.239, 0.290))
 	if workspace == null or _view == null:
 		return
-	var ground_y: float = _origin.y + (_view.to_screen(Vector3.ZERO).y + 0.5) * zoom
-	draw_line(Vector2(0, ground_y), Vector2(size.x, ground_y), Color(1, 1, 1, 0.12), 1.0)
+	if absf(pitch) < 1.0:
+		var ground_y: float = _origin.y + (_view.to_screen(Vector3.ZERO).y + 0.5) * zoom
+		draw_line(Vector2(0, ground_y), Vector2(size.x, ground_y), Color(1, 1, 1, 0.12), 1.0)
 	var rect := Rect2(_origin, Vector2(_canvas * zoom))
 	for ghost in _onions:
 		draw_texture_rect(ghost, rect, false, Color(1, 1, 1, ONION_ALPHA))
@@ -252,6 +273,11 @@ func _pick(pos: Vector2) -> int:
 
 
 func _gui_input(event: InputEvent) -> void:
+	if workspace != null and event is InputEventKey:
+		# Shortcuts first, so arrows don't move the editor's focus and Space doesn't press buttons.
+		if workspace.handle_key(event):
+			accept_event()
+		return
 	if workspace == null:
 		return
 	var mb := event as InputEventMouseButton
@@ -289,9 +315,7 @@ func _gui_input(event: InputEvent) -> void:
 	if mm == null:
 		return
 	if _orbiting:
-		yaw = wrapf(yaw + mm.relative.x * ORBIT_DEGREES_PER_PX, -180.0, 180.0)
-		view_changed.emit()
-		refresh()
+		set_view(wrapf(yaw + mm.relative.x * ORBIT_DEGREES_PER_PX, -180.0, 180.0), pitch - mm.relative.y * ORBIT_DEGREES_PER_PX)
 		return
 	if _panning:
 		_pan += mm.relative
@@ -329,3 +353,11 @@ static func apply_drag(pose: SFStickPose, id: int, target: Vector3, shift: bool 
 		SFStickRig.reach(pose, id, target)
 	else:
 		SFStickRig.rotate_to(pose, id, target)
+
+
+func _notification(what: int) -> void:
+	# Take the keys when the mouse comes over, unless a text field is being typed in.
+	if what == NOTIFICATION_MOUSE_ENTER and workspace != null and is_visible_in_tree():
+		var focused: Control = get_viewport().gui_get_focus_owner()
+		if not (focused is LineEdit or focused is TextEdit or focused is SpinBox):
+			grab_focus()

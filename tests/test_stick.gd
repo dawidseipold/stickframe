@@ -174,6 +174,10 @@ func _check_views() -> void:
 	var p := Vector3(5, -20, 7)
 	var back: Vector3 = view.from_screen(view.to_screen(p), view.depth(p))
 	expect(back.is_equal_approx(p), "a point goes to the screen and back")
+	var tilt_view := SFStickView.new(-40.0, Vector3(2, -10, 1), Vector2(50, 60), 55.0)
+	expect(tilt_view.from_screen(tilt_view.to_screen(p), tilt_view.depth(p)).is_equal_approx(p), "also with the view tilted over the figure")
+	var top := SFStickView.new(0.0, Vector3.ZERO, Vector2.ZERO, 90.0)
+	expect(top.depth(Vector3(0, -50, 0)) > top.depth(Vector3.ZERO), "from the top, higher points are nearer")
 	var pose: SFStickPose = SFStickImporter.new().import_clip(_clip("idle")).keys[0].pose
 	var size := Vector2i(140, 120)
 	var right: Image = SFStickRaster.render(pose, Color("#ff394b"), size, SFStickView.new(0.0, Vector3.ZERO, Vector2(70, 110)))
@@ -185,13 +189,14 @@ func _check_views() -> void:
 	expect(front.get_used_rect().size.x < right.get_used_rect().size.x + 30 and front.get_used_rect().size.x > 0, "the front view draws the figure")
 	var plain_img: Image = SFStickRaster.render(pose, Color("#ff394b"), size, SFStickView.new(90.0, Vector3.ZERO, Vector2(70, 110)))
 	var hinted: Image = SFStickRaster.render(pose, Color("#ff394b"), size, SFStickView.new(90.0, Vector3.ZERO, Vector2(70, 110)), true)
-	# Red's negative is cyan: green above red only happens in hinted parts.
-	var found_negative: bool = false
+	# Red's figure has no blue: blue only comes from the hinted forearms, shins and feet.
+	var blues: Array[Color] = []
 	for y in size.y:
 		for x in size.x:
 			var px: Color = hinted.get_pixel(x, y)
-			found_negative = found_negative or (px.a > 0.0 and px.g > px.r + 0.3)
-	expect(found_negative and _differing_pixels(plain_img, hinted) > 0, "with the depth hint the parts behind the body are drawn in the negative colour")
+			if px.a > 0.0 and px.b > px.r + 0.2 and not blues.has(px):
+				blues.append(px)
+	expect(blues.size() >= 2 and _differing_pixels(plain_img, hinted) > 0, "with the depth hint forearms and shins are blue, light in front and dark behind (%d blues)" % blues.size())
 	expect(hinted.get_used_rect() == plain_img.get_used_rect(), "the depth hint only changes colours, not the drawing")
 	var flat: SFStickPose = pose.duplicate(true)
 	flat.weapon_pitch = 0.0
@@ -268,6 +273,14 @@ func _check_workspace() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(SAVE_DIR))
 	expect(ws.save_clip() == OK and FileAccess.file_exists(SAVE_DIR.path_join("test_stick_clip.tres")), "Save writes the clip")
 	expect(SFSimpleWorkspace.is_stick_clip_file(SAVE_DIR.path_join("test_stick_clip.tres")), "a saved clip is recognised as a stick clip")
+	var arrow := InputEventKey.new()
+	arrow.keycode = KEY_RIGHT
+	arrow.pressed = true
+	var before: int = ws.frame
+	ws._stage.grab_focus()
+	ws._stage._gui_input(arrow)
+	expect(ws.frame == before + 1, "an arrow on the focused stage steps a frame instead of moving the editor's focus")
+	expect(ws._stage.has_focus(), "the stage keeps the focus")
 	ws.show_effects(true)
 	var fx: SFStickEffect = ws.add_effect(&"sparks")
 	expect(ws.clip.effects.size() == 1 and fx.frame == ws.frame and fx.anchor == SFStickEffect.WEAPON_TIP, "an effect from the Effects window lands on the playhead, on the weapon tip")

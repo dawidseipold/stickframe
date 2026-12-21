@@ -30,6 +30,11 @@ const LAYER_GRIPS: float = 6.0
 
 ## How far behind the body's plane (stick pixels) a part must be to count as behind.
 const BEHIND_MARGIN: float = 0.5
+## Depth hint colours: lower limbs, how much lighter the front is, how much darker the back.
+const HINT_LOWER: Color = Color(0.24, 0.49, 1.0)
+const HINT_LIGHTEN: float = 0.4
+const HINT_DARKEN: float = 0.5
+const HINT_WEAPON_FRONT: Color = Color(0.36, 0.36, 0.42)
 
 var _buf: PackedByteArray
 var _hint: bool = false
@@ -39,9 +44,9 @@ var _h: int = 0
 
 
 ## Draws [param pose] in [param color] on a new transparent [param size] canvas, seen through
-## [param view]. With [param depth_hint] (editor only, never in a bake) every bone, foot, hand and
-## weapon part that lies behind the body's plane is drawn in the negative of its colour, so it is
-## clear from any view which limb is in front and which behind (Dawid 2026-12-21).
+## [param view]. With [param depth_hint] (editor only, never in a bake) the figure is coloured to
+## read in any view (Dawid 2026-12-21): forearms, shins and feet are blue, upper arms and thighs keep
+## the body colour, and every part in front of the body's plane is light, behind it dark.
 static func render(pose: SFStickPose, color: Color, size: Vector2i, view: SFStickView, depth_hint: bool = false) -> Image:
 	var r := SFStickRaster.new()
 	r._hint = depth_hint
@@ -106,9 +111,21 @@ static func negative(col: PackedByteArray) -> PackedByteArray:
 	return PackedByteArray([255 - col[0], 255 - col[1], 255 - col[2]])
 
 
-## [param col], or its negative when the depth hint is on and [param depth] is behind the body.
-func _hinted(col: PackedByteArray, depth: float) -> PackedByteArray:
-	return negative(col) if _hint and depth < _body_depth - BEHIND_MARGIN else col
+var _hint_upper: Color
+var _hint_lower: Color
+
+
+## [param col], or with the depth hint the hint colour of an upper or [param lower] limb part, light
+## in front of the body's plane, dark behind it.
+func _hinted(col: PackedByteArray, depth: float, lower: bool = false) -> PackedByteArray:
+	if not _hint:
+		return col
+	var base: Color = _hint_lower if lower else _hint_upper
+	if depth > _body_depth + BEHIND_MARGIN:
+		base = base.lerp(Color.WHITE, HINT_LIGHTEN)
+	elif depth < _body_depth - BEHIND_MARGIN:
+		base = base.darkened(HINT_DARKEN)
+	return PackedByteArray([base.r8, base.g8, base.b8])
 
 
 static func _polar(p: Vector2, r: float, angle: float) -> Vector2:
@@ -124,6 +141,8 @@ func _draw_pose(pose: SFStickPose, color: Color, view: SFStickView) -> void:
 	var c: PackedByteArray = cols[0]
 	var d: PackedByteArray = cols[1]
 	var black := PackedByteArray([0, 0, 0])
+	_hint_upper = color
+	_hint_lower = HINT_LOWER
 	var k: float = view.side_factor()
 	var flip: float = -1.0 if k < 0.0 else 1.0
 	var p: Array[Vector2] = []
@@ -156,11 +175,11 @@ func _draw_pose(pose: SFStickPose, color: Color, view: SFStickView) -> void:
 		# Segment by segment (the same pixels as one path), so each bone can show its own depth.
 		for s_i in 2:
 			var seg_depth: float = (z[ids[s_i]] + z[ids[s_i + 1]]) * 0.5
-			_line(pts[s_i], pts[s_i + 1], r, _hinted(col, seg_depth))
+			_line(pts[s_i], pts[s_i + 1], r, _hinted(col, seg_depth, s_i == 1))
 
 	var foot := func(j: int, base_col: PackedByteArray, side: float) -> void:
 		var at: Vector2 = p[j]
-		var col: PackedByteArray = _hinted(base_col, z[j])
+		var col: PackedByteArray = _hinted(base_col, z[j], true)
 		if pose.toes.size() == 2:
 			var angle: float = deg_to_rad(pose.toes[0 if j == 8 else 1])
 			var along := Vector2(cos(angle) * k, sin(angle))
@@ -225,7 +244,11 @@ func _draw_pose(pose: SFStickPose, color: Color, view: SFStickView) -> void:
 		var n: Vector2 = view.direction_on_screen(width3.normalized()) * s
 		var q := func(m: float, nn: float) -> Vector2: return root + u * m + n * nn
 		var behind: bool = _hint and view.depth(root3 + dir3 * 15.0 * s) < _body_depth - BEHIND_MARGIN
-		var ink: PackedByteArray = negative(black) if behind else black
+		var in_front: bool = _hint and view.depth(root3 + dir3 * 15.0 * s) > _body_depth + BEHIND_MARGIN
+		var ink: PackedByteArray = black
+		if in_front:
+			ink = PackedByteArray([HINT_WEAPON_FRONT.r8, HINT_WEAPON_FRONT.g8, HINT_WEAPON_FRONT.b8])
+		var _b: bool = behind
 		var seg := func(m: float, nn: float, j: float, kk: float, r: float) -> void: _line(q.call(m, nn), q.call(j, kk), r, ink)
 		match kind:
 			SFStickPose.Weapon.SCYTHE:
@@ -276,9 +299,9 @@ func _draw_pose(pose: SFStickPose, color: Color, view: SFStickView) -> void:
 		[LAYER_GRIPS, func() -> void:
 			var moons: bool = pose.weapon == SFStickPose.Weapon.HALF_MOONS
 			if pose.weapon_hand == front + 1 or pose.both_hands or moons:
-				_line(p[front + 1], p[front + 1], LIMB, _hinted(c, z[front + 1]))
+				_line(p[front + 1], p[front + 1], LIMB, _hinted(c, z[front + 1], true))
 			if pose.weapon_hand == rear + 1 or pose.both_hands or moons:
-				_line(p[rear + 1], p[rear + 1], LIMB, _hinted(d, z[rear + 1]))],
+				_line(p[rear + 1], p[rear + 1], LIMB, _hinted(d, z[rear + 1], true))],
 	]
 	for stage: Array in stages:
 		if not weapon_drawn and weapon_layer < stage[0]:

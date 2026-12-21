@@ -28,6 +28,7 @@ var _drag_offset: int = 0
 func _ready() -> void:
 	custom_minimum_size.y = 64
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	focus_mode = Control.FOCUS_CLICK
 	resized.connect(queue_redraw)
 
 
@@ -141,6 +142,11 @@ func _key_hit(pos: Vector2) -> Array:
 
 
 func _gui_input(event: InputEvent) -> void:
+	if workspace != null and event is InputEventKey:
+		# Shortcuts first, so arrows don't move the editor's focus and Space doesn't press buttons.
+		if workspace.handle_key(event):
+			accept_event()
+		return
 	if workspace == null or workspace.clip == null:
 		return
 	var mb := event as InputEventMouseButton
@@ -185,3 +191,11 @@ func _gui_input(event: InputEvent) -> void:
 			var key: SFStickKey = workspace.clip.keys[_drag_key]
 			workspace.set_key_hold(_drag_key, at - key.frame + 1)
 	accept_event()
+
+
+func _notification(what: int) -> void:
+	# Take the keys when the mouse comes over, unless a text field is being typed in.
+	if what == NOTIFICATION_MOUSE_ENTER and workspace != null and is_visible_in_tree():
+		var focused: Control = get_viewport().gui_get_focus_owner()
+		if not (focused is LineEdit or focused is TextEdit or focused is SpinBox):
+			grab_focus()

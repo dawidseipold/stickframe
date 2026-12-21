@@ -43,7 +43,6 @@ var _effects: SFStickEffectsPanel
 ## Index of the picked effect in the clip's effects, or -1.
 var selected_effect_index: int = -1
 var _frame_label: Label
-var _views: PanelContainer
 
 
 func _ready() -> void:
@@ -113,7 +112,6 @@ func _build_main() -> void:
 	_stage.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_stage.edit_started.connect(push_undo)
 	_stage.edit_finished.connect(_refresh_all)
-	_stage.view_changed.connect(func() -> void: SFUiKit.select_segment(_views, -1))
 	stage_row.add_child(_stage)
 	_effects = SFStickEffectsPanel.new()
 	_effects.workspace = self
@@ -151,13 +149,6 @@ func _build_main() -> void:
 	bar.add_child(SFUiKit.button("−", &"", "Shorter hold for this key (-)", func() -> void: change_hold(-1)))
 	bar.add_child(SFUiKit.button("+", &"", "Longer hold for this key (+)", func() -> void: change_hold(1)))
 	bar.add_child(SFUiKit.spacer())
-	_views = SFUiKit.segmented([
-		[&"", "Side", "The game's view (1)"],
-		[&"", "Front", "From the front, to pose depth (2)"],
-		[&"", "Other side", "The other side (3)"],
-	], func(i: int) -> void: set_view([0.0, 90.0, 180.0][i]))
-	_views.tooltip_text = "Right-drag on the stage turns the view freely"
-	bar.add_child(_views)
 	_follow_button = SFUiKit.icon_button(&"camera", "Camera follows the figure (F)", func() -> void: set_follow(_follow_button.button_pressed), true)
 	bar.add_child(_follow_button)
 	_onion_button = SFUiKit.icon_button(&"layers", "Onion skin: the keys before and after (O)", func() -> void: set_onion(_onion_button.button_pressed), true)
@@ -177,7 +168,6 @@ func _build_main() -> void:
 	_follow_button.set_pressed_no_signal(true)
 	_onion_button.set_pressed_no_signal(true)
 	_depth_button.set_pressed_no_signal(true)
-	SFUiKit.select_segment(_views, 0)
 
 
 # --- Clip, frame and playback ---------------------------------------------------------------------
@@ -299,10 +289,10 @@ func _process(delta: float) -> void:
 		_refresh_view()
 
 
-func set_view(yaw_degrees: float) -> void:
-	_stage.yaw = yaw_degrees
-	SFUiKit.select_segment(_views, [0.0, 90.0, 180.0].find(yaw_degrees))
-	_stage.refresh()
+## Looks from [param yaw_degrees] (0 side, 90 front, 180 other side, -90 back) and
+## [param pitch_degrees] (90 from the top).
+func set_view(yaw_degrees: float, pitch_degrees: float = 0.0) -> void:
+	_stage.set_view(yaw_degrees, pitch_degrees)
 
 
 func set_follow(on: bool) -> void:
@@ -655,16 +645,21 @@ func _refresh_all() -> void:
 
 
 func _typing() -> bool:
-	var owner: Control = get_viewport().gui_get_focus_owner() if get_viewport() != null else null
-	return owner is LineEdit or owner is TextEdit
+	var focused: Control = get_viewport().gui_get_focus_owner() if get_viewport() != null else null
+	return focused is LineEdit or focused is TextEdit
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if not is_visible_in_tree() or _typing():
-		return
+	if is_visible_in_tree() and not _typing() and handle_key(event):
+		get_viewport().set_input_as_handled()
+
+
+## The workspace's shortcuts. The stage and the keys row call it from their own input while they
+## have focus, so Godot's editor never sees the arrows (focus moves) or Space. True when used.
+func handle_key(event: InputEvent) -> bool:
 	var k := event as InputEventKey
-	if k == null or not k.pressed:
-		return
+	if k == null or not k.pressed or _typing():
+		return false
 	var handled: bool = true
 	var ctrl: bool = k.ctrl_pressed or k.meta_pressed
 	match k.keycode:
@@ -696,6 +691,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			set_view(90.0)
 		KEY_3:
 			set_view(180.0)
+		KEY_4:
+			set_view(-90.0)
+		KEY_5:
+			set_view(0.0, 90.0)
 		KEY_MINUS:
 			change_hold(-1)
 		KEY_EQUAL, KEY_PLUS:
@@ -729,5 +728,4 @@ func _unhandled_key_input(event: InputEvent) -> void:
 				handled = false
 		_:
 			handled = false
-	if handled:
-		get_viewport().set_input_as_handled()
+	return handled
