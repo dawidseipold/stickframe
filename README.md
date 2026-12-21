@@ -27,6 +27,7 @@ Stickframe goes into a game as an ordinary Godot plugin (Dawid, 2026-12-20): `to
 | [Decisions](docs/DECISIONS.md) | Every decision the owner made, with dates. Wins over anything older. |
 | [Architecture](docs/ARCHITECTURE.md) | Modules, plugin layout, editor vs runtime, how the game consumes it. |
 | [Editor and UI](docs/EDITOR_UI.md) | Screens, workflows, UI quality bar, feature list. |
+| [Stick model and Simple workspace](docs/STICK_MODEL.md) | The default model (v44's stickman with depth), the old way of drawing and baking it, the 1:1 import and the easy workspace. |
 | [Character model](docs/CHARACTER_MODEL.md) | The parametric stickman (height, limbs, thickness, weight) and its rig. |
 | [Animation system](docs/ANIMATION_SYSTEM.md) | Keys, timing on 1s/2s/3s, spacing curves, inbetweens, exaggeration, layers. |
 | [Physics and balance](docs/PHYSICS.md) | Centre of mass, counterbalance, item weight, secondary motion, ragdoll, blend %. |

@@ -7,8 +7,9 @@ Godot **4.8**, **GDScript**, static typing. Units follow the game: **1 unit = 1 
 addons/stickframe/
 ├─ plugin.cfg / plugin.gd        EditorPlugin: registers the main screen
 ├─ editor/                       EDITOR ONLY (never loaded by an exported game)
-│  ├─ ui/                        main screen (Pose · Weapon · Direct · Bake), theme, UI kit, fold cards,
+│  ├─ ui/                        main screen (Simple · Pose · Weapon · Direct · Bake), theme, UI kit, fold cards,
 │  │                             library, pin and part figures, Problems list (see EDITOR_UI.md)
+│  ├─ simple/                    Simple workspace: stick clips, stage with joint handles, keys row (STICK_MODEL.md)
 │  ├─ stage/                     free-view camera and ground grid of the 3D "set"
 │  ├─ posing/                    Pose workspace and its inspector panes (panes/), pose rig, joint limits, grips, contacts, statics,
 │  │                             physics runner (the layer's builder, shared with the bake), reference photo
@@ -19,10 +20,11 @@ addons/stickframe/
 │  ├─ weapons/                   weapon creator: draw parts, grips, tips, edges, weight and balance, stretch zones
 │  ├─ director/                  Direct workspace: actors, cameras, shots, time spans, filters, shutter,
 │  │                             scene timeline, scene renderer (CAMERA_DIRECTOR.md)
-│  ├─ bake/                      sprite baker and the Bake workspace (RENDERING.md)
+│  ├─ bake/                      sprite baker, stick baker (#228) and the Bake workspace (RENDERING.md)
 │  ├─ mcp/                       local bridge for AI agents (AI_AND_MCP.md), empty for now
-│  └─ legacy_import/             SFLegacyImporter: v44 prototype clips → SFAnimation (#226)
+│  └─ legacy_import/             SFLegacyImporter: v44 clips → SFAnimation (#226); SFStickImporter: v44 → SFStickClip 1:1 (#228)
 ├─ core/                         SHARED by editor and runtime, no editor APIs
+│  ├─ stick/                     the v44 stick model with depth: pose, clip, rig, timing, view, v44 raster (#228)
 │  ├─ model/                     parametric stickman and MakeHuman bodies, presets, weapons (mesh, mass,
 │  │                             mount in the hands), rest poses, locomotion presets
 │  ├─ anim/                      evaluation: clip timing, spacing, inbetweens per body part, foot steps,
@@ -59,7 +61,7 @@ addons/stickframe/
 - `tests/`: headless checks and the runtime-only export test (`export_presets.cfg`, preset "Runtime only (test)"); see [tests/README.md](../tests/README.md).
 
 ## Editor vs runtime
-- The **editor** part is an `EditorPlugin` with a **main screen** (a tab next to 2D / 3D / Script) so it gets the whole window. The main screen switches between four workspaces: Pose, Weapon, Direct and Bake. Everything that needs `EditorInterface` lives under `editor/`.
+- The **editor** part is an `EditorPlugin` with a **main screen** (a tab next to 2D / 3D / Script) so it gets the whole window. The main screen switches between five workspaces: Simple (the default, #228), Pose, Weapon, Direct and Bake. Everything that needs `EditorInterface` lives under `editor/`.
 - The **runtime** part has no editor dependencies. The game can export with only `core/` and `runtime/`.
 - **Evaluation is shared.** The same `core/anim` code that previews a pose in the editor evaluates it at bake time and, for live parts, in the game. What you see in the editor is what the game gets.
 

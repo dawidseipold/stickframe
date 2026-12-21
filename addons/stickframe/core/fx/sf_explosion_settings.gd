@@ -46,6 +46,9 @@ const _FLAME_GLOW: Dictionary = {Flame.RED_ORANGE: 1.0, Flame.YELLOW: 1.1, Flame
 @export_range(0.05, 0.5, 0.005, "suffix:m") var preview_cell_size: float = 0.15
 ## Simulated space: width, height, depth in metres. The emitter sits on the ground in the middle.
 @export var area: Vector3 = Vector3(9.6, 22.4, 9.6)
+## How far forward of the emitter's ground point the simulated space is centred, metres (skills
+## that blast forward or burst ahead need their space in front, not half of it behind).
+@export_range(-20.0, 20.0, 0.05, "suffix:m") var area_shift: float = 0.0
 ## Pressure solver passes per tick (more = rounder, more incompressible billows, slower).
 @export_range(4, 120) var pressure_passes: int = 60
 ## Ticks after which the effect ends (its length in the bake).

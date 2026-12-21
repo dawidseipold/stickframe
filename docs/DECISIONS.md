@@ -2,6 +2,14 @@
 
 Owner: Dawid. Newest first. A newer line wins over an older one and over everything in [legacy/](legacy/). Add a line whenever Dawid decides something; never rewrite history, strike it through instead.
 
+## 2026-12-21: back to the original stickman, Simple workspace (#228)
+- **The plugin got too hard to use** (Dawid 2026-12-21 00:53: "the first version was easy, the more we added the less I know what's going on"). A **very simple animation mode** comes first: the Simple workspace, the first tab ([STICK_MODEL.md](STICK_MODEL.md)). Everything else stays as the advanced workspaces.
+- **The original v44 stickman is the default model** ("the stickman from the original was better than what we have now"), so the prototype's animations move over **1:1**; the 3D body stays only as an option. **2D and 3D:** the side view is v44, every point has depth, so a leg can be posed from a better angle and the weapon foreshortens by turning in 3D, without another sprite (Dawid 01:06, confirmed 01:11).
+- **Back to the old way of baking characters** (Dawid 00:59): the stick model bakes as v44 drew it.
+- **Red's animations are moved again, 1:1, without effects** (01:00); effects are added on top. The existing modules (weapon grip, size, contacts, timing, events...) must work on the stick model too; they follow in later PRs.
+- **The camera follows the character** in the Simple workspace (on by default, can be pinned).
+- Left to Claude (Dawid took Claude's proposals): what Simple shows, auto key, inbetweens by turning bones, `animations/legacy_2d/red/` for the import, the 3D imports of #226 kept, same game format for the bake, the Pose workspace untouched (another chat's area).
+
 ## 2026-12-21: red's v44 animations are imported (#226)
 - **Red's prototype clips are brought into the plugin as starting points** (Dawid 2026-12-21 01:20: "port the animations from the original Stickframe, I'll polish them later in the current Stickframe"). This replaces "the v45 clip list is not a backlog" and "v45 clips are references only" for red: every one of the 98 v44 clips is imported. Dawid checks them and saves the finished ones as ready.
 - **Where:** a separate animations folder: imports land in `animations/legacy_import/red/`, finished clips go to `animations/ready/` (Dawid 01:26).

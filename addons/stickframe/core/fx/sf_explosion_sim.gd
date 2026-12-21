@@ -211,7 +211,7 @@ func render(image_size: Vector2i, pixel_size: float, origin: Vector2, facing: in
 	var v := PackedFloat32Array()
 	var fwd: Vector3 = -view.z
 	v.append_array([pixel_size / cell, float(facing), origin.x, origin.y])
-	v.append_array([size.x * 0.5 - 0.5, -0.5, size.z * 0.5 - 0.5, 0.8])
+	v.append_array([size.x * 0.5 - 0.5 - s.area_shift / cell, -0.5, size.z * 0.5 - 0.5, 0.8])
 	v.append_array([view.x.x, view.x.y, view.x.z, s.smoke_density * cell])
 	v.append_array([view.y.x, view.y.y, view.y.z, 0.0])
 	v.append_array([fwd.x, fwd.y, fwd.z, cell])
@@ -251,7 +251,7 @@ static func shown_tick(t: int, s: SFExplosionSettings) -> int:
 static func get_bounds(s: SFExplosionSettings, pixel_size: float) -> Rect2:
 	var w: float = s.area.x / pixel_size
 	var h: float = s.area.y / pixel_size
-	return Rect2(-w * 0.5, -h, w, h)
+	return Rect2(-w * 0.5 + s.area_shift / pixel_size, -h, w, h)
 
 
 # --- Inside ---------------------------------------------------------------------------------------
@@ -261,11 +261,11 @@ func _cells(metres: float) -> int:
 
 
 func _to_cells2(p: Vector2) -> Vector2:
-	return Vector2(p.x / cell + size.x * 0.5 - 0.5, p.y / cell - 0.5)
+	return Vector2((p.x - settings.area_shift) / cell + size.x * 0.5 - 0.5, p.y / cell - 0.5)
 
 
 func _to_cells(p: Vector3) -> Vector3:
-	return Vector3(p.x / cell + size.x * 0.5 - 0.5, p.y / cell - 0.5, p.z / cell + size.z * 0.5 - 0.5)
+	return Vector3((p.x - settings.area_shift) / cell + size.x * 0.5 - 0.5, p.y / cell - 0.5, p.z / cell + size.z * 0.5 - 0.5)
 
 
 ## Both bursts, fixed by the seed: start points on the emitter and launch velocities.

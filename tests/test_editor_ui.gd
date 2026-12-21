@@ -146,8 +146,8 @@ func _check_main_screen() -> void:
 	var screen: SFMainScreen = (load("res://addons/stickframe/editor/ui/sf_main_screen.tscn") as PackedScene).instantiate()
 	root.add_child(screen)
 	await process_frame
-	var pose: SFPoseWorkspace = screen.get_workspace(0)
+	var pose: SFPoseWorkspace = screen.get_workspace(1)
 	expect(pose.get_toolbar().get_parent() != pose._top and not pose._top.visible, "the Pose tools move into the main top bar")
-	screen.show_workspace(1)
-	expect(not pose.visible and screen.get_workspace(1).visible and not pose.get_toolbar().visible, "the switch shows the Weapon workspace and hides the Pose tools")
+	screen.show_workspace(2)
+	expect(not pose.visible and screen.get_workspace(2).visible and not pose.get_toolbar().visible, "the switch shows the Weapon workspace and hides the Pose tools")
 	screen.free()
