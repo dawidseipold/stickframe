@@ -147,6 +147,8 @@ func pose_of(f: Dictionary, origin_x: float, step_x: float) -> SFStickPose:
 		var hand_z: float = pts[6].z
 		pose.weapon_free = Vector3(float(free[0]) + dx, float(free[1]) + dy, hand_z)
 	pose.both_hands = bool(f.get("both", false))
+	if f.has("socket"):
+		pose.grip_socket = float(f["socket"])
 	if f.get("behind24", false):
 		pose.weapon_layer = -1.0
 	elif f.get("frontProp", false):

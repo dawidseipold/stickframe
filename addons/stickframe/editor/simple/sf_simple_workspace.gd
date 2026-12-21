@@ -146,6 +146,7 @@ func _build_main() -> void:
 	_effects_button.toggle_mode = true
 	bar.add_child(_effects_button)
 	bar.add_child(SFUiKit.icon_button(&"contact_plane", "Add or remove a wall (W). Hands and feet stick to the floor, the wall and its top edge when dragged close; P over a hand or foot sticks or frees it.", func() -> void: toggle_wall()))
+	bar.add_child(SFUiKit.icon_button(&"hands", "Two hands on the weapon (G): the other hand holds it too and follows it; drag that hand to swing the weapon about the holding hand", func() -> void: toggle_two_hands()))
 	bar.add_child(SFUiKit.label("Hold", &"SFDimLabel"))
 	bar.add_child(SFUiKit.button("−", &"", "Shorter hold for this key (-)", func() -> void: change_hold(-1)))
 	bar.add_child(SFUiKit.button("+", &"", "Longer hold for this key (+)", func() -> void: change_hold(1)))
@@ -377,6 +378,21 @@ func toggle_wall() -> void:
 		var hips: float = pose.points[SFStickRig.HIPS].x if pose != null else 0.0
 		clip.wall_x = roundf(hips + 24.0)
 		clip.wall_top = -60.0
+	dirty = true
+	_refresh_view()
+
+
+## Puts the other hand on the weapon on this frame's key (auto key), or lets go of it.
+func toggle_two_hands() -> void:
+	var shown: SFStickPose = shown_pose()
+	if shown == null or SFStickRig.off_hand(shown) < 0 or shown.weapon == SFStickPose.Weapon.NONE:
+		_set_status("Two hands needs a weapon held in one hand.")
+		return
+	push_undo()
+	var pose: SFStickPose = editable_pose()
+	pose.both_hands = not pose.both_hands
+	SFStickRig.apply_grip(pose)
+	_set_status("Both hands on the weapon." if pose.both_hands else "The other hand let go of the weapon.")
 	dirty = true
 	_refresh_view()
 
@@ -705,6 +721,8 @@ func handle_key(event: InputEvent) -> bool:
 			handled = _stage.toggle_pin_hovered()
 		KEY_W:
 			toggle_wall()
+		KEY_G:
+			toggle_two_hands()
 		KEY_1:
 			set_view(0.0)
 		KEY_2:

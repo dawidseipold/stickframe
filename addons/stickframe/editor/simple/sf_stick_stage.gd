@@ -459,6 +459,10 @@ func toggle_pin_hovered() -> bool:
 
 ## Poses [param pose] by moving handle [param id] to clip point [param target] (also used by tests).
 static func apply_drag(pose: SFStickPose, id: int, target: Vector3, shift: bool = false) -> void:
+	if SFStickRig.grips(pose) and id == SFStickRig.off_hand(pose) and not shift:
+		# Both hands on the weapon: the other hand swings it about the holding hand.
+		SFStickRig.swing_by_off_hand(pose, target)
+		return
 	if id == SPINE:
 		var mid: Vector3 = (pose.points[SFStickRig.TORSO] + pose.points[SFStickRig.HIPS]) * 0.5
 		pose.bend = clampf((target - mid).dot(spine_side(pose)), -MAX_BEND, MAX_BEND)
@@ -470,6 +474,9 @@ static func apply_drag(pose: SFStickPose, id: int, target: Vector3, shift: bool 
 		SFStickRig.reach(pose, id, target)
 	else:
 		SFStickRig.rotate_to(pose, id, target)
+	# The other hand stays on the weapon whatever moved (unless that hand itself was turned).
+	if id != SFStickRig.off_hand(pose) and id != SFStickRig.LIMB_MIDDLE.get(SFStickRig.off_hand(pose), -2):
+		SFStickRig.apply_grip(pose)
 
 
 func _notification(what: int) -> void:

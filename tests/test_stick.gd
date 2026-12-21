@@ -18,6 +18,7 @@ func _initialize() -> void:
 	_check_import()
 	_check_posing()
 	_check_contacts()
+	_check_grip()
 	_check_timing()
 	_check_views()
 	_check_effects()
@@ -184,6 +185,42 @@ func _check_contacts() -> void:
 		expect(walled.has_wall(), "v44's wall comes along with the import")
 	var run: SFStickClip = load("res://animations/legacy_2d/red/idle.tres")
 	expect(run.keys[0].pose.pinned.has(8) and run.keys[0].pose.pinned.has(10), "imported feet on the floor are stuck to it")
+
+
+## The grip module on the stick model: with both hands on, the other hand sits on the weapon's
+## grip, follows it when the weapon or the holding arm moves, swings the weapon when dragged, and
+## stays on it between two two-handed keys.
+func _check_grip() -> void:
+	var pose: SFStickPose = SFStickPose.make_default()
+	expect(not SFStickRig.grips(pose), "one hand by default")
+	# The sword hand in front of the chest, so the grip is within the other arm's reach.
+	SFStickRig.reach(pose, 6, pose.points[SFStickRig.TORSO] + Vector3(9, 7, 3))
+	pose.both_hands = true
+	SFStickRig.apply_grip(pose)
+	var off: int = SFStickRig.off_hand(pose)
+	expect(off == 4, "the left hand is the other hand of a right-handed weapon")
+	expect(pose.points[off].distance_to(SFStickRig.grip_point(pose)) < 0.05, "the other hand goes to the grip")
+	var lengths: Array = [pose.points[3].distance_to(pose.points[1]), pose.points[4].distance_to(pose.points[3])]
+	SFStickStage.apply_drag(pose, SFStickStage.WEAPON_TIP, pose.weapon_root() + Vector3(10, -20, 0))
+	expect(pose.points[off].distance_to(SFStickRig.grip_point(pose)) < 0.05, "it follows the weapon")
+	expect(absf(pose.points[3].distance_to(pose.points[1]) - lengths[0]) < 0.01 and absf(pose.points[4].distance_to(pose.points[3]) - lengths[1]) < 0.01, "the arm keeps its bone lengths")
+	SFStickStage.apply_drag(pose, 6, pose.points[6] + Vector3(2, -2, 0))
+	expect(pose.points[off].distance_to(SFStickRig.grip_point(pose)) < 0.05, "it follows the holding hand")
+	var angle_before: float = pose.weapon_angle
+	var root: Vector3 = pose.weapon_root()
+	SFStickStage.apply_drag(pose, off, root + Vector3(-3, 3, 0))
+	expect(absf(wrapf(pose.weapon_angle - angle_before, -180.0, 180.0)) > 5.0, "dragging the other hand swings the weapon")
+	expect(pose.weapon_root().distance_to(root) < 0.01, "about the holding hand")
+	var a: SFStickPose = pose.duplicate(true)
+	var b: SFStickPose = pose.duplicate(true)
+	SFStickStage.apply_drag(b, SFStickStage.WEAPON_TIP, b.weapon_root() + Vector3(20, 10, 0))
+	var mid: SFStickPose = SFStickRig.blend(a, b, 0.5)
+	expect(mid.points[off].distance_to(SFStickRig.grip_point(mid)) < 0.05, "it stays on the weapon between keys")
+	var at_key: SFStickPose = SFStickRig.blend(a, b, 0.0)
+	var moved: float = 0.0
+	for i in SFStickRig.COUNT:
+		moved = maxf(moved, at_key.points[i].distance_to(a.points[i]))
+	expect(moved < 0.01, "a key is never changed by the grip")
 
 
 func _check_timing() -> void:
@@ -406,6 +443,11 @@ func _check_workspace() -> void:
 	expect(ws.clip.keys.size() == 1 and ws.clip.keys[0].hold == 20, "undo takes the edit back")
 	ws.redo()
 	expect(ws.clip.keys.size() == 2, "redo puts it back")
+	var keys_before: int = ws.clip.keys.size()
+	ws.toggle_two_hands()
+	expect(ws.clip.keys[ws.clip.key_at(ws.frame)].pose.both_hands, "G puts both hands on the weapon")
+	ws.undo()
+	expect(ws.clip.keys.size() == keys_before and not ws.clip.keys[ws.clip.key_at(ws.frame)].pose.both_hands, "undo lets go again")
 	ws.move_key(1, 15)
 	expect(ws.clip.keys[1].frame == 15 and ws.clip.keys[0].hold <= 15, "a key moves along the timeline")
 	ws.set_key_hold(0, 99)

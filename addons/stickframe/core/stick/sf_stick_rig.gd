@@ -17,6 +17,9 @@ const NAMES: PackedStringArray = ["Head", "Torso", "Hips", "Left elbow", "Left h
 const LIMB_MIDDLE: Dictionary = {4: 3, 6: 5, 8: 7, 10: 9}
 ## Hands and feet: the points that can be pinned to the floor or a wall.
 const ENDS: PackedInt32Array = [4, 6, 8, 10]
+## Where the other hand holds each weapon by default, pixels along it from the holding hand (v44
+## `mounts` sockets: none, scythe, cleaver, spear, hammer, half-moons).
+const GRIP_SOCKETS: PackedFloat32Array = [0.0, -8.0, -5.0, 13.0, -5.0, 0.0]
 ## Two pins this close (stick pixels) count as the same spot, so the point holds between keys.
 const PIN_HOLD_DISTANCE: float = 1.0
 
@@ -139,4 +142,49 @@ static func blend(a: SFStickPose, b: SFStickPose, t: float) -> SFStickPose:
 	if a.toes.size() == 2 and b.toes.size() == 2:
 		for k in 2:
 			out.toes[k] = a.toes[k] + wrapf(b.toes[k] - a.toes[k], -180.0, 180.0) * t
+	# Two hands on the weapon in both keys: the other hand stays on it in between (v44 grips13).
+	if t > 0.0 and t < 1.0 and grips(a) and grips(b):
+		apply_grip(out)
 	return out
+
+
+## The hand that is not holding the weapon (4 or 6), -1 when the weapon is free.
+static func off_hand(pose: SFStickPose) -> int:
+	if pose.weapon_hand == 6:
+		return 4
+	if pose.weapon_hand == 4:
+		return 6
+	return -1
+
+
+## Whether the other hand holds the weapon too (the grip module).
+static func grips(pose: SFStickPose) -> bool:
+	return pose.both_hands and off_hand(pose) >= 0 and pose.weapon != SFStickPose.Weapon.NONE and pose.weapon != SFStickPose.Weapon.HALF_MOONS
+
+
+## Pixels along the weapon from the holding hand to where the other hand holds it.
+static func socket_of(pose: SFStickPose) -> float:
+	if not is_nan(pose.grip_socket):
+		return pose.grip_socket
+	return GRIP_SOCKETS[clampi(int(pose.weapon), 0, GRIP_SOCKETS.size() - 1)]
+
+
+## Where the other hand holds the weapon, clip space.
+static func grip_point(pose: SFStickPose) -> Vector3:
+	return pose.weapon_root() + pose.weapon_direction() * socket_of(pose) * pose.weapon_size
+
+
+## Puts the other hand on the weapon (its arm reaches; out of reach it stretches towards it).
+static func apply_grip(pose: SFStickPose) -> void:
+	if grips(pose):
+		reach(pose, off_hand(pose), grip_point(pose))
+
+
+## Drags the other hand of a two-handed grip: the weapon turns about the holding hand so its grip
+## heads for [param target], and the hand follows it.
+static func swing_by_off_hand(pose: SFStickPose, target: Vector3) -> void:
+	var socket: float = socket_of(pose)
+	var to: Vector3 = target - pose.weapon_root()
+	if absf(socket) > 1e-3 and to.length_squared() > 1e-6:
+		pose.set_weapon_direction(to * signf(socket))
+	apply_grip(pose)

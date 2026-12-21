@@ -28,6 +28,9 @@ enum Weapon { NONE, SCYTHE, CLEAVER, SPEAR, HAMMER, HALF_MOONS }
 @export var weapon_free: Vector3 = Vector3.ZERO
 ## The other hand holds the weapon too (v44 `both`): its hand is drawn as a grip.
 @export var both_hands: bool = false
+## Where the other hand holds the weapon: pixels along it from the holding hand (before
+## [member weapon_size]; minus = towards the pommel). NAN = the weapon's own place (v44 `socket`).
+@export var grip_socket: float = NAN
 ## Draw order of the weapon on the side view, in SFStickRaster's layer scale: -1 behind the body,
 ## 4 in front of the body but behind the near arm, 5.5 in front of the near arm (v44 behind24 / frontProp).
 @export var weapon_layer: float = 5.5
@@ -50,7 +53,12 @@ enum Weapon { NONE, SCYTHE, CLEAVER, SPEAR, HAMMER, HALF_MOONS }
 
 
 func get_current_version() -> int:
-	return 1
+	return 2
+
+
+func _migrate_step(from: int) -> bool:
+	# 1 -> 2: grip_socket added (NAN = the weapon's own place).
+	return from == 1
 
 
 static func make_default() -> SFStickPose:
