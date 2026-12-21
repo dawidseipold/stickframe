@@ -16,6 +16,7 @@ func _initialize() -> void:
 	_check_pixels_match_v44()
 	_check_import()
 	_check_posing()
+	_check_contacts()
 	_check_timing()
 	_check_views()
 	_check_bake()
@@ -146,6 +147,40 @@ func _check_posing() -> void:
 	pose.bend = 0.0
 	SFStickStage.apply_drag(pose, SFStickStage.SPINE, SFStickStage.spine_point(pose) + SFStickStage.spine_side(pose) * 3.0)
 	expect(absf(pose.bend - 3.0) < 0.01 and SFStickStage.spine_point(pose).distance_to((pose.points[1] + pose.points[2]) * 0.5) > 2.9, "the back handle bows the spine")
+
+
+func _check_contacts() -> void:
+	var clip := SFStickClip.make_new()
+	var pose: SFStickPose = clip.keys[0].pose
+	pose.pinned = PackedInt32Array()
+	# A foot dragged near the floor sticks to it.
+	SFStickStage.drag_with_contacts(clip, pose, 8, pose.points[8] + Vector3(-2, -2, 0), false, {})
+	expect(is_zero_approx(pose.points[8].y) and pose.pinned.has(8), "a foot dragged close to the floor sticks to it")
+	SFStickStage.drag_with_contacts(clip, pose, 10, pose.points[10] + Vector3(0, -1, 0), false, {})
+	var pins: Dictionary = {8: pose.points[8], 10: pose.points[10]}
+	SFStickStage.drag_with_contacts(clip, pose, SFStickRig.HIPS, pose.points[2] + Vector3(3, 4, 0), false, pins)
+	expect(pose.points[8].distance_to(pins[8]) < 0.01 and pose.points[10].distance_to(pins[10]) < 0.01, "moving the hips keeps stuck feet where they are")
+	SFStickStage.drag_with_contacts(clip, pose, 8, pose.points[8] + Vector3(0, -12, 0), false, {})
+	expect(not pose.pinned.has(8), "a foot dragged away comes off the floor")
+	clip.wall_x = pose.points[2].x + 20.0
+	clip.wall_top = -50.0
+	SFStickStage.drag_with_contacts(clip, pose, 6, Vector3(clip.wall_x - 2.0, -40.0, pose.points[6].z), false, {})
+	expect(absf(pose.points[6].x - clip.wall_x) < 0.01 and pose.pinned.has(6), "a hand dragged close to the wall sticks to it (%.2f)" % pose.points[6].x)
+	var corner: Vector3 = clip.snap_point(Vector3(clip.wall_x - 1.0, -51.0, 0.0), 3.0)
+	expect(corner.is_equal_approx(Vector3(clip.wall_x, -50.0, 0.0)), "near the wall's top edge a hand grabs the edge")
+	# Two keys that pin a foot at the same spot keep it there in between.
+	var a := SFStickPose.make_default()
+	a.pinned = PackedInt32Array([8])
+	var b: SFStickPose = a.duplicate(true)
+	SFStickRig.move_all(b, Vector3(6, 0, 0))
+	SFStickRig.reach(b, 8, a.points[8])
+	var mid: SFStickPose = SFStickRig.blend(a, b, 0.5)
+	expect(mid.points[8].distance_to(a.points[8]) < 0.01, "a foot stuck in both keys does not slide in between")
+	var walled: SFStickClip = load("res://animations/legacy_2d/red/wallClimb.tres") if ResourceLoader.exists("res://animations/legacy_2d/red/wallClimb.tres") else null
+	if walled != null:
+		expect(walled.has_wall(), "v44's wall comes along with the import")
+	var run: SFStickClip = load("res://animations/legacy_2d/red/idle.tres")
+	expect(run.keys[0].pose.pinned.has(8) and run.keys[0].pose.pinned.has(10), "imported feet on the floor are stuck to it")
 
 
 func _check_timing() -> void:

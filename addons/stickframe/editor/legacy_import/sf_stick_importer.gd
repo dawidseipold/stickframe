@@ -21,6 +21,8 @@ var limb_depth: float = 3.0
 var movie_height: int = 200
 var movie_ground: float = 177.0
 var ground_margin: float = 4.0
+## A hand or foot this close to the floor or the wall (stick pixels) is pinned there.
+var pin_margin: float = 0.6
 
 var _character: StringName
 var _color: Color
@@ -83,8 +85,25 @@ func import_clip(c: Dictionary) -> SFStickClip:
 	var phases: String = SFLegacyImporter._phase_notes(frames, frame_at)
 	if not phases.is_empty():
 		clip.notes += "\nPhases (v44): " + phases
-	if frames.any(func(q: Dictionary) -> bool: return q.has("wall31")):
-		clip.notes += "\nv44 has a wall here (x %s); walls are not drawn by the stick model yet." % str(frames.filter(func(q: Dictionary) -> bool: return q.has("wall31"))[0]["wall31"])
+	var walled: Array = frames.filter(func(q: Dictionary) -> bool: return q.has("wall31"))
+	if not walled.is_empty():
+		var w: Dictionary = walled[0]
+		var j: int = frames.find(w)
+		var wall_step: float = 0.0
+		for k in j:
+			wall_step += float(frames[k].get("step", 0.0))
+		clip.wall_x = float(w["wall31"]) + float(w.get("worldX", 0.0)) + wall_step - origin_x
+		if w.has("lip31"):
+			clip.wall_top = float(w["lip31"]) - ground_of(w)
+	# Hands and feet resting on the floor or the wall are pinned there, so posing keeps them put.
+	for key in clip.keys:
+		var pins := PackedInt32Array()
+		for i in SFStickRig.ENDS:
+			var p: Vector3 = key.pose.points[i]
+			if clip.snap_point(p, pin_margin).distance_to(p) <= pin_margin and (absf(p.y) <= pin_margin or clip.has_wall()):
+				if not (key.pose.airborne and absf(p.y) > pin_margin):
+					pins.append(i)
+		key.pose.pinned = pins
 	clip.loop = not source.begins_with("ult")
 	return clip
 

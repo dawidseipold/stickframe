@@ -15,6 +15,10 @@ const NAMES: PackedStringArray = ["Head", "Torso", "Hips", "Left elbow", "Left h
 	"Right hand", "Knee A", "Foot A", "Knee B", "Foot B"]
 ## Ends of two-bone limbs → their middle joint.
 const LIMB_MIDDLE: Dictionary = {4: 3, 6: 5, 8: 7, 10: 9}
+## Hands and feet: the points that can be pinned to the floor or a wall.
+const ENDS: PackedInt32Array = [4, 6, 8, 10]
+## Two pins this close (stick pixels) count as the same spot, so the point holds between keys.
+const PIN_HOLD_DISTANCE: float = 1.0
 
 
 ## A neutral standing pose (red's v44 idle), feet on the ground.
@@ -128,6 +132,10 @@ static func blend(a: SFStickPose, b: SFStickPose, t: float) -> SFStickPose:
 	out.gaze = lerpf(a.gaze, b.gaze, t)
 	out.look_y = lerpf(a.look_y, b.look_y, t)
 	out.turn = lerpf(a.turn, b.turn, t)
+	# A hand or foot pinned at the same place in both keys stays there in between (no sliding).
+	for i in a.pinned:
+		if b.pinned.has(i) and a.points[i].distance_to(b.points[i]) < PIN_HOLD_DISTANCE:
+			reach(out, i, a.points[i])
 	if a.toes.size() == 2 and b.toes.size() == 2:
 		for k in 2:
 			out.toes[k] = a.toes[k] + wrapf(b.toes[k] - a.toes[k], -180.0, 180.0) * t

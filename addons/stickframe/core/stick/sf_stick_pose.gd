@@ -44,6 +44,9 @@ enum Weapon { NONE, SCYTHE, CLEAVER, SPEAR, HAMMER, HALF_MOONS }
 @export var mirror_feet: bool = false
 ## Off the ground: feet drawn hanging (v44 `air`).
 @export var airborne: bool = false
+## Hands and feet stuck to the floor, the wall or its edge (#228 contacts): they stay where they
+## are while the rest of the body is posed, and stay put between two keys that both pin them.
+@export var pinned: PackedInt32Array = PackedInt32Array()
 
 
 func get_current_version() -> int:

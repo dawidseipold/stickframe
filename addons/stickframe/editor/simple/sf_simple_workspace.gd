@@ -145,6 +145,7 @@ func _build_main() -> void:
 	_effects_button = SFUiKit.button("Effects", &"bolt", "Open the Effects window: add weapon trails, smears and particle effects (E)", func() -> void: show_effects(_effects_button.button_pressed))
 	_effects_button.toggle_mode = true
 	bar.add_child(_effects_button)
+	bar.add_child(SFUiKit.icon_button(&"contact_plane", "Add or remove a wall (W). Hands and feet stick to the floor, the wall and its top edge when dragged close; P over a hand or foot sticks or frees it.", func() -> void: toggle_wall()))
 	bar.add_child(SFUiKit.label("Hold", &"SFDimLabel"))
 	bar.add_child(SFUiKit.button("−", &"", "Shorter hold for this key (-)", func() -> void: change_hold(-1)))
 	bar.add_child(SFUiKit.button("+", &"", "Longer hold for this key (+)", func() -> void: change_hold(1)))
@@ -361,6 +362,21 @@ func move_effect(i: int, to: int) -> void:
 
 
 func effect_changed() -> void:
+	dirty = true
+	_refresh_view()
+
+
+## Puts a wall in front of the figure (with a top edge), or takes it away.
+func toggle_wall() -> void:
+	push_undo()
+	if clip.has_wall():
+		clip.wall_x = NAN
+		clip.wall_top = NAN
+	else:
+		var pose: SFStickPose = shown_pose()
+		var hips: float = pose.points[SFStickRig.HIPS].x if pose != null else 0.0
+		clip.wall_x = roundf(hips + 24.0)
+		clip.wall_top = -60.0
 	dirty = true
 	_refresh_view()
 
@@ -685,6 +701,10 @@ func handle_key(event: InputEvent) -> bool:
 			set_depth_hint(not _stage.depth_hint)
 		KEY_E:
 			show_effects(not _effects.visible)
+		KEY_P:
+			handled = _stage.toggle_pin_hovered()
+		KEY_W:
+			toggle_wall()
 		KEY_1:
 			set_view(0.0)
 		KEY_2:

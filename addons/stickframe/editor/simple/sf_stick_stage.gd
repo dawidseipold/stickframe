@@ -16,6 +16,14 @@ const WEAPON_TIP: int = 100
 ## Index used for the middle-of-the-back handle: dragging it bows the spine (v44 `bend`).
 const SPINE: int = 101
 const MAX_BEND: float = 14.0
+## Handles of the wall: its foot (moves it) and its top edge (raises or lowers it).
+const WALL_BASE: int = 102
+const WALL_TOP: int = 103
+## A dragged hand or foot this close to the floor or the wall (stick pixels) sticks to it; dragged
+## further away it comes off.
+const SNAP_DISTANCE: float = 3.0
+const PIN_COLOR: Color = Color(1.0, 0.62, 0.2)
+const WALL_COLOR: Color = Color(0.62, 0.66, 0.78, 0.55)
 const HANDLE_PICK_PX: float = 12.0
 const ORBIT_DEGREES_PER_PX: float = 0.6
 const MIN_ZOOM: int = 1
@@ -50,6 +58,8 @@ var _hover: int = -1
 var _orbiting: bool = false
 var _panning: bool = false
 var _cube: SFStickViewCube
+## Where the pinned hands and feet were when the drag started.
+var _pins_at_start: Dictionary = {}
 
 
 func _ready() -> void:
@@ -131,6 +141,13 @@ func _draw() -> void:
 	if absf(pitch) < 1.0:
 		var ground_y: float = _origin.y + (_view.to_screen(Vector3.ZERO).y + 0.5) * zoom
 		draw_line(Vector2(0, ground_y), Vector2(size.x, ground_y), Color(1, 1, 1, 0.12), 1.0)
+	var clip: SFStickClip = workspace.clip
+	if clip.has_wall():
+		var top_y: float = clip.wall_top if not is_nan(clip.wall_top) else -400.0
+		draw_line(to_stage(Vector3(clip.wall_x, 0.0, 0.0)), to_stage(Vector3(clip.wall_x, top_y, 0.0)), WALL_COLOR, 3.0)
+		if not is_nan(clip.wall_top):
+			var edge: Vector2 = to_stage(Vector3(clip.wall_x, clip.wall_top, 0.0))
+			draw_line(edge, edge + Vector2(signf(to_stage(Vector3(clip.wall_x + 10.0, 0, 0)).x - edge.x) * 30.0, 0.0), WALL_COLOR, 3.0)
 	var rect := Rect2(_origin, Vector2(_canvas * zoom))
 	for ghost in _onions:
 		draw_texture_rect(ghost, rect, false, Color(1, 1, 1, ONION_ALPHA))
@@ -148,7 +165,11 @@ func _draw() -> void:
 		var hot: bool = i == _hover or i == _drag
 		var r: float = 6.0 if hot else 4.0
 		var fill: Color = accent if hot else Color(1, 1, 1, 0.85)
-		if i == SPINE:
+		if i < SFStickRig.COUNT and pose.pinned.has(i):
+			draw_arc(at, r + 3.0, 0.0, TAU, 16, PIN_COLOR, 2.0)
+		if i == WALL_BASE or i == WALL_TOP:
+			draw_rect(Rect2(at - Vector2(r, r), Vector2(r, r) * 2.0), WALL_COLOR.lightened(0.4) if not hot else accent)
+		elif i == SPINE:
 			draw_rect(Rect2(at - Vector2(r, r), Vector2(r, r) * 2.0), fill)
 			draw_rect(Rect2(at - Vector2(r, r), Vector2(r, r) * 2.0), Color(0, 0, 0, 0.8), false, 1.0)
 		elif i == WEAPON_TIP:
@@ -159,7 +180,7 @@ func _draw() -> void:
 			draw_circle(at, r, fill)
 			draw_arc(at, r, 0.0, TAU, 16, Color(0, 0, 0, 0.8), 1.0)
 	if _hover >= 0 and _drag < 0:
-		var name: String = "Weapon (turn)" if _hover == WEAPON_TIP else ("Back (bow the spine)" if _hover == SPINE else SFStickRig.NAMES[_hover])
+		var name: String = handle_name(pose, _hover)
 		var font: Font = get_theme_default_font()
 		draw_string(font, _handle_screen(pose, _hover) + Vector2(10, -10), name, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 1, 1, 0.9))
 
@@ -212,8 +233,28 @@ static func effect_direction(clip: SFStickClip, e: SFStickEffect, at: int) -> Ve
 	return now.weapon_direction()
 
 
+static func handle_name(pose: SFStickPose, id: int) -> String:
+	match id:
+		WEAPON_TIP:
+			return "Weapon (turn)"
+		SPINE:
+			return "Back (bow the spine)"
+		WALL_BASE:
+			return "Wall (move)"
+		WALL_TOP:
+			return "Wall top edge"
+	var name: String = SFStickRig.NAMES[id]
+	if SFStickRig.ENDS.has(id):
+		name += "  (stuck, P frees)" if pose.pinned.has(id) else "  (P sticks it)"
+	return name
+
+
 func _handle_ids(pose: SFStickPose) -> Array[int]:
 	var ids: Array[int] = []
+	if workspace != null and workspace.clip.has_wall():
+		ids.append(WALL_BASE)
+		if not is_nan(workspace.clip.wall_top):
+			ids.append(WALL_TOP)
 	for i in SFStickRig.COUNT:
 		ids.append(i)
 	ids.append(SPINE)
@@ -230,6 +271,10 @@ func _weapon_tip(pose: SFStickPose) -> Vector3:
 func _handle_point(pose: SFStickPose, id: int) -> Vector3:
 	if id == SPINE:
 		return spine_point(pose)
+	if id == WALL_BASE:
+		return Vector3(workspace.clip.wall_x, 0.0, 0.0)
+	if id == WALL_TOP:
+		return Vector3(workspace.clip.wall_x, workspace.clip.wall_top, 0.0)
 	return _weapon_tip(pose) if id == WEAPON_TIP else pose.points[id]
 
 
@@ -305,6 +350,9 @@ func _gui_input(event: InputEvent) -> void:
 					var pose: SFStickPose = workspace.shown_pose()
 					_drag_depth = _view.depth(_handle_point(pose, id))
 					edit_started.emit()
+					_pins_at_start.clear()
+					for i in pose.pinned:
+						_pins_at_start[i] = pose.points[i]
 			elif _drag >= 0:
 				_drag = -1
 				edit_finished.emit()
@@ -331,13 +379,59 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func _drag_to(pos: Vector2, shift: bool) -> void:
+	var screen: Vector2 = (pos - _origin) / zoom - Vector2(0.5, 0.5)
+	var target: Vector3 = _view.from_screen(screen, _drag_depth)
+	var clip: SFStickClip = workspace.clip
+	if _drag == WALL_BASE or _drag == WALL_TOP:
+		if _drag == WALL_BASE:
+			clip.wall_x = roundf(target.x)
+		else:
+			clip.wall_top = minf(roundf(target.y), -4.0)
+		workspace.pose_changed()
+		return
 	var pose: SFStickPose = workspace.editable_pose()
 	if pose == null:
 		return
-	var screen: Vector2 = (pos - _origin) / zoom - Vector2(0.5, 0.5)
-	var target: Vector3 = _view.from_screen(screen, _drag_depth)
-	apply_drag(pose, _drag, target, shift)
+	drag_with_contacts(clip, pose, _drag, target, shift, _pins_at_start)
 	workspace.pose_changed()
+
+
+## Poses like [method apply_drag], then: a dragged hand or foot sticks to the floor or the wall when
+## it comes within SNAP_DISTANCE (and comes off when dragged away), and every other stuck hand or
+## foot reaches back to where it was stuck ([param pins]: point → place at the start of the drag).
+static func drag_with_contacts(clip: SFStickClip, pose: SFStickPose, id: int, target: Vector3, shift: bool, pins: Dictionary) -> void:
+	apply_drag(pose, id, target, shift)
+	for i: int in pins:
+		if i != id and pose.pinned.has(i):
+			SFStickRig.reach(pose, i, pins[i])
+	if not SFStickRig.ENDS.has(id):
+		return
+	var at: Vector3 = pose.points[id]
+	var snapped: Vector3 = clip.snap_point(at, SNAP_DISTANCE)
+	if snapped != at or _touching(clip, at):
+		SFStickRig.reach(pose, id, snapped)
+		if not pose.pinned.has(id):
+			pose.pinned.append(id)
+	elif pose.pinned.has(id):
+		pose.pinned.remove_at(pose.pinned.find(id))
+
+
+static func _touching(clip: SFStickClip, p: Vector3) -> bool:
+	return clip.snap_point(p, SNAP_DISTANCE).distance_to(p) < 1e-4 and (absf(p.y) < 1e-4 or (clip.has_wall() and absf(p.x - clip.wall_x) < 1e-4))
+
+
+## Sticks the hovered hand or foot where it is (or frees it). True when something changed.
+func toggle_pin_hovered() -> bool:
+	if _hover < 0 or not SFStickRig.ENDS.has(_hover):
+		return false
+	workspace.push_undo()
+	var pose: SFStickPose = workspace.editable_pose()
+	if pose.pinned.has(_hover):
+		pose.pinned.remove_at(pose.pinned.find(_hover))
+	else:
+		pose.pinned.append(_hover)
+	workspace.pose_changed()
+	return true
 
 
 ## Poses [param pose] by moving handle [param id] to clip point [param target] (also used by tests).
