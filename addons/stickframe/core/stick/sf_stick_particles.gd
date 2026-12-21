@@ -17,6 +17,8 @@ const AIM_TICKS: int = 3
 const AIM_MIN_MOVE: float = 0.8
 ## Explosions placed higher than this above the floor (metres) start in the air over the real floor.
 const LIFT_MIN_METRES: float = 0.05
+## Space kept behind an explosion's emitter, metres.
+const ROOM_BEHIND_METRES: float = 2.5
 
 ## Simulations that draw stick effects (SFStickEffect.KINDS names which kind runs which).
 const SIMULATIONS: Array[StringName] = [&"sparks", &"lightning", &"explosion", &"ice", &"water", &"wind"]
@@ -294,7 +296,24 @@ static func _effective_settings(e: SFStickEffect, aim: Vector2) -> Resource:
 		elif e.aim == SFStickEffect.Aim.FIXED:
 			blast.tilt_degrees = 90.0 + e.angle
 			blast.turn_degrees = e.turn
+		_make_room(blast, e.aim == SFStickEffect.Aim.FIXED or not e.moves.is_empty())
 	return s
+
+
+## Keeps the fire inside its simulated space: some room behind the emitter always (flames and
+## smoke curl back over the caster), and room all round when it can be aimed anywhere.
+static func _make_room(s: SFExplosionSettings, any_way: bool) -> void:
+	var left: float = s.area_shift - s.area.x * 0.5
+	var right: float = s.area_shift + s.area.x * 0.5
+	if any_way:
+		var half: float = maxf(s.offset.x - left, right - s.offset.x)
+		s.area_shift = s.offset.x
+		s.area.x = half * 2.0
+		return
+	var need: float = s.offset.x - ROOM_BEHIND_METRES
+	if left > need:
+		s.area.x += left - need
+		s.area_shift -= (left - need) * 0.5
 
 
 ## Applies an effect's reach (how far it flies or spreads) and amount (how much of it) to the

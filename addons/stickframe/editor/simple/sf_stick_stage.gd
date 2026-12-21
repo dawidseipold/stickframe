@@ -126,12 +126,15 @@ func refresh() -> void:
 	_onions.clear()
 	if pose != null:
 		var hinted: bool = depth_hint and not workspace.playing
-		var picture: Image = SFStickRaster.render(pose, workspace.clip.color, _canvas, _view, hinted)
-		# Effects draw on the real colours: while playing, or with depth colours off.
+		# Effects are worked out on the real colours (smears read the body's colour); with depth
+		# colours on, the hinted figure is laid over them, so effects show while paused too.
+		var picture: Image = SFStickRaster.render(pose, workspace.clip.color, _canvas, _view)
+		var hint: Image = SFStickRaster.render(pose, workspace.clip.color, _canvas, _view, true) if hinted else null
 		_serial += 1
-		if not hinted:
-			SFStickFx.apply(picture, workspace.clip, workspace.frame, _view)
-			_add_particles(picture, _serial)
+		SFStickFx.apply(picture, workspace.clip, workspace.frame, _view)
+		if hint != null:
+			picture.blend_rect(hint, Rect2i(Vector2i.ZERO, hint.get_size()), Vector2i.ZERO)
+		_add_particles(picture, _serial, hint)
 		_figure = ImageTexture.create_from_image(picture)
 		if onion and not workspace.playing:
 			for side: int in [-1, 1]:
@@ -149,9 +152,11 @@ func refresh() -> void:
 
 ## Draws the simulated effects (sparks, ice...) on [param picture]; lightning renders in its own
 ## viewport, so the figure shows at once and the effect joins it when ready (unless the frame moved on).
-func _add_particles(picture: Image, serial: int) -> void:
+func _add_particles(picture: Image, serial: int, hint: Image = null) -> void:
 	var tick: int = roundi(workspace.frame * float(SFStickTiming.TICKS_PER_SECOND) / workspace.clip.rate)
 	await _particles.draw(picture, workspace.clip, tick, _view)
+	if hint != null:
+		picture.blend_rect(hint, Rect2i(Vector2i.ZERO, hint.get_size()), Vector2i.ZERO)
 	if serial == _serial and _figure != null:
 		_figure.update(picture)
 		queue_redraw()

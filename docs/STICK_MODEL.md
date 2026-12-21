@@ -53,6 +53,8 @@ The first tab of the main screen. Only the basics:
 - **Path:** Key place keys where the effect is and how it aims on the playhead's frame (`SFStickEffect.moves`, `SFStickEffectKey`); dragging or typing on another frame keys it there. Between keys it moves and turns in a straight line; keys show as diamonds on the effect's row. Explosions emit from where the emitter is when each particle is born (`SFExplosionSim.emitter_path`); lightning skills follow the path every frame. Clear path keeps it at its first key. Ice skills can be moved and turned in 3D (Turn); their side angle and paths are not used yet (the ice simulation always grows along the floor).
 
 - **Scale, Reach, Amount** (every skill, typed or slid): Scale draws the whole effect bigger or smaller (simulations at `SFStickParticles.pixels_per_metre`), Reach scales how far it flies or spreads (explosion speeds, ice reach, lightning spread and lengths), Amount scales particles, bolts and crystals. All settings… still opens every control of a simulated skill.
+- **Room behind:** an explosion skill's simulated area always reaches at least 2.5 m behind its emitter (`SFStickParticles.ROOM_BEHIND_METRES`, symmetric when the skill can be aimed any way), so fire that spreads backwards is not cut at the caster.
+- **Paused:** effects show on a paused frame too; with depth colours on, the depth-coloured figure is laid over the effects.
 
 ## 7. Not yet (later PRs of #228)
 Events, Chain, A/B compare, Problems; more lightning and ice skills on the existing effects. MuJoCo physics, ragdoll, balance and Direct cameras stay with the 3D body for now.
