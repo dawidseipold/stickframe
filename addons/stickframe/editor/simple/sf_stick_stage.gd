@@ -41,6 +41,14 @@ var yaw: float = 0.0
 var pitch: float = 0.0
 var follow: bool = true
 var onion: bool = true
+## Onion skin: how see-through the nearest ghost is (farther ones fade more), how many ghosts
+## before and after, and whether they are the neighbouring keys or drawings every [member onion_step]
+## frames.
+var onion_opacity: float = ONION_ALPHA
+var onion_back: int = 1
+var onion_forward: int = 1
+var onion_keys: bool = true
+var onion_step: int = 4
 var show_handles: bool = true
 ## Parts behind the body in negative colours while animating (never in a bake or while playing).
 var depth_hint: bool = true
@@ -54,13 +62,16 @@ var _particles := SFStickParticles.new()
 var _serial: int = 0
 var _origin: Vector2 = Vector2.ZERO
 var _figure: ImageTexture
-var _onions: Array[ImageTexture] = []
+## [texture, alpha] per ghost.
+var _onions: Array = []
 var _drag: int = -1
+## The handle grabbed last (the Stick button sticks or frees it when it is a hand or foot).
+var last_handle: int = -1
 var _drag_depth: float = 0.0
 var _hover: int = -1
 var _orbiting: bool = false
 var _panning: bool = false
-var _cube: SFStickViewCube
+var _cube: SFStickViewAxes
 ## Where the pinned hands and feet were when the drag started.
 var _pins_at_start: Dictionary = {}
 
@@ -73,11 +84,12 @@ func _ready() -> void:
 	focus_mode = Control.FOCUS_CLICK
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	resized.connect(refresh)
-	_cube = SFStickViewCube.new()
+	_cube = SFStickViewAxes.new()
 	_cube.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	_cube.position = Vector2(-SFStickViewCube.SIZE_PX - 10.0, 10.0)
+	_cube.position = Vector2(-SFStickViewAxes.SIZE_PX - 10.0, 10.0)
 	add_child(_cube)
 	_cube.picked.connect(func(y: float, p: float) -> void: set_view(y, p))
+	_cube.turned.connect(func(dy: float, dp: float) -> void: set_view(wrapf(yaw + dy, -180.0, 180.0), pitch + dp))
 
 
 ## Looks from [param new_yaw] / [param new_pitch] (the cube and the views of the workspace).
@@ -114,10 +126,15 @@ func refresh() -> void:
 		_figure = ImageTexture.create_from_image(picture)
 		if onion and not workspace.playing:
 			for side: int in [-1, 1]:
-				var ghost: SFStickPose = workspace.neighbour_key_pose(side)
-				if ghost != null:
+				var count: int = onion_back if side < 0 else onion_forward
+				for n in range(count, 0, -1):
+					var ghost: SFStickPose = workspace.neighbour_key_pose(side, n) if onion_keys else workspace.pose_at_offset(side * n * onion_step)
+					if ghost == null:
+						continue
 					var tint: Color = ONION_PREV if side < 0 else ONION_NEXT
-					_onions.append(ImageTexture.create_from_image(SFStickRaster.render(ghost, tint, _canvas, _view)))
+					# Each ghost farther away is fainter.
+					var alpha: float = onion_opacity * (1.0 - 0.6 * float(n - 1) / float(maxi(count, 1)))
+					_onions.append([ImageTexture.create_from_image(SFStickRaster.render(ghost, tint, _canvas, _view)), alpha])
 	queue_redraw()
 
 
@@ -174,8 +191,8 @@ func _draw() -> void:
 			var edge: Vector2 = to_stage(Vector3(clip.wall_x, clip.wall_top, 0.0))
 			draw_line(edge, edge + Vector2(signf(to_stage(Vector3(clip.wall_x + 10.0, 0, 0)).x - edge.x) * 30.0, 0.0), WALL_COLOR, 3.0)
 	var rect := Rect2(_origin, Vector2(_canvas * zoom))
-	for ghost in _onions:
-		draw_texture_rect(ghost, rect, false, Color(1, 1, 1, ONION_ALPHA))
+	for ghost: Array in _onions:
+		draw_texture_rect(ghost[0], rect, false, Color(1, 1, 1, ghost[1]))
 	if _figure != null:
 		draw_texture_rect(_figure, rect, false)
 	_draw_effects()
@@ -370,6 +387,7 @@ func _gui_input(event: InputEvent) -> void:
 				var id: int = _pick(mb.position)
 				if id >= 0 and not workspace.playing:
 					_drag = id
+					last_handle = id
 					var pose: SFStickPose = workspace.shown_pose()
 					_drag_depth = _view.depth(_handle_point(pose, id))
 					edit_started.emit()
@@ -423,6 +441,13 @@ func _drag_to(pos: Vector2, shift: bool) -> void:
 ## it comes within SNAP_DISTANCE (and comes off when dragged away), and every other stuck hand or
 ## foot reaches back to where it was stuck ([param pins]: point → place at the start of the drag).
 static func drag_with_contacts(clip: SFStickClip, pose: SFStickPose, id: int, target: Vector3, shift: bool, pins: Dictionary) -> void:
+	# The floor and the wall are solid: the body stops at them, hands and feet stay on their surface.
+	var side: float = clip.wall_side(pose.points[SFStickRig.HIPS])
+	if id == SFStickRig.HIPS:
+		var hips: Vector3 = pose.points[SFStickRig.HIPS]
+		target = hips + clip.limit_move(pose, target - hips, side, pose.pinned)
+	elif SFStickRig.ENDS.has(id) and not (SFStickRig.grips(pose) and id == SFStickRig.off_hand(pose)):
+		target = clip.keep_out(target, side)
 	apply_drag(pose, id, target, shift)
 	for i: int in pins:
 		if i != id and pose.pinned.has(i):
@@ -441,6 +466,24 @@ static func drag_with_contacts(clip: SFStickClip, pose: SFStickPose, id: int, ta
 
 static func _touching(clip: SFStickClip, p: Vector3) -> bool:
 	return clip.snap_point(p, SNAP_DISTANCE).distance_to(p) < 1e-4 and (absf(p.y) < 1e-4 or (clip.has_wall() and absf(p.x - clip.wall_x) < 1e-4))
+
+
+## The Stick button: sticks the hand or foot grabbed last to the surface it is at (floor, wall,
+## edge) or frees it; with no hand or foot grabbed, stands both feet on the floor and sticks them.
+static func stick(clip: SFStickClip, pose: SFStickPose, handle: int) -> void:
+	if SFStickRig.ENDS.has(handle):
+		if pose.pinned.has(handle):
+			pose.pinned.remove_at(pose.pinned.find(handle))
+			return
+		var at: Vector3 = clip.snap_point(pose.points[handle], SNAP_DISTANCE * 2.0)
+		SFStickRig.reach(pose, handle, at)
+		pose.pinned.append(handle)
+		return
+	for foot: int in [8, 10]:
+		var p: Vector3 = pose.points[foot]
+		SFStickRig.reach(pose, foot, Vector3(p.x, 0.0, p.z))
+		if not pose.pinned.has(foot):
+			pose.pinned.append(foot)
 
 
 ## Sticks the hovered hand or foot where it is (or frees it). True when something changed.

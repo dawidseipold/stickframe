@@ -93,6 +93,47 @@ func snap_point(p: Vector3, margin: float) -> Vector3:
 	return best
 
 
+## Which side of the wall [param p] is on: -1 before it, 1 past it (0 without a wall).
+func wall_side(p: Vector3) -> float:
+	if not has_wall():
+		return 0.0
+	return -1.0 if p.x <= wall_x else 1.0
+
+
+## Whether the wall blocks [param p] (below its top edge).
+func _wall_blocks(p: Vector3) -> bool:
+	return has_wall() and (is_nan(wall_top) or p.y > wall_top)
+
+
+## [param p] kept out of the floor and the wall: never below the ground, never through the wall
+## from side [param side] (wall_side of the figure).
+func keep_out(p: Vector3, side: float) -> Vector3:
+	p.y = minf(p.y, 0.0)
+	if side != 0.0 and _wall_blocks(p) and (p.x - wall_x) * side < 0.0:
+		p.x = wall_x
+	return p
+
+
+## [param delta] for moving the whole [param pose] cut short where a point would go into the floor
+## or through the wall (from side [param side]). Points in [param skip] (pinned ones, which stay
+## where they are) don't count.
+func limit_move(pose: SFStickPose, delta: Vector3, side: float, skip: PackedInt32Array = PackedInt32Array()) -> Vector3:
+	for i in pose.points.size():
+		if skip.has(i):
+			continue
+		var p: Vector3 = pose.points[i]
+		if delta.y > 0.0:
+			delta.y = minf(delta.y, maxf(-p.y, 0.0))
+		if side != 0.0 and _wall_blocks(p + Vector3(0.0, delta.y, 0.0)):
+			var room: float = (wall_x - p.x) if side < 0.0 else (p.x - wall_x)
+			room = maxf(room, 0.0)
+			if side < 0.0 and delta.x > room:
+				delta.x = room
+			elif side > 0.0 and -delta.x > room:
+				delta.x = -room
+	return delta
+
+
 static func make_new(character_id: StringName = &"stick", tint: Color = Color("#ff394b")) -> SFStickClip:
 	var clip := SFStickClip.new()
 	clip.id = &"new_clip"

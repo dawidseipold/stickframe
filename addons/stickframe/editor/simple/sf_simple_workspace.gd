@@ -38,7 +38,13 @@ var _loop_button: Button
 var _follow_button: Button
 var _onion_button: Button
 var _depth_button: Button
-var _effects_button: Button
+## Height of the bar and timeline pane: at least, and when the workspace opens.
+const TIMELINE_MIN_HEIGHT: int = 110
+const TIMELINE_SHARE: float = 0.26
+var _split: VSplitContainer
+var _strip_scroll: ScrollContainer
+## Keys picked on the timeline (indices, ascending).
+var selected_keys: PackedInt32Array = PackedInt32Array()
 var _effects: SFStickEffectsPanel
 ## Index of the picked effect in the clip's effects, or -1.
 var selected_effect_index: int = -1
@@ -98,14 +104,23 @@ func _build_library() -> void:
 
 
 func _build_main() -> void:
-	var col := VBoxContainer.new()
-	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	col.add_theme_constant_override(&"separation", 0)
-	add_child(col)
+	# Stage on top, the bar and the timeline below; drag the split to make the timeline taller.
+	_split = VSplitContainer.new()
+	_split.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_split.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	add_child(_split)
 	var stage_row := HBoxContainer.new()
 	stage_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	stage_row.add_theme_constant_override(&"separation", 0)
-	col.add_child(stage_row)
+	_split.add_child(stage_row)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override(&"separation", 0)
+	col.custom_minimum_size.y = SFUiKit.px(TIMELINE_MIN_HEIGHT)
+	_split.add_child(col)
+	# Start with about a quarter of the height for the timeline; drag the split for more or less.
+	col.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	col.size_flags_stretch_ratio = TIMELINE_SHARE
+	stage_row.size_flags_stretch_ratio = 1.0 - TIMELINE_SHARE
 	_stage = SFStickStage.new()
 	_stage.workspace = self
 	_stage.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -115,7 +130,6 @@ func _build_main() -> void:
 	stage_row.add_child(_stage)
 	_effects = SFStickEffectsPanel.new()
 	_effects.workspace = self
-	_effects.visible = false
 	stage_row.add_child(_effects)
 
 	var bar_panel := PanelContainer.new()
@@ -142,10 +156,8 @@ func _build_main() -> void:
 	bar.add_child(SFUiKit.icon_button(&"trash", "Delete the key under the playhead (Delete)", func() -> void: delete_key()))
 	bar.add_child(SFUiKit.icon_button(&"copy", "Copy this frame's pose (Ctrl+C)", func() -> void: copy_pose()))
 	bar.add_child(SFUiKit.icon_button(&"paste", "Paste the pose on this frame (Ctrl+V)", func() -> void: paste_pose()))
-	_effects_button = SFUiKit.button("Effects", &"bolt", "Open the Effects window: add weapon trails, smears and particle effects (E)", func() -> void: show_effects(_effects_button.button_pressed))
-	_effects_button.toggle_mode = true
-	bar.add_child(_effects_button)
 	bar.add_child(SFUiKit.icon_button(&"contact_plane", "Add or remove a wall (W). Hands and feet stick to the floor, the wall and its top edge when dragged close; P over a hand or foot sticks or frees it.", func() -> void: toggle_wall()))
+	bar.add_child(SFUiKit.button("Stick", &"pin", "Stick the hand or foot you grabbed last to the floor, the wall or its edge, or free it (P over a hand or foot does the same). With none grabbed: both feet onto the floor.", func() -> void: stick()))
 	bar.add_child(SFUiKit.icon_button(&"hands", "Two hands on the weapon (G): the other hand holds it too and follows it; drag that hand to swing the weapon about the holding hand", func() -> void: toggle_two_hands()))
 	bar.add_child(SFUiKit.label("Hold", &"SFDimLabel"))
 	bar.add_child(SFUiKit.button("−", &"", "Shorter hold for this key (-)", func() -> void: change_hold(-1)))
@@ -155,18 +167,24 @@ func _build_main() -> void:
 	bar.add_child(_follow_button)
 	_onion_button = SFUiKit.icon_button(&"layers", "Onion skin: the keys before and after (O)", func() -> void: set_onion(_onion_button.button_pressed), true)
 	bar.add_child(_onion_button)
+	bar.add_child(_make_onion_settings())
 	_depth_button = SFUiKit.icon_button(&"eye", "Depth colours: bones behind the body in negative colours, only while animating (N)", func() -> void: set_depth_hint(_depth_button.button_pressed), true)
 	bar.add_child(_depth_button)
 	bar.add_child(SFUiKit.separator())
 	bar.add_child(SFUiKit.icon_button(&"undo", "Undo (Ctrl+Z)", func() -> void: undo()))
 	bar.add_child(SFUiKit.icon_button(&"redo", "Redo (Ctrl+Shift+Z)", func() -> void: redo()))
 
+	_strip_scroll = ScrollContainer.new()
+	_strip_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_strip_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	col.add_child(_strip_scroll)
 	_strip = SFStickKeyStrip.new()
 	_strip.workspace = self
-	_strip.custom_minimum_size.y = SFUiKit.px(72)
+	_strip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_strip.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_strip.edit_started.connect(push_undo)
 	_strip.edit_finished.connect(_refresh_all)
-	col.add_child(_strip)
+	_strip_scroll.add_child(_strip)
 	_follow_button.set_pressed_no_signal(true)
 	_onion_button.set_pressed_no_signal(true)
 	_depth_button.set_pressed_no_signal(true)
@@ -179,16 +197,28 @@ func shown_pose() -> SFStickPose:
 
 
 ## The pose of the key before the one on screen (side -1) or after the playhead (side 1), or null.
-func neighbour_key_pose(side: int) -> SFStickPose:
+## The pose of the [param n]-th key before ([param side] -1) or after (+1) the drawing on screen.
+func neighbour_key_pose(side: int, n: int = 1) -> SFStickPose:
 	if clip == null:
 		return null
 	var here: int = clip.key_before(frame)
 	if side < 0:
-		return clip.keys[here - 1].pose if here >= 1 else null
+		return clip.keys[here - n].pose if here - n >= 0 else null
+	var after: int = 0
 	for key in clip.keys:
 		if key.frame > frame:
-			return key.pose
+			after += 1
+			if after == n:
+				return key.pose
 	return null
+
+
+## The drawing [param offset] frames from the playhead (null outside the clip).
+func pose_at_offset(offset: int) -> SFStickPose:
+	var at: int = frame + offset
+	if clip == null or at < 0 or at >= clip.get_length_frames():
+		return null
+	return SFStickTiming.pose_at(clip, at)
 
 
 func open_clip(new_clip: SFStickClip, path: String) -> void:
@@ -200,6 +230,7 @@ func open_clip(new_clip: SFStickClip, path: String) -> void:
 	_undo.clear()
 	_redo.clear()
 	selected_effect_index = -1
+	selected_keys = PackedInt32Array()
 	if _name != null:
 		_name.text = String(clip.id)
 	if _loop_button != null:
@@ -305,6 +336,38 @@ func set_follow(on: bool) -> void:
 	_stage.reset_view()
 
 
+## The small button next to Onion: a popup with its opacity, ghosts before and after, keys or frames.
+func _make_onion_settings() -> Button:
+	var popup := PopupPanel.new()
+	var box := VBoxContainer.new()
+	box.custom_minimum_size.x = SFUiKit.px(240)
+	popup.add_child(box)
+	box.add_child(SFUiKit.label("Onion skin", &"SFSectionLabel"))
+	SFUiKit.slider_row(box, "Opacity", 0.05, 1.0, 0.05, _stage.onion_opacity, func(v: float) -> void: set_onion_settings({&"opacity": v}), "")
+	SFUiKit.slider_row(box, "Before", 0, 6, 1, _stage.onion_back, func(v: float) -> void: set_onion_settings({&"back": int(v)}), "")
+	SFUiKit.slider_row(box, "After", 0, 6, 1, _stage.onion_forward, func(v: float) -> void: set_onion_settings({&"forward": int(v)}), "")
+	box.add_child(SFUiKit.segmented([
+		[&"", "Keys", "Ghosts of the neighbouring keys"],
+		[&"", "Frames", "Ghosts every few frames (the inbetweens too)"],
+	], func(i: int) -> void: set_onion_settings({&"keys": i == 0})))
+	SFUiKit.slider_row(box, "Every", 1, 12, 1, _stage.onion_step, func(v: float) -> void: set_onion_settings({&"step": int(v)}), " fr")
+	add_child(popup)
+	var b: Button = SFUiKit.icon_button(&"gear", "Onion skin settings: opacity, how many before and after, keys or frames", func() -> void: pass)
+	b.pressed.connect(func() -> void:
+		popup.popup(Rect2i(Vector2i(b.get_screen_position() + Vector2(0, -SFUiKit.px(200))), Vector2i(SFUiKit.px(240), 0))))
+	return b
+
+
+## Changes the onion skin: keys opacity (0-1), back / forward (ghosts), keys (bool), step (frames).
+func set_onion_settings(change: Dictionary) -> void:
+	_stage.onion_opacity = float(change.get(&"opacity", _stage.onion_opacity))
+	_stage.onion_back = int(change.get(&"back", _stage.onion_back))
+	_stage.onion_forward = int(change.get(&"forward", _stage.onion_forward))
+	_stage.onion_keys = bool(change.get(&"keys", _stage.onion_keys))
+	_stage.onion_step = maxi(int(change.get(&"step", _stage.onion_step)), 1)
+	set_onion(true)
+
+
 func set_onion(on: bool) -> void:
 	_stage.onion = on
 	_onion_button.set_pressed_no_signal(on)
@@ -313,9 +376,9 @@ func set_onion(on: bool) -> void:
 
 # --- Effects --------------------------------------------------------------------------------------
 
+## Shows or hides the effects panel on the right (it is shown by default; E).
 func show_effects(on: bool) -> void:
 	_effects.visible = on
-	_effects_button.set_pressed_no_signal(on)
 	_effects.refresh()
 
 
@@ -355,6 +418,22 @@ func remove_effect() -> void:
 	_refresh_all()
 
 
+## Sets effect [param i]'s start and length in frames (at least one frame).
+func set_effect_span(i: int, start: int, length: int) -> void:
+	var e: SFStickEffect = clip.effects[i]
+	e.frame = maxi(start, 0)
+	e.length = maxi(length, 1)
+	dirty = true
+	_refresh_view()
+
+
+## Moves marker [param i] to [param to].
+func move_marker(i: int, to: int) -> void:
+	clip.markers[i].frame = maxi(to, 0)
+	dirty = true
+	_refresh_view()
+
+
 ## Moves effect [param i] to start on [param to].
 func move_effect(i: int, to: int) -> void:
 	clip.effects[i].frame = maxi(to, 0)
@@ -378,6 +457,17 @@ func toggle_wall() -> void:
 		var hips: float = pose.points[SFStickRig.HIPS].x if pose != null else 0.0
 		clip.wall_x = roundf(hips + 24.0)
 		clip.wall_top = -60.0
+	dirty = true
+	_refresh_view()
+
+
+## The Stick button (see [method SFStickStage.stick]).
+func stick() -> void:
+	stop()
+	push_undo()
+	var pose: SFStickPose = editable_pose()
+	SFStickStage.stick(clip, pose, _stage.last_handle)
+	_set_status("Stuck: %s." % ", ".join(Array(pose.pinned).map(func(i: int) -> String: return SFStickRig.NAMES[i])) if not pose.pinned.is_empty() else "Nothing is stuck.")
 	dirty = true
 	_refresh_view()
 
@@ -424,6 +514,7 @@ func undo() -> void:
 	_redo.append(clip)
 	clip = _undo.pop_back()
 	selected_effect_index = mini(selected_effect_index, clip.effects.size() - 1)
+	selected_keys = PackedInt32Array()
 	dirty = true
 	_refresh_all()
 
@@ -435,6 +526,7 @@ func redo() -> void:
 	_undo.append(clip)
 	clip = _redo.pop_back()
 	selected_effect_index = mini(selected_effect_index, clip.effects.size() - 1)
+	selected_keys = PackedInt32Array()
 	dirty = true
 	_refresh_all()
 
@@ -448,6 +540,7 @@ func editable_pose() -> SFStickPose:
 
 
 func _insert_key(pose: SFStickPose) -> SFStickKey:
+	selected_keys = PackedInt32Array()
 	var key := SFStickKey.new()
 	key.frame = frame
 	key.pose = pose
@@ -483,6 +576,9 @@ func add_key() -> void:
 
 func delete_key() -> void:
 	stop()
+	if selected_keys.size() > 1:
+		_delete_picked_keys()
+		return
 	var i: int = clip.key_before(frame)
 	if i < 0 or clip.keys.size() < 2:
 		_set_status("A clip needs at least one key.")
@@ -506,6 +602,56 @@ func change_hold(by: int) -> void:
 	push_undo()
 	set_key_hold(i, clip.keys[i].hold + by)
 	_refresh_all()
+
+
+func select_keys(indices: PackedInt32Array) -> void:
+	var sorted: Array = Array(indices)
+	sorted.sort()
+	selected_keys = PackedInt32Array(sorted)
+	_strip.queue_redraw()
+
+
+func toggle_key_selected(i: int) -> void:
+	var picked: PackedInt32Array = selected_keys.duplicate()
+	if picked.has(i):
+		picked.remove_at(picked.find(i))
+	else:
+		picked.append(i)
+	select_keys(picked)
+
+
+## Retimes keys from [param base] ([[frame, hold], ...] of every key, as before the edit): the
+## keys in [param picked] move by [param delta] frames, or are scaled by [param factor] about frame
+## [param pivot] (their holds too). The others stay. An edit that would put a key on or past a
+## neighbour, or before frame 0, is not applied, so a dragged key stops at its neighbours.
+func retime_keys(base: Array, picked: PackedInt32Array, delta: int, pivot: int = 0, factor: float = 1.0) -> bool:
+	if base.size() != clip.keys.size() or picked.is_empty():
+		return false
+	var frames := PackedInt32Array()
+	var holds := PackedInt32Array()
+	for i in base.size():
+		var f: int = int(base[i][0])
+		var h: int = int(base[i][1])
+		if picked.has(i):
+			if factor != 1.0:
+				f = pivot + roundi((f - pivot) * factor)
+				h = maxi(roundi(h * factor), 1)
+			else:
+				f += delta
+		frames.append(f)
+		holds.append(h)
+	for i in frames.size():
+		if frames[i] < 0 or (i > 0 and frames[i] <= frames[i - 1]):
+			return false
+	for i in frames.size():
+		var key: SFStickKey = clip.keys[i]
+		key.frame = frames[i]
+		key.hold = clampi(holds[i], 1, frames[i + 1] - frames[i] if i + 1 < frames.size() else 100000)
+	if picked.size() == 1:
+		frame = clip.keys[picked[0]].frame
+	dirty = true
+	_refresh_view()
+	return true
 
 
 ## Sets key [param i]'s hold (at least 1, never into the next key).
@@ -657,13 +803,30 @@ func _set_status(text: String) -> void:
 		_status.text = text
 
 
+func _delete_picked_keys() -> void:
+	if selected_keys.size() >= clip.keys.size():
+		_set_status("A clip needs at least one key.")
+		return
+	push_undo()
+	for n in range(selected_keys.size() - 1, -1, -1):
+		var i: int = selected_keys[n]
+		var gone: SFStickKey = clip.keys[i]
+		if i > 0:
+			var prev: SFStickKey = clip.keys[i - 1]
+			if prev.frame + prev.hold == gone.frame:
+				prev.hold += gone.hold
+		clip.keys.remove_at(i)
+	selected_keys = PackedInt32Array()
+	dirty = true
+	_refresh_all()
+
 # --- Refresh and keys -----------------------------------------------------------------------------
 
 func _refresh_view() -> void:
 	if _stage == null:
 		return
 	_stage.refresh()
-	_strip.queue_redraw()
+	_strip.update_size()
 	if _effects != null and _effects.visible:
 		_effects.refresh()
 	var key: int = clip.key_at(frame)

@@ -172,6 +172,30 @@ func _check_contacts() -> void:
 	expect(absf(pose.points[6].x - clip.wall_x) < 0.01 and pose.pinned.has(6), "a hand dragged close to the wall sticks to it (%.2f)" % pose.points[6].x)
 	var corner: Vector3 = clip.snap_point(Vector3(clip.wall_x - 1.0, -51.0, 0.0), 3.0)
 	expect(corner.is_equal_approx(Vector3(clip.wall_x, -50.0, 0.0)), "near the wall's top edge a hand grabs the edge")
+	# The wall and floor are solid.
+	pose = SFStickPose.make_default()
+	var hips_before: Vector3 = pose.points[2]
+	pose.pinned = PackedInt32Array()
+	SFStickStage.drag_with_contacts(clip, pose, SFStickRig.HIPS, hips_before + Vector3(60, 0, 0), false, {})
+	var past: bool = false
+	for p: Vector3 in pose.points:
+		past = past or p.x > clip.wall_x + 0.01
+	expect(not past and pose.points[2].x > hips_before.x, "dragging the body into the wall stops it at the wall")
+	SFStickStage.drag_with_contacts(clip, pose, SFStickRig.HIPS, pose.points[2] + Vector3(0, 80, 0), false, {})
+	var under: bool = false
+	for p: Vector3 in pose.points:
+		under = under or p.y > 0.01
+	expect(not under, "dragging the body down stops it on the floor")
+	SFStickStage.drag_with_contacts(clip, pose, 6, Vector3(clip.wall_x + 15.0, -30.0, pose.points[6].z), false, {})
+	expect(pose.points[6].x <= clip.wall_x + 0.01, "a hand can't be pushed through the wall")
+	var stuck := SFStickPose.make_default()
+	SFStickRig.reach(stuck, 8, stuck.points[8] + Vector3(-2, -4, 0))
+	SFStickRig.reach(stuck, 10, stuck.points[10] + Vector3(2, -3, 0))
+	stuck.pinned = PackedInt32Array()
+	SFStickStage.stick(clip, stuck, -1)
+	expect(is_zero_approx(stuck.points[8].y) and is_zero_approx(stuck.points[10].y) and stuck.pinned.has(8) and stuck.pinned.has(10), "Stick with nothing grabbed stands both feet on the floor")
+	SFStickStage.stick(clip, stuck, 8)
+	expect(not stuck.pinned.has(8), "Stick on a stuck foot frees it")
 	# Two keys that pin a foot at the same spot keep it there in between.
 	var a := SFStickPose.make_default()
 	a.pinned = PackedInt32Array([8])
@@ -448,6 +472,38 @@ func _check_workspace() -> void:
 	expect(ws.clip.keys[ws.clip.key_at(ws.frame)].pose.both_hands, "G puts both hands on the weapon")
 	ws.undo()
 	expect(ws.clip.keys.size() == keys_before and not ws.clip.keys[ws.clip.key_at(ws.frame)].pose.both_hands, "undo lets go again")
+	# Timeline: picked keys move together, stop at their neighbours and stretch.
+	var tl := SFStickClip.make_new()
+	tl.keys[0].hold = 4
+	for f: int in [4, 8, 12, 16]:
+		var k := SFStickKey.new()
+		k.frame = f
+		k.hold = 4
+		k.pose = tl.keys[0].pose.duplicate(true)
+		tl.keys.append(k)
+	ws.open_clip(tl, "")
+	var base: Array = []
+	for k: SFStickKey in ws.clip.keys:
+		base.append([k.frame, k.hold])
+	ws.select_keys(PackedInt32Array([1, 2]))
+	expect(ws.retime_keys(base, ws.selected_keys, 1) and ws.clip.keys[1].frame == 5 and ws.clip.keys[2].frame == 9, "picked keys move together")
+	expect(not ws.retime_keys(base, ws.selected_keys, 6) and ws.clip.keys[1].frame == 5, "they stop before the next key")
+	ws.retime_keys(base, PackedInt32Array([1, 2, 3, 4]), 0, 4, 2.0)
+	expect(ws.clip.keys[2].frame == 12 and ws.clip.keys[4].frame == 28 and ws.clip.keys[4].hold == 8, "stretching doubles the picked keys' timing")
+	ws.select_keys(PackedInt32Array([3, 4]))
+	ws.delete_key()
+	expect(ws.clip.keys.size() == 3, "Delete removes all picked keys")
+	ws.add_effect(&"weapon_trail")
+	ws.set_effect_span(0, 3, 7)
+	expect(ws.clip.effects[0].frame == 3 and ws.clip.effects[0].length == 7, "an effect's start and length are set from the timeline")
+	expect(ws.neighbour_key_pose(1, 2) == ws.clip.keys[2].pose and ws.neighbour_key_pose(-1, 1) == null, "onion finds the second key ahead")
+	ws.set_onion_settings({&"opacity": 0.5, &"back": 2, &"forward": 3})
+	expect(ws._stage.onion_back == 2 and ws._stage.onion_forward == 3 and is_equal_approx(ws._stage.onion_opacity, 0.5), "onion settings apply")
+	var axes := SFStickViewAxes.new()
+	axes.set_view(0.0, 0.0)
+	expect(axes.view_for(2) == Vector2(90, 0) and axes.view_for(0) == Vector2(180, 0), "the axis cross picks Front, and clicking the side faced turns round")
+	axes.free()
+	ws.open_clip(clip, "")
 	ws.move_key(1, 15)
 	expect(ws.clip.keys[1].frame == 15 and ws.clip.keys[0].hold <= 15, "a key moves along the timeline")
 	ws.set_key_hold(0, 99)
