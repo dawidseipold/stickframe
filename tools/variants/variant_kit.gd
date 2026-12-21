@@ -44,6 +44,8 @@ const BREATH_SPEED: float = 0.075
 const ICE_FADE: int = 35
 ## Ice in a fast fight: it stands briefly and breaks quickly.
 const ICE_PACE: Dictionary = {"hold_ticks": 8, "crack_ticks": 16, "clear_ticks": 14}
+## Where a lance starts, metres ahead of its source (as in SFIceSim).
+const LANCE_AHEAD: float = 1.4
 const STEP_LIFT: float = 0.22
 const STEP_LIFT_MAX: float = 6.0
 
@@ -70,7 +72,7 @@ static func load_up(x: float, a: float = 2.0, more: Dictionary = {}) -> Dictiona
 
 ## A full thrust with the hips at [param x]: front leg bent under him, back leg long.
 static func stab(x: float, a: float = 0.0, more: Dictionary = {}) -> Dictionary:
-	return mix({"x": x, "h": 23.0, "lean": 25.0, "bow": -3.0, "f": [x + 16, 0], "b": [x - 23, 0], "r": [14, -4 + a * 0.2], "a": a, "g": 13.0}, more)
+	return mix({"x": x, "h": 23.0, "lean": 25.0, "bow": -3.0, "f": [x + 16, 0], "b": [x - 23, 0], "r": [14, -4 + wrapf(a, -180.0, 180.0) * 0.2], "a": a, "g": 13.0}, more)
 
 
 ## Builds a clip from [param spec]: {id, notes, keys, effects, markers, loop, start}.
@@ -432,7 +434,16 @@ static func _effect(d: Dictionary) -> SFStickEffect:
 	if d.has("to"):
 		# Where it should come up: ice and strikes start some way ahead of their own source.
 		e.origin = SFStickEffect.Origin.SPOT
-		e.spot = Vector3(float(d["to"][0]) - _ahead(e), -float(d["to"][1]), 0.0)
+		e.spot = Vector3(float(d["to"][0]) - _ahead(e) * cos(deg_to_rad(d.get("turn", 0.0))), -float(d["to"][1]), 0.0)
+	if d.has("turn"):
+		e.aim = SFStickEffect.Aim.FIXED
+		e.turn = d["turn"]
+	if d.has("from"):
+		# A lance grows where the spear points instead of high over the head.
+		var ppm: float = SFStickParticles.pixels_per_metre(e)
+		e.origin = SFStickEffect.Origin.SPOT
+		e.spot = Vector3(float(d["from"][0]) - LANCE_AHEAD * ppm, 0.0, 0.0)
+		settings.set("lance_height", maxf(0.6, float(d["from"][1]) / ppm))
 	if d.has("angle"):
 		e.aim = SFStickEffect.Aim.FIXED
 		e.angle = -float(d["angle"])
