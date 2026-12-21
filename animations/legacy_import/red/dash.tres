@@ -1,0 +1,868 @@
+[gd_resource type="Resource" script_class="SFAnimation" format=3]
+
+[ext_resource type="Script" path="res://addons/stickframe/core/data/sf_contact.gd" id="1_fijjf"]
+[ext_resource type="Script" path="res://addons/stickframe/core/events/sf_event_track.gd" id="2_jm6h6"]
+[ext_resource type="Script" path="res://addons/stickframe/core/deform/sf_exaggeration.gd" id="3_8qm2i"]
+[ext_resource type="Script" path="res://addons/stickframe/core/data/sf_key.gd" id="4_l3vdd"]
+[ext_resource type="Script" path="res://addons/stickframe/core/data/sf_pose.gd" id="5_u403s"]
+[ext_resource type="Script" path="res://addons/stickframe/core/data/sf_marker.gd" id="6_4fb5e"]
+[ext_resource type="Script" path="res://addons/stickframe/core/data/sf_animation.gd" id="7_qlci4"]
+[ext_resource type="Script" path="res://addons/stickframe/core/data/sf_travel.gd" id="8_qargb"]
+
+[sub_resource type="Resource" id="Resource_r15yg"]
+script = ExtResource("1_fijjf")
+label = "Floor"
+format_version = 2
+
+[sub_resource type="Resource" id="Resource_ikjtg"]
+script = ExtResource("5_u403s")
+character = &"red"
+root = Transform3D(0.81471467, 0.57986206, 0, -0.57986206, 0.81471467, 0, 0, 0, 1, -0.51172256, -0.091870174, 0)
+bone_rotations = Dictionary[StringName, Quaternion]({
+&"Chest": Quaternion(0, 0, -0.07366019, 0.9972834),
+&"LeftFoot": Quaternion(-0.0006770687, -0.012551756, -0.537272, 0.8433154),
+&"LeftHand": Quaternion(0.4843819, 0.13552764, 0.42594218, 0.75205034),
+&"LeftLowerArm": Quaternion(0.04713202, 0.0038150118, -0.08705731, 0.9950804),
+&"LeftLowerLeg": Quaternion(0.024951488, -0.0022699826, 0.026169, 0.9993435),
+&"LeftUpperArm": Quaternion(-0.41867012, 0.01623286, 0.07796333, 0.90464),
+&"LeftUpperLeg": Quaternion(0.021940343, -0.055977482, 0.81221586, 0.58025056),
+&"Neck": Quaternion(0, 0, 0.10131774, 0.9948542),
+&"RightFoot": Quaternion(0.0022591085, 0.0057657287, 0.015455285, 0.9998614),
+&"RightLowerArm": Quaternion(-0.040350575, -0.010964295, -0.026089823, 0.9987847),
+&"RightLowerLeg": Quaternion(-0.02494791, 0.0022697332, 0.026169008, 0.9993437),
+&"RightUpperArm": Quaternion(0.07826073, 0.014831006, 0.10247636, 0.9915412),
+&"RightUpperLeg": Quaternion(0.0271888, -0.025631754, -0.3817045, 0.9235288),
+&"Spine": Quaternion(0, 0, -0.15382467, 0.98809814),
+&"UpperChest": Quaternion(0, 0, -0.048713494, 0.9988128)
+})
+grip_rotations = Dictionary[StringName, Quaternion]({
+&"RightHand": Quaternion(0.0004551201, -0.056924947, -0.72242385, 0.6891032)
+})
+grip_supports = Dictionary[StringName, float]({
+&"RightHand": 0.1
+})
+format_version = 2
+
+[sub_resource type="Resource" id="Resource_a8nd2"]
+script = ExtResource("4_l3vdd")
+id = 1
+pose = SubResource("Resource_ikjtg")
+spacing_chart = PackedFloat32Array()
+format_version = 6
+
+[sub_resource type="Resource" id="Resource_42y8m"]
+script = ExtResource("5_u403s")
+character = &"red"
+root = Transform3D(0.7871358, 0.6167798, 0, -0.6167798, 0.7871358, 0, 0, 0, 1, -0.41642487, -0.08422798, 0)
+bone_rotations = Dictionary[StringName, Quaternion]({
+&"Chest": Quaternion(0, 0, -0.002786826, 0.9999961),
+&"LeftFoot": Quaternion(0.0025379534, -0.0039071157, -0.5372859, 0.84338737),
+&"LeftHand": Quaternion(0.49044704, 0.1370641, 0.42979816, 0.74561965),
+&"LeftLowerArm": Quaternion(0.04710424, 0.0069485675, -0.08675131, 0.99509156),
+&"LeftLowerLeg": Quaternion(0.024943797, -0.0022694464, 0.026169002, 0.9993437),
+&"LeftUpperArm": Quaternion(-0.41673058, 0.015970593, 0.037611436, 0.9081112),
+&"LeftUpperLeg": Quaternion(0.01756684, -0.054845754, 0.7935492, 0.6057748),
+&"Neck": Quaternion(0, 0, 0.052249413, 0.99863416),
+&"RightFoot": Quaternion(-0.005162784, -0.019051174, 0.25879562, 0.9657304),
+&"RightLowerArm": Quaternion(-0.04034993, -0.010964156, -0.026089821, 0.9987848),
+&"RightLowerLeg": Quaternion(-0.009365505, -0.010917307, -0.5786432, 0.81545395),
+&"RightUpperArm": Quaternion(0.0789869, 0.007742062, 0.05826132, 0.99514157),
+&"RightUpperLeg": Quaternion(0.034811135, -0.0036095197, -0.07145664, 0.9968295),
+&"Spine": Quaternion(0, 0, -0.22347456, 0.97470975),
+&"UpperChest": Quaternion(0, 0, 0.02220499, 0.99975353)
+})
+grip_rotations = Dictionary[StringName, Quaternion]({
+&"RightHand": Quaternion(0.00029118126, -0.059447, -0.74475825, 0.6646813)
+})
+grip_supports = Dictionary[StringName, float]({
+&"RightHand": 0.1
+})
+format_version = 2
+
+[sub_resource type="Resource" id="Resource_hk0g2"]
+script = ExtResource("4_l3vdd")
+id = 2
+frame = 1
+pose = SubResource("Resource_42y8m")
+hold = 2
+spacing_chart = PackedFloat32Array()
+format_version = 6
+
+[sub_resource type="Resource" id="Resource_nxbr5"]
+script = ExtResource("5_u403s")
+character = &"red"
+root = Transform3D(0.73809767, 0.6746939, 0, -0.6746939, 0.73809767, 0, 0, 0, 1, -0.31408083, -0.055719033, 0)
+bone_rotations = Dictionary[StringName, Quaternion]({
+&"Chest": Quaternion(0, 0, 0.1133265, 0.9935578),
+&"LeftFoot": Quaternion(0.017927017, 0.040754296, -0.37294722, 0.92678374),
+&"LeftHand": Quaternion(0.5099006, 0.13846038, 0.4280202, 0.7332317),
+&"LeftLowerArm": Quaternion(0.047090918, 0.013966088, -0.08608354, 0.9950764),
+&"LeftLowerLeg": Quaternion(-0.015080382, 0.0068967124, -0.29205424, 0.956258),
+&"LeftUpperArm": Quaternion(-0.41678977, 0.015237312, -0.046823423, 0.9076683),
+&"LeftUpperLeg": Quaternion(0.02486411, -0.05665286, 0.82353485, 0.5638818),
+&"Neck": Quaternion(0, 0, -0.042687185, 0.9990886),
+&"RightFoot": Quaternion(-0.012947266, -0.039981313, 0.25873458, 0.9650338),
+&"RightLowerArm": Quaternion(-0.04035115, -0.010964436, -0.026089821, 0.9987847),
+&"RightLowerLeg": Quaternion(0.02851711, -0.018424936, -0.82143563, 0.5692898),
+&"RightUpperArm": Quaternion(0.07899726, -0.0065399557, -0.031000024, 0.99637127),
+&"RightUpperLeg": Quaternion(0.028466672, 0.0233444, 0.31722495, 0.94763553),
+&"Spine": Quaternion(0, 0, -0.25881904, 0.9659258),
+&"UpperChest": Quaternion(0, 0, 0.13812155, 0.9904154)
+})
+grip_rotations = Dictionary[StringName, Quaternion]({
+&"RightHand": Quaternion(-0.0011589918, -0.067927584, -0.8046276, 0.58988047)
+})
+grip_supports = Dictionary[StringName, float]({
+&"RightHand": 0.1
+})
+format_version = 2
+
+[sub_resource type="Resource" id="Resource_88r3a"]
+script = ExtResource("4_l3vdd")
+id = 3
+frame = 3
+pose = SubResource("Resource_nxbr5")
+spacing_chart = PackedFloat32Array()
+format_version = 6
+
+[sub_resource type="Resource" id="Resource_dyyjs"]
+script = ExtResource("5_u403s")
+character = &"red"
+root = Transform3D(0.67303634, 0.7396094, 0, -0.7396094, 0.67303634, 0, 0, 0, 1, -0.19234014, -0.04486005, 0)
+bone_rotations = Dictionary[StringName, Quaternion]({
+&"Chest": Quaternion(0, 0, 0.17364818, 0.9848077),
+&"LeftFoot": Quaternion(0.03354617, 0.08818357, -0.101013936, 0.9904012),
+&"LeftHand": Quaternion(0.5222529, 0.13896388, 0.42533278, 0.7259704),
+&"LeftLowerArm": Quaternion(0.047087777, 0.018230079, -0.0856851, 0.99504197),
+&"LeftLowerLeg": Quaternion(-0.03105324, 0.015206738, -0.6516507, 0.75773066),
+&"LeftUpperArm": Quaternion(-0.41848925, 0.015594575, -0.098522246, 0.90272754),
+&"LeftUpperLeg": Quaternion(0.06201534, -0.061390333, 0.9124422, 0.39979318),
+&"Neck": Quaternion(0, 0, -0.09852377, 0.9951347),
+&"RightFoot": Quaternion(-0.03650409, -0.10331304, 0.25827873, 0.9598364),
+&"RightLowerArm": Quaternion(-0.040352006, -0.010964621, -0.02608982, 0.99878466),
+&"RightLowerLeg": Quaternion(0.024918482, -0.020807069, -0.9531387, 0.30078712),
+&"RightUpperArm": Quaternion(0.07795564, -0.015851814, -0.08932937, 0.9928202),
+&"RightUpperLeg": Quaternion(-0.0069083897, 0.051353335, 0.7375669, 0.67328316),
+&"Spine": Quaternion(0, 0, -0.25881904, 0.9659258),
+&"UpperChest": Quaternion(0, 0, 0.17364818, 0.9848077)
+})
+grip_rotations = Dictionary[StringName, Quaternion]({
+&"RightHand": Quaternion(-0.0021986607, -0.072963774, -0.82463825, 0.5609307)
+})
+grip_supports = Dictionary[StringName, float]({
+&"RightHand": 0.1
+})
+format_version = 2
+
+[sub_resource type="Resource" id="Resource_358sj"]
+script = ExtResource("4_l3vdd")
+id = 4
+frame = 4
+pose = SubResource("Resource_dyyjs")
+hold = 2
+spacing_chart = PackedFloat32Array()
+format_version = 6
+
+[sub_resource type="Resource" id="Resource_pjmxn"]
+script = ExtResource("5_u403s")
+character = &"red"
+root = Transform3D(0.6079668, 0.7939625, 0, -0.7939625, 0.6079668, 0, 0, 0, 1, -0.061277986, -0.012130812, 0)
+bone_rotations = Dictionary[StringName, Quaternion]({
+&"Chest": Quaternion(0, 0, 0.17364818, 0.9848077),
+&"LeftFoot": Quaternion(0.0375374, 0.103968166, 0.15195717, 0.9821866),
+&"LeftHand": Quaternion(0.5298132, 0.13710555, 0.41580737, 0.7263638),
+&"LeftLowerArm": Quaternion(0.04689417, 0.02069038, -0.085402064, 0.9950273),
+&"LeftLowerLeg": Quaternion(-0.028970368, 0.017965367, -0.79687154, 0.6031863),
+&"LeftUpperArm": Quaternion(-0.4178887, 0.016446892, -0.12084624, 0.9002748),
+&"LeftUpperLeg": Quaternion(0.06415088, -0.061514612, 0.915438, 0.39252248),
+&"Neck": Quaternion(0, 0, -0.12437584, 0.9922352),
+&"RightFoot": Quaternion(0.00055912207, 0.012234538, -0.5372727, 0.84331965),
+&"RightLowerArm": Quaternion(-0.0403504, -0.0109642595, -0.026089821, 0.9987847),
+&"RightLowerLeg": Quaternion(-0.029485073, -0.015719859, -0.8891904, 0.45631564),
+&"RightUpperArm": Quaternion(0.07695454, -0.021300877, -0.1235111, 0.9891256),
+&"RightUpperLeg": Quaternion(-0.41263008, -0.04236913, -0.36948398, 0.8315184),
+&"Spine": Quaternion(0, 0, -0.25881904, 0.9659258),
+&"UpperChest": Quaternion(0, 0, 0.17364818, 0.9848077)
+})
+grip_rotations = Dictionary[StringName, Quaternion]({
+&"RightHand": Quaternion(-0.0009358274, -0.07075259, -0.7955888, 0.60169077)
+})
+grip_supports = Dictionary[StringName, float]({
+&"RightHand": 0.1
+})
+format_version = 2
+
+[sub_resource type="Resource" id="Resource_e8kav"]
+script = ExtResource("4_l3vdd")
+id = 5
+frame = 6
+pose = SubResource("Resource_pjmxn")
+hold = 2
+spacing_chart = PackedFloat32Array()
+format_version = 6
+
+[sub_resource type="Resource" id="Resource_i0k6r"]
+script = ExtResource("5_u403s")
+character = &"red"
+root = Transform3D(0.61677575, 0.78713894, 0, -0.78713894, 0.61677575, 0, 0, 0, 1, 0.123771966, -0.034634396, 0)
+bone_rotations = Dictionary[StringName, Quaternion]({
+&"Chest": Quaternion(0, 0, 0.17364818, 0.9848077),
+&"LeftFoot": Quaternion(0.024969887, 0.07230483, 0.25855303, 0.9629636),
+&"LeftHand": Quaternion(0.5261896, 0.13779263, 0.41963974, 0.7266637),
+&"LeftLowerArm": Quaternion(0.04697077, 0.019495154, -0.08553492, 0.9950364),
+&"LeftLowerLeg": Quaternion(-0.028147131, 0.018769447, -0.8399562, 0.54159856),
+&"LeftUpperArm": Quaternion(-0.4179343, 0.016061187, -0.10901265, 0.90177006),
+&"LeftUpperLeg": Quaternion(0.023748042, -0.05640227, 0.8193173, 0.57006496),
+&"Neck": Quaternion(0, 0, -0.09100431, 0.9958505),
+&"RightFoot": Quaternion(-0.048558265, -0.119868465, -0.5355726, 0.83452725),
+&"RightLowerArm": Quaternion(-0.040348526, -0.010963861, -0.026089821, 0.99878484),
+&"RightLowerLeg": Quaternion(-0.03165235, -0.01306067, -0.76381654, 0.6445245),
+&"RightUpperArm": Quaternion(0.07748926, -0.01858982, -0.10650019, 0.9911143),
+&"RightUpperLeg": Quaternion(-0.35931325, -0.040452696, -0.3725731, 0.8546619),
+&"Spine": Quaternion(0, 0, -0.25881904, 0.9659258),
+&"UpperChest": Quaternion(0, 0, 0.17364818, 0.9848077)
+})
+grip_rotations = Dictionary[StringName, Quaternion]({
+&"RightHand": Quaternion(-0.0014952589, -0.07137318, -0.80653733, 0.58685714)
+})
+grip_supports = Dictionary[StringName, float]({
+&"RightHand": 0.1
+})
+format_version = 2
+
+[sub_resource type="Resource" id="Resource_kcmaj"]
+script = ExtResource("4_l3vdd")
+id = 6
+frame = 8
+pose = SubResource("Resource_i0k6r")
+hold = 2
+spacing_chart = PackedFloat32Array()
+format_version = 6
+
+[sub_resource type="Resource" id="Resource_s02wj"]
+script = ExtResource("5_u403s")
+character = &"red"
+root = Transform3D(0.6691444, 0.7431324, 0, -0.7431324, 0.6691444, 0, 0, 0, 1, 0.3672108, -0.044955507, 0)
+bone_rotations = Dictionary[StringName, Quaternion]({
+&"Chest": Quaternion(0, 0, 0.17364818, 0.9848077),
+&"LeftFoot": Quaternion(0.019842522, 0.05384574, 0.024624866, 0.99804837),
+&"LeftHand": Quaternion(0.5291507, 0.1367738, 0.41471457, 0.727533),
+&"LeftLowerArm": Quaternion(0.04690046, 0.020104622, -0.08545806, 0.9950342),
+&"LeftLowerLeg": Quaternion(-0.029821942, 0.0169782, -0.74453235, 0.6667038),
+&"LeftUpperArm": Quaternion(-0.41838074, 0.015976522, -0.11119469, 0.901298),
+&"LeftUpperLeg": Quaternion(-0.012561511, -0.04088033, 0.5768269, 0.8157461),
+&"Neck": Quaternion(0, 0, -0.14625198, 0.9892474),
+&"RightFoot": Quaternion(0.073455006, 0.201785, -0.21394792, 0.9529499),
+&"RightLowerArm": Quaternion(-0.04035129, -0.010964482, -0.02608982, 0.9987847),
+&"RightLowerLeg": Quaternion(-0.03402945, -0.0072802026, -0.48311588, 0.8748646),
+&"RightUpperArm": Quaternion(0.077445984, -0.018823909, -0.10796868, 0.9909544),
+&"RightUpperLeg": Quaternion(-0.69229585, -0.051668983, -0.34253523, 0.63302964),
+&"Spine": Quaternion(0, 0, -0.25881904, 0.9659258),
+&"UpperChest": Quaternion(0, 0, 0.17364818, 0.9848077)
+})
+grip_rotations = Dictionary[StringName, Quaternion]({
+&"RightHand": Quaternion(-0.0023235697, -0.071478225, -0.8126934, 0.5782861)
+})
+grip_supports = Dictionary[StringName, float]({
+&"RightHand": 0.1
+})
+format_version = 2
+
+[sub_resource type="Resource" id="Resource_v7n71"]
+script = ExtResource("4_l3vdd")
+id = 7
+frame = 10
+pose = SubResource("Resource_s02wj")
+spacing_chart = PackedFloat32Array()
+format_version = 6
+
+[sub_resource type="Resource" id="Resource_7chrk"]
+script = ExtResource("5_u403s")
+character = &"red"
+root = Transform3D(0.64314365, 0.7657455, 0, -0.7657455, 0.64314365, 0, 0, 0, 1, 0.59369993, 0.03959343, 0)
+bone_rotations = Dictionary[StringName, Quaternion]({
+&"Chest": Quaternion(0, 0, 0.13260454, 0.99116904),
+&"LeftFoot": Quaternion(0.011877789, 0.03347173, 0.07679727, 0.99641395),
+&"LeftHand": Quaternion(0.50833297, 0.14029545, 0.43536353, 0.72963923),
+&"LeftLowerArm": Quaternion(0.047211982, 0.013878808, -0.08612447, 0.9950684),
+&"LeftLowerLeg": Quaternion(-0.005217729, 0.011387805, -0.5511273, 0.8343273),
+&"LeftUpperArm": Quaternion(-0.41783038, 0.014982332, -0.053354114, 0.90683335),
+&"LeftUpperLeg": Quaternion(-0.028499955, -0.023286313, 0.31637597, 0.9479197),
+&"Neck": Quaternion(0, 0, -0.10037125, 0.99495006),
+&"RightFoot": Quaternion(-0.075891726, -0.19603136, -0.4021043, 0.8911365),
+&"RightLowerArm": Quaternion(-0.040349074, -0.010963988, -0.02608982, 0.9987848),
+&"RightLowerLeg": Quaternion(0.034846786, -0.0019158727, 0.026166426, 0.99904823),
+&"RightUpperArm": Quaternion(0.07897284, -0.006895025, -0.03322221, 0.99629915),
+&"RightUpperLeg": Quaternion(-0.7203305, 0.01892098, 0.6819176, 0.12551631),
+&"Spine": Quaternion(0, 0, -0.25881904, 0.9659258),
+&"UpperChest": Quaternion(0, 0, 0.15733454, 0.9875454)
+})
+grip_rotations = Dictionary[StringName, Quaternion]({
+&"RightHand": Quaternion(-0.0016885281, -0.07091335, -0.8275343, 0.5569162)
+})
+grip_supports = Dictionary[StringName, float]({
+&"RightHand": 0.1
+})
+format_version = 2
+
+[sub_resource type="Resource" id="Resource_2c6wk"]
+script = ExtResource("4_l3vdd")
+id = 8
+frame = 11
+pose = SubResource("Resource_7chrk")
+spacing_chart = PackedFloat32Array()
+format_version = 6
+
+[sub_resource type="Resource" id="Resource_cs52e"]
+script = ExtResource("5_u403s")
+character = &"red"
+root = Transform3D(0.61867005, 0.7856509, 0, -0.7856509, 0.61867005, 0, 0, 0, 1, 0.82260424, 0.12161684, 0)
+bone_rotations = Dictionary[StringName, Quaternion]({
+&"Chest": Quaternion(0, 0, 0.07491803, 0.9971897),
+&"LeftFoot": Quaternion(0.005799991, 0.01573057, 0.00676806, 0.99983656),
+&"LeftHand": Quaternion(0.4870868, 0.14152037, 0.44787154, 0.73629457),
+&"LeftLowerArm": Quaternion(0.047257856, 0.007836043, -0.08670477, 0.9950817),
+&"LeftLowerLeg": Quaternion(0.02056955, 0.0029780455, -0.22089548, 0.975076),
+&"LeftUpperArm": Quaternion(-0.41745216, 0.015565563, 0.009961106, 0.9085111),
+&"LeftUpperLeg": Quaternion(-0.034636687, -0.004638619, 0.046473663, 0.99830806),
+&"Neck": Quaternion(0, 0, -0.053868745, 0.99854803),
+&"RightFoot": Quaternion(-0.0762319, -0.1991654, -0.29098815, 0.9326563),
+&"RightLowerArm": Quaternion(-0.040350392, -0.010964276, -0.026089821, 0.9987847),
+&"RightLowerLeg": Quaternion(0.032518804, -0.01234487, -0.5034251, 0.8633384),
+&"RightUpperArm": Quaternion(0.07914747, 0.004799511, 0.039890323, 0.9960529),
+&"RightUpperLeg": Quaternion(-0.32827502, 0.051645674, 0.92538, 0.18231873),
+&"Spine": Quaternion(0, 0, -0.25881904, 0.9659258),
+&"UpperChest": Quaternion(0, 0, 0.099816054, 0.9950059)
+})
+grip_rotations = Dictionary[StringName, Quaternion]({
+&"RightHand": Quaternion(-0.00043909997, -0.06604836, -0.8080151, 0.58544767)
+})
+grip_supports = Dictionary[StringName, float]({
+&"RightHand": 0.1
+})
+format_version = 2
+
+[sub_resource type="Resource" id="Resource_cqcsg"]
+script = ExtResource("4_l3vdd")
+id = 9
+frame = 12
+pose = SubResource("Resource_cs52e")
+spacing_chart = PackedFloat32Array()
+format_version = 6
+
+[sub_resource type="Resource" id="Resource_63v0m"]
+script = ExtResource("5_u403s")
+character = &"red"
+root = Transform3D(0.59774345, 0.8016875, 0, -0.8016875, 0.59774345, 0, 0, 0, 1, 1.0548973, 0.16455168, 0)
+bone_rotations = Dictionary[StringName, Quaternion]({
+&"Chest": Quaternion(0, 0, 0.024529649, 0.9996991),
+&"LeftFoot": Quaternion(0.0023601037, 0.004906277, -0.07208141, 0.9973839),
+&"LeftHand": Quaternion(0.46796373, 0.14233486, 0.45806992, 0.7422417),
+&"LeftLowerArm": Quaternion(0.0472411, 0.002678534, -0.087191634, 0.9950673),
+&"LeftLowerLeg": Quaternion(0.024948077, -0.0022697481, 0.026169004, 0.9993436),
+&"LeftUpperArm": Quaternion(-0.4191738, 0.016889943, 0.063481696, 0.90552646),
+&"LeftUpperLeg": Quaternion(-0.034253024, 0.008315603, -0.13836767, 0.9897536),
+&"Neck": Quaternion(0, 0, -0.012748849, 0.9999188),
+&"RightFoot": Quaternion(-0.039779235, -0.099773176, -0.35987338, 0.92679775),
+&"RightLowerArm": Quaternion(-0.0403504, -0.01096427, -0.02608982, 0.9987847),
+&"RightLowerLeg": Quaternion(0.033080578, -0.010911296, -0.42978314, 0.90226),
+&"RightUpperArm": Quaternion(0.078254715, 0.014875146, 0.1027513, 0.99151254),
+&"RightUpperLeg": Quaternion(-0.15778197, 0.06056478, 0.95537287, 0.2422799),
+&"Spine": Quaternion(0, 0, -0.25001603, 0.9682418),
+&"UpperChest": Quaternion(0, 0, 0.0495053, 0.9987739)
+})
+grip_rotations = Dictionary[StringName, Quaternion]({
+&"RightHand": Quaternion(-0.00013343338, -0.062320933, -0.7947202, 0.6037682)
+})
+grip_supports = Dictionary[StringName, float]({
+&"RightHand": 0.1
+})
+format_version = 2
+
+[sub_resource type="Resource" id="Resource_oghek"]
+script = ExtResource("4_l3vdd")
+id = 10
+frame = 13
+pose = SubResource("Resource_63v0m")
+spacing_chart = PackedFloat32Array()
+format_version = 6
+
+[sub_resource type="Resource" id="Resource_4smb5"]
+script = ExtResource("5_u403s")
+character = &"red"
+root = Transform3D(0.5825982, 0.8127603, 0, -0.8127603, 0.5825982, 0, 0, 0, 1, 1.2915707, 0.21123813, 0)
+bone_rotations = Dictionary[StringName, Quaternion]({
+&"Chest": Quaternion(0, 0, -0.012197604, 0.9999256),
+&"LeftFoot": Quaternion(0.0011783397, 0.0027479958, -0.021047847, 0.99977404),
+&"LeftHand": Quaternion(0.45291886, 0.14340034, 0.46767983, 0.74537003),
+&"LeftLowerArm": Quaternion(0.047217343, -0.0010379395, -0.087544054, 0.9950405),
+&"LeftLowerLeg": Quaternion(0.024948165, -0.0022697512, 0.026169004, 0.9993436),
+&"LeftUpperArm": Quaternion(-0.42188707, 0.018065382, 0.0984401, 0.9011074),
+&"LeftUpperLeg": Quaternion(-0.03366597, 0.011218272, -0.17949885, 0.983118),
+&"Neck": Quaternion(0, 0, 0.017214518, 0.9998518),
+&"RightFoot": Quaternion(-0.02387397, -0.05533795, -0.44335547, 0.89431745),
+&"RightLowerArm": Quaternion(-0.04035041, -0.010964283, -0.02608982, 0.9987847),
+&"RightLowerLeg": Quaternion(0.0339742, -0.007911898, -0.27668568, 0.96032715),
+&"RightUpperArm": Quaternion(0.07700151, 0.022147527, 0.14804715, 0.98572934),
+&"RightUpperLeg": Quaternion(-0.0985336, 0.06235162, 0.94704235, 0.29918924),
+&"Spine": Quaternion(0, 0, -0.2142921, 0.9767696),
+&"UpperChest": Quaternion(0, 0, 0.012796302, 0.99991816)
+})
+grip_rotations = Dictionary[StringName, Quaternion]({
+&"RightHand": Quaternion(-0.00016888882, -0.060840093, -0.8021301, 0.5940418)
+})
+grip_supports = Dictionary[StringName, float]({
+&"RightHand": 0.1
+})
+format_version = 2
+
+[sub_resource type="Resource" id="Resource_qth8n"]
+script = ExtResource("4_l3vdd")
+id = 11
+frame = 14
+pose = SubResource("Resource_4smb5")
+spacing_chart = PackedFloat32Array()
+format_version = 6
+
+[sub_resource type="Resource" id="Resource_6fiab"]
+script = ExtResource("5_u403s")
+character = &"red"
+root = Transform3D(0.5745883, 0.8184426, 0, -0.8184426, 0.5745883, 0, 0, 0, 1, 1.5330265, 0.2561397, 0)
+bone_rotations = Dictionary[StringName, Quaternion]({
+&"Chest": Quaternion(0, 0, -0.031477418, 0.99950457),
+&"LeftFoot": Quaternion(0.00066922826, 0.001814921, 0.0007745105, 0.99999785),
+&"LeftHand": Quaternion(0.44492918, 0.14378127, 0.47210306, 0.7473177),
+&"LeftLowerArm": Quaternion(0.04718686, -0.0029908305, -0.087727085, 0.9950218),
+&"LeftLowerLeg": Quaternion(0.024948321, -0.0022697612, 0.026169004, 0.9993436),
+&"LeftUpperArm": Quaternion(-0.42362764, 0.018855104, 0.11682982, 0.8980729),
+&"LeftUpperLeg": Quaternion(-0.03337507, 0.012390693, -0.19608152, 0.9799411),
+&"Neck": Quaternion(0, 0, 0.03301694, 0.9994548),
+&"RightFoot": Quaternion(-0.013693489, -0.026245214, -0.5294407, 0.8478303),
+&"RightLowerArm": Quaternion(-0.040350456, -0.010964299, -0.026089821, 0.9987847),
+&"RightLowerLeg": Quaternion(-0.0051782313, -0.0010258375, -0.06941546, 0.99757385),
+&"RightUpperArm": Quaternion(0.076138906, 0.025948094, 0.17169283, 0.98186105),
+&"RightUpperLeg": Quaternion(-0.057026606, 0.061054178, 0.90478927, 0.4175847),
+&"Spine": Quaternion(0, 0, -0.1954166, 0.98072034),
+&"UpperChest": Quaternion(0, 0, -0.0064881174, 0.99997896)
+})
+grip_rotations = Dictionary[StringName, Quaternion]({
+&"RightHand": Quaternion(-0.00017244462, -0.05987246, -0.80483276, 0.59047395)
+})
+grip_supports = Dictionary[StringName, float]({
+&"RightHand": 0.1
+})
+format_version = 2
+
+[sub_resource type="Resource" id="Resource_ohume"]
+script = ExtResource("4_l3vdd")
+id = 12
+frame = 15
+pose = SubResource("Resource_6fiab")
+spacing_chart = PackedFloat32Array()
+format_version = 6
+
+[sub_resource type="Resource" id="Resource_5pngj"]
+script = ExtResource("5_u403s")
+character = &"red"
+root = Transform3D(0.5745884, 0.81844246, 0, -0.81844246, 0.5745884, 0, 0, 0, 1, 1.7794715, 0.28009218, 0)
+bone_rotations = Dictionary[StringName, Quaternion]({
+&"Chest": Quaternion(0, 0, -0.031477176, 0.99950457),
+&"LeftFoot": Quaternion(0.00076082937, 0.0029178925, 0.043664195, 0.99904174),
+&"LeftHand": Quaternion(0.4453505, 0.14362139, 0.47131148, 0.74759704),
+&"LeftLowerArm": Quaternion(0.04719254, -0.0030164223, -0.08773083, 0.99502116),
+&"LeftLowerLeg": Quaternion(0.02539294, -0.001708169, -0.003466778, 0.9996701),
+&"LeftUpperArm": Quaternion(-0.4235887, 0.01887107, 0.11731975, 0.89802706),
+&"LeftUpperLeg": Quaternion(-0.033640604, 0.011325708, -0.1810191, 0.98283887),
+&"Neck": Quaternion(0, 0, 0.03301694, 0.99945486),
+&"RightFoot": Quaternion(-0.009493088, -0.014794671, -0.53725654, 0.8432357),
+&"RightLowerArm": Quaternion(-0.040350396, -0.010964273, -0.02608982, 0.9987847),
+&"RightLowerLeg": Quaternion(-0.024942294, 0.002269347, 0.026169002, 0.99934375),
+&"RightUpperArm": Quaternion(0.07613882, 0.025948087, 0.17169292, 0.98186105),
+&"RightUpperLeg": Quaternion(-0.040540554, 0.059378292, 0.87142754, 0.4852265),
+&"Spine": Quaternion(0, 0, -0.19541664, 0.98072034),
+&"UpperChest": Quaternion(0, 0, -0.0064884676, 0.99997896)
+})
+grip_rotations = Dictionary[StringName, Quaternion]({
+&"RightHand": Quaternion(-0.00015291711, -0.05979018, -0.8024867, 0.5936668)
+})
+grip_supports = Dictionary[StringName, float]({
+&"RightHand": 0.1
+})
+format_version = 2
+
+[sub_resource type="Resource" id="Resource_8gvsq"]
+script = ExtResource("4_l3vdd")
+id = 13
+frame = 16
+pose = SubResource("Resource_5pngj")
+spacing_chart = PackedFloat32Array()
+format_version = 6
+
+[sub_resource type="Resource" id="Resource_kkhgs"]
+script = ExtResource("5_u403s")
+character = &"red"
+root = Transform3D(0.5826081, 0.81275326, 0, -0.81275326, 0.5826081, 0, 0, 0, 1, 2.030963, 0.2660942, 0)
+bone_rotations = Dictionary[StringName, Quaternion]({
+&"Chest": Quaternion(0, 0, -0.012196576, 0.9999256),
+&"LeftFoot": Quaternion(0.0005511306, 0.0015410036, 0.0029573508, 0.9999943),
+&"LeftHand": Quaternion(0.45424134, 0.14287522, 0.465131, 0.74626046),
+&"LeftLowerArm": Quaternion(0.047227662, -0.0010748918, -0.087550215, 0.9950394),
+&"LeftLowerLeg": Quaternion(0.024947995, -0.00226974, 0.02616901, 0.9993437),
+&"LeftUpperArm": Quaternion(-0.42176673, 0.018099915, 0.09991828, 0.90100044),
+&"LeftUpperLeg": Quaternion(-0.03324308, 0.012884726, -0.20306365, 0.9785163),
+&"Neck": Quaternion(0, 0, 0.017207943, 0.99985194),
+&"RightFoot": Quaternion(-0.009262361, -0.0141739175, -0.53725886, 0.8432475),
+&"RightLowerArm": Quaternion(-0.040350363, -0.010964289, -0.026089817, 0.9987847),
+&"RightLowerLeg": Quaternion(-0.024949705, 0.0022698506, 0.026169004, 0.9993436),
+&"RightUpperArm": Quaternion(0.07700172, 0.022146394, 0.1480402, 0.9857304),
+&"RightUpperLeg": Quaternion(-0.037622456, 0.058969554, 0.8639208, 0.49874663),
+&"Spine": Quaternion(0, 0, -0.2142929, 0.97676945),
+&"UpperChest": Quaternion(0, 0, 0.012797368, 0.9999181)
+})
+grip_rotations = Dictionary[StringName, Quaternion]({
+&"RightHand": Quaternion(-0.000106798485, -0.060494903, -0.79501355, 0.60356754)
+})
+grip_supports = Dictionary[StringName, float]({
+&"RightHand": 0.1
+})
+format_version = 2
+
+[sub_resource type="Resource" id="Resource_ik5p1"]
+script = ExtResource("4_l3vdd")
+id = 14
+frame = 17
+pose = SubResource("Resource_kkhgs")
+spacing_chart = PackedFloat32Array()
+format_version = 6
+
+[sub_resource type="Resource" id="Resource_oel1o"]
+script = ExtResource("5_u403s")
+character = &"red"
+root = Transform3D(0.59774333, 0.8016876, 0, -0.8016876, 0.59774333, 0, 0, 0, 1, 2.2871733, 0.2326199, 0)
+bone_rotations = Dictionary[StringName, Quaternion]({
+&"Chest": Quaternion(0, 0, 0.024529576, 0.9996991),
+&"LeftFoot": Quaternion(0.0025835943, 0.008416439, 0.07357367, 0.997251),
+&"LeftHand": Quaternion(0.47020325, 0.141346, 0.45343333, 0.7438605),
+&"LeftLowerArm": Quaternion(0.04723661, 0.002719744, -0.08718761, 0.99506766),
+&"LeftLowerLeg": Quaternion(0.02437435, 0.00100286, -0.13545303, 0.9904834),
+&"LeftUpperArm": Quaternion(-0.41896394, 0.01692103, 0.06598324, 0.90544415),
+&"LeftUpperLeg": Quaternion(-0.03467847, 0.005178807, -0.09379914, 0.99497354),
+&"Neck": Quaternion(0, 0, -0.012748459, 0.99991876),
+&"RightFoot": Quaternion(-0.008979585, -0.013413607, -0.5372615, 0.84326124),
+&"RightLowerArm": Quaternion(-0.040350404, -0.010964276, -0.026089821, 0.9987847),
+&"RightLowerLeg": Quaternion(-0.024944235, 0.0022694767, 0.026169002, 0.9993437),
+&"RightUpperArm": Quaternion(0.07825474, 0.014875086, 0.102751106, 0.99151254),
+&"RightUpperLeg": Quaternion(-0.03428342, 0.05845134, 0.8546096, 0.51483077),
+&"Spine": Quaternion(0, 0, -0.25001603, 0.9682417),
+&"UpperChest": Quaternion(0, 0, 0.04950571, 0.99877393)
+})
+grip_rotations = Dictionary[StringName, Quaternion]({
+&"RightHand": Quaternion(-2.1425076e-05, -0.06144585, -0.78262484, 0.6194537)
+})
+grip_supports = Dictionary[StringName, float]({
+&"RightHand": 0.1
+})
+format_version = 2
+
+[sub_resource type="Resource" id="Resource_wdk1f"]
+script = ExtResource("4_l3vdd")
+id = 15
+frame = 18
+pose = SubResource("Resource_oel1o")
+hold = 2
+spacing_chart = PackedFloat32Array()
+format_version = 6
+
+[sub_resource type="Resource" id="Resource_wc57h"]
+script = ExtResource("5_u403s")
+character = &"red"
+root = Transform3D(0.61860716, 0.78570044, 0, -0.78570044, 0.61860716, 0, 0, 0, 1, 2.5477269, 0.18404186, 0)
+bone_rotations = Dictionary[StringName, Quaternion]({
+&"Chest": Quaternion(0, 0, 0.07491326, 0.99719006),
+&"LeftFoot": Quaternion(0.0037880524, 0.011579711, 0.069796525, 0.9974869),
+&"LeftHand": Quaternion(0.49009338, 0.13991755, 0.44071344, 0.73892033),
+&"LeftLowerArm": Quaternion(0.047202565, 0.008059088, -0.08667033, 0.99508554),
+&"LeftLowerLeg": Quaternion(0.022735644, 0.0023210244, -0.19562568, 0.9804123),
+&"LeftUpperArm": Quaternion(-0.41699874, 0.015654663, 0.013459497, 0.9086726),
+&"LeftUpperLeg": Quaternion(-0.034904346, 0.0015644216, -0.042294, 0.9984941),
+&"Neck": Quaternion(0, 0, -0.053824086, 0.99855053),
+&"RightFoot": Quaternion(-0.009773556, -0.015549143, -0.5372537, 0.8432208),
+&"RightLowerArm": Quaternion(-0.040351145, -0.010964429, -0.026089821, 0.9987847),
+&"RightLowerLeg": Quaternion(-0.024948072, 0.0022697444, 0.026169002, 0.9993436),
+&"RightUpperArm": Quaternion(0.07914712, 0.0048065963, 0.039934725, 0.99605113),
+&"RightUpperLeg": Quaternion(-0.026652452, 0.057036616, 0.83003896, 0.5541406),
+&"Spine": Quaternion(0, 0, -0.25881904, 0.9659258),
+&"UpperChest": Quaternion(0, 0, 0.099811636, 0.9950064)
+})
+grip_rotations = Dictionary[StringName, Quaternion]({
+&"RightHand": Quaternion(-0.00026090955, -0.06435636, -0.79152954, 0.60773283)
+})
+grip_supports = Dictionary[StringName, float]({
+&"RightHand": 0.1
+})
+format_version = 2
+
+[sub_resource type="Resource" id="Resource_rhnue"]
+script = ExtResource("4_l3vdd")
+id = 16
+frame = 20
+pose = SubResource("Resource_wc57h")
+spacing_chart = PackedFloat32Array()
+format_version = 6
+
+[sub_resource type="Resource" id="Resource_okcui"]
+script = ExtResource("5_u403s")
+character = &"red"
+root = Transform3D(0.64314365, 0.7657455, 0, -0.7657455, 0.64314365, 0, 0, 0, 1, 2.8118074, 0.10591398, 0)
+bone_rotations = Dictionary[StringName, Quaternion]({
+&"Chest": Quaternion(0, 0, 0.13260427, 0.9911691),
+&"LeftFoot": Quaternion(0.0047521032, 0.014208157, 0.071615204, 0.9973198),
+&"LeftHand": Quaternion(0.5119581, 0.13790075, 0.42514023, 0.7335789),
+&"LeftLowerArm": Quaternion(0.0470631, 0.014373252, -0.08603821, 0.9950758),
+&"LeftLowerLeg": Quaternion(0.020742405, 0.0035810282, -0.25164932, 0.9675897),
+&"LeftUpperArm": Quaternion(-0.4169628, 0.015151785, -0.049015973, 0.90747446),
+&"LeftUpperLeg": Quaternion(-0.034886774, -0.0012223608, -0.0024729297, 0.99938756),
+&"Neck": Quaternion(0, 0, -0.10040788, 0.99494636),
+&"RightFoot": Quaternion(-0.014325108, -0.028975327, -0.47779337, 0.8778774),
+&"RightLowerArm": Quaternion(-0.040350396, -0.010964262, -0.026089821, 0.9987847),
+&"RightLowerLeg": Quaternion(-0.0074569834, -0.001430365, -0.097617336, 0.99519515),
+&"RightUpperArm": Quaternion(0.07897333, -0.0068877963, -0.033177223, 0.9963007),
+&"RightUpperLeg": Quaternion(-0.028305754, 0.057372753, 0.8357856, 0.545316),
+&"Spine": Quaternion(0, 0, -0.25881904, 0.9659258),
+&"UpperChest": Quaternion(0, 0, 0.15733339, 0.98754555)
+})
+grip_rotations = Dictionary[StringName, Quaternion]({
+&"RightHand": Quaternion(-0.0013991453, -0.0681128, -0.80732405, 0.58616257)
+})
+grip_supports = Dictionary[StringName, float]({
+&"RightHand": 0.1
+})
+format_version = 2
+
+[sub_resource type="Resource" id="Resource_nbp7g"]
+script = ExtResource("4_l3vdd")
+id = 17
+frame = 21
+pose = SubResource("Resource_okcui")
+spacing_chart = PackedFloat32Array()
+format_version = 6
+
+[sub_resource type="Resource" id="Resource_myffi"]
+script = ExtResource("5_u403s")
+character = &"red"
+root = Transform3D(0.66914463, 0.7431322, 0, -0.7431322, 0.66914463, 0, 0, 0, 1, 3.0782084, 0.030122384, 0)
+bone_rotations = Dictionary[StringName, Quaternion]({
+&"Chest": Quaternion(0, 0, 0.17364818, 0.9848077),
+&"LeftFoot": Quaternion(0.0064209104, 0.020214822, 0.14769424, 0.9888057),
+&"LeftHand": Quaternion(0.5335244, 0.13342106, 0.40070167, 0.7327952),
+&"LeftLowerArm": Quaternion(0.046622995, 0.020892495, -0.08530826, 0.9950439),
+&"LeftLowerLeg": Quaternion(0.01266886, 0.007430076, -0.41584423, 0.90931726),
+&"LeftUpperArm": Quaternion(-0.4173043, 0.016021907, -0.10589764, 0.90243345),
+&"LeftUpperLeg": Quaternion(-0.03433951, -0.0068473998, 0.07819746, 0.9963228),
+&"Neck": Quaternion(0, 0, -0.14625372, 0.98924714),
+&"RightFoot": Quaternion(-0.014776993, -0.031058954, -0.43429083, 0.90011585),
+&"RightLowerArm": Quaternion(-0.040351324, -0.010964465, -0.026089821, 0.9987847),
+&"RightLowerLeg": Quaternion(-0.008953637, -0.0014865933, -0.10566718, 0.99436015),
+&"RightUpperArm": Quaternion(0.077446, -0.018823957, -0.10796893, 0.99095434),
+&"RightUpperLeg": Quaternion(-0.017801058, 0.054910325, 0.7946053, 0.604376),
+&"Spine": Quaternion(0, 0, -0.25881904, 0.9659258),
+&"UpperChest": Quaternion(0, 0, 0.17364818, 0.9848077)
+})
+grip_rotations = Dictionary[StringName, Quaternion]({
+&"RightHand": Quaternion(-0.0019451957, -0.067153335, -0.78698874, 0.6132988)
+})
+grip_supports = Dictionary[StringName, float]({
+&"RightHand": 0.1
+})
+format_version = 2
+
+[sub_resource type="Resource" id="Resource_yewph"]
+script = ExtResource("4_l3vdd")
+id = 18
+frame = 22
+pose = SubResource("Resource_myffi")
+hold = 2
+spacing_chart = PackedFloat32Array()
+format_version = 6
+
+[sub_resource type="Resource" id="Resource_3flep"]
+script = ExtResource("5_u403s")
+character = &"red"
+root = Transform3D(0.75471073, 0.6560577, 0, -0.6560577, 0.75471073, 0, 0, 0, 1, 3.334079, -0.14771278, 0)
+bone_rotations = Dictionary[StringName, Quaternion]({
+&"Chest": Quaternion(0, 0, 0.17364818, 0.9848077),
+&"LeftFoot": Quaternion(0.0038231416, 0.015449002, 0.2588017, 0.96579933),
+&"LeftHand": Quaternion(0.54026663, 0.13709009, 0.4117676, 0.72094774),
+&"LeftLowerArm": Quaternion(0.046870753, 0.024088569, -0.085081674, 0.99497944),
+&"LeftLowerLeg": Quaternion(0.012278949, 0.008710526, -0.47850204, 0.8779575),
+&"LeftUpperArm": Quaternion(-0.4205991, 0.017439617, -0.16258521, 0.8923891),
+&"LeftUpperLeg": Quaternion(-0.034883052, -0.0013218354, -0.0010498369, 0.99939007),
+&"Neck": Quaternion(0, 0, -0.2007418, 0.9796442),
+&"RightFoot": Quaternion(-0.031762283, -0.08287846, -0.12647708, 0.9879909),
+&"RightLowerArm": Quaternion(-0.04034683, -0.010963493, -0.026089823, 0.9987849),
+&"RightLowerLeg": Quaternion(0.031041728, -0.015225519, -0.65262866, 0.7568887),
+&"RightUpperArm": Quaternion(0.07508045, -0.028832894, -0.17082037, 0.98201436),
+&"RightUpperLeg": Quaternion(-0.055949137, 0.060972515, 0.90300715, 0.42158055),
+&"Spine": Quaternion(0, 0, -0.25881904, 0.9659258),
+&"UpperChest": Quaternion(0, 0, 0.17364818, 0.9848077)
+})
+grip_rotations = Dictionary[StringName, Quaternion]({
+&"RightHand": Quaternion(-0.001728747, -0.07546273, -0.8118152, 0.5790152)
+})
+grip_supports = Dictionary[StringName, float]({
+&"RightHand": 0.1
+})
+format_version = 2
+
+[sub_resource type="Resource" id="Resource_7renp"]
+script = ExtResource("4_l3vdd")
+id = 19
+frame = 24
+pose = SubResource("Resource_3flep")
+spacing_chart = PackedFloat32Array()
+format_version = 6
+
+[sub_resource type="Resource" id="Resource_xlw68"]
+script = ExtResource("5_u403s")
+character = &"red"
+root = Transform3D(0.82904196, 0.5591864, 0, -0.5591864, 0.82904196, 0, 0, 0, 1, 3.57302, -0.29707313, 0)
+bone_rotations = Dictionary[StringName, Quaternion]({
+&"Chest": Quaternion(0, 0, 0.17364818, 0.9848077),
+&"LeftFoot": Quaternion(0.0060504447, 0.01993737, 0.18366827, 0.98276746),
+&"LeftHand": Quaternion(0.54693407, 0.13827093, 0.4133522, 0.7147617),
+&"LeftLowerArm": Quaternion(0.047006898, 0.02605356, -0.08494106, 0.9949356),
+&"LeftLowerLeg": Quaternion(0.010962368, 0.009607665, -0.51875037, 0.8548015),
+&"LeftUpperArm": Quaternion(-0.42416966, 0.018201238, -0.19237123, 0.8847272),
+&"LeftUpperLeg": Quaternion(-0.034916684, 0.00021465402, -0.023019006, 0.9991251),
+&"Neck": Quaternion(0, 0, -0.1709446, 0.9852807),
+&"RightFoot": Quaternion(-0.037602376, -0.102685906, 0.07900039, 0.9908586),
+&"RightLowerArm": Quaternion(-0.04035285, -0.010964828, -0.02608982, 0.99878466),
+&"RightLowerLeg": Quaternion(0.028333934, -0.01859881, -0.8307691, 0.5555845),
+&"RightUpperArm": Quaternion(0.07359715, -0.033580765, -0.20068054, 0.97631097),
+&"RightUpperLeg": Quaternion(-0.058483835, 0.06115932, 0.9071242, 0.41226795),
+&"Spine": Quaternion(0, 0, -0.25881904, 0.9659258),
+&"UpperChest": Quaternion(0, 0, 0.17364818, 0.9848077)
+})
+grip_rotations = Dictionary[StringName, Quaternion]({
+&"RightHand": Quaternion(-0.0033900086, -0.08233007, -0.8405973, 0.5353565)
+})
+grip_supports = Dictionary[StringName, float]({
+&"RightHand": 0.1
+})
+format_version = 2
+
+[sub_resource type="Resource" id="Resource_cw2ta"]
+script = ExtResource("4_l3vdd")
+id = 20
+frame = 25
+pose = SubResource("Resource_xlw68")
+hold = 2
+spacing_chart = PackedFloat32Array()
+format_version = 6
+
+[sub_resource type="Resource" id="Resource_puy5q"]
+script = ExtResource("5_u403s")
+character = &"red"
+root = Transform3D(0.89101166, 0.4539804, 0, -0.4539804, 0.89101166, 0, 0, 0, 1, 3.7937403, -0.38922703, 0)
+bone_rotations = Dictionary[StringName, Quaternion]({
+&"Chest": Quaternion(0, 0, 0.17364818, 0.9848077),
+&"LeftFoot": Quaternion(0.00488305, 0.018299, 0.25879702, 0.96574605),
+&"LeftHand": Quaternion(0.55438113, 0.13784117, 0.40883058, 0.71170145),
+&"LeftLowerArm": Quaternion(0.04697329, 0.02826765, -0.08472773, 0.9948948),
+&"LeftLowerLeg": Quaternion(0.008482787, 0.010351375, -0.54725754, 0.8368573),
+&"LeftUpperArm": Quaternion(-0.42703044, 0.01920773, -0.21710807, 0.8775763),
+&"LeftUpperLeg": Quaternion(-0.034885697, -0.0012520006, -0.0020488983, 0.9993885),
+&"Neck": Quaternion(0, 0, -0.13895974, 0.99029803),
+&"RightFoot": Quaternion(-0.032107417, -0.09149345, 0.25839493, 0.96116084),
+&"RightLowerArm": Quaternion(-0.04034622, -0.010963321, -0.026089827, 0.9987849),
+&"RightLowerLeg": Quaternion(0.026751343, -0.019847883, -0.89876366, 0.43716624),
+&"RightUpperArm": Quaternion(0.07200083, -0.037994344, -0.22846437, 0.97014254),
+&"RightUpperLeg": Quaternion(-0.02911133, 0.057530325, 0.8384969, 0.54107845),
+&"Spine": Quaternion(0, 0, -0.25881904, 0.9659258),
+&"UpperChest": Quaternion(0, 0, 0.17364818, 0.9848077)
+})
+grip_rotations = Dictionary[StringName, Quaternion]({
+&"RightHand": Quaternion(-0.004992969, -0.08567242, -0.8529317, 0.51492035)
+})
+grip_supports = Dictionary[StringName, float]({
+&"RightHand": 0.1
+})
+format_version = 2
+
+[sub_resource type="Resource" id="Resource_efgpu"]
+script = ExtResource("4_l3vdd")
+id = 21
+frame = 27
+pose = SubResource("Resource_puy5q")
+hold = 2
+spacing_chart = PackedFloat32Array()
+format_version = 6
+
+[sub_resource type="Resource" id="Resource_73mtm"]
+script = ExtResource("5_u403s")
+character = &"red"
+root = Transform3D(0.94551516, 0.32557806, 0, -0.32557806, 0.94551516, 0, 0, 0, 1, 4.0093555, -0.3188787, 0)
+bone_rotations = Dictionary[StringName, Quaternion]({
+&"Chest": Quaternion(0, 0, 0.14918809, 0.98880893),
+&"LeftFoot": Quaternion(0.003922409, 0.015716018, 0.2588013, 0.96579474),
+&"LeftHand": Quaternion(0.56387836, 0.13440588, 0.3928372, 0.7139014),
+&"LeftLowerArm": Quaternion(0.046542536, 0.03156024, -0.08429644, 0.99485266),
+&"LeftLowerLeg": Quaternion(0.009803819, 0.009542201, -0.511423, 0.8592202),
+&"LeftUpperArm": Quaternion(-0.4281378, 0.020740107, -0.24117734, 0.8706902),
+&"LeftUpperLeg": Quaternion(-0.03481092, -0.0026810088, 0.0184081, 0.9992208),
+&"Neck": Quaternion(0, 0, -0.10481818, 0.9944914),
+&"RightFoot": Quaternion(-0.021451069, -0.06284459, 0.2586172, 0.96369475),
+&"RightLowerArm": Quaternion(-0.0403475, -0.010963614, -0.026089825, 0.99878484),
+&"RightLowerLeg": Quaternion(0.026773097, -0.019833528, -0.8979682, 0.4387972),
+&"RightUpperArm": Quaternion(0.06975535, -0.043385983, -0.26244336, 0.9614444),
+&"RightUpperLeg": Quaternion(0.0028342763, 0.0469591, 0.6692247, 0.74156946),
+&"Spine": Quaternion(0, 0, -0.25881904, 0.9659258),
+&"UpperChest": Quaternion(0, 0, 0.17364818, 0.9848077)
+})
+grip_rotations = Dictionary[StringName, Quaternion]({
+&"RightHand": Quaternion(-0.005302134, -0.08254099, -0.8360388, 0.5424003)
+})
+grip_supports = Dictionary[StringName, float]({
+&"RightHand": 0.1
+})
+format_version = 2
+
+[sub_resource type="Resource" id="Resource_eaypp"]
+script = ExtResource("4_l3vdd")
+id = 22
+frame = 29
+pose = SubResource("Resource_73mtm")
+hold = 2
+spacing_chart = PackedFloat32Array()
+format_version = 6
+
+[sub_resource type="Resource" id="Resource_cbhmt"]
+script = ExtResource("6_4fb5e")
+kind = &"in"
+format_version = 2
+
+[sub_resource type="Resource" id="Resource_i7g3k"]
+script = ExtResource("6_4fb5e")
+kind = &"out"
+frame = 29
+format_version = 2
+
+[sub_resource type="Resource" id="Resource_ikqy3"]
+script = ExtResource("6_4fb5e")
+kind = &"cancel"
+frame = 25
+end_frame = 29
+format_version = 2
+
+[resource]
+script = ExtResource("7_qlci4")
+id = &"red_dash"
+character = &"red"
+authoring_rate = 60
+keys = Array[ExtResource("4_l3vdd")]([SubResource("Resource_a8nd2"), SubResource("Resource_hk0g2"), SubResource("Resource_88r3a"), SubResource("Resource_358sj"), SubResource("Resource_e8kav"), SubResource("Resource_kcmaj"), SubResource("Resource_v7n71"), SubResource("Resource_2c6wk"), SubResource("Resource_cqcsg"), SubResource("Resource_oghek"), SubResource("Resource_qth8n"), SubResource("Resource_ohume"), SubResource("Resource_8gvsq"), SubResource("Resource_ik5p1"), SubResource("Resource_wdk1f"), SubResource("Resource_rhnue"), SubResource("Resource_nbp7g"), SubResource("Resource_yewph"), SubResource("Resource_7renp"), SubResource("Resource_cw2ta"), SubResource("Resource_efgpu"), SubResource("Resource_eaypp")])
+markers = Array[ExtResource("6_4fb5e")]([SubResource("Resource_cbhmt"), SubResource("Resource_i7g3k"), SubResource("Resource_ikqy3")])
+notes = "Imported from the v44 prototype (#226): dash \"Dash\", 22 frames (v44 20 fps), keyed at 60 drawings/s with v44's frame times. A starting point to fix by hand.
+Phases (v44): 0-2 Rozbieg, 3-9 Odbicie, 10-23 Długi krok, 24-30 Hamowanie"
+contacts = Array[ExtResource("1_fijjf")]([SubResource("Resource_r15yg")])
+next_key_id = 23
+format_version = 9

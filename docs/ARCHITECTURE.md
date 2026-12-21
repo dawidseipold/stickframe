@@ -21,7 +21,7 @@ addons/stickframe/
 │  │                             scene timeline, scene renderer (CAMERA_DIRECTOR.md)
 │  ├─ bake/                      sprite baker and the Bake workspace (RENDERING.md)
 │  ├─ mcp/                       local bridge for AI agents (AI_AND_MCP.md), empty for now
-│  └─ legacy_import/             optional importer for v45 JSON (reference only), empty for now
+│  └─ legacy_import/             SFLegacyImporter: v44 prototype clips → SFAnimation (#226)
 ├─ core/                         SHARED by editor and runtime, no editor APIs
 │  ├─ model/                     parametric stickman and MakeHuman bodies, presets, weapons (mesh, mass,
 │  │                             mount in the hands), rest poses, locomotion presets
