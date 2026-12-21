@@ -454,6 +454,123 @@ func set_effect_spot(at: Vector3) -> void:
 	effect_changed()
 
 
+## Moves effect [param i] to clip point [param at] while its marker is dragged on the stage (the
+## drag pushed one undo step when it began). Below the floor it stays on the floor.
+func move_effect_to(i: int, at: Vector3) -> void:
+	if i < 0 or i >= clip.effects.size():
+		return
+	var e: SFStickEffect = clip.effects[i]
+	var spot := Vector3(roundf(at.x), minf(roundf(at.y), 0.0), roundf(at.z))
+	if not e.moves.is_empty():
+		# On a path: moving it keys the path on this frame (like posing keys the figure).
+		_effect_key_here(e).spot = spot
+	else:
+		e.origin = SFStickEffect.Origin.SPOT
+		e.spot = spot
+	effect_changed()
+
+
+## Aims effect [param i] along clip-space [param dir] (from the stage's aim handle): its fixed
+## angle and turn, or the path's key on this frame.
+func aim_effect(i: int, dir: Vector3) -> void:
+	if i < 0 or i >= clip.effects.size():
+		return
+	var e: SFStickEffect = clip.effects[i]
+	var a: Vector2 = SFStickEffect.aim_angles(dir)
+	if not e.moves.is_empty():
+		var k: SFStickEffectKey = _effect_key_here(e)
+		k.angle = snappedf(a.x, 0.1)
+		k.turn = snappedf(a.y, 0.1)
+	else:
+		e.aim = SFStickEffect.Aim.FIXED
+		e.angle = snappedf(a.x, 0.1)
+		e.turn = snappedf(a.y, 0.1)
+	effect_changed()
+
+
+## The picked effect's path key on the playhead's frame, made from where it is now if missing.
+func _effect_key_here(e: SFStickEffect) -> SFStickEffectKey:
+	var at: int = frame - e.frame
+	var k: SFStickEffectKey = e.move_key(at)
+	if k != null:
+		return k
+	k = SFStickEffectKey.new()
+	k.frame = at
+	if e.moves.is_empty():
+		k.spot = SFStickEffect.start_point(clip, e, SFStickParticles.is_simulated(e.kind) and SFStickParticles.starts_on_ground(e))
+		var a: Vector2 = SFStickEffect.aim_angles(SFStickEffect.direction(clip, e, frame))
+		k.angle = a.x
+		k.turn = a.y
+	else:
+		var m: Array = e.move_at(at)
+		k.spot = m[0]
+		k.angle = m[1]
+		k.turn = m[2]
+	e.moves.append(k)
+	return k
+
+
+## Keys the picked effect's place and aim on the playhead's frame (starts a path), or updates it.
+func key_effect_here() -> void:
+	var e: SFStickEffect = selected_effect()
+	if e == null:
+		return
+	push_undo()
+	e = selected_effect()
+	if e.moves.is_empty():
+		# The first key keeps where it starts now; the next is where the playhead is.
+		_effect_key_here_at(e, 0)
+	_effect_key_here(e)
+	_set_status("Effect keyed on frame %d: drag it on the stage to move it there." % frame)
+	effect_changed()
+
+
+func _effect_key_here_at(e: SFStickEffect, at: int) -> SFStickEffectKey:
+	var keep: int = frame
+	frame = e.frame + at
+	var k: SFStickEffectKey = _effect_key_here(e)
+	frame = keep
+	return k
+
+
+## Removes the picked effect's path; it stays where its first key was.
+func clear_effect_keys() -> void:
+	var e: SFStickEffect = selected_effect()
+	if e == null or e.moves.is_empty():
+		return
+	push_undo()
+	e = selected_effect()
+	var m: Array = e.move_at(0.0)
+	e.origin = SFStickEffect.Origin.SPOT
+	e.spot = m[0]
+	e.aim = SFStickEffect.Aim.FIXED
+	e.angle = m[1]
+	e.turn = m[2]
+	e.moves.clear()
+	effect_changed()
+
+
+## Types the picked effect's place (clip pixels) and aim.
+func set_effect_place(spot: Vector3, angle: float, turn: float) -> void:
+	var e: SFStickEffect = selected_effect()
+	if e == null:
+		return
+	push_undo()
+	e = selected_effect()
+	if not e.moves.is_empty():
+		var k: SFStickEffectKey = _effect_key_here(e)
+		k.spot = spot
+		k.angle = angle
+		k.turn = turn
+	else:
+		e.origin = SFStickEffect.Origin.SPOT
+		e.spot = spot
+		e.aim = SFStickEffect.Aim.FIXED
+		e.angle = angle
+		e.turn = turn
+	effect_changed()
+
+
 ## Sets effect [param i]'s start and length in frames (at least one frame).
 func set_effect_span(i: int, start: int, length: int) -> void:
 	var e: SFStickEffect = clip.effects[i]

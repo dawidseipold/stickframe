@@ -31,6 +31,36 @@ static func params(kind: StringName) -> Dictionary:
 	return SFStickEffect.KINDS[kind][7]
 
 
+## Numbers of a skill's shape that are distances (scaled by the effect's reach) and counts (by
+## its amount).
+const DISTANCE_KEYS: Array[StringName] = [&"reach", &"length", &"hop", &"speed", &"throw", &"ahead", &"spacing", &"area", &"ring", &"travel", &"lean", &"drop", &"half"]
+const COUNT_KEYS: Array[StringName] = [&"count", &"arcs", &"throws", &"ground_arcs", &"per_row", &"burst_per_row"]
+
+
+## The skill's numbers with the effect's reach and amount applied.
+static func tuned(e: SFStickEffect) -> Dictionary:
+	var p: Dictionary = params(e.kind).duplicate()
+	if is_equal_approx(e.reach, 1.0) and is_equal_approx(e.amount, 1.0):
+		return p
+	for key: StringName in DISTANCE_KEYS:
+		if p.has(key):
+			p[key] = float(p[key]) * e.reach
+	# Defaults that weren't written in the preset still stretch.
+	for key: StringName in [&"reach", &"length", &"hop", &"speed", &"throw", &"spacing"]:
+		if not p.has(key) and not is_equal_approx(e.reach, 1.0):
+			p[key] = _DEFAULTS.get(key, 0.0) * e.reach
+	for key: StringName in COUNT_KEYS:
+		var base: int = int(p.get(key, _COUNT_DEFAULTS.get(key, 0)))
+		if base > 0:
+			p[key] = maxi(1, roundi(base * e.amount))
+	return p
+
+
+## Defaults the shapes use when a preset doesn't say (kept in step with the code below).
+const _DEFAULTS: Dictionary = {&"reach": 30.0, &"length": 90.0, &"hop": 34.0, &"speed": 120.0, &"throw": 26.0, &"spacing": 30.0}
+const _COUNT_DEFAULTS: Dictionary = {&"count": 1, &"arcs": 4, &"throws": 2, &"ground_arcs": 3}
+
+
 ## Frames after its end that [param e] still draws (fire burning out, lightning fading).
 static func after_frames(e: SFStickEffect, rate: float) -> int:
 	return ceili(float(params(e.kind).get(&"after", AFTER_MS)) * rate / 1000.0)
@@ -39,7 +69,7 @@ static func after_frames(e: SFStickEffect, rate: float) -> int:
 ## Draws skill [param e] at clip [param frame] into [param image]; [param figure] is the figure
 ## alone (fire never covers it).
 static func draw(image: Image, figure: Image, clip: SFStickClip, frame: int, extra_ms: float, view: SFStickView, e: SFStickEffect) -> void:
-	var p: Dictionary = params(e.kind)
+	var p: Dictionary = tuned(e)
 	var t: float = (frame - e.frame) * 1000.0 / clip.rate + extra_ms
 	if t < 0.0:
 		return
@@ -55,6 +85,10 @@ static func _context(clip: SFStickClip, e: SFStickEffect, p: Dictionary, frame: 
 	var ground: bool = bool(p.get(&"ground", false))
 	var o: Vector3 = SFStickEffect.start_point(clip, e, ground)
 	var f: Vector3 = SFStickEffect.direction(clip, e, e.frame)
+	if not e.moves.is_empty():
+		# On a path: where it is and how it aims now.
+		o = SFStickEffect.point_at(clip, e, frame)
+		f = SFStickEffect.direction(clip, e, frame)
 	if f.length_squared() < 1e-6:
 		f = Vector3.RIGHT
 	f = f.normalized()

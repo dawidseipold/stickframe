@@ -22,6 +22,9 @@ const _PRESSURE_KEEP: float = 0.9
 const _FIXED_DT: float = 1.0 / 60.0
 
 var settings: SFExplosionSettings
+## Where the emitter is on each tick relative to where it started (metres, turned as it turns);
+## empty = it stays put. Set before running.
+var emitter_path: Array[Transform3D] = []
 ## The cheap editor grid ([member SFExplosionSettings.preview_cell_size]) instead of the bake's.
 var preview: bool = false
 var tick: int = -1
@@ -277,7 +280,7 @@ func _spawn() -> void:
 	_life.clear()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([s.rng_seed, "explosion particles"])
-	var tilt := Basis(Vector3.BACK, -deg_to_rad(s.tilt_degrees))
+	var tilt := Basis(Vector3.UP, -deg_to_rad(s.turn_degrees)) * Basis(Vector3.BACK, -deg_to_rad(s.tilt_degrees))
 	var shift := Vector3(s.offset.x, s.offset.y, 0.0)
 	var r: float = s.emitter_radius
 	var hh: float = s.emitter_height
@@ -317,6 +320,11 @@ func _move_particles(t: int) -> PackedFloat32Array:
 	for k in _pos.size():
 		if t < _born[k] or t >= _born[k] + _life[k]:
 			continue
+		if t == _born[k] and not emitter_path.is_empty():
+			# A moving, turning emitter: each particle leaves from where it was when it was born.
+			var tr: Transform3D = emitter_path[mini(t, emitter_path.size() - 1)]
+			_pos[k] = tr * _pos[k]
+			_vel[k] = tr.basis * _vel[k]
 		var prev: Vector3 = _pos[k]
 		_vel[k] += g
 		_pos[k] += _vel[k] * _FIXED_DT

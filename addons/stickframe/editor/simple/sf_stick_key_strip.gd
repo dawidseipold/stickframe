@@ -219,6 +219,12 @@ func _draw() -> void:
 		draw_rect(Rect2(r.position.x, r.position.y, 2.0, r.size.y), Color(0, 0, 0, 0.5))
 		draw_rect(Rect2(r.end.x - 2.0, r.position.y, 2.0, r.size.y), Color(0, 0, 0, 0.5))
 		draw_string(font, r.position + Vector2(5, r.size.y - 3), e.label(), HORIZONTAL_ALIGNMENT_LEFT, maxf(r.size.x - 8.0, 1.0), 10, Color(0, 0, 0, 0.85))
+		# Path keys: where the effect was placed and aimed (diamonds).
+		for k in e.moves:
+			var kx: float = frame_x(e.frame + k.frame) + maxf(ppf, 1.0) * 0.5
+			var ky: float = r.position.y + r.size.y * 0.5
+			var kd: float = minf(5.0, r.size.y * 0.4)
+			draw_colored_polygon(PackedVector2Array([Vector2(kx, ky - kd), Vector2(kx + kd, ky), Vector2(kx, ky + kd), Vector2(kx - kd, ky)]), Color(1, 1, 1, 0.95))
 	if _drag == Drag.BOX:
 		draw_rect(_box, Color(accent, 0.15))
 		draw_rect(_box, accent, false, 1.0)
