@@ -153,16 +153,60 @@ const DIRECTION_LOOK_FRAMES: int = 40
 ## Strength over time: (frames after [member frame], [member size] from there on). Empty = size
 ## all along. Imported clips carry v44's fire strength this way.
 @export var size_track: PackedVector2Array = PackedVector2Array()
+## Degrees round the vertical when [member aim] is FIXED: 0 in the side view's plane, +90 straight
+## at its viewer (Dawid 2026-12-21: aim skills in 3D).
+@export var turn: float = 0.0
+## Where the effect is and how it aims over time (keys by frame after [member frame]); empty = it
+## stays where it starts. With keys it is always at the keys' spot and angle (Dawid 2026-12-21).
+@export var moves: Array[SFStickEffectKey] = []
 
 
 func get_current_version() -> int:
-	return 3
+	return 4
 
 
 func _migrate_step(from: int) -> bool:
-	# 1 -> 2: settings added; 2 -> 3: life_ms, threshold, size_track, origin, spot (defaults keep
-	# the look).
-	return from == 1 or from == 2
+	# 1 -> 2: settings added; 2 -> 3: life_ms, threshold, size_track, origin, spot; 3 -> 4: turn,
+	# moves (defaults keep the look).
+	return from >= 1 and from <= 3
+
+
+## The unit direction of side-view [param angle_deg] and [param turn_deg] (clip space).
+static func aim_vector(angle_deg: float, turn_deg: float) -> Vector3:
+	var a: float = deg_to_rad(angle_deg)
+	var t: float = deg_to_rad(turn_deg)
+	return Vector3(cos(a) * cos(t), sin(a), cos(a) * sin(t))
+
+
+## [angle, turn] in degrees of clip-space direction [param d] (the inverse of [method aim_vector]).
+static func aim_angles(d: Vector3) -> Vector2:
+	return Vector2(rad_to_deg(atan2(d.y, Vector2(d.x, d.z).length())), rad_to_deg(atan2(d.z, d.x)))
+
+
+## The path's [spot, angle, turn] at [param at] frames after the start (keys interpolated).
+func move_at(at: float) -> Array:
+	if moves.is_empty():
+		return []
+	var keys: Array[SFStickEffectKey] = moves.duplicate()
+	keys.sort_custom(func(a: SFStickEffectKey, b: SFStickEffectKey) -> bool: return a.frame < b.frame)
+	if at <= keys[0].frame:
+		return [keys[0].spot, keys[0].angle, keys[0].turn]
+	for i in keys.size() - 1:
+		var a: SFStickEffectKey = keys[i]
+		var b: SFStickEffectKey = keys[i + 1]
+		if at <= b.frame:
+			var u: float = (at - a.frame) / maxf(1.0, float(b.frame - a.frame))
+			return [a.spot.lerp(b.spot, u), lerpf(a.angle, b.angle, u), lerp_angle(deg_to_rad(a.turn), deg_to_rad(b.turn), u) * 180.0 / PI]
+	var last: SFStickEffectKey = keys[keys.size() - 1]
+	return [last.spot, last.angle, last.turn]
+
+
+## The key on [param at] frames after the start, or null.
+func move_key(at: int) -> SFStickEffectKey:
+	for k in moves:
+		if k.frame == at:
+			return k
+	return null
 
 
 ## [member size] at clip frame [param at] ([member size_track] when there is one).
@@ -183,7 +227,17 @@ func get_settings() -> Resource:
 
 ## Where effect [param e] starts, clip space: its anchor on its first frame, on the ground below
 ## it, or its picked spot ([member origin]). [param ground_default] is the DEFAULT habit.
+## Where effect [param e] is at clip [param frame]: on its path when it has keys, else where it
+## started.
+static func point_at(clip: SFStickClip, e: SFStickEffect, frame: float, ground_default: bool = false) -> Vector3:
+	if not e.moves.is_empty():
+		return e.move_at(frame - e.frame)[0]
+	return start_point(clip, e, ground_default)
+
+
 static func start_point(clip: SFStickClip, e: SFStickEffect, ground_default: bool = false) -> Vector3:
+	if not e.moves.is_empty():
+		return e.move_at(0.0)[0]
 	if e.origin == Origin.SPOT:
 		return e.spot
 	var p: Vector3 = anchor_point(SFStickTiming.pose_at(clip, e.frame), e.anchor)
@@ -196,9 +250,17 @@ static func start_point(clip: SFStickClip, e: SFStickEffect, ground_default: boo
 ## before to the one after) or at its fixed angle. Falls back to the weapon's direction when the
 ## anchor stands still.
 static func direction(clip: SFStickClip, e: SFStickEffect, at: int) -> Vector3:
+	if not e.moves.is_empty():
+		var m: Array = e.move_at(float(at - e.frame))
+		return aim_vector(m[1], m[2])
 	if e.aim == Aim.FIXED:
-		var a: float = deg_to_rad(e.angle)
-		return Vector3(cos(a), sin(a), 0.0)
+		return aim_vector(e.angle, e.turn)
+	# A skill on the 3D explosion blasts the way its settings say (a geyser up, a jet forward).
+	var s: Resource = e.settings if e.settings != null else null
+	if s == null and simulation_of(e.kind) == &"explosion":
+		s = e.get_settings()
+	if s is SFExplosionSettings:
+		return aim_vector((s as SFExplosionSettings).tilt_degrees - 90.0, (s as SFExplosionSettings).turn_degrees)
 	# Where the anchor goes next: to the next drawing that moves it (a strike's swing), else where
 	# it came from.
 	var now: Vector3 = anchor_point(SFStickTiming.pose_at(clip, at), e.anchor)

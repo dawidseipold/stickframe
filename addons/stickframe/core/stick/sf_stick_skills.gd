@@ -55,6 +55,10 @@ static func _context(clip: SFStickClip, e: SFStickEffect, p: Dictionary, frame: 
 	var ground: bool = bool(p.get(&"ground", false))
 	var o: Vector3 = SFStickEffect.start_point(clip, e, ground)
 	var f: Vector3 = SFStickEffect.direction(clip, e, e.frame)
+	if not e.moves.is_empty():
+		# On a path: where it is and how it aims now.
+		o = SFStickEffect.point_at(clip, e, frame)
+		f = SFStickEffect.direction(clip, e, frame)
 	if f.length_squared() < 1e-6:
 		f = Vector3.RIGHT
 	f = f.normalized()

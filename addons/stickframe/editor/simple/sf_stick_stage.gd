@@ -19,6 +19,13 @@ const MAX_BEND: float = 14.0
 ## Handles of the wall: its foot (moves it) and its top edge (raises or lowers it).
 const WALL_BASE: int = 102
 const WALL_TOP: int = 103
+## Drag ids of effect markers: EFFECT_BASE + the effect's index (Dawid 2026-12-21: move a skill
+## anywhere, e.g. up to a figure in the air).
+const EFFECT_BASE: int = 1000
+## Drag ids of effect aim handles (the arrow's tip): EFFECT_AIM_BASE + the effect's index.
+const EFFECT_AIM_BASE: int = 2000
+## Length of an effect's aim arrow on the stage at size 1, stick pixels.
+const AIM_ARROW: float = 14.0
 ## A dragged hand or foot this close to the floor or the wall (stick pixels) sticks to it; dragged
 ## further away it comes off.
 const SNAP_DISTANCE: float = 3.0
@@ -241,12 +248,10 @@ func _draw_effects() -> void:
 		var e: SFStickEffect = clip.effects[i]
 		if not e.is_on(workspace.frame, length):
 			continue
-		# Trails hang on the moving point; skills start where they were launched.
-		var launched: bool = e.origin != SFStickEffect.Origin.DEFAULT or SFStickParticles.is_simulated(e.kind) or e.kind == &"fire_wave"
-		var at3: Vector3 = SFStickEffect.start_point(clip, e, SFStickParticles.is_simulated(e.kind) and SFStickParticles.starts_on_ground(e)) if launched else effect_anchor(pose, e.anchor)
+		var at3: Vector3 = effect_marker(clip, e, pose, workspace.frame)
 		var at: Vector2 = to_stage(at3)
 		var dir3: Vector3 = effect_direction(clip, e, workspace.frame)
-		var tip: Vector2 = to_stage(at3 + dir3 * 14.0 * e.size)
+		var tip: Vector2 = to_stage(at3 + dir3 * AIM_ARROW * e.size)
 		var tint: Color = e.color if e.color.a > 0.0 else Color(1.0, 0.7, 0.25)
 		var w: float = 3.0 if i == workspace.selected_effect_index else 2.0
 		draw_arc(at, 10.0 + 4.0 * e.size, 0.0, TAU, 24, tint, w)
@@ -254,7 +259,56 @@ func _draw_effects() -> void:
 		var side: Vector2 = (tip - at).normalized().orthogonal() * 5.0
 		var back: Vector2 = tip - (tip - at).normalized() * 8.0
 		draw_colored_polygon(PackedVector2Array([tip, back + side, back - side]), tint)
+		if i == workspace.selected_effect_index:
+			# The aim handle: drag the arrow's tip to aim it (in 3D when the view is turned).
+			draw_circle(tip, 5.0, Color(1, 1, 1, 0.9))
+			draw_arc(tip, 5.0, 0.0, TAU, 16, tint, 2.0)
 		draw_string(get_theme_default_font(), at + Vector2(14, 18), e.label(), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, tint)
+
+
+## Where effect [param e]'s marker sits (clip space): trails hang on the moving point; skills
+## start where they were launched (or where they were moved to).
+static func effect_marker(clip: SFStickClip, e: SFStickEffect, pose: SFStickPose, frame: int = -1) -> Vector3:
+	if not e.moves.is_empty():
+		return SFStickEffect.point_at(clip, e, frame if frame >= 0 else e.frame)
+	var launched: bool = e.origin != SFStickEffect.Origin.DEFAULT or SFStickParticles.is_simulated(e.kind) or e.kind == &"fire_wave" or SFStickSkills.is_skill(e.kind)
+	if not launched:
+		return effect_anchor(pose, e.anchor)
+	return SFStickEffect.start_point(clip, e, SFStickParticles.is_simulated(e.kind) and SFStickParticles.starts_on_ground(e) or SFStickSkills.is_skill(e.kind) and bool(SFStickSkills.params(e.kind).get(&"ground", false)))
+
+
+## The picked effect's aim handle under [param pos] (stage pixels): its index, or -1.
+func aim_handle_under(pos: Vector2) -> int:
+	if workspace == null or workspace.selected_effect() == null:
+		return -1
+	var e: SFStickEffect = workspace.selected_effect()
+	var pose: SFStickPose = workspace.shown_pose()
+	if pose == null or not e.is_on(workspace.frame, workspace.clip.get_length_frames()):
+		return -1
+	var at3: Vector3 = effect_marker(workspace.clip, e, pose, workspace.frame)
+	var tip: Vector2 = to_stage(at3 + effect_direction(workspace.clip, e, workspace.frame) * AIM_ARROW * e.size)
+	return workspace.selected_effect_index if tip.distance_to(pos) <= 8.0 else -1
+
+
+## The effect whose marker is under [param pos] (stage pixels), or -1.
+func effect_under(pos: Vector2) -> int:
+	if workspace == null or workspace.clip == null:
+		return -1
+	var pose: SFStickPose = workspace.shown_pose()
+	if pose == null:
+		return -1
+	var best: int = -1
+	var best_d: float = INF
+	var length: int = workspace.clip.get_length_frames()
+	for i in workspace.clip.effects.size():
+		var e: SFStickEffect = workspace.clip.effects[i]
+		if not e.is_on(workspace.frame, length):
+			continue
+		var d: float = to_stage(effect_marker(workspace.clip, e, pose, workspace.frame)).distance_to(pos)
+		if d <= 10.0 + 4.0 * e.size + 4.0 and d < best_d:
+			best_d = d
+			best = i
+	return best
 
 
 ## Where an effect hangs: a stick point or the weapon's tip.
@@ -392,6 +446,22 @@ func _gui_input(event: InputEvent) -> void:
 			if mb.pressed:
 				grab_focus()
 				var id: int = _pick(mb.position)
+				var aim_fx: int = aim_handle_under(mb.position)
+				if aim_fx >= 0 and not workspace.playing:
+					_drag = EFFECT_AIM_BASE + aim_fx
+					_drag_depth = _view.depth(effect_marker(workspace.clip, workspace.clip.effects[aim_fx], workspace.shown_pose(), workspace.frame))
+					edit_started.emit()
+					accept_event()
+					return
+				# A skill's marker: drag it anywhere. Joints win, unless that effect is picked.
+				var fx: int = effect_under(mb.position)
+				if fx >= 0 and not workspace.playing and (id < 0 or fx == workspace.selected_effect_index):
+					workspace.select_effect(fx)
+					_drag = EFFECT_BASE + fx
+					_drag_depth = _view.depth(effect_marker(workspace.clip, workspace.clip.effects[fx], workspace.shown_pose(), workspace.frame))
+					edit_started.emit()
+					accept_event()
+					return
 				if id >= 0 and not workspace.playing:
 					_drag = id
 					last_handle = id
@@ -430,6 +500,22 @@ func _drag_to(pos: Vector2, shift: bool) -> void:
 	var screen: Vector2 = (pos - _origin) / zoom - Vector2(0.5, 0.5)
 	var target: Vector3 = _view.from_screen(screen, _drag_depth)
 	var clip: SFStickClip = workspace.clip
+	if _drag >= EFFECT_AIM_BASE:
+		var i: int = _drag - EFFECT_AIM_BASE
+		var from: Vector3 = effect_marker(clip, clip.effects[i], workspace.shown_pose(), workspace.frame)
+		var turned: bool = absf(yaw) > 1.0 or absf(pitch) > 1.0
+		var d: Vector3 = target - from
+		if not turned:
+			# Seen from the side, keep the turn it has: only the side angle changes.
+			var keep: float = deg_to_rad(SFStickEffect.aim_angles(effect_direction(clip, clip.effects[i], workspace.frame)).y)
+			var flat: float = absf(d.x) if absf(cos(keep)) < 0.01 else d.x / cos(keep)
+			d = Vector3(flat * cos(keep), d.y, flat * sin(keep))
+		if d.length() > 0.5:
+			workspace.aim_effect(i, d.normalized())
+		return
+	if _drag >= EFFECT_BASE:
+		workspace.move_effect_to(_drag - EFFECT_BASE, target)
+		return
 	if _drag == WALL_BASE or _drag == WALL_TOP:
 		if _drag == WALL_BASE:
 			clip.wall_x = roundf(target.x)

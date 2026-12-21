@@ -65,6 +65,9 @@ const _FLAME_GLOW: Dictionary = {Flame.RED_ORANGE: 1.0, Flame.YELLOW: 1.1, Flame
 ## Direction of the blast: degrees from straight up towards the front (90 = sideways forward,
 ## mirrored with the character's facing).
 @export_range(-180.0, 180.0, 0.5, "suffix:°") var tilt_degrees: float = 0.0
+## Turns the blast round the vertical, degrees (0 = in the side view's plane, +90 = straight at
+## its viewer): aims it in 3D.
+@export_range(-180.0, 180.0, 0.5, "suffix:°") var turn_degrees: float = 0.0
 ## Where the emitter is relative to the anchor: forward and up, metres.
 @export var offset: Vector2 = Vector2.ZERO
 ## Radius of each particle where it pushes the gas, metres.

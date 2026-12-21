@@ -461,6 +461,22 @@ func _check_skills() -> void:
 			blasts += 1
 			var s: SFExplosionSettings = SFStickParticles.make_settings(kind)
 			expect(s.length_ticks > 0 and s.area.x > 0.0, "%s has explosion settings" % kind)
+	var lifted := SFStickParticles.make_settings(&"fire_inferno") as SFExplosionSettings
+	var tall: float = lifted.area.y
+	var floor_source: Vector3 = SFStickParticles.lift_into_air(lifted, Vector3(10, -78.2, 0))
+	expect(floor_source.y == 0.0 and is_equal_approx(lifted.offset.y, 2.0) and is_equal_approx(lifted.area.y, tall + 2.0), "a fire skill placed in the air starts there over the real floor")
+	var geyser := SFStickEffect.make(&"fire_geyser_jet", 0)
+	geyser.aim = SFStickEffect.Aim.FIXED
+	geyser.angle = 55.0
+	geyser.turn = 20.0
+	var aimed_blast := SFStickParticles._effective_settings(geyser, Vector2.ZERO) as SFExplosionSettings
+	expect(is_equal_approx(aimed_blast.tilt_degrees, 145.0) and is_equal_approx(aimed_blast.turn_degrees, 20.0), "a fixed angle aims a fire skill (tilt %.0f, turn %.0f)" % [aimed_blast.tilt_degrees, aimed_blast.turn_degrees])
+	var up: Vector3 = SFStickParticles.blast_basis(-90.0, 0.0) * Vector3.UP
+	var ahead: Vector3 = SFStickParticles.blast_basis(0.0, 0.0) * Vector3.UP
+	var toward: Vector3 = SFStickParticles.blast_basis(0.0, 90.0) * Vector3.UP
+	expect(up.distance_to(Vector3.UP) < 0.01 and ahead.distance_to(Vector3.RIGHT) < 0.01 and toward.distance_to(Vector3.BACK) < 0.01, "angle -90 blasts up, 0 forward, turn 90 towards the viewer")
+	var follow := SFStickEffect.make(&"fire_geyser_jet", 0)
+	expect(SFStickEffect.direction(base, follow, 0).distance_to(Vector3(0, -1, 0)) < 0.01, "a fire skill's arrow shows its own blast direction (the geyser up)")
 	expect(blasts >= 19, "about 20 fire skills built on the explosion (%d)" % blasts)
 	expect(silent.is_empty(), "every skill draws while it runs (silent: %s)" % ", ".join(silent))
 
@@ -602,6 +618,27 @@ func _check_workspace() -> void:
 	expect(ws.selected_effect() == null, "picking a key unpicks the effect, so Delete never removes both")
 	ws.select_effect(0)
 	expect(ws.selected_keys.is_empty(), "picking an effect unpicks the keys")
+	ws.select_effect(0)
+	ws.aim_effect(0, SFStickEffect.aim_vector(-55.0, 30.0))
+	var aimed: SFStickEffect = ws.clip.effects[0]
+	expect(aimed.aim == SFStickEffect.Aim.FIXED and absf(aimed.angle + 55.0) < 0.2 and absf(aimed.turn - 30.0) < 0.2, "dragging the aim handle aims the effect in 3D (%.1f, %.1f)" % [aimed.angle, aimed.turn])
+	expect(SFStickEffect.direction(ws.clip, aimed, ws.frame).distance_to(SFStickEffect.aim_vector(-55.0, 30.0)) < 0.01, "the effect aims where it was turned")
+	# A path: key here, move on, drag it there.
+	ws.set_frame(aimed.frame)
+	ws.key_effect_here()
+	ws.set_frame(aimed.frame + 6)
+	ws.move_effect_to(0, Vector3(50, -30, 10))
+	var pathed: SFStickEffect = ws.clip.effects[0]
+	expect(pathed.moves.size() == 2, "keying and dragging on another frame makes a path (%d keys)" % pathed.moves.size())
+	var mid: Vector3 = SFStickEffect.point_at(ws.clip, pathed, pathed.frame + 3)
+	var first: Vector3 = pathed.move_at(0.0)[0]
+	expect(mid.distance_to(first.lerp(Vector3(50, -30, 10), 0.5)) < 0.01, "between keys the effect moves in a straight line")
+	ws.clear_effect_keys()
+	expect(ws.clip.effects[0].moves.is_empty(), "the path can be cleared")
+	ws.move_effect_to(0, Vector3(30, -40, 0))
+	expect(ws.clip.effects[0].origin == SFStickEffect.Origin.SPOT and ws.clip.effects[0].spot == Vector3(30, -40, 0), "a skill dragged on the stage starts where it was dropped, also in the air")
+	ws.move_effect_to(0, Vector3(30, 12, 0))
+	expect(ws.clip.effects[0].spot.y == 0.0, "a skill dragged below the floor stays on it")
 	ws.remove_effect()
 	expect(ws.clip.effects.is_empty(), "an effect can be deleted")
 	ws.set_follow(true)

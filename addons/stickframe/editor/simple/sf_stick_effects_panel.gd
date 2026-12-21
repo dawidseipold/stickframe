@@ -20,6 +20,10 @@ var _origin: OptionButton
 var _pick_spot: Button
 var _aim: PanelContainer
 var _angle: HSlider
+var _turn: HSlider
+## Typed place: X (forward), Y (up, shown positive), Z (to the viewer), clip pixels.
+var _place: Array[SpinBox] = []
+var _path_label: Label
 var _own_color: CheckBox
 var _color: ColorPickerButton
 var _size: HSlider
@@ -101,7 +105,31 @@ func _ready() -> void:
 		[&"", "Fixed angle", "Aims at the angle below"],
 	], func(i: int) -> void: _edit(func(e: SFStickEffect) -> void: e.aim = i as SFStickEffect.Aim))
 	_card.add_child(_aim)
-	_angle = _number_row("Angle", -180.0, 180.0, 0.1, 0.0, func(v: float) -> void: _edit(func(e: SFStickEffect) -> void: e.angle = v), "°")
+	_angle = _number_row("Angle", -180.0, 180.0, 0.1, 0.0, func(v: float) -> void: _type_place(), "°")
+	_angle.tooltip_text = "Side view: 0 forward, -90 up, +90 down. Or drag the arrow's white tip on the stage."
+	_turn = _number_row("Turn (3D)", -180.0, 180.0, 0.1, 0.0, func(v: float) -> void: _type_place(), "°")
+	_turn.tooltip_text = "Round the vertical: 0 in the side view, +90 towards you. Turn the view and drag the arrow's tip to aim in 3D."
+	var place_row := HBoxContainer.new()
+	place_row.add_child(SFUiKit.label("Place", &"SFDimLabel"))
+	for axis in ["X", "Y", "Z"]:
+		var box := SpinBox.new()
+		box.min_value = -100000
+		box.max_value = 100000
+		box.step = 1
+		box.prefix = axis
+		box.select_all_on_focus = true
+		box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		box.tooltip_text = {"X": "Forward (pixels from the clip's start)", "Y": "Height above the floor (pixels)", "Z": "Towards the side view's viewer (pixels)"}[axis]
+		box.value_changed.connect(func(_v: float) -> void: _type_place())
+		place_row.add_child(box)
+		_place.append(box)
+	_card.add_child(place_row)
+	var path_row := HBoxContainer.new()
+	path_row.add_child(SFUiKit.button("Key place", &"plus", "Key where the effect is and how it aims on this frame. With keys it moves along a path: go to another frame and drag it on the stage.", func() -> void: workspace.key_effect_here()))
+	path_row.add_child(SFUiKit.button("Clear path", &"trash", "Remove the path; it stays where its first key was", func() -> void: workspace.clear_effect_keys()))
+	_path_label = SFUiKit.label("", &"SFDimLabel")
+	path_row.add_child(_path_label)
+	_card.add_child(path_row)
 	var color_row := HBoxContainer.new()
 	_own_color = CheckBox.new()
 	_own_color.text = "Own colour"
@@ -214,8 +242,18 @@ func refresh() -> void:
 		_origin.select(_origin.get_item_index(int(e.origin)))
 		_pick_spot.visible = e.origin == SFStickEffect.Origin.SPOT
 		SFUiKit.select_segment(_aim, int(e.aim))
-		_angle.value = e.angle
-		_angle.get_parent().visible = e.aim == SFStickEffect.Aim.FIXED
+		var at: int = workspace.frame
+		var dir: Vector2 = SFStickEffect.aim_angles(SFStickEffect.direction(workspace.clip, e, at))
+		_angle.value = dir.x
+		_turn.value = dir.y
+		var fixed: bool = e.aim == SFStickEffect.Aim.FIXED or not e.moves.is_empty()
+		_angle.get_parent().visible = fixed
+		_turn.get_parent().visible = fixed
+		var here: Vector3 = SFStickStage.effect_marker(workspace.clip, e, workspace.shown_pose(), at) if workspace.shown_pose() != null else e.spot
+		_place[0].value = here.x
+		_place[1].value = -here.y
+		_place[2].value = here.z
+		_path_label.text = ("%d keys" % e.moves.size()) if not e.moves.is_empty() else ""
 		_own_color.button_pressed = e.color.a > 0.0
 		if e.color.a > 0.0:
 			_color.color = e.color
@@ -229,14 +267,20 @@ func refresh() -> void:
 	_filling = false
 
 
+## Typed place or aim: the effect goes there (on this frame's key when it has a path).
+func _type_place() -> void:
+	if _filling or workspace == null or workspace.selected_effect() == null:
+		return
+	workspace.set_effect_place(Vector3(_place[0].value, -_place[1].value, _place[2].value), _angle.value, _turn.value)
+
+
 ## A slider with a number box beside it, so an exact value can be typed (Dawid 2026-12-21: the
 ## slider alone isn't precise enough). Both stay in step; Enter or leaving the box applies it.
 func _number_row(text: String, from: float, to: float, step: float, value: float, on_change: Callable, unit: String = "") -> HSlider:
 	var s: HSlider = SFUiKit.slider_row(_card, text, from, to, step, value, on_change, unit)
 	var row: Control = s.get_parent()
-	var old: Node = row.get_child(row.get_child_count() - 1)
-	row.remove_child(old)
-	old.queue_free()
+	# The kit's value label stays (its slider still writes to it) but the number box shows instead.
+	(row.get_child(row.get_child_count() - 1) as Control).visible = false
 	var box := SpinBox.new()
 	box.min_value = from
 	box.max_value = to
