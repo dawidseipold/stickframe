@@ -15,6 +15,7 @@ extends RefCounted
 ##   yaw, flip   body turned about the vertical / rolled head over heels (degrees, may pass 360)
 ##   tilt        spear towards the viewer       wl   weapon layer (NAN = automatic)
 ##   ring        the spear shakes out by this many degrees from this key on
+##   W           the spear let go: its holding point at [x, height] in the clip; hold = true takes it back
 ## Eases: io, in, out, lin, snap (strike), up (rise of a jump), down (fall).
 
 const COLOR := Color("#46caff")
@@ -41,11 +42,35 @@ const BREATH_DEGREES: float = 1.1
 const BREATH_SPEED: float = 0.075
 ## Last ticks of an ice effect, when only dust is left.
 const ICE_FADE: int = 35
+## Ice in a fast fight: it stands briefly and breaks quickly.
+const ICE_PACE: Dictionary = {"hold_ticks": 8, "crack_ticks": 16, "clear_ticks": 14}
 const STEP_LIFT: float = 0.22
 const STEP_LIFT_MAX: float = 6.0
 
 ## What looked wrong while building (tip under the ground, hand off the shaft...), per clip.
 var warnings: PackedStringArray = PackedStringArray()
+
+
+## [param a] with [param b]'s params on top.
+static func mix(a: Dictionary, b: Dictionary) -> Dictionary:
+	var out: Dictionary = a.duplicate(true)
+	out.merge(b, true)
+	return out
+
+
+## The guard, standing at [param x].
+static func guard(x: float = 0.0, more: Dictionary = {}) -> Dictionary:
+	return mix(mix(GUARD, {"x": x, "f": [x + 9, 0], "b": [x - 9, 0]}), more)
+
+
+## Loaded for a thrust at [param x]: weight on the back leg, the spear drawn back along its line.
+static func load_up(x: float, a: float = 2.0, more: Dictionary = {}) -> Dictionary:
+	return mix({"x": x, "h": 25.0, "lean": -6.0, "bow": 1.0, "head": 0.0, "f": [x + 13, 0], "b": [x - 12, 0], "r": [-14, -8], "a": a, "g": 14.0}, more)
+
+
+## A full thrust with the hips at [param x]: front leg bent under him, back leg long.
+static func stab(x: float, a: float = 0.0, more: Dictionary = {}) -> Dictionary:
+	return mix({"x": x, "h": 23.0, "lean": 25.0, "bow": -3.0, "f": [x + 16, 0], "b": [x - 23, 0], "r": [14, -4 + a * 0.2], "a": a, "g": 13.0}, more)
 
 
 ## Builds a clip from [param spec]: {id, notes, keys, effects, markers, loop, start}.
@@ -58,6 +83,7 @@ func build(spec: Dictionary) -> SFStickClip:
 	clip.notes = spec.get("notes", "")
 	clip.wall_x = spec.get("wall_x", NAN)
 	clip.wall_top = -float(spec["wall_top"]) if spec.has("wall_top") else NAN
+	spec = _paced(spec)
 	for e: Dictionary in spec.get("effects", []):
 		clip.effects.append(_effect(e))
 	var states: Array = _states(spec)
@@ -93,6 +119,38 @@ func build(spec: Dictionary) -> SFStickClip:
 	return clip
 
 
+## The spec at its "tempo": wind-ups, holds and recoveries take that share of their written time,
+## strikes keep theirs (Dawid 2026-12-22: "it's a fast game"). Effects and markers move along.
+static func _paced(spec: Dictionary) -> Dictionary:
+	var tempo: float = spec.get("tempo", 1.0)
+	if is_equal_approx(tempo, 1.0):
+		return spec
+	var out: Dictionary = spec.duplicate(true)
+	var from: Array[int] = []
+	var to: Array[int] = []
+	for key: Array in out["keys"]:
+		var t: int = key[0]
+		var span: int = t - (from[-1] if not from.is_empty() else 0)
+		var strike: bool = span <= 4 or (key.size() > 2 and key[2] == "snap")
+		var now: int = (to[-1] if not to.is_empty() else 0) + (span if strike else maxi(2, roundi(span * tempo)))
+		from.append(t)
+		to.append(now)
+		key[0] = now
+	var moved := func(t: int) -> int:
+		for i in from.size() - 1:
+			if t <= from[i + 1]:
+				return roundi(remap(t, from[i], from[i + 1], to[i], to[i + 1]))
+		return to[-1] + t - from[-1]
+	for e: Dictionary in out.get("effects", []):
+		if e.has("len"):
+			e["len"] = maxi(2, moved.call(e["f"] + e["len"]) - moved.call(e["f"]))
+		e["f"] = moved.call(e["f"])
+	var marks: Dictionary = out.get("markers", {})
+	for kind: String in marks:
+		marks[kind] = (marks[kind] as Array).map(moved) if marks[kind] is Array else moved.call(marks[kind])
+	return out
+
+
 ## Every key as a full state (params carried over from the key before).
 func _states(spec: Dictionary) -> Array:
 	var out: Array = []
@@ -115,6 +173,7 @@ func _states(spec: Dictionary) -> Array:
 				"L":
 					now.erase("l")
 					now["grip"] = false
+				"hold": now.erase("W")
 		if p.get("grip", false):
 			now.erase("l")
 			now.erase("L")
@@ -278,6 +337,12 @@ func _pose_at(states: Array, t: int, id: StringName, dig: bool) -> SFStickPose:
 	pose.points = pts
 	pose.set_weapon_direction(dir3)
 	pose.weapon_free = pts[6]
+	if a.has("W") or b.has("W"):
+		var hand := Vector2(pts[6].x, -pts[6].y)
+		var wa: Vector2 = Vector2(a["W"][0], a["W"][1]) if a.has("W") else hand
+		var wb: Vector2 = Vector2(b["W"][0], b["W"][1]) if b.has("W") else hand
+		pose.weapon_hand = -1
+		pose.weapon_free = _p(wa.lerp(wb, w), DEPTH)
 	pose.both_hands = false
 	var facing: float = cos(deg_to_rad(s["yaw"]))
 	pose.turn = absf(sin(deg_to_rad(s["yaw"]))) * 0.9
@@ -292,7 +357,7 @@ func _pose_at(states: Array, t: int, id: StringName, dig: bool) -> SFStickPose:
 	if planted[1] and absf(s["yaw"]) < 0.01:
 		pins.append(10)
 	pose.pinned = pins
-	if a["grip"] and b["grip"]:
+	if a["grip"] and b["grip"] and pose.weapon_hand == 6:
 		pose.both_hands = true
 		pose.grip_socket = (pts[4] - pts[6]).dot(dir3) / SPEAR_SIZE
 		var off: float = hand_l.distance_to(arm_l[1])
@@ -354,17 +419,25 @@ static func _effect(d: Dictionary) -> SFStickEffect:
 	if d.has("spot"):
 		e.origin = SFStickEffect.Origin.SPOT
 		e.spot = Vector3(d["spot"][0], -float(d["spot"][1]), 0.0)
+	var settings: Resource = e.get_settings()
+	if settings is SFIceSettings:
+		for name: String in ICE_PACE:
+			settings.set(name, ICE_PACE[name])
+		e.length = SFStickParticles.length_ticks(e)
+	if d.has("s"):
+		for name: String in d["s"]:
+			settings.set(name, d["s"][name])
+		# Changed timings change how long the simulation runs.
+		e.length = SFStickParticles.length_ticks(e)
+	if d.has("to"):
+		# Where it should come up: ice and strikes start some way ahead of their own source.
+		e.origin = SFStickEffect.Origin.SPOT
+		e.spot = Vector3(float(d["to"][0]) - _ahead(e), -float(d["to"][1]), 0.0)
 	if d.has("angle"):
 		e.aim = SFStickEffect.Aim.FIXED
 		e.angle = -float(d["angle"])
 	if d.has("color"):
 		e.color = Color(d["color"])
-	if d.has("s"):
-		var settings: Resource = e.get_settings()
-		for name: String in d["s"]:
-			settings.set(name, d["s"][name])
-		# Changed timings change how long the simulation runs.
-		e.length = SFStickParticles.length_ticks(e)
 	for m: Array in d.get("moves", []):
 		var key := SFStickEffectKey.new()
 		key.frame = m[0]
@@ -372,3 +445,12 @@ static func _effect(d: Dictionary) -> SFStickEffect:
 		key.angle = -float(m[3]) if m.size() > 3 else 0.0
 		e.moves.append(key)
 	return e
+
+
+## How far ahead of its source (stick pixels) effect [param e] first comes up.
+static func _ahead(e: SFStickEffect) -> float:
+	var ice := e.settings as SFIceSettings
+	if ice != null:
+		var metres: Dictionary = {SFIceSettings.Attack.WAVE: 1.0, SFIceSettings.Attack.WALL: 4.6, SFIceSettings.Attack.RAIN: 2.0}
+		return float(metres.get(ice.attack, 0.0)) * ice.reach * e.reach * SFStickParticles.pixels_per_metre(e)
+	return float((SFStickEffect.KINDS[e.kind][7] as Dictionary).get(&"ahead", 0.0)) * e.size * e.reach

@@ -4,24 +4,37 @@ extends RefCounted
 
 const Kit := preload("res://tools/variants/variant_kit.gd")
 const G: Dictionary = Kit.GUARD
+## Share of the written time wind-ups and recoveries take (Dawid 2026-12-22: all of them were too slow).
+const TEMPO: float = 0.55
 
 
 static func clips() -> Array[Dictionary]:
+	var out: Array[Dictionary] = _specs()
+	for spec in out:
+		spec["tempo"] = spec.get("tempo", TEMPO)
+	return out
+
+
+static func _specs() -> Array[Dictionary]:
 	return [
 		{
-			"id": "skill1_01_kropla", "notes": "Kropla: a short, exact thrust; the ice answers where the point stops.",
+			"id": "skill1_01_kropla", "notes": "Kropla: a short stab down at the opponent's feet; ice runs out from the point and stands up.",
 			"keys": [
-				[0, {}], [6, {}],
-				[24, {"x": -6, "h": 25, "lean": -6, "bow": 1, "r": [-15, -8], "a": 3, "b": [-14, 0]}, "out"],
-				[42, {"x": -7, "h": 24, "lean": -8, "r": [-16, -8], "a": 2}],
-				[45, {"x": 12, "h": 22, "lean": 26, "bow": -3, "f": [29, 0], "b": [-11, 0], "r": [12, -5], "a": 1}, "snap"],
-				[48, {"x": 14, "h": 21, "lean": 28, "r": [16, -4], "a": 1, "ring": 2.0}, "out"],
-				[68, {"x": 14, "h": 21, "lean": 26, "r": [15, -5]}],
-				[84, {"x": 4, "h": 27, "lean": 8, "r": [-4, -10], "a": 14, "f": [12, 0], "b": [-12, 0]}],
-				[102, G],
+				[0, {}], [4, {}],
+				[22, {"x": -6, "h": 28, "lean": -8, "bow": 1, "r": [-6, 6], "a": -16, "g": 14, "b": [-14, 0]}, "out"],
+				[34, {"x": -7, "h": 28, "lean": -10, "r": [-7, 7], "a": -18}],
+				[37, {"x": 11, "h": 20, "lean": 30, "bow": -3, "f": [27, 0], "b": [-11, 0], "r": [13, -3], "a": -33}, "snap"],
+				[40, {"x": 13, "h": 19, "lean": 33, "r": [15, -5], "a": -33, "ring": 1.5}, "out"],
+				[60, {"x": 13, "h": 19, "lean": 30}],
+				[74, {"x": 5, "h": 27, "lean": 8, "r": [-3, -10], "a": 6, "f": [12, 0], "b": [-11, 0]}],
+				[90, G],
 			],
-			"effects": [{"k": "ice_spike", "f": 46, "size": 0.7, "s": {"hold_ticks": 26}}],
-			"markers": {"in": 6, "impact": 46, "out": 84, "return": 84},
+			"dig": true,
+			"effects": [
+				{"k": "ice_shards", "f": 37, "to": [74, 0], "size": 0.6, "reach": 0.35, "seed": 4},
+				{"k": "ice_spikes", "f": 38, "to": [82, 0], "size": 0.75, "reach": 0.55, "s": {"rhythm": 0, "steps": 6}},
+			],
+			"markers": {"in": 4, "impact": 37, "out": 74, "return": 74},
 		},
 		{
 			"id": "skill1_02_kregi", "notes": "Kręgi: the shaft goes upright, one breath, the butt strikes the ground and rings of frost run out.",
@@ -54,24 +67,30 @@ static func clips() -> Array[Dictionary]:
 				[101, {"r": [6, 7], "a": 290, "g": 6}, "lin"],
 				[116, {"x": 0, "h": 30, "lean": 6, "bow": -1, "f": [9, 0], "b": [-9, 0], "r": [-5, -11], "a": 370, "g": 14}, "out"],
 			],
-			"effects": [{"k": "ice_spikes", "f": 47, "spot": [22, 0], "size": 0.75, "reach": 0.7, "s": {"hold_ticks": 14}}],
+			"effects": [{"k": "ice_spikes", "f": 46, "to": [40, 0], "size": 0.8, "reach": 0.7, "s": {"rhythm": 0}}],
 			"markers": {"in": 4, "impact": 47, "out": 78, "return": 90},
 		},
 		{
-			"id": "skill1_04_tafla", "notes": "Tafla: from one knee the spear sweeps flat over the ground and leaves a sheet of ice.",
+			"id": "skill1_04_tafla", "notes": "Tafla: three low spins, the spear flat over the ground; every pass throws a bigger wave of ice.",
+			"tempo": 1.0,
 			"keys": [
-				[0, {}], [4, {}],
-				[20, {"x": -4, "h": 17, "lean": 12, "bow": -2, "f": [12, 0], "b": [-20, 0], "r": [-14, -11], "a": 176, "g": -10, "yaw": -20}, "out"],
-				[38, {"x": -6, "h": 16, "lean": 8, "r": [-16, -12], "a": 178, "yaw": -32}],
-				[41, {"x": 2, "h": 16, "lean": 22, "r": [4, -21], "a": 178, "yaw": 70, "g": -4}, "snap"],
-				[44, {"x": 6, "h": 17, "lean": 24, "r": [-10, -20], "yaw": 165, "a": 177}, "lin"],
-				[50, {"x": 8, "h": 18, "lean": 18, "yaw": 205, "a": 176, "ring": 2.0}, "out"],
-				[64, {"yaw": 212, "h": 18}],
-				[84, {"x": 4, "h": 27, "lean": 8, "yaw": 320, "r": [-3, -9], "a": 80, "f": [11, 0], "b": [-11, 0]}],
-				[100, {"x": 0, "h": 30, "lean": 6, "bow": -1, "f": [9, 0], "b": [-9, 0], "yaw": 360, "r": [-5, -11], "a": 10, "g": 14}],
+				[0, {}], [2, {}],
+				[13, {"x": -4, "h": 18, "lean": 12, "bow": -2, "f": [12, 0], "b": [-18, 0], "r": [-12, -14], "a": 177, "g": -10, "yaw": -40}, "out"],
+				[17, {"x": -4, "h": 17, "lean": 10, "yaw": -50}],
+				[24, {"x": 0, "lean": 20, "r": [-10, -20], "a": 178, "yaw": 180, "g": -6}, "in"],
+				[33, {"x": 5, "h": 17, "yaw": 540, "f": [17, 0], "b": [-13, 0]}, "lin"],
+				[41, {"x": 11, "h": 16, "lean": 23, "yaw": 900, "f": [24, 0], "b": [-9, 0]}, "lin"],
+				[47, {"x": 13, "h": 16, "yaw": 930, "ring": 2.0}, "out"],
+				[56, {"yaw": 938}],
+				[68, {"x": 9, "h": 27, "lean": 8, "yaw": 1040, "r": [-3, -9], "a": 80, "f": [19, 0], "b": [-3, 0]}],
+				[78, {"x": 9, "h": 30, "lean": 6, "bow": -1, "f": [18, 0], "b": [0, 0], "yaw": 1080, "r": [-5, -11], "a": 10, "g": 14}],
 			],
-			"effects": [{"k": "ice_frost_ground", "f": 41, "spot": [16, 0], "s": {"hold_ticks": 14}}, {"k": "ice_shards", "f": 43, "spot": [30, 0], "size": 0.8, "reach": 0.7, "s": {"hold_ticks": 14}}],
-			"markers": {"in": 4, "impact": 42, "out": 84, "return": 84},
+			"effects": [
+				{"k": "ice_shards", "f": 23, "to": [34, 0], "size": 0.6, "reach": 0.5},
+				{"k": "ice_wave", "f": 32, "to": [40, 0], "size": 0.6, "reach": 0.8, "seed": 2},
+				{"k": "ice_wave", "f": 40, "to": [52, 0], "size": 1.1, "reach": 0.8, "seed": 5},
+			],
+			"markers": {"in": 2, "impact": [24, 33, 41], "out": 62, "return": 62},
 		},
 		{
 			"id": "skill1_05_pekniecie", "notes": "Pęknięcie: the point rests on the target; a turn of the hips finishes it. He looks away before the ice breaks.",
@@ -87,7 +106,7 @@ static func clips() -> Array[Dictionary]:
 				[134, {"h": 32, "lean": -1, "yaw": 170}],
 				[164, {"x": 0, "h": 30, "lean": 6, "bow": -1, "head": 0, "yaw": 360, "f": [9, 0], "b": [-9, 0], "r": [-5, -11], "a": 10, "g": 14}],
 			],
-			"effects": [{"k": "ice_burst", "f": 51, "spot": [96, 0], "size": 0.45, "s": {"hold_ticks": 42}}],
+			"effects": [{"k": "ice_burst", "f": 51, "spot": [96, 0], "size": 0.45, "s": {"hold_ticks": 20}}],
 			"markers": {"in": 4, "impact": 51, "out": 88, "return": 102},
 		},
 		{
@@ -104,7 +123,7 @@ static func clips() -> Array[Dictionary]:
 				[118, {"x": 0, "h": 30, "lean": 6, "bow": -1, "f": [9, 0], "b": [-9, 0], "r": [-5, -11], "a": 10, "g": 14}],
 			],
 			"dig": true,
-			"effects": [{"k": "ice_crown", "f": 52, "spot": [16, 0], "size": 0.65, "s": {"hold_ticks": 24}}],
+			"effects": [{"k": "ice_crown", "f": 52, "spot": [16, 0], "size": 0.65}],
 			"markers": {"in": 4, "impact": 52, "out": 100, "return": 100},
 		},
 		{
@@ -122,7 +141,7 @@ static func clips() -> Array[Dictionary]:
 				[90, {"x": 1, "h": 30, "lean": 6, "r": [-3, -10], "a": 364, "g": 14}, "out"],
 				[102, {"x": 0, "h": 30, "bow": -1, "f": [9, 0], "b": [-9, 0], "r": [-5, -11], "a": 370}],
 			],
-			"effects": [{"k": "ice_wall", "f": 46, "spot": [38, 0], "size": 0.6, "s": {"hold_ticks": 30}}],
+			"effects": [{"k": "ice_wall", "f": 45, "to": [74, 0], "size": 0.6}],
 			"markers": {"in": 3, "impact": 46, "out": 78, "return": 78},
 		},
 		{
