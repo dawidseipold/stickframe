@@ -21,6 +21,8 @@ var _pick_spot: Button
 var _aim: PanelContainer
 var _angle: HSlider
 var _turn: HSlider
+var _reach: HSlider
+var _amount: HSlider
 ## Typed place: X (forward), Y (up, shown positive), Z (to the viewer), clip pixels.
 var _place: Array[SpinBox] = []
 var _path_label: Label
@@ -144,7 +146,12 @@ func _ready() -> void:
 			_edit(func(e: SFStickEffect) -> void: e.color = c))
 	color_row.add_child(_color)
 	_card.add_child(color_row)
-	_size = _number_row("Size", 0.1, 4.0, 0.01, 1.0, func(v: float) -> void: _edit(func(e: SFStickEffect) -> void: e.size = v), "×")
+	_size = _number_row("Scale", 0.1, 4.0, 0.01, 1.0, func(v: float) -> void: _edit(func(e: SFStickEffect) -> void: e.size = v), "×")
+	_size.tooltip_text = "How big it is (the whole effect, 1 = as designed)"
+	_reach = _number_row("Reach", 0.1, 4.0, 0.01, 1.0, func(v: float) -> void: _edit(func(e: SFStickEffect) -> void: e.reach = v), "×")
+	_reach.tooltip_text = "How far it flies, spreads or strikes away (1 = as designed)"
+	_amount = _number_row("Amount", 0.1, 4.0, 0.01, 1.0, func(v: float) -> void: _edit(func(e: SFStickEffect) -> void: e.amount = v), "×")
+	_amount.tooltip_text = "How much of it: particles, bolts, crystals (1 = as designed)"
 	_seed = _spin(_card, "Seed", 0, 99999, func(v: float) -> void: _edit(func(e: SFStickEffect) -> void: e.rng_seed = int(v)))
 	_all_settings = SFUiKit.button("All settings…", &"gear", "Every control of this effect, in Godot's Inspector", func() -> void:
 		var e: SFStickEffect = workspace.selected_effect()
@@ -262,7 +269,12 @@ func refresh() -> void:
 		# Simulated effects keep their colour and size in their own settings (All settings…).
 		var simulated: bool = SFStickParticles.is_simulated(e.kind)
 		_own_color.get_parent().visible = not simulated
-		_size.get_parent().visible = not simulated
+		_reach.value = e.reach
+		_amount.value = e.amount
+		# Skills (simulated or drawn) can reach further or be fuller; trails and smears can't.
+		var skill: bool = simulated or SFStickSkills.is_skill(e.kind)
+		_reach.get_parent().visible = skill
+		_amount.get_parent().visible = skill
 		_all_settings.visible = simulated
 	_filling = false
 

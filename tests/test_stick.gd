@@ -477,6 +477,17 @@ func _check_skills() -> void:
 	expect(up.distance_to(Vector3.UP) < 0.01 and ahead.distance_to(Vector3.RIGHT) < 0.01 and toward.distance_to(Vector3.BACK) < 0.01, "angle -90 blasts up, 0 forward, turn 90 towards the viewer")
 	var follow := SFStickEffect.make(&"fire_geyser_jet", 0)
 	expect(SFStickEffect.direction(base, follow, 0).distance_to(Vector3(0, -1, 0)) < 0.01, "a fire skill's arrow shows its own blast direction (the geyser up)")
+	var far := SFStickEffect.make(&"fire_jet", 0)
+	far.reach = 0.5
+	far.amount = 2.0
+	var tuned := SFStickParticles._effective_settings(far, Vector2.ZERO) as SFExplosionSettings
+	var plain := SFStickParticles.make_settings(&"fire_jet") as SFExplosionSettings
+	expect(is_equal_approx(tuned.a_speed, plain.a_speed * 0.5) and tuned.a_count == plain.a_count * 2, "reach and amount tune a fire skill (speed %.1f, count %d)" % [tuned.a_speed, tuned.a_count])
+	far.size = 2.0
+	expect(is_equal_approx(SFStickParticles.bounds_of(far).size.x, SFStickParticles.bounds_of_settings(SFStickParticles._effective_settings(far, Vector2.ZERO)).size.x * 2.0), "a fire skill's scale draws it bigger")
+	var bolt := SFStickEffect.make(&"bolt_beam", 0)
+	bolt.reach = 0.5
+	expect(is_equal_approx(float(SFStickSkills.tuned(bolt)[&"length"]), 60.0), "reach shortens a lightning beam")
 	expect(blasts >= 19, "about 20 fire skills built on the explosion (%d)" % blasts)
 	expect(silent.is_empty(), "every skill draws while it runs (silent: %s)" % ", ".join(silent))
 

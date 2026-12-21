@@ -159,6 +159,10 @@ const DIRECTION_LOOK_FRAMES: int = 40
 ## Where the effect is and how it aims over time (keys by frame after [member frame]); empty = it
 ## stays where it starts. With keys it is always at the keys' spot and angle (Dawid 2026-12-21).
 @export var moves: Array[SFStickEffectKey] = []
+## How far it reaches (flies, spreads, strikes away): 1 = as designed (Dawid 2026-12-21).
+@export_range(0.1, 4.0) var reach: float = 1.0
+## How much of it there is (particles, bolts, crystals): 1 = as designed.
+@export_range(0.1, 4.0) var amount: float = 1.0
 
 
 func get_current_version() -> int:
@@ -167,7 +171,7 @@ func get_current_version() -> int:
 
 func _migrate_step(from: int) -> bool:
 	# 1 -> 2: settings added; 2 -> 3: life_ms, threshold, size_track, origin, spot; 3 -> 4: turn,
-	# moves (defaults keep the look).
+	# moves, reach, amount (defaults keep the look).
 	return from >= 1 and from <= 3
 
 

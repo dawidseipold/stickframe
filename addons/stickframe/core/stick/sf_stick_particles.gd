@@ -90,12 +90,21 @@ static func view_basis(view: SFStickView) -> Basis:
 
 ## The pixels the effect can cover around its source (canvas pixels, any view).
 static func bounds_of(e: SFStickEffect) -> Rect2:
-	return bounds_of_settings(e.get_settings())
+	if e.get_settings() == null:
+		return Rect2()
+	return bounds_of_settings(_effective_settings(e, Vector2.ZERO), pixels_per_metre(e))
 
 
-## The pixels settings [param s] can cover around their source (canvas pixels, any view).
-static func bounds_of_settings(s: Resource) -> Rect2:
-	var pixel: float = 1.0 / PIXELS_PER_METRE
+## Art pixels per metre of effect [param e]: its size scales the whole simulation as drawn
+## (Dawid 2026-12-21: "what scale it has").
+static func pixels_per_metre(e: SFStickEffect) -> float:
+	return PIXELS_PER_METRE * clampf(e.size, 0.1, 4.0)
+
+
+## The pixels settings [param s] can cover around their source (canvas pixels, any view), drawn at
+## [param ppm] pixels per metre.
+static func bounds_of_settings(s: Resource, ppm: float = PIXELS_PER_METRE) -> Rect2:
+	var pixel: float = 1.0 / ppm
 	var r := Rect2()
 	if s is SFSparkSettings:
 		r = SFSparkSim.get_bounds(s, pixel)
@@ -170,7 +179,7 @@ func _layer(clip: SFStickClip, e: SFStickEffect, local: int, view: SFStickView) 
 	var run: Dictionary = _run_for(clip, e)
 	var sim: Object = run[&"sim"]
 	var shown: int = _shown(sim, local)
-	var bounds: Rect2 = bounds_of_settings(sim.get(&"settings"))
+	var bounds: Rect2 = bounds_of_settings(sim.get(&"settings"), pixels_per_metre(e))
 	var size := Vector2i(ceili(bounds.size.x), ceili(bounds.size.y))
 	var origin: Vector2 = -bounds.position
 	var key: String = "%.2f|%.2f|%.2f" % [view.yaw, view.pitch, e.turn]
@@ -183,7 +192,7 @@ func _layer(clip: SFStickClip, e: SFStickEffect, local: int, view: SFStickView) 
 		if int(sim.get(&"tick")) > shown:
 			sim.call(&"reset")
 		sim.call(&"run_to", shown)
-		picture = await sim.call(&"render", size, 1.0 / PIXELS_PER_METRE, origin, 1, _turned_basis(e, view))
+		picture = await sim.call(&"render", size, 1.0 / pixels_per_metre(e), origin, 1, _turned_basis(e, view))
 		images[key] = [shown, picture]
 	if picture == null:
 		return []
@@ -229,11 +238,12 @@ func _run_for(clip: SFStickClip, e: SFStickEffect) -> Dictionary:
 	if not run.is_empty() and run[&"sim"].has_method(&"free_gpu"):
 		run[&"sim"].call(&"free_gpu")
 	var s: Resource = _effective_settings(e, aim)
-	source = lift_into_air(s, source)
-	var height: float = -source.y / PIXELS_PER_METRE
+	var ppm: float = pixels_per_metre(e)
+	source = lift_into_air(s, source, ppm)
+	var height: float = -source.y / ppm
 	var sim: Object
 	if s is SFSparkSettings:
-		sim = SFSparkSim.new(s, height, aim / PIXELS_PER_METRE)
+		sim = SFSparkSim.new(s, height, aim / ppm)
 	elif s is SFWaterSettings:
 		sim = SFWaterSim.new(s, height)
 	elif s is SFWindSettings:
@@ -253,8 +263,8 @@ func _run_for(clip: SFStickClip, e: SFStickEffect) -> Dictionary:
 ## An explosion placed in the air (a figure jumping, a skill dragged up high) starts up there,
 ## but its simulation keeps the real floor, so the fire doesn't spread on an invisible ground:
 ## raises [param s]'s emitter and space by the height and returns the source on the floor.
-static func lift_into_air(s: Resource, source: Vector3) -> Vector3:
-	var height: float = -source.y / PIXELS_PER_METRE
+static func lift_into_air(s: Resource, source: Vector3, ppm: float = PIXELS_PER_METRE) -> Vector3:
+	var height: float = -source.y / ppm
 	if not s is SFExplosionSettings or height <= LIFT_MIN_METRES:
 		return source
 	var blast := s as SFExplosionSettings
@@ -273,6 +283,7 @@ static func _effective_settings(e: SFStickEffect, aim: Vector2) -> Resource:
 		s.set(&"direction_degrees", 90.0 + e.angle)
 	if s is SFSparkSettings:
 		(s as SFSparkSettings).follow_motion = e.aim == SFStickEffect.Aim.FOLLOW_MOTION and aim != Vector2.ZERO
+	_tune(s, e.reach, e.amount)
 	if s is SFExplosionSettings:
 		# A fixed angle, or the first key of the path, aims the blast in 3D.
 		var blast := s as SFExplosionSettings
@@ -284,6 +295,43 @@ static func _effective_settings(e: SFStickEffect, aim: Vector2) -> Resource:
 			blast.tilt_degrees = 90.0 + e.angle
 			blast.turn_degrees = e.turn
 	return s
+
+
+## Applies an effect's reach (how far it flies or spreads) and amount (how much of it) to the
+## simulation's own settings [param s].
+static func _tune(s: Resource, reach: float, amount: float) -> void:
+	if is_equal_approx(reach, 1.0) and is_equal_approx(amount, 1.0):
+		return
+	if s is SFExplosionSettings:
+		var x := s as SFExplosionSettings
+		x.a_speed *= reach
+		x.b_speed *= reach
+		x.a_spread *= reach
+		x.b_spread *= reach
+		x.wind *= reach
+		x.offset.x *= reach
+		x.area_shift *= reach
+		# Room for a longer reach; a shorter one keeps the space (smoke still rises).
+		x.area *= maxf(reach, 1.0)
+		x.a_count = roundi(x.a_count * amount)
+		x.b_count = roundi(x.b_count * amount)
+	elif s is SFIceSettings:
+		var ice := s as SFIceSettings
+		ice.reach = clampf(ice.reach * reach, 0.1, 4.0)
+		ice.density = clampf(ice.density * amount, 0.1, 4.0)
+	elif s is SFLightningSettings:
+		var l := s as SFLightningSettings
+		l.fan_spread *= reach
+		l.ground_arc_reach *= reach
+		l.land_radius *= reach
+		l.fan_bolts = roundi(l.fan_bolts * amount)
+		l.ground_arc_count = roundi(l.ground_arc_count * amount)
+		l.ion_count = roundi(l.ion_count * amount)
+		l.debris_count = roundi(l.debris_count * amount)
+	elif s is SFSparkSettings:
+		var sp := s as SFSparkSettings
+		sp.speed *= reach
+		sp.count = maxi(1, roundi(sp.count * amount))
 
 
 ## The emitter basis of a blast aimed at side-view [param angle] and [param turn] (simulation world).
@@ -304,7 +352,7 @@ static func blast_path(clip: SFStickClip, e: SFStickEffect, s: SFExplosionSettin
 	for t in s.length_ticks + 1:
 		var m: Array = e.move_at(t * clip.rate / float(SFStickTiming.TICKS_PER_SECOND))
 		var d: Vector3 = (m[0] as Vector3) - start
-		var off := Vector3(d.x, -d.y, d.z) / PIXELS_PER_METRE
+		var off := Vector3(d.x, -d.y, d.z) / pixels_per_metre(e)
 		reach = Vector3(maxf(reach.x, absf(off.x)), maxf(reach.y, off.y), maxf(reach.z, absf(off.z)))
 		out.append(Transform3D(blast_basis(m[1], m[2]) * undo, off))
 	s.area += Vector3(reach.x * 2.0, reach.y, reach.z * 2.0)
@@ -328,7 +376,7 @@ static func _aim(clip: SFStickClip, e: SFStickEffect) -> Vector2:
 
 
 static func _signature(e: SFStickEffect, source: Vector3, aim: Vector2) -> String:
-	var parts: Array = [e.kind, e.rng_seed, e.aim, e.angle, e.turn, source, aim]
+	var parts: Array = [e.kind, e.rng_seed, e.aim, e.angle, e.turn, e.size, e.reach, e.amount, source, aim]
 	for k in e.moves:
 		parts.append([k.frame, k.spot, k.angle, k.turn])
 	var s: Resource = e.get_settings()
