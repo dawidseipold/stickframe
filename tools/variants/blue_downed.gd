@@ -14,7 +14,7 @@ const FLY: Dictionary = {"h": 66, "lean": 46, "bow": -6, "head": 20, "fa": [23, 
 ## Flat on the wall, everything thrown open.
 const FLAT: Dictionary = {"x": BACK, "h": 64, "lean": 0, "bow": 0, "head": 10, "fa": [9, 28], "ba": [-1, 31], "r": [15, 11], "a": 58, "l": [13, 14]}
 ## Face down, the head towards the opponent.
-const PRONE: Dictionary = {"h": 4, "lean": 86, "bow": 0, "head": 4, "fa": [-31, 2], "ba": [-29, 2], "l": [12, -1]}
+const PRONE: Dictionary = {"h": 4, "lean": 86, "bow": 0, "head": 4, "fa": [-31, 2], "ba": [-29, 2], "l": [20, -4]}
 
 
 static func clips() -> Array[Dictionary]:
@@ -74,7 +74,7 @@ static func _knockouts() -> Array[Dictionary]:
 			[8, {"h": 29, "lean": 8, "bow": -3, "head": 26, "r": [3, -20], "a": -8}, "io"],
 			[2, {"W": [4, 22], "stuck": -10}, "lin"], [6, {"W": [6, 1.5], "stuck": 0, "h": 20, "lean": 12, "fa": [-3, 19], "ba": [-12, 18], "r": [1, -21]}, "in"],
 			[3, {"x": -3, "h": 16.5, "fa": [-15, 15.5], "ba": [-17, 15.5], "head": 32}, "out"], [8, {"lean": 16}],
-			[8, Kit.mix(PRONE, {"x": 2, "r": [14, -1]}), "in", "land"], [24, {}]], opts),
+			[8, Kit.mix(PRONE, {"x": 2, "r": [21, -3.5]}), "in", "land"], [24, {}]], opts),
 		Kit.seq("knockout_03_na_plecy", "On his back: the blow lifts him off his feet, the spear flies out of his hand, he hits the ground and bounces once.", [
 			[2, Kit.mix(Broken.OPEN, {"x": -9, "h": 33, "fa": [18, 22], "ba": [10, 26], "r": [6, 14], "a": 100}), "hit"],
 			[2, {"x": -20, "h": 38, "lean": -34, "W": [6, 66], "stuck": 130}, "lin"],
@@ -90,4 +90,4 @@ static func _knockouts() -> Array[Dictionary]:
 
 ## Flat on his back with the hips at [param x], the arms anyhow.
 static func _lie(x: float, more: Dictionary = {}) -> Dictionary:
-	return Kit.mix({"x": x, "h": 5, "lean": -84, "bow": 0, "head": 5, "fa": [32, 3], "ba": [30.5, 1], "r": [-8, -4], "l": [9, -3]}, more)
+	return Kit.mix({"x": x, "h": 5, "lean": -84, "bow": 0, "head": 5, "fa": [32, 3], "ba": [30.5, 1], "r": [-21, -5], "l": [20, -5]}, more)
