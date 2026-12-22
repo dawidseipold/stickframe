@@ -57,7 +57,7 @@ Notes:
 | Up-forward | 🟡 | 🟡 | 🔴 | 🔴 | v45 `attack2` Podcięcie, `variant4` Skos; light: Dawid took no. 7 `attack_diag_light_07_kop`; heavy: no. 9 `attack_diag_heavy_09_fala` (#43) |
 | Up | 🟡 | 🟡 | 🔴 | 🔴 | v45 `attack3` Wybicie, `variant5` Pion; light: Dawid took the old `attack3`; heavy: no. 8 `attack_up_heavy_08_smiglo` (#43) |
 | Overhead | 🟡 | ⚪ | 🔴 | 🔴 | wanted for red (Dawid 2026-12-15); own input: down + attack; `variants/red/attack_over_*`, waiting for his pick (#43) |
-| Run attack | 🟡 | 🟡 | 🔴 | 🔴 | `variants/red/attack_run_*`: four light and four heavy, waiting for Dawid's pick (#43) |
+| Run attack | 🟡 | 🟡 | 🔴 | 🔴 | `variants/red/attack_run_*`: ten light and ten heavy, waiting for Dawid's pick (#43) |
 | **Air attacks (light + heavy each)** | | | | | |
 | Forward | 🟡 | 🟡 | 🔴 | 🔴 | v45 `air2` |
 | Up | 🟡 | 🟡 | 🔴 | 🔴 | v45 `air1` |
