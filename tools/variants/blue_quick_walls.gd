@@ -15,19 +15,21 @@ const TOP: float = 112.0
 const POINT: Vector2 = Vector2(27, 62)
 const TO_HAND: float = 51.3
 const SHAFT: float = 1.5
-## He leans there as if it were nothing: the shoulders on the wall, the hips off it, long legs out towards the free
-## end of the shaft, arms folded, the chin down at the opponent (Dawid 2026-12-22). Bent knees close together, a
-## level seat or a hand at the hip look dainty. Hips, their height over the shaft, and where the feet are.
+## He leans there as if it were nothing: the shoulders on the wall, the hips off it, one long leg out towards
+## the free end of the shaft, the other sole on the wall, arms folded, the chin down at the opponent (Dawid 2026-12-22). Bent knees close together, a
+## level seat or a hand at the hip look dainty. Hips, their height over the shaft, and where the foot on it is.
 const LEAN_X: float = -1.0
 const LEAN_UP: float = 23.2
 const FEET: float = -20.0
 const LEAN: Dictionary = {"yaw": 150, "lean": -30, "bow": -1, "head": 34, "wide": 1, "r": [7, -8], "l": [6, -11], "rz": -5, "lz": 5}
-## How far ahead of the hips the feet stand.
+## How far ahead of the hips that foot stands, and where the sole on the wall is from them [ahead, down].
 const FRONT: float = 23.0
-const BACK: float = 22.0
+const SOLE: Vector2 = Vector2(-15.5, 12)
 ## How far the shaft gives under him when he lands (degrees), and his knees then: hardly at all.
 const BEND: float = 5.0
 const DIP: float = 4.0
+## How long he hangs in the air with his hand out before the spear comes (ticks).
+const CALL: int = 7
 ## Where the jump off leaves him.
 const AWAY: float = -118.0
 const AWAY_UP: float = 132.0
@@ -62,7 +64,7 @@ static func _stuck(bend: float = 0.0) -> Dictionary:
 static func _leaning(dip: float = 0.0, bend: float = 0.0, more: Dictionary = {}) -> Dictionary:
 	var up: float = LEAN_UP - dip
 	var under: float = POINT.y + SHAFT - (POINT.x - FEET) * tan(deg_to_rad(bend))
-	var pose: Dictionary = Kit.mix(LEAN, {"x": LEAN_X, "h": under + up, "fa": [FRONT, up], "ba": [BACK, up]})
+	var pose: Dictionary = Kit.mix(LEAN, {"x": LEAN_X, "h": under + up, "fa": [FRONT, up], "ba": [SOLE.x, SOLE.y - dip]})
 	return Kit.mix(Kit.mix(pose, _stuck(bend)), more)
 
 
@@ -70,7 +72,7 @@ static func _leaning(dip: float = 0.0, bend: float = 0.0, more: Dictionary = {})
 static func _spear_stand() -> Dictionary:
 	var from: Dictionary = {"x": -62, "h": 66, "lean": 14, "bow": -2, "fa": [12, 21], "ba": [-9, 27], "r": [-3, -8], "a": 10}
 	var still: Dictionary = _leaning()
-	return Kit.seq("wall_stand_02_oparty", "Leaning: the spear into the wall, a half turn over the shaft, and he leans with his shoulders on the wall, the legs out towards the end of the shaft, arms folded, the head down, as if he had been waiting there.", [
+	return Kit.seq("wall_stand_02_oparty", "Leaning: the spear into the wall, a half turn over the shaft, and he leans with his shoulders on the wall, one leg out towards the end of the shaft, the other sole on the wall, arms folded, the head down, as if he had been waiting there.", [
 		[3, {"x": -56, "h": 60, "lean": 20, "bow": -4, "r": [-14, 0], "a": 0, "fa": [14, 16], "ba": [-12, 24]}, "out"],
 		[2, {"x": -44, "h": 54, "lean": 40, "bow": -2, "R": [44 + POINT.x - TO_HAND, POINT.y], "a": 0, "g": -10, "fa": [4, 26], "ba": [-22, 22]}, "hit"],
 		[6, Kit.mix({"x": -20, "h": 100, "yaw": 90, "lean": 12, "bow": -4, "r": [10, -8], "l": [-10, -8], "fa": [8, 20], "ba": [-6, 24]}, _stuck()), "out"],
@@ -78,14 +80,16 @@ static func _spear_stand() -> Dictionary:
 		[12, _leaning(0.3, 0.0, {"lean": -28.5})], [12, still]], {"start": from, "back": false})
 
 
-## Out of the lean: both soles up on the wall, legs straight off it, and he is gone; the spear tears itself out, turns
-## over and flies into his open hand.
+## Out of the lean: both soles up on the wall, legs straight off it, and he is gone; in the air he holds his hand out,
+## and only then the spear tears itself out, turns over and flies into it.
 static func _spear_jump() -> Dictionary:
-	return Kit.seq("wall_jump_02_oparty", "Off the wall: he folds both soles onto it and kicks off, a bolt hangs where he went; the spear tears itself out of the wall, turns over and flies into his open hand.", [
+	return Kit.seq("wall_jump_02_oparty", "Off the wall: he folds both soles onto it and kicks off, a bolt hangs where he went; high up he holds his hand out, and only then the spear tears itself out of the wall, turns over and flies into it.", [
 		[4, Kit.mix({"x": -3, "h": 92, "yaw": 180, "lean": 48, "bow": -6, "head": -8, "wide": 0, "rz": 0, "lz": 0, "r": [-4, -14], "l": [10, -10], "fa": [-16, 2], "ba": [-16, 13]}, _stuck()), "out"],
 		[2, Kit.mix({"x": -17, "h": 97, "lean": 62, "bow": -1, "head": -14, "r": [-14, -10], "l": [16, 6], "fa": [-30, 6], "ba": [-29, 14]}, _stuck(-3.0)), "snap", "takeoff"],
-		[3, {"x": AWAY + 26, "h": AWAY_UP - 2, "lean": 44, "bow": -2, "head": -8, "r": [-20, 6], "l": [15, 4], "fa": [-26, 18], "ba": [-18, 26], "W": [-34, 74], "stuck": 38}, "out", "apex"],
-		[3, {"x": AWAY + 10, "h": AWAY_UP + 1, "lean": 26, "bow": -3, "r": [-19, 10], "l": [13, -4], "fa": [6, 22], "ba": [-22, 20], "W": [-74, 122], "stuck": 122}, "lin"],
+		[3, Kit.mix({"x": AWAY + 26, "h": AWAY_UP - 2, "lean": 44, "bow": -2, "head": -8, "r": [-12, -8], "l": [15, 4], "fa": [-26, 18], "ba": [-18, 26]}, _stuck(2.0)), "out", "apex"],
+		[CALL, Kit.mix({"x": AWAY + 14, "h": AWAY_UP + 3, "lean": 28, "bow": -3, "r": [-20, 8], "l": [13, -4], "fa": [4, 24], "ba": [-22, 21]}, _stuck()), "out", "call"],
+		[3, {"x": AWAY + 11, "h": AWAY_UP + 2, "lean": 25, "r": [-20, 9], "W": [-46, 84], "stuck": 50}, "in"],
+		[3, {"x": AWAY + 8, "h": AWAY_UP + 1, "lean": 21, "r": [-19, 9], "fa": [7, 22], "W": [-84, 126], "stuck": 130}, "lin"],
 		[2, {"x": AWAY + 6, "h": AWAY_UP, "lean": 18, "bow": -3, "hold": true, "r": [-18, 8], "a": 24, "fa": [10, 20], "ba": [-18, 23]}, "lin", "catch"],
 		[6, {"x": AWAY, "h": AWAY_UP - 6, "lean": 14, "bow": -2, "head": 0, "grip": true, "r": [-3, -8], "a": 10, "g": 14, "fa": [11, 21], "ba": [-9, 27]}, "out"]],
 		{"start": _leaning(), "back": false, "effects": [Kit.mix(FLASH, {"f": 6})]})
