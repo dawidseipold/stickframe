@@ -17,6 +17,7 @@ extends RefCounted
 ##   tilt        spear towards the viewer       wl   weapon layer (NAN = automatic)
 ##   ring        the spear shakes out by this many degrees from this key on
 ##   W           the spear let go: its holding point at [x, height] in the clip; hold = true takes it back
+##   stuck       with W: the angle at which the spear stays on the stage however the body turns (stuck in a wall)
 ## "trail": false on a clip leaves the weapon trail out (a run in place, where it would hang on the spot).
 ## An effect with "ride": true stays on the point of the spear (a hanging crystal).
 ## Eases: io, in, out, lin, snap (strike), up (rise of a jump), down (fall).
@@ -323,7 +324,9 @@ func _states(spec: Dictionary) -> Array:
 				"L":
 					now.erase("l")
 					now["grip"] = false
-				"hold": now.erase("W")
+				"hold":
+					now.erase("W")
+					now.erase("stuck")
 		if p.get("grip", false):
 			now.erase("l")
 			now.erase("L")
@@ -484,6 +487,8 @@ func _pose_at(states: Array, t: int, id: StringName, dig: bool) -> SFStickPose:
 		for k in [8, 10]:
 			if planted[0 if k == 8 else 1] and absf(s["flip"]) < 0.01:
 				pts[k].y = minf(pts[k].y, 0.0)
+	if a.has("stuck") or b.has("stuck"):
+		dir3 = _on_stage(a).slerp(_on_stage(b), w)
 	var roll: float = deg_to_rad(s["roll"])
 	var rolled: bool = absf(sin(roll)) > 0.01 or cos(roll) < 0.0
 	if rolled:
@@ -528,6 +533,15 @@ func _pose_at(states: Array, t: int, id: StringName, dig: bool) -> SFStickPose:
 			warnings.append("%s @%d: left hand %.1f px off the shaft" % [id, t, off])
 	_check(pose, pts, dir3, id, t, dig)
 	return pose
+
+
+## Which way the spear of state [param s] points on the stage.
+static func _on_stage(s: Dictionary) -> Vector3:
+	if s.has("stuck"):
+		var angle: float = deg_to_rad(s["stuck"])
+		return Vector3(cos(angle), -sin(angle), 0.0)
+	var a: float = deg_to_rad(s["a"])
+	return Basis(Vector3.UP, deg_to_rad(-s["yaw"])) * Basis(Vector3.BACK, deg_to_rad(s["flip"])) * Vector3(cos(a), -sin(a), 0.0)
 
 
 ## Turns a finished pose half round the vertical axis: it faces left, the right hand is the far one.
