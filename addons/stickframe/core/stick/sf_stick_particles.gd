@@ -198,7 +198,12 @@ func _layer(clip: SFStickClip, e: SFStickEffect, local: int, view: SFStickView) 
 		images[key] = [shown, picture]
 	if picture == null:
 		return []
-	var at: Vector2 = view.to_screen(run[&"source"]) - origin
+	var place: Vector3 = run[&"source"]
+	var ice := sim.get(&"settings") as SFIceSettings
+	if ice != null and ice.attack == SFIceSettings.Attack.CLUSTER and not e.moves.is_empty():
+		# A hanging crystal follows its path (ice on the ground stays where it grew).
+		place = e.move_at(local * clip.rate / float(SFStickTiming.TICKS_PER_SECOND))[0]
+	var at: Vector2 = view.to_screen(place) - origin
 	return [picture, Vector2i(at.round())]
 
 

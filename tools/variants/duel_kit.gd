@@ -128,8 +128,9 @@ func set_fly(ticks: int) -> void:
 
 
 ## A crystal in the air at [param at] that stays until close_crystals() is called.
-func crystal(at: Array, size: float, seed: int) -> void:
-	fx("ice_crystal", {"air": at, "size": size, "seed": seed, "s": {"hold_ticks": 0, "crack_ticks": 6, "air_fade_ticks": 34}, "open": true})
+## Its pieces are gone after [param fade] ticks (0 = they fall to the ground).
+func crystal(at: Array, size: float, seed: int, fade: int = 34) -> void:
+	fx("ice_crystal", {"air": at, "size": size, "seed": seed, "s": {"hold_ticks": 0, "crack_ticks": 6, "air_fade_ticks": fade}, "open": true})
 
 
 ## Every crystal still waiting breaks [param offset] from now.
@@ -138,6 +139,16 @@ func close_crystals(offset: int = 0) -> void:
 		if e.get("open", false):
 			e.erase("open")
 			e["s"]["hold_ticks"] = maxi(0, now + offset - int(e["f"]) - 12)
+
+
+## Every crystal still waiting flies into [param x], [param h] and breaks there, [param offset] from now.
+func gather_crystals(x: float, h: float, offset: int = 0) -> void:
+	for e: Dictionary in _effects:
+		if e.get("open", false):
+			var at: Array = e["air"]
+			var hit_at: int = now + offset - int(e["f"])
+			e["moves"] = [[0, at[0], 0.0], [hit_at - 8, at[0], 0.0], [hit_at, lerpf(at[0], x, 0.85), (h - float(at[1])) * 0.85]]
+	close_crystals(offset - 9)
 
 
 ## The last long [param kind] planned for about [param planned] ticks breaks [param offset] from now instead.

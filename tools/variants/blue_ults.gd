@@ -467,7 +467,7 @@ static func _moon() -> Duel:
 		var a: float = -PI * 0.5 - TAU * i / 8.0
 		var p: Vector2 = centre + Vector2(cos(a), sin(a)) * ring
 		d.b(ticks_each, {"x": centre.x + cos(a) * 34.0, "h": centre.y + sin(a) * 34.0, "lean": 0, "bow": -2, "r": [14, 2] if cos(a) >= 0.0 else [-14, 4], "a": rad_to_deg(a) + 360.0, "fa": [10, 22], "ba": [-8, 27]}, "lin" if i > 0 else "up")
-		d.crystal([p.x, p.y], 0.5, i + 1)
+		d.crystal([p.x, p.y], 0.5, i + 1, 0)
 		d.fx("bolt_fist", {"spot": [p.x, p.y], "size": 0.9, "seed": i})
 	d.land(13, 40)
 	d.b(6)
@@ -546,9 +546,9 @@ static func _frozen_time() -> Duel:
 	d.stand(14, -44, _tall(-44, {"x": -44, "l": [10, 14], "head": -4}))
 	d.b(20)
 	d.b(2, {"l": [16, -4]}, "snap")
-	d.close_crystals(6)
-	d.cut_ice("ice_crystal", 330)
-	d.f(10, Kit.mix(Duel.ARCHED, {"x": 80, "h": 190, "flip": -200}), "up", 2)
+	d.gather_crystals(62, 68, 4)
+	d.cut_ice("ice_crystal", 330, -5)
+	d.f(10, Kit.mix(Duel.ARCHED, {"x": 80, "h": 190, "flip": -200}), "up", 4)
 	d.fx("bolt_nova", {"spot": [64, 70], "size": 2.0}, 2)
 	d.b(12, {"head": -14})
 	d.f(8, Kit.mix(Duel.LIMP, {"x": 84, "h": 200, "flip": -260}), "out")
@@ -746,7 +746,7 @@ static func _hundred() -> Duel:
 		if i % 2 == 0:
 			d.fx("bolt_fist", {"spot": [118, fy + 6 + (i % 5) * 4 - 8], "size": 0.7 + i * 0.025, "seed": i + 1})
 		if i % 6 == 3:
-			d.ice("ice_crystal", 0, {"air": [122, fy], "size": 0.4 + i * 0.008, "seed": i})
+			d.ice("ice_crystal", 0, {"air": [122, fy], "size": 0.4 + i * 0.008, "seed": i, "s": {"air_fade_ticks": 14, "density": 0.6}})
 		if i % 8 == 5:
 			d.sky(122 + (i % 3) * 12, 1.4)
 		d.hits.append(d.now)
@@ -769,7 +769,7 @@ static func _hundred() -> Duel:
 	d.erupt(0, 60, 11, 0.8)
 	d.b(6)
 	d.freeze(34, 0.9, Duel.FOLDED)
-	d.ice("ice_rampart", 70, {"to": [286, 0], "size": 1.1, "reach": 0.5, "seed": 5})
+	d.ice("ice_rampart", 70, {"to": [240, 0], "size": 1.1, "reach": 0.5, "seed": 5})
 	d.land(9, 40)
 	d.stand(8, 34, {"h": 18, "lean": -10, "bow": 3, "r": [-18, -5], "a": 16, "f": [50, 0], "b": [14, 0]}, "out")
 	d.b(12)
@@ -777,17 +777,17 @@ static func _hundred() -> Duel:
 	d.b(3, {"x": d.foe.x - 60, "h": d.foe.y - 8, "lean": 44, "bow": -3, "r": [18, -1], "a": 6, "fa": [16, 16], "ba": [-29, 8]}, "snap")
 	d.fx("bolt_fist", {"spot": [d.foe.x, d.foe.y], "size": 2.4})
 	d.hit(4)
-	d.f(6, Kit.mix(Duel.FOLDED, {"x": 262, "h": 46}), "lin")
-	d.b(6, {"x": 202, "h": 38}, "lin")
-	d.sky(262, 1.8)
-	d.fx("bolt_fist", {"spot": [262, 46], "size": 2.6})
+	d.f(6, Kit.mix(Duel.FOLDED, {"x": 214, "h": 46}), "lin")
+	d.b(6, {"x": 154, "h": 38}, "lin")
+	d.sky(214, 1.8)
+	d.fx("bolt_fist", {"spot": [214, 46], "size": 2.6})
 	d.hit(6)
-	d.f(10, Kit.mix(Duel.LIMP, {"x": 270, "h": 40}), "in")
-	d.b(5, {"x": 196, "h": 18, "lean": 24, "f": [214, 0], "b": [172, 0], "a": -4}, "out")
+	d.f(10, Kit.mix(Duel.LIMP, {"x": 222, "h": 40}), "in")
+	d.b(5, {"x": 148, "h": 18, "lean": 24, "f": [166, 0], "b": [124, 0], "a": -4}, "out")
 	d.b(16, {"head": 10})
-	d.judgement(268, 0, 0.8)
+	d.judgement(220, 0, 0.8)
 	d.hit(6)
-	_outro(d, 186, "turn")
+	_outro(d, 138, "turn")
 	return d
 
 
