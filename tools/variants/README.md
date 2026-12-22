@@ -21,4 +21,4 @@ Helpers in the kit:
 - `tempo` in a spec shortens wind-ups and recoveries, strikes keep their length.
 - Effects: `to` says where the ice or bolt comes up, `from` where a lance grows, `turn: 180` sends ice to the left.
 
-The variants are proposals: once Dawid picks one, save it to `animations/ready/`.
+The sets hold what Dawid picked ([Blue's picks](../../docs/ANIMATION_STATUS.md#blues-picks)) and all skills and ults, which are not picked yet; the variants he turned down were taken out on 2026-12-22. `running_kit.gd` is what the moves out of the run share. Running the tool again overwrites the clips, so save a clip you polished by hand to `animations/ready/`.

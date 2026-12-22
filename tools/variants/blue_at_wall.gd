@@ -8,7 +8,7 @@ const Kit := preload("res://tools/variants/variant_kit.gd")
 const Stance := preload("res://tools/variants/blue_stance.gd")
 const Steps := preload("res://tools/variants/blue_steps.gd")
 const Walls := preload("res://tools/variants/blue_quick_walls.gd")
-const Running := preload("res://tools/variants/blue_running.gd")
+const Running := preload("res://tools/variants/running_kit.gd")
 const Changes := preload("res://tools/variants/blue_run_changes.gd")
 
 const WALK_WALL: float = 38.0

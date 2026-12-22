@@ -26,11 +26,6 @@ static func clips() -> Array[Dictionary]:
 	return out
 
 
-## Both feet on the ground round [param x].
-static func _feet(x: float, front: float, back: float) -> Dictionary:
-	return {"x": x, "f": [x + front, 0], "b": [x - back, 0]}
-
-
 ## The spear left standing in the ground at [param x].
 static func _planted(x: float) -> Dictionary:
 	return {"W": [x, STUCK_HAND], "stuck": STUCK}

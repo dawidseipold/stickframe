@@ -6,7 +6,7 @@ extends RefCounted
 
 const Kit := preload("res://tools/variants/variant_kit.gd")
 const Light := preload("res://tools/variants/blue_light_ground.gd")
-const Running := preload("res://tools/variants/blue_running.gd")
+const Running := preload("res://tools/variants/running_kit.gd")
 
 ## Off the push, both legs open: the front one thrown out, the back one still straight behind.
 const LEAP: Dictionary = {"h": 24, "lean": 70, "bow": -2.2, "head": 7, "r": [-7, -11], "a": -8, "g": 13, "fa": [25, 11], "ba": [-31, 10]}

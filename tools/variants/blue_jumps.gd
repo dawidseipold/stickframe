@@ -6,7 +6,7 @@ extends RefCounted
 
 const Kit := preload("res://tools/variants/variant_kit.gd")
 const Light := preload("res://tools/variants/blue_light_ground.gd")
-const Running := preload("res://tools/variants/blue_running.gd")
+const Running := preload("res://tools/variants/running_kit.gd")
 
 ## Down on both legs, coiled over them.
 const COIL: Dictionary = {"x": 0, "h": 15.5, "lean": 36, "bow": -5, "head": 8, "r": [-10, -8], "a": 2, "f": [10, 0], "b": [-12, 0]}
@@ -23,11 +23,9 @@ const FALL: int = 8
 const HIGH: float = 96.0
 ## Out of the run: the push on the front foot, up, down, and how far the hips go in all.
 const RUN_PUSH: int = 4
-const RUN_RISE: int = 10
 const RUN_FALL: int = 9
 const INTO_RUN: int = 3
 const PUSHED: float = 48.0
-const RUN_TOP: float = 172.0
 const RUN_DOWN: float = 284.0
 const RUN_END: float = 320.0
 ## The second jump: how high it takes him.

@@ -6,11 +6,10 @@ extends RefCounted
 const Kit := preload("res://tools/variants/variant_kit.gd")
 const Light := preload("res://tools/variants/blue_light_ground.gd")
 const Heavy := preload("res://tools/variants/blue_heavy_ground.gd")
-const Running := preload("res://tools/variants/blue_running.gd")
+const Running := preload("res://tools/variants/running_kit.gd")
 
 ## The first cut, up out of the run, and the second, down across.
 const CUT_UP: Dictionary = {"x": 44, "h": 25, "lean": 6, "bow": -2, "head": 4, "r": [-2, 14], "a": 118, "g": 11, "b": [54, 12]}
-const CUT_DOWN: Dictionary = {"x": 74, "h": 23, "lean": 42, "bow": -3, "head": 4, "r": [16, -7], "a": -22, "f": [50, 9], "b": [92, 2]}
 ## Drawn back for the thrust while the legs run on.
 const COIL: Dictionary = {"h": 20, "lean": 50, "bow": -4, "head": 8, "r": [-16, -4], "a": 0, "g": 14}
 ## The thrust: stretched out behind the point, over the ground.
@@ -24,8 +23,6 @@ const FIRST_FLASH: int = 4
 const FIRST_STAB: int = 7
 const DRAWN_BACK: int = 14
 const TIP_ICE: float = 0.19
-## How far behind his hips the spikes come up: at his feet.
-const TRAIL_BEHIND: float = 28.0
 ## The flash where a light thrust lands is short: he flies on through it.
 const FLASH: int = 2
 
