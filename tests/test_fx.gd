@@ -592,6 +592,9 @@ func _check_ice() -> void:
 	var long_ticks: int = ball.length_ticks
 	ball.tail_ticks = 30
 	expect(ball.length_ticks < long_ticks, "ice: tail_ticks makes quick ice end sooner")
+	ball.push = SFIceSettings.Push.SIDE
+	var swept := SFIceSim.new(ball)
+	expect(swept._parts.all(func(part: Dictionary) -> bool: return (part[&"p"] as Vector3).y > 0.1), "ice: hanging ice raises no sweep along the ground")
 	# Colours and the old format.
 	s.palette = SFIceSettings.Palette.CURSED
 	expect(s.get_colours() == SFIceSettings.preset_colours(SFIceSettings.Palette.CURSED) and s.colours == s.get_colours(), "ice: a palette preset fills the colours")

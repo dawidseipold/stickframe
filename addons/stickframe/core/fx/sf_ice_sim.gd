@@ -522,7 +522,9 @@ func _plan_surroundings_inner(s: SFIceSettings, hold_end: int) -> void:
 	if s.push == SFIceSettings.Push.SIDE and s.ending == SFIceSettings.Ending.SHATTER:
 		var far: float = 0.0
 		for c in _clusters:
-			far = maxf(far, float((c[&"desc"] as Dictionary)[&"x"]) + 2.0)
+			# The sweep runs along the ground, so ice that hangs in the air doesn't raise it.
+			if not (c[&"desc"] as Dictionary).has(&"ball"):
+				far = maxf(far, float((c[&"desc"] as Dictionary)[&"x"]) + 2.0)
 		var x: float = 0.4
 		while x < far:
 			var t: int = hold_end + int((x - 0.4) / s.front_speed * 60.0)
