@@ -53,10 +53,10 @@ Notes:
 | Ledge jump away | 🟡 | 🟡 | 🔴 | 🔴 | v45 J01–J10; candidates J03, J07, J10 |
 | Ledge attack | 🔴 | 🟡 | 🔴 | 🔴 |  |
 | **Ground attacks (light + heavy each)** | | | | | |
-| Forward | 🟡 | 🟡 | 🔴 | 🔴 | v45 `attack1` Wypad, `variant3` Przebicie (one clip each, no L/H split); light: `variants/red/attack_side_light_*`, eight new next to these two, Dawid took no. 4 `attack_side_light_04_obrot`; heavy: `variants/red/attack_side_heavy_*`, waiting for his pick (#43) |
-| Up-forward | 🟡 | 🟡 | 🔴 | 🔴 | v45 `attack2` Podcięcie, `variant4` Skos; light: Dawid took no. 7 `attack_diag_light_07_kop`; heavy: `variants/red/attack_diag_heavy_*`, waiting for his pick (#43) |
-| Up | 🟡 | 🟡 | 🔴 | 🔴 | v45 `attack3` Wybicie, `variant5` Pion; light: Dawid took the old `attack3`; heavy: `variants/red/attack_up_heavy_*`, waiting for his pick (#43) |
-| Overhead | 🔴 | ⚪ | 🔴 | 🔴 | wanted for red (Dawid 2026-12-15); own input: down + attack |
+| Forward | 🟡 | 🟡 | 🔴 | 🔴 | v45 `attack1` Wypad, `variant3` Przebicie (one clip each, no L/H split); light: `variants/red/attack_side_light_*`, eight new next to these two, Dawid took no. 4 `attack_side_light_04_obrot`; heavy: no. 7 `attack_side_heavy_07_szarza` (#43) |
+| Up-forward | 🟡 | 🟡 | 🔴 | 🔴 | v45 `attack2` Podcięcie, `variant4` Skos; light: Dawid took no. 7 `attack_diag_light_07_kop`; heavy: no. 9 `attack_diag_heavy_09_fala` (#43) |
+| Up | 🟡 | 🟡 | 🔴 | 🔴 | v45 `attack3` Wybicie, `variant5` Pion; light: Dawid took the old `attack3`; heavy: no. 8 `attack_up_heavy_08_smiglo` (#43) |
+| Overhead | 🟡 | ⚪ | 🔴 | 🔴 | wanted for red (Dawid 2026-12-15); own input: down + attack; `variants/red/attack_over_*`, waiting for his pick (#43) |
 | Run attack | 🟡 | 🟡 | 🔴 | 🔴 | `variants/red/attack_run_*`: four light and four heavy, waiting for Dawid's pick (#43) |
 | **Air attacks (light + heavy each)** | | | | | |
 | Forward | 🟡 | 🟡 | 🔴 | 🔴 | v45 `air2` |
