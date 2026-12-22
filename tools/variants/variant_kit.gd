@@ -56,6 +56,8 @@ const STEP_LIFT_MAX: float = 6.0
 
 ## What looked wrong while building (tip under the ground, hand off the shaft...), per clip.
 var warnings: PackedStringArray = PackedStringArray()
+## The figure holds nothing (an opponent).
+var _bare: bool = false
 
 
 ## [param a] with [param b]'s params on top.
@@ -168,8 +170,9 @@ static func stab(x: float, a: float = 0.0, more: Dictionary = {}) -> Dictionary:
 func build(spec: Dictionary) -> SFStickClip:
 	var clip := SFStickClip.new()
 	clip.id = StringName(spec["id"])
-	clip.character = &"blue"
-	clip.color = COLOR
+	clip.character = spec.get("character", &"blue")
+	clip.color = spec.get("color", COLOR)
+	_bare = spec.get("bare", false)
 	clip.loop = spec.get("loop", false)
 	clip.notes = spec.get("notes", "")
 	clip.wall_x = spec.get("wall_x", NAN)
@@ -196,7 +199,7 @@ func build(spec: Dictionary) -> SFStickClip:
 		key.hold = (frames[i + 1] - t) if i + 1 < frames.size() else int(spec.get("end_hold", 4))
 		key.pose = _pose_at(states, t, clip.id, spec.get("dig", false))
 		clip.keys.append(key)
-	for name: StringName in [&"weapon_trail", &"body_smear"]:
+	for name: StringName in ([&"body_smear"] if _bare else [&"weapon_trail", &"body_smear"]):
 		var e := SFStickEffect.make(name, 0)
 		e.length = 0
 		clip.effects.append(e)
@@ -454,6 +457,9 @@ func _pose_at(states: Array, t: int, id: StringName, dig: bool) -> SFStickPose:
 	if planted[1] and absf(s["yaw"]) < 0.01:
 		pins.append(10)
 	pose.pinned = pins
+	if _bare:
+		pose.weapon = SFStickPose.Weapon.NONE
+		pose.weapon_hand = -1
 	if a["grip"] and b["grip"] and pose.weapon_hand == 6:
 		pose.both_hands = true
 		pose.grip_socket = (pts[4] - pts[6]).dot(dir3) / SPEAR_SIZE
@@ -465,7 +471,7 @@ func _pose_at(states: Array, t: int, id: StringName, dig: bool) -> SFStickPose:
 
 
 func _check(pose: SFStickPose, pts: PackedVector3Array, dir3: Vector3, id: StringName, t: int, dig: bool) -> void:
-	for end: float in [SPEAR_TIP, SPEAR_BUTT]:
+	for end: float in ([] if _bare else [SPEAR_TIP, SPEAR_BUTT]):
 		var y: float = (pts[6] + dir3 * end * SPEAR_SIZE).y
 		if y > (14.0 if dig else 3.5):
 			warnings.append("%s @%d: spear %s %.0f px under the ground" % [id, t, "tip" if end > 0.0 else "butt", y])

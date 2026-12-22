@@ -4,6 +4,7 @@ Blue's animation set, written as short key lists and built into stick clips.
 
 - `variant_kit.gd`: turns a key list into an `SFStickClip` (blue's proportions, limbs, both hands on the spear, spacing of the drawings, effects, markers). The key format is described at the top of the file.
 - `blue_*.gd`: the key lists, one file per set.
+- `duel_kit.gd`: for ults; writes blue and his opponent on one clock and gives two clips, `<id>` and `<id>_opponent` (the grey stickman, no weapon).
 - `make_variants.gd`: writes the clips to `animations/variants/blue/` and prints what looks wrong (spear under the ground, a hand off the shaft).
 
 ```bash
