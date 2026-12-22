@@ -11,7 +11,7 @@ const BACK: int = 15
 
 
 static func clips() -> Array[Dictionary]:
-	return Red.both_sides(_side())
+	return Red.both_sides(_side() + _diag())
 
 
 static func _move(id: String, notes: String, phases: Array, effects: Array, x: float = 0.0, more: Dictionary = {}) -> Dictionary:
@@ -66,4 +66,61 @@ static func _side() -> Array[Dictionary]:
 			[4, {"x": 22, "h": 14, "lean": 34, "bow": -4, "yaw": 360, "r": [-17, -5], "a": 200, "f": [38, 0], "b": [4, 0]}, "lin"],
 			[3, {"x": 32, "h": 27, "lean": 6, "bow": 0, "head": 16, "r": [15, 11], "a": 402, "l": [-14, 0], "f": [46, 0], "b": [14, 0]}, "hit"],
 			[6, {"x": 35, "h": 28, "lean": -4, "r": [6, 18], "a": 438}, "out"], [3, {}]], [Red.slash(4, 7, 3, 1.1), Red.slash(12, 4, 5, 1.35)], 20),
+	]
+
+
+## Up and ahead: heavy enough to throw an opponent out of the air.
+static func _diag() -> Array[Dictionary]:
+	return [
+		_move("attack_diag_heavy_03_skok", "Leap: he winds the sword up behind him, jumps after the opponent and tears it through him on the way up.", [
+			[6, {"x": -4, "h": 13, "lean": 42, "bow": -5, "head": 24, "r": [-15, -5], "a": 199, "l": [8, -8], "f": [9, 0], "b": [-14, 0]}, "out"],
+			[5, {"x": 22, "h": 48, "lean": 4, "bow": 1, "head": 16, "r": [14, 13], "a": 410, "l": [-14, -1], "fa": [10, 15], "ba": [-14, 23]}, "hit"],
+			[6, {"x": 38, "h": 54, "lean": -10, "bow": 2, "r": [3, 19], "a": 450, "fa": [12, 18], "ba": [-8, 24]}, "out"],
+			[5, {"x": 48, "h": 15, "lean": 34, "bow": -4, "r": [-2, 12], "a": 485, "f": [60, 0], "b": [36, 0]}, "down"],
+			[4, {"ring": 2.0}]], [Red.slash(6, 6, 4, 1.45), Red.flames(7, 6, 0.7, 2)], 32),
+		_move("attack_diag_heavy_04_dwa_obroty", "Two turns: the first ring at the hips, the second climbs over the opponent's head.", [
+			[4, {"x": -2, "h": 18, "lean": 28, "bow": -3, "head": 16, "yaw": 24, "r": [-17, -7], "a": 196, "l": [8, -10], "f": [13, 0], "b": [-9, 0]}, "out"],
+			[3, {"x": 10, "h": 21, "lean": 16, "bow": -2, "yaw": 190, "r": [-18, -3], "a": 182, "l": Red.FREE_HAND, "f": [21, 0], "b": [2, 3]}, "hit"],
+			[4, {"x": 20, "h": 20, "lean": 22, "yaw": 384, "r": [-17, -4], "a": 190, "f": [32, 0], "b": [8, 0]}, "lin"],
+			[3, {"x": 32, "h": 35, "lean": -8, "bow": 1, "yaw": 552, "r": [-14, 12], "a": 137, "fa": [8, 25], "ba": [-8, 22]}, "hit"],
+			[5, {"x": 42, "h": 18, "lean": 26, "bow": -3, "yaw": 720, "r": [-14, 2], "a": 170, "f": [56, 0], "b": [26, 0]}, "out"],
+			[4, {"x": 44, "ring": 2.0}]], [Red.slash(4, 5, 3), Red.slash(10, 7, 5, 1.4)], 28),
+		_move("attack_diag_heavy_05_lanca", "Lance: he sinks deep under the sword, the legs shoot straight and a great lance of fire leaves the point.", [
+			[7, {"x": -6, "h": 12, "lean": 26, "bow": -4, "head": 26, "r": [-10, -7], "a": 38, "grip": true, "g": -5, "f": [11, 0], "b": [-17, 0]}, "out"],
+			[2, {"x": 16, "h": 27, "lean": 28, "bow": -1, "head": 20, "r": [14, 12], "a": 45, "f": [29, 0], "b": [-5, 0]}, "hit"],
+			[8, {"x": 20, "h": 28, "lean": 22, "ring": 3.0}, "out"], [5, {}]], [{"k": "blaze_lance", "f": 9, "len": 8, "angle": 45, "size": 1.5, "seed": 3}, Red.burst(9, 0.8, 4, [60, 84])], 12),
+		_move("attack_diag_heavy_06_kop_i_ciecie", "Kick and cut: the boot goes up into the jaw, he turns round on the other leg and the sword comes after it.", [
+			[4, {"x": 0, "h": 22, "lean": 14, "bow": -2, "head": 20, "r": [-14, -8], "a": 206, "l": [9, -8], "f": [10, 0], "b": [-6, 0]}, "out"],
+			[3, {"x": 9, "h": 26, "lean": -38, "bow": -1, "head": 34, "r": [-12, -9], "a": 196, "l": [-10, 3], "fa": [18, -22], "b": [6, 0]}, "hit"],
+			[4, {"x": 18, "h": 22, "lean": 20, "bow": -2, "head": 18, "yaw": 60, "r": [-16, -5], "a": 196, "f": [30, 0], "b": [6, 0]}, "out"],
+			[3, {"x": 30, "h": 29, "lean": -6, "bow": 0, "yaw": 194, "r": [-14, 12], "a": 138, "f": [40, 0], "b": [20, 5]}, "hit"],
+			[5, {"x": 36, "h": 21, "lean": 24, "bow": -2, "yaw": 360, "r": [-14, 3], "a": 168, "f": [51, 0], "b": [22, 0]}, "out"],
+			[4, {"ring": 2.0}]], [Red.burst(6, 0.8, 5, [28, 50]), Red.slash(11, 7, 4, 1.4)], 24),
+		_move("attack_diag_heavy_07_mlyn", "Mill: the sword goes round three times from the ground up, every circle bigger, the last one lifts him off his feet.", [
+			[3, {"x": -1, "h": 19, "lean": 24, "bow": -3, "head": 22, "r": [-12, -7], "a": 206, "l": Red.FREE_HAND, "f": [12, 0], "b": [-11, 0]}, "out"],
+			[3, {"x": 7, "h": 22, "lean": 18, "r": [16, 1], "a": 382, "f": [21, 0], "b": [-8, 0]}, "hit"],
+			[3, {"x": 12, "h": 20, "lean": 24, "bow": -3, "r": [-10, 0], "a": 562}, "lin"],
+			[3, {"x": 20, "h": 24, "lean": 14, "r": [16, 6], "a": 750, "f": [34, 0], "b": [1, 0]}, "hit"],
+			[3, {"x": 25, "h": 18, "lean": 30, "bow": -4, "r": [-13, -2], "a": 926}, "lin"],
+			[3, {"x": 38, "h": 40, "lean": 0, "bow": 1, "head": 16, "r": [14, 14], "a": 1132, "l": [-14, 0], "fa": [9, 20], "ba": [-12, 23]}, "hit"],
+			[4, {"x": 45, "h": 41, "lean": -8, "r": [4, 18], "a": 1168, "fa": [10, 21], "ba": [-8, 24]}, "out"],
+			[4, {"x": 50, "h": 18, "lean": 20, "bow": -3, "a": 1182, "f": [60, 0], "b": [40, 0]}, "down"], [2, {}]],
+			[Red.slash(3, 4, 7), Red.slash(9, 4, 8, 1.15), Red.slash(15, 5, 9, 1.4)], 34),
+		_move("attack_diag_heavy_08_wybuch", "Blast: he hacks the sword into the ground ahead, fire bursts from under it and throws the blade up through the opponent.", [
+			[4, {"x": 0, "h": 27, "lean": -8, "bow": 1, "head": 24, "r": [-2, 16], "a": 148, "l": [-2, 14], "f": [10, 0], "b": [-8, 0]}, "out"],
+			[3, {"x": 10, "h": 15, "lean": 52, "bow": -4, "head": 16, "r": [15, -5], "a": -14, "l": [11, -6], "f": [25, 0], "b": [-12, 0]}, "hit"],
+			[3, {"x": 13, "h": 14, "lean": 54}],
+			[3, {"x": 20, "h": 30, "lean": -10, "bow": 2, "head": 26, "r": [13, 14], "a": 52, "l": [-13, 1], "f": [32, 0], "b": [4, 0]}, "hit"],
+			[7, {"x": 21, "h": 28, "lean": -14, "r": [7, 18], "a": 74}, "out"], [4, {}]], [Red.slash(4, 4, 6), Red.pillar(9, 60, 1.35, 4), Red.burst(13, 0.9, 2)], 12),
+		_move("attack_diag_heavy_09_fala", "Great wave: hip, back and shoulder one after another behind a dragging sword, the crescent tears loose and flies up.", [
+			[7, {"x": -6, "h": 15, "lean": 44, "bow": -5, "head": 24, "yaw": -20, "r": [-17, -5], "a": 198, "l": [10, -9], "f": [11, 0], "b": [-19, 0]}, "out"],
+			[3, {"x": 6, "h": 17, "lean": 34, "bow": -4, "yaw": 0, "r": [-16, -6], "a": 206, "f": [22, 0], "b": [-17, 0]}, "in"],
+			[3, {"x": 18, "h": 28, "lean": 4, "bow": 1, "head": 18, "r": [15, 12], "a": 406, "l": [-14, -2], "f": [32, 0], "b": [-6, 0]}, "hit"],
+			[7, {"x": 21, "h": 29, "lean": -8, "r": [6, 18], "a": 442}, "out"], [4, {}]], [{"k": "blaze_wave", "f": 10, "len": 4, "angle": 42, "seed": 3, "size": 1.6}], 12),
+		_move("attack_diag_heavy_10_salto_w_tyl", "Backflip: he kicks off the opponent's chest over backwards and the sword draws the whole circle with him.", [
+			[4, {"x": 0, "h": 15, "lean": 34, "bow": -4, "head": 24, "r": [-13, -5], "a": 200, "l": [8, -8], "f": [10, 0], "b": [-9, 0]}, "out"],
+			[4, {"x": 12, "h": 38, "lean": -14, "bow": 1, "head": 26, "r": [15, 8], "a": 400, "l": [-12, 2], "fa": [19, -13], "ba": [-4, 26]}, "hit"],
+			[5, {"x": 6, "h": 64, "lean": 10, "bow": -4, "head": 24, "flip": -245, "r": [15, 6], "a": 392, "fa": [15, 8], "ba": [9, 15]}, "lin"],
+			[5, {"x": -8, "h": 18, "lean": 32, "bow": -4, "head": 18, "flip": -360, "r": [14, 0], "a": 372, "f": [6, 0], "b": [-23, 0]}, "down"],
+			[6, {"x": -12, "h": 16, "f": [5, 0], "b": [-29, 0], "ring": 2.0}, "out"]], [Red.slash(4, 12, 4, 1.3), Red.burst(8, 0.9, 5, [36, 62])], -8),
 	]
