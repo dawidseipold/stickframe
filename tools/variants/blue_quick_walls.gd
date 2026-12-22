@@ -15,10 +15,13 @@ const TOP: float = 112.0
 const POINT: Vector2 = Vector2(27, 62)
 const TO_HAND: float = 51.3
 const SHAFT: float = 1.5
-## Where he stands on it.
-const STAND: float = -27.0
+## Where he stands on it. He does it as if it were nothing: straight legs, a long back, still arms, the chin down at
+## the opponent (Dawid 2026-12-22). Bent knees close together, a level seat or a hand at the hip look dainty.
+const STAND: float = -22.0
 ## How far the shaft gives under him when he lands (degrees).
 const BEND: float = 5.0
+## How far his knees give then: hardly at all.
+const DIP: float = 5.0
 ## Where the jump off leaves him.
 const AWAY: float = -118.0
 const AWAY_UP: float = 132.0
@@ -61,7 +64,7 @@ static func _on_shaft(up: float, front: float, back: float, more: Dictionary, be
 ## rest[0] over it, feet rest[1] ahead and rest[2] behind, and the rest of the pose). Then the jump off out of that pose.
 static func _stand(name: String, notes: String, way: Array, rest: Array, turned: Dictionary = {}, effects: Array = []) -> Array[Dictionary]:
 	var from: Dictionary = {"x": -62, "h": 66, "lean": 14, "bow": -2, "fa": [12, 21], "ba": [-9, 27], "r": [-3, -8], "a": 10}
-	var land: Dictionary = _on_shaft(minf(rest[0], 17.0) - 3.0, 11, 11, Kit.mix({"lean": 36, "bow": -5.5, "head": 0, "r": [6, -12], "l": [-12, -6]}, turned), BEND)
+	var land: Dictionary = _on_shaft(rest[0] - DIP, rest[1], rest[2], Kit.mix(Kit.mix(rest[3], {"lean": float(rest[3]["lean"]) + 8.0}), turned), BEND)
 	var still: Dictionary = _on_shaft(rest[0], rest[1], rest[2], Kit.mix(rest[3], turned))
 	var breath: Dictionary = Kit.mix(still, {"h": float(still["h"]) - 0.8, "lean": float(rest[3]["lean"]) + 1.5, "fa": [still["fa"][0], still["fa"][1] - 0.8], "ba": [still["ba"][0], still["ba"][1] - 0.8]})
 	var up := Kit.seq("wall_stand_%s" % name, notes, [
@@ -69,9 +72,8 @@ static func _stand(name: String, notes: String, way: Array, rest: Array, turned:
 		[2, {"x": -44, "h": 54, "lean": 40, "bow": -2, "R": [44 + POINT.x - TO_HAND, POINT.y], "a": 0, "g": -10, "fa": [4, 26], "ba": [-22, 22]}, "hit"]]
 		+ way + [[2, land, "out", "land"], [5, _on_shaft(rest[0], rest[1], rest[2], Kit.mix(rest[3], turned), -BEND * 0.3), "out"], [4, still], [12, breath], [12, still]], {"start": from, "back": false, "effects": effects})
 	var start: Dictionary = _on_shaft(rest[0], rest[1], rest[2], rest[3])
-	start["yaw"] = 180
 	var off := Kit.seq("wall_jump_%s" % name, "Off the spear: he drops onto it, a hand on the shaft, it throws him up and he takes it along; a bolt hangs where he went.", [
-		[4, _on_shaft(11, 11, 11, {"lean": 58, "bow": -6, "head": -6, "hold": true, "a": 180, "r": [-8, -20], "l": [4, -14]}, BEND), "out"],
+		[4, _on_shaft(11, 13, 28, {"lean": 52, "bow": -6, "head": -6, "hold": true, "a": 180, "wide": 0, "rz": 0, "lz": 0, "r": [-6, -20], "l": [-16, -4]}, BEND), "out"],
 		[2, {"x": STAND - 8, "h": POINT.y + 31, "lean": 34, "bow": -1.5, "head": -8, "r": [-4, -8], "a": 160, "g": 13, "grip": true, "fa": [-5, 31], "ba": [-14, 28]}, "snap", "takeoff"],
 		[3, {"x": AWAY + 10, "h": AWAY_UP, "lean": 50, "bow": -2, "head": -6, "r": [12, 6], "a": 30, "fa": [-29, 14], "ba": [-22, 22]}, "out", "apex"],
 		[3, {"x": AWAY + 4, "h": AWAY_UP + 1, "lean": 32, "bow": -4, "r": [4, -2], "a": 16, "fa": [8, 18], "ba": [-22, 19]}, "out"],
@@ -84,21 +86,21 @@ static func _stand(name: String, notes: String, way: Array, rest: Array, turned:
 
 static func _stands() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	out.append_array(_stand("01_przykuc", "Crouched: he drives the spear into the wall, swings up over it with a half turn and crouches on the shaft, one hand on it, his eyes on the opponent.", [
-		[5, Kit.mix({"x": -42, "h": 92, "yaw": 100, "lean": 24, "bow": -5, "r": [8, -8], "l": [4, -12], "fa": [10, 12], "ba": [4, 15]}, _stuck()), "out"]],
-		[13, 11, 11, {"lean": 56, "bow": -6, "head": -10, "r": [-7, -21], "l": [6, -13]}]))
-	out.append_array(_stand("02_spokojny", "Calm: he drives the spear in, steps up onto it as if it were a stair, turns round and stands there straight, his arms folded.", [
-		[4, Kit.mix({"x": -44, "h": 84, "yaw": 20, "lean": 24, "bow": -4, "r": [10, -10], "l": [-8, -12], "fa": [12, 19], "ba": [-10, 30]}, _stuck()), "out"],
-		[3, {"x": -32, "h": 97, "yaw": 110, "lean": 6, "bow": -2, "fa": [6, 28], "ba": [-4, 30]}, "lin"]],
-		[31.5, 6, 6, {"lean": 0, "bow": -1.5, "head": 6, "r": [9, -9], "l": [6, -12]}]))
-	out.append_array(_stand("03_salto", "Somersault: the stab throws his legs up, he rolls over the shaft and lands on it wide and low, his arms out for balance.", [
+	out.append_array(_stand("01_rece_skrzyzowane", "Arms folded: up onto it in one step, half turned round, and he stands there on straight, spread legs with his arms folded and looks down at the opponent.", [
+		[4, Kit.mix({"x": -42, "h": 84, "yaw": 20, "lean": 28, "bow": -4, "r": [14, -8], "l": [-14, -10], "fa": [14, 18], "ba": [-14, 28]}, _stuck()), "out"],
+		[3, {"x": -29, "h": 96, "yaw": 90, "lean": 6, "bow": -3, "r": [7, -8], "l": [6, -11], "rz": -5, "lz": 5, "wide": 6, "fa": [3, 28], "ba": [-3, 29]}, "lin"]],
+		[29.5, 1, 1, {"yaw": 118, "lean": -2, "bow": -1, "head": 6, "wide": 11, "r": [7, -8], "l": [6, -11], "rz": -5, "lz": 5}]))
+	out.append_array(_stand("02_oparty", "Leaning: a half turn over the shaft, and he leans with his back on the wall, one sole against it, his arms folded, the head down, as if he had been waiting there.", [
+		[6, Kit.mix({"x": -22, "h": 100, "yaw": 90, "lean": 12, "bow": -4, "r": [10, -8], "l": [-10, -8], "fa": [8, 20], "ba": [-6, 24]}, _stuck()), "out"]],
+		[31.5, 7, 0, {"x": 4, "yaw": 145, "lean": -13, "bow": -1, "head": 24, "wide": 1, "ba": [-12, 16], "r": [7, -8], "l": [6, -11], "rz": -5, "lz": 5}]))
+	out.append_array(_stand("03_kuca", "Squat: a somersault over the shaft, and he sits on his heels on it with his knees apart, the forearms over them and the hands hanging, watching from above.", [
 		[3, Kit.mix({"x": -44, "h": 84, "lean": 34, "bow": -4, "r": [10, -12], "l": [6, -14], "flip": 90, "fa": [6, 28], "ba": [-6, 30]}, _stuck()), "out"],
-		[6, {"x": -34, "h": 108, "yaw": 180, "flip": 300, "lean": 28, "bow": -7, "head": 12, "r": [8, -8], "l": [6, -10], "fa": [12, 9], "ba": [7, 11]}, "lin"]],
-		[17, 12, 13, {"lean": 30, "bow": -5, "head": -2, "r": [15, -4], "l": [-15, -2]}], {"flip": 360}))
-	out.append_array(_stand("04_blysk", "Flash: the spear is in the wall and he is already standing on it on one leg, the other knee drawn up; a bolt hangs on the way up.", [
+		[6, {"x": -34, "h": 108, "yaw": 120, "flip": 300, "lean": 28, "bow": -7, "head": 12, "r": [8, -8], "l": [6, -10], "fa": [12, 9], "ba": [7, 11]}, "lin"]],
+		[12, 3, -2, {"yaw": 118, "lean": 34, "bow": -6, "head": -6, "wide": 7, "r": [10, -13], "l": [10, -13], "rz": 5, "lz": -5}], {"flip": 360}))
+	out.append_array(_stand("04_blysk", "Flash: the spear is in the wall and he already stands on its very end, straight as a post, the arms long at his sides, the chin down.", [
 		[2, _stuck(), "lin"],
-		[2, {"x": -30, "h": 98, "yaw": 180, "lean": 20, "bow": -3, "r": [8, -6], "l": [-8, -6], "fa": [8, 24], "ba": [-8, 26]}, "out"]],
-		[31, 7, 2, {"lean": 10, "bow": -3.5, "head": 2, "r": [13, -9], "l": [-12, -10], "fa": [6, 16]}], {}, [Kit.mix(FLASH, {"f": 7})]))
+		[2, {"x": -32, "h": 99, "yaw": 130, "lean": 4, "bow": -2, "r": [2, -21], "l": [2, -21], "rz": 5, "lz": -5, "wide": 4, "fa": [3, 31], "ba": [-3, 31]}, "out"]],
+		[31.8, 1, 1, {"x": -31, "yaw": 118, "lean": -2, "bow": -1, "head": 14, "wide": 4, "r": [1, -22], "l": [1, -22], "rz": 5, "lz": -5}], {}, [Kit.mix(FLASH, {"f": 7})]))
 	return out
 
 

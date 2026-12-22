@@ -14,6 +14,8 @@ extends RefCounted
 ##   g           where the left hand holds the shaft (pixels from the right hand)
 ##   yaw, flip   body turned about the vertical / rolled head over heels (degrees, may pass 360)
 ##   roll        the body turned about its own spear, like a drill (degrees, may pass 360; feet in the air)
+##   wide        feet apart sideways, each this far out (pixels; shows when the body is turned to the viewer)
+##   rz, lz      hand moved sideways, towards his right + (arms folded, hands on the knees)
 ##   tilt        spear towards the viewer       wl   weapon layer (NAN = automatic)
 ##   ring        the spear shakes out by this many degrees from this key on
 ##   W           the spear let go: its holding point at [x, height] in the clip; hold = true takes it back
@@ -34,15 +36,17 @@ const FOREARM: float = 11.5
 const THIGH: float = 16.5
 const SHIN: float = 16.5
 const DEPTH: float = 3.0
+## Feet this far out turn the knees out halfway to the side.
+const WIDE_KNEES: float = 8.0
 const LEG_REACH: float = THIGH + SHIN - 0.4
 const ARM_REACH: float = UPPER_ARM + FOREARM - 0.4
 ## The guard every ground move starts from and returns to.
 const GUARD: Dictionary = {"x": 0.0, "h": 30.0, "lean": 6.0, "bow": -1.0, "head": 0.0, "f": [9, 0], "b": [-9, 0],
-	"r": [-5, -11], "a": 10.0, "grip": true, "g": 14.0, "yaw": 0.0, "flip": 0.0, "roll": 0.0, "tilt": 0.0, "wl": NAN}
+	"r": [-5, -11], "a": 10.0, "grip": true, "g": 14.0, "yaw": 0.0, "flip": 0.0, "roll": 0.0, "tilt": 0.0, "wide": 0.0, "rz": 0.0, "lz": 0.0, "wl": NAN}
 ## In the air: long, tucked a little, the spear ready. The clip stays at one height; the game moves him.
 const AIR: Dictionary = {"x": 0.0, "h": 84.0, "lean": 8.0, "bow": -1.0, "head": 0.0, "fa": [10, 23], "ba": [-7, 28],
 	"r": [-3, -8], "a": 10.0, "grip": true, "g": 14.0}
-const NUMBERS: PackedStringArray = ["x", "h", "lean", "bow", "head", "a", "g", "yaw", "flip", "roll", "tilt"]
+const NUMBERS: PackedStringArray = ["x", "h", "lean", "bow", "head", "a", "g", "yaw", "flip", "roll", "tilt", "wide", "rz", "lz"]
 const RING_DECAY: float = 9.0
 const RING_SPEED: float = 0.55
 const BREATH_DEGREES: float = 1.1
@@ -473,6 +477,15 @@ func _pose_at(states: Array, t: int, id: StringName, dig: bool) -> SFStickPose:
 	pts[9] = _p(leg_b[0], DEPTH)
 	pts[10] = _p(leg_b[1], DEPTH)
 
+	# Limbs out of the plane: the knees go out over the feet, the elbows out and down.
+	if s["wide"] > 0.01:
+		_limb_out(pts, 2, 7, _p(feet[0], -DEPTH - s["wide"]), THIGH, SHIN, Vector3(1.0, 0.0, -s["wide"] / WIDE_KNEES))
+		_limb_out(pts, 2, 9, _p(feet[1], DEPTH + s["wide"]), THIGH, SHIN, Vector3(1.0, 0.0, s["wide"] / WIDE_KNEES))
+	if absf(s["lz"]) > 0.01:
+		_limb_out(pts, 1, 3, _p(hand_l, -DEPTH + s["lz"]), UPPER_ARM, FOREARM, Vector3(-0.2, 0.6, -1.0))
+	if absf(s["rz"]) > 0.01:
+		_limb_out(pts, 1, 5, _p(hand_r, DEPTH + s["rz"]), UPPER_ARM, FOREARM, Vector3(-0.2, 0.6, 1.0))
+
 	pose.weapon = SFStickPose.Weapon.SPEAR
 	pose.weapon_size = SPEAR_SIZE
 	pose.weapon_hand = 6
@@ -533,6 +546,19 @@ func _pose_at(states: Array, t: int, id: StringName, dig: bool) -> SFStickPose:
 			warnings.append("%s @%d: left hand %.1f px off the shaft" % [id, t, off])
 	_check(pose, pts, dir3, id, t, dig)
 	return pose
+
+
+## Sets the two points from [param first] on of a limb from point [param root] of [param pts] to [param to], its joint
+## bent towards [param side].
+static func _limb_out(pts: PackedVector3Array, root: int, first: int, to: Vector3, upper: float, lower: float, side: Vector3) -> void:
+	var from: Vector3 = pts[root]
+	var line: Vector3 = (to - from).limit_length(upper + lower - 0.4)
+	var far: float = maxf(line.length(), 0.1)
+	var along: Vector3 = line / far
+	var part: float = (upper * upper - lower * lower + far * far) / (2.0 * far)
+	var out: Vector3 = (side - along * side.dot(along)).normalized()
+	pts[first] = from + along * part + out * sqrt(maxf(upper * upper - part * part, 0.0))
+	pts[first + 1] = from + line
 
 
 ## Which way the spear of state [param s] points on the stage.
