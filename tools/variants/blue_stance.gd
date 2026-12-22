@@ -117,28 +117,28 @@ static func _landings() -> Array[Dictionary]:
 			[4, Kit.mix(calm, {"h": 18, "lean": 9, "head": 12, "f": [9, 0], "b": [-9, 0]}), "out"],
 			[2, {"h": 17.5}], [6, tall], [6, Kit.guard(0.0), "out"]]),
 		_land("land_heavy_05_nisko", "Low, from high up: down to the heels, a moment of stillness, and he rises slowly.", true, [
-			[4, Kit.mix(calm, {"h": 12, "lean": 16, "bow": -3, "head": 16, "f": [10, 0], "b": [-9, 0], "a": 12, "ring": 1.5}), "out"],
-			[7, {"h": 11.5}], [10, tall], [2, {}], [6, Kit.guard(0.0), "out"]]),
+			[4, Kit.mix(calm, {"h": 13.5, "lean": 16, "bow": -3, "head": 16, "f": [10, 0], "b": [-5, 0], "a": 12, "ring": 1.5}), "out"],
+			[7, {"h": 13}], [10, tall], [2, {}], [6, Kit.guard(0.0), "out"]]),
 		_land("land_light_06_szeroko", "Wide: the feet land far apart, he sits deep between them.", false, [
-			[4, Kit.mix(calm, {"h": 17, "lean": 14, "head": 6, "f": [17, 0], "b": [-18, 0], "r": [-10, -15], "a": 8}), "out"],
-			[2, {"h": 16.5}], [6, Kit.mix(tall, {"h": 29, "f": [12, 0], "b": [-12, 0]})], [5, Kit.guard(0.0), "out"]]),
+			[4, Kit.mix(calm, {"h": 18, "lean": 14, "head": 6, "f": [17, 0], "b": [-18, 0], "r": [-10, -15], "a": 8}), "out"],
+			[2, {"h": 17.5}], [6, Kit.mix(tall, {"h": 29, "f": [12, 0], "b": [-12, 0]})], [5, Kit.guard(0.0), "out"]]),
 		_land("land_heavy_06_szeroko", "Wide, from high up: the feet slide apart until he is close to the ground, then he draws them in again.", true, [
-			[3, Kit.mix(calm, {"h": 15, "lean": 18, "bow": -3, "head": 8, "f": [19, 0], "b": [-20, 0], "r": [-12, -12], "a": 8}), "out"],
-			[5, {"h": 12, "lean": 22, "f": [23, 0], "b": [-24, 0], "ring": 1.5}, "out"],
+			[3, Kit.mix(calm, {"h": 17, "lean": 18, "bow": -3, "head": 8, "f": [19, 0], "b": [-20, 0], "r": [-12, -12], "a": 8}), "out"],
+			[5, {"h": 15.5, "lean": 22, "f": [23, 0], "b": [-24, 0], "ring": 1.5}, "out"],
 			[5, {}], [9, Kit.mix(tall, {"h": 29, "f": [11, 0], "b": [-11, 0]})], [6, Kit.guard(0.0), "out"]]),
 		_land("land_light_07_na_jednej", "One leg: deep on the back leg, the front one straight out ahead of him.", false, [
 			[4, Kit.mix(calm, {"h": 16, "lean": 12, "head": 8, "f": [27, 0], "b": [-5, 0], "r": [-10, -14], "a": 10}), "out"],
 			[2, {"h": 15.5}], [6, Kit.mix(tall, {"h": 29, "x": 6, "f": [16, 0], "b": [-5, 0]})], [6, Kit.guard(6.0, {"f": [16, 0], "b": [-4, 0]}), "out"]]),
 		_land("land_heavy_07_na_jednej", "One leg, from high up: down onto the heel of the back leg, the front one slides out long, and he rises over it.", true, [
-			[3, Kit.mix(calm, {"h": 13, "lean": 14, "bow": -3, "head": 10, "f": [25, 0], "b": [-5, 0], "r": [-12, -11], "a": 12}), "out"],
-			[5, {"h": 10.5, "lean": 20, "f": [30, 0], "ring": 1.5}, "out"],
+			[3, Kit.mix(calm, {"h": 13.5, "lean": 14, "bow": -3, "head": 10, "f": [25, 0], "b": [-4, 0], "r": [-12, -11], "a": 12}), "out"],
+			[5, {"h": 12, "lean": 20, "f": [30, 0], "ring": 1.5}, "out"],
 			[5, {}], [9, Kit.mix(tall, {"h": 28.5, "x": 12, "f": [23, 0], "b": [0, 0]})], [6, Kit.guard(13.0, {"f": [23, 0], "b": [2, 0]}), "out"]]),
 		_land("land_light_08_na_bark", "Onto the shoulder: deep on both legs, and as he rises the spear goes over onto his shoulder, the way he stands.", false, [
 			[4, Kit.mix(calm, {"h": 18, "lean": 10, "head": 10, "f": [11, 0], "b": [-9, 0]}), "out"],
 			[2, {"h": 17.5, "a": 10}], [7, Kit.mix(ON_SHOULDER, {"x": -1, "h": 29.5, "lean": 5, "bow": -2, "head": 5, "f": [9, 0], "b": [-6, 0]})],
 			[4, Kit.mix(ON_SHOULDER, {"x": -2, "h": 30.5, "lean": 2, "b": [-5, 0], "ring": 1.5}), "out"]]),
 		_land("land_heavy_08_na_bark", "Onto the shoulder, from high up: down to the heels, still, then he rises slowly and lays the spear on his shoulder.", true, [
-			[4, Kit.mix(calm, {"h": 12, "lean": 17, "bow": -3, "head": 15, "f": [12, 0], "b": [-9, 0], "a": 10, "ring": 1.5}), "out"],
-			[7, {"h": 11.5}], [11, Kit.mix(ON_SHOULDER, {"x": -1, "h": 29.5, "lean": 6, "bow": -2, "head": 6, "f": [9, 0], "b": [-6, 0]})],
+			[4, Kit.mix(calm, {"h": 13.5, "lean": 17, "bow": -3, "head": 15, "f": [12, 0], "b": [-5, 0], "a": 10, "ring": 1.5}), "out"],
+			[7, {"h": 13}], [11, Kit.mix(ON_SHOULDER, {"x": -1, "h": 29.5, "lean": 6, "bow": -2, "head": 6, "f": [9, 0], "b": [-6, 0]})],
 			[5, Kit.mix(ON_SHOULDER, {"x": -2, "h": 30.5, "lean": 2, "b": [-5, 0], "ring": 1.5}), "out"]]),
 	]
