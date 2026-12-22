@@ -16,10 +16,11 @@ const RUN_WALL: float = 96.0
 const IDLE_WALL: float = 14.0
 ## The spear on his shoulder held steeper, so that its butt stays off the wall in front of him.
 const STEEP: Dictionary = {"r": [4, -1], "a": 122}
-## Where he looks, only with the head (Dawid 2026-12-22): the neck, the gaze (-1 over his shoulder).
+## Where he looks, only with the head and not far, as a neck can (Dawid 2026-12-22): the neck, the gaze (-1 over his
+## shoulder).
 const LOOKS: Dictionary = {
-	"forward": [22.0, 1.0], "up_forward": [-16.0, 1.0], "up": [-46.0, 1.0], "up_back": [-62.0, -1.0],
-	"back": [-20.0, -1.0], "down_back": [-94.0, -1.0], "down": [66.0, 1.0], "down_forward": [44.0, 1.0]}
+	"forward": [15.0, 1.0], "up_forward": [-12.0, 1.0], "up": [-30.0, 1.0], "up_back": [-42.0, -1.0],
+	"back": [-18.0, -1.0], "down_back": [-60.0, -1.0], "down": [40.0, 1.0], "down_forward": [28.0, 1.0]}
 
 
 static func clips() -> Array[Dictionary]:
