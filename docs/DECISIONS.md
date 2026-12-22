@@ -2,6 +2,10 @@
 
 Owner: Dawid. Newest first. A newer line wins over an older one and over everything in [legacy/](legacy/). Add a line whenever Dawid decides something; never rewrite history, strike it through instead.
 
+## 2026-12-22: red's animation set (#43)
+- **All of red's moves are gone through again, one kind at a time, about ten versions each** (Dawid 2026-12-22): the moves he already has go into the same numbered pool as the new ones, and Dawid picks by number, as with blue.
+- **Red gets new fire effects with these moves, made by Claude** (Dawid 2026-12-22). For red's fire this wins over "visual effects are made by ChatGPT" (2026-12-20).
+
 ## 2026-12-22: blue's animation set (#231)
 - **Blue gets a full animation set in variants** (Dawid, 2026-12-21/22): 10 variants of each of his 3 skills, 20 ults, 5 variants of every other move in [ANIMATION_STATUS.md](ANIMATION_STATUS.md). He approved the storyboards and the full list of moves.
 - **Blue's powers are ice and lightning, red's are fire** (Dawid 2026-12-22).
