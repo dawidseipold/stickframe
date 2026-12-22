@@ -589,7 +589,7 @@ static func _turn_round(pose: SFStickPose) -> void:
 
 func _check(pose: SFStickPose, pts: PackedVector3Array, dir3: Vector3, id: StringName, t: int, dig: bool) -> void:
 	for end: float in ([] if _bare else [SPEAR_TIP, SPEAR_BUTT]):
-		var y: float = (pts[6] + dir3 * end * SPEAR_SIZE).y
+		var y: float = (pose.weapon_root() + dir3 * end * SPEAR_SIZE).y
 		if y > (14.0 if dig else 3.5):
 			warnings.append("%s @%d: spear %s %.0f px under the ground" % [id, t, "tip" if end > 0.0 else "butt", y])
 	for k in [0, 2, 4, 6, 7, 9]:
