@@ -23,6 +23,8 @@ const COIL: Dictionary = {"x": -7, "h": 20, "lean": 12, "bow": -3, "head": 0, "f
 const LUNGE: Dictionary = {"x": 22, "h": 18, "lean": 38, "bow": -3, "head": -10, "f": [41, 0], "b": [-8, 0], "r": [18, -1], "a": 0, "g": 12}
 ## Body and spear in one line at forty-five degrees.
 const RISE: Dictionary = {"x": 8, "h": 32, "lean": 22, "bow": 1, "head": -14, "f": [17, 0], "b": [-7, 1], "r": [16, 13], "a": 46, "g": 12}
+## Down on one knee, wound up under the spear.
+const KNEEL: Dictionary = {"x": 0, "h": 15, "lean": 16, "bow": -4, "head": -6, "f": [15, 0], "b": [-16, 0], "r": [8, -9], "a": 86, "g": 12}
 ## Stretched under a spear that points straight up.
 const REACH: Dictionary = {"x": 1, "h": 32.6, "lean": -4, "bow": 2, "head": -10, "f": [7, 0], "b": [-6, 1], "r": [5, 21], "a": 90, "g": 12}
 
@@ -201,74 +203,66 @@ static func _diagonal() -> Array[Dictionary]:
 	]
 
 
+## All of them come off the knees: he drops, and the legs straighten the blow up to the point
+## (Dawid 2026-12-22). The feet stay on the ground.
 static func _up() -> Array[Dictionary]:
 	return [
-		_move("attack_up_light_01_wystrzal", "Shot: a deep crouch and he is in the air under his own spear.", [
-			[5, {"x": 0, "h": 13, "lean": 26, "bow": -5, "r": [8, -8], "a": 84, "g": 11, "f": [10, 0], "b": [-11, 0]}, "out"],
-			[2, Kit.mix(REACH, {"h": 46, "fa": [3, 33], "ba": [-5, 32]}), "hit"],
-			[4, {"h": 54, "ring": 1.5}, "out"],
-			[5, {"h": 20, "lean": 16, "bow": -2, "head": 0, "r": [6, 0], "a": 74, "f": [10, 0], "b": [-10, 0]}, "down"]],
-			[_bolt(7, 0.7, 2)]),
-		_move("attack_up_light_02_teczka", "Rainbow: the blade travels from the ground in front to the ground behind, straight over his head.", [
-			[4, {"x": -2, "h": 19, "lean": 26, "bow": -4, "r": [11, -10], "a": -16, "g": 10, "b": [-15, 0]}, "out"],
-			[4, {"x": 3, "h": 32, "lean": -10, "bow": 3, "head": -8, "r": [4, 20], "a": 104, "f": [12, 0], "b": [-8, 0]}, "hit"],
-			[3, {"x": 1, "h": 29, "lean": -20, "r": [-10, 15], "a": 168}, "out"],
-			[3, {"x": 1, "h": 32.4, "lean": -4, "r": [5, 21], "a": 84, "g": 12}, "hit"],
-			[4, {"ring": 2.0}, "out"]]),
-		_move("attack_up_light_03_sruba", "Screw: he drills up, two turns round the shaft.", [
-			[4, {"x": 0, "h": 14, "lean": 20, "bow": -4, "r": [7, -7], "a": 86, "g": 11, "yaw": -60, "f": [9, 0], "b": [-10, 0]}, "out"],
-			[4, Kit.mix(REACH, {"h": 46, "yaw": 360, "fa": [4, 32], "ba": [-5, 31]}), "hit"],
-			[6, {"h": 58, "yaw": 720}, "out"],
-			[5, {"h": 21, "lean": 14, "bow": -2, "head": 0, "r": [6, 0], "a": 74, "f": [10, 0], "b": [-10, 0]}, "down"]],
-			[_ice("ice_crystal", 6, {"air": [6, 142]}, 0.28, 3)]),
-		_move("attack_up_light_04_smiglo", "Rotor: the spear whirls level above his head, three turns, everything above him is cut.", [
-			[4, {"x": 0, "h": 21, "lean": 12, "bow": -2, "r": [8, 2], "a": 14, "yaw": -70, "g": 9, "b": [-13, 0]}, "out"],
-			[4, {"h": 32, "lean": -2, "head": -8, "r": [4, 21], "a": 8, "yaw": 300, "f": [8, 0], "b": [-8, 0]}, "hit"],
-			[4, {"h": 32.4, "yaw": 660}, "lin"], [4, {"yaw": 1020}, "lin"],
-			[3, {"yaw": 1080, "h": 31, "r": [5, 20], "a": 24, "ring": 2.0}, "out"]],
-			[_charge(4, 14)]),
-		_move("attack_up_light_05_seria", "Burst: five stabs at the sky, hands too quick to follow, up on his toes for the last.", [
-			[4, {"x": 0, "h": 20, "lean": 14, "bow": -3, "r": [7, -8], "a": 78, "g": 12, "b": [-12, 0]}, "out"],
-			[2, {"h": 30, "lean": -2, "head": -8, "r": [9, 17], "a": 76}, "hit"], [2, {"h": 27, "r": [6, -2], "a": 88}],
-			[2, {"h": 31, "r": [4, 19], "a": 98}, "hit"], [2, {"h": 27, "r": [6, -2], "a": 88}],
-			[2, {"h": 31, "r": [8, 18], "a": 82}, "hit"], [2, {"h": 27, "r": [6, -2], "a": 90}],
-			[2, {"h": 31, "r": [4, 19], "a": 95}, "hit"], [3, {"h": 22, "lean": 6, "r": [7, -6], "a": 88}, "out"],
-			[2, Kit.mix(REACH, {"h": 39, "fa": [3, 33], "ba": [-5, 31]}), "hit"],
-			[3, {"h": 41, "ring": 1.5}, "out"], [3, {"h": 25, "lean": 8, "head": 0, "f": [9, 0], "b": [-9, 0], "r": [6, 2], "a": 78}, "down"]]),
-		_move("attack_up_light_06_salto", "Moon kick: a backflip on the spot, the blade draws the whole circle.", [
-			[4, {"x": 0, "h": 16, "lean": 24, "bow": -4, "r": [10, -10], "a": 4, "g": 10, "f": [10, 0], "b": [-12, 0]}, "out"],
-			[3, {"x": 2, "h": 42, "lean": -8, "bow": 3, "r": [8, 18], "a": 74, "flip": -20, "fa": [6, 31], "ba": [-4, 32]}, "hit"],
-			[6, {"x": -2, "h": 58, "flip": -200, "fa": [14, 14], "ba": [8, 18], "a": -30}, "out"],
-			[5, {"x": -4, "h": 42, "flip": -345, "lean": 8, "bow": -2, "a": -285, "r": [10, 4], "fa": [9, 25], "ba": [-5, 28]}, "lin"],
-			[3, {"x": -4, "h": 20, "flip": -360, "lean": 22, "r": [4, -8], "a": -348, "f": [7, 0], "b": [-16, 0]}, "in"]],
-			[_charge(4, 10)]),
-		_move("attack_up_light_07_kolana", "Spire: he drops to one knee, the spear goes up and ice stands up round it.", [
-			[4, {"x": 0, "h": 29, "lean": -8, "r": [4, 6], "a": 76, "g": 12, "bow": 2}, "out"],
-			[3, {"x": 2, "h": 15, "lean": 16, "bow": -4, "r": [8, -7], "a": 88, "f": [18, 0], "b": [-16, 0]}, "in"],
-			[2, {"x": 2, "h": 19, "lean": -6, "bow": 2, "head": -12, "r": [5, 21], "a": 90, "f": [18, 0], "b": [-13, 0]}, "hit"],
-			[6, {"h": 20, "ring": 2.0}, "out"]],
-			[_ice("ice_nova", 8, {"spot": [2, 0]}, 0.42, 2)]),
-		_move("attack_up_light_08_podrzut", "Toss: the spear flies up on its own, turns once, and is back in his hands before he lands.", [
-			[4, {"x": 0, "h": 16, "lean": 18, "bow": -4, "r": [8, -8], "a": 82, "g": 11, "b": [-12, 0]}, "out"],
-			[2, Kit.mix(REACH, {"h": 32.6}), "hit"],
-			[4, {"W": [6, 122], "a": 260, "r": [6, 19], "l": [9, 14], "h": 38, "fa": [4, 32], "ba": [-6, 31]}, "out"],
-			[4, {"W": [6, 104], "a": 450, "h": 46}, "in"],
-			[2, {"hold": true, "grip": true, "r": [5, 21], "a": 450, "h": 48}, "hit"],
-			[5, {"h": 20, "lean": 14, "bow": -2, "head": 0, "r": [6, 0], "a": 436, "f": [10, 0], "b": [-10, 0]}, "down"]],
-			[_bolt(6, 0.5, 2), _bolt(16, 0.7, 5)]),
-		_move("attack_up_light_09_nozyce", "Scissors: a cut up to the left, a cut up to the right, and the point goes through the middle.", [
-			[3, {"x": -1, "h": 21, "lean": 16, "bow": -3, "r": [10, -6], "a": 0, "g": 10, "b": [-14, 0]}, "out"],
-			[3, {"x": 1, "h": 31, "lean": -10, "bow": 2, "head": -6, "r": [0, 19], "a": 132}, "hit"],
-			[2, {"a": 148, "h": 29}, "out"],
-			[3, {"x": 3, "h": 31, "lean": 4, "r": [10, 16], "a": 44}, "hit"],
-			[3, {"x": 1, "h": 22, "lean": 8, "bow": -3, "r": [7, -6], "a": 84, "g": 12}, "out"],
-			[2, Kit.mix(REACH, {"h": 40, "fa": [3, 33], "ba": [-5, 31]}), "hit"],
-			[3, {"h": 43, "ring": 1.5}, "out"], [4, {"h": 23, "lean": 10, "head": 0, "f": [9, 0], "b": [-9, 0], "r": [6, 0], "a": 76}, "down"]]),
-		_move("attack_up_light_10_tyczka", "Whip: the spear whirls all the way round over his hands, comes up under the target and the butt follows.", [
-			[3, {"x": -2, "h": 28, "lean": -6, "bow": 1, "r": [2, 15], "a": 150, "g": 9, "b": [-13, 0]}, "out"],
-			[5, {"x": 1, "h": 32, "lean": -8, "bow": 3, "head": -8, "r": [6, 20], "a": -266, "f": [9, 0], "b": [-8, 0]}, "hit"],
-			[4, {"h": 27, "lean": 2, "r": [9, 8], "a": -400, "g": 9}, "in"],
-			[3, {"x": 2, "h": 36, "lean": -6, "r": [7, 21], "a": -452, "fa": [3, 33], "ba": [-6, 31]}, "hit"],
-			[3, {"h": 38, "ring": 1.5}, "out"], [4, {"h": 24, "lean": 10, "bow": -1, "head": 0, "f": [9, 0], "b": [-9, 0], "r": [4, 2], "a": -400}, "down"]],
-			[_ice("ice_crystal", 5, {"air": [8, 118]}, 0.28, 9)]),
+		_move("attack_up_light_01_wyprost", "Rise: down on one knee, then knee, hip, back and arms open one after another into one straight line.", [
+			[4, KNEEL, "out"], [2, {"h": 14, "r": [8, -11]}],
+			[2, {"h": 24, "lean": 6, "bow": -1, "r": [7, -2], "a": 88, "f": [11, 0], "b": [-11, 0]}, "in"],
+			[2, REACH, "hit"],
+			[5, {"ring": 2.0}, "out"]],
+			[_bolt(10, 0.65, 2)]),
+		_move("attack_up_light_02_mlynek", "Windmill: from the knee the butt end cracks up, the spear rolls back over the top, he sinks again and the blade goes up with the legs.", [
+			[4, Kit.mix(KNEEL, {"r": [9, -4], "a": 150, "g": 10}), "out"],
+			[3, {"x": 2, "h": 30, "lean": -4, "bow": 1, "r": [9, 18], "a": 246, "f": [12, 0], "b": [-9, 0]}, "hit"],
+			[5, Kit.mix(KNEEL, {"x": 2, "h": 16, "r": [7, -6], "a": 88, "g": 11}), "out"],
+			[3, Kit.mix(REACH, {"x": 3, "f": [10, 0], "b": [-5, 1]}), "hit"],
+			[5, {"ring": 2.0}, "out"]]),
+		_move("attack_up_light_03_z_obu_kolan", "Both knees: he falls on both knees, ice breaks out round them, and he stands straight up through it.", [
+			[4, {"x": 2, "h": 17, "lean": 14, "bow": -4, "head": -4, "f": [-11, 0], "b": [-15, 0], "r": [8, -8], "a": 86, "g": 12}, "out"],
+			[3, {"h": 16, "r": [8, -11]}],
+			[4, Kit.mix(REACH, {"x": -4, "f": [-2, 0], "b": [-9, 1]}), "hit"],
+			[5, {"ring": 2.0}, "out"]],
+			[_ice("ice_nova", 5, {"spot": [0, 0]}, 0.3, 2)]),
+		_move("attack_up_light_04_luk", "Arc: the blade starts at the ground in front of his knee and is carried overhead by the legs.", [
+			[4, Kit.mix(KNEEL, {"lean": 26, "r": [12, -8], "a": -14, "g": 10}), "out"], [1, {"h": 14}],
+			[4, Kit.mix(REACH, {"lean": -8, "r": [4, 21], "a": 98}), "hit"],
+			[5, {"a": 106, "ring": 2.0}, "out"]]),
+		_move("attack_up_light_05_wir", "Whirl: one turn on the knee, the spear low round him, and the turn unwinds upwards.", [
+			[3, Kit.mix(KNEEL, {"yaw": -40, "r": [10, -4], "a": 14, "g": 10}), "out"],
+			[6, {"h": 15, "r": [13, -5], "a": 10, "yaw": 300}, "in"],
+			[4, Kit.mix(REACH, {"yaw": 360}), "hit"],
+			[5, {"ring": 2.0}, "out"]],
+			[_charge(3, 10)]),
+		_move("attack_up_light_06_dwa_stopnie", "Two steps: a stab from the knee, a dip, and the second one takes him all the way up.", [
+			[4, KNEEL, "out"],
+			[2, {"h": 19, "lean": -2, "bow": 1, "head": -10, "r": [7, 19], "a": 84}, "hit"],
+			[3, {"h": 14, "lean": 14, "bow": -4, "r": [8, -10], "a": 88}, "out"],
+			[3, REACH, "hit"],
+			[5, {"ring": 2.0}, "out"]],
+			[_bolt(12, 0.6, 4)]),
+		_move("attack_up_light_07_zza_plecow", "Over the shoulder: the spear lies along his back, the straightening body throws it over and up.", [
+			[4, Kit.mix(KNEEL, {"lean": 30, "bow": -5, "r": [-2, 5], "a": 196, "g": 10}), "out"], [2, {"h": 14, "a": 202}],
+			[4, Kit.mix(REACH, {"x": 3, "lean": 2, "r": [7, 21], "a": 82, "f": [10, 0], "b": [-5, 1]}), "hit"],
+			[5, {"a": 76, "ring": 2.0}, "out"]]),
+		_move("attack_up_light_08_kolano", "Knee drive: he comes up off one leg, the back knee drives up with the spear.", [
+			[4, Kit.mix(KNEEL, {"x": -3}), "out"], [1, {"h": 14}],
+			[3, Kit.mix(REACH, {"x": 8, "h": 32.8, "lean": -2, "f": [9, 0], "b": [17, 21]}), "hit"],
+			[5, {"x": 9, "ring": 2.0}, "out"]]),
+		_move("attack_up_light_09_na_cala_dlugosc", "Full length: one hand at the very end pushes the spear up from the knee, the other arm swings down.", [
+			[4, Kit.mix(KNEEL, {"r": [9, -14], "a": 88, "g": 16}), "out"], [1, {"h": 14}],
+			[3, Kit.mix(REACH, {"r": [4, 22], "lean": 6, "l": [-10, -17]}), "hit"],
+			[4, {"ring": 2.0}, "out"],
+			[4, {"h": 29, "lean": 4, "r": [6, 8], "a": 84, "grip": true, "g": 11}, "in"]],
+			[_ice("ice_crystal", 7, {"air": [7, 122]}, 0.28, 3)]),
+		_move("attack_up_light_10_seria", "Ladder: three stabs, one from the knee, one half way, one at full height.", [
+			[4, KNEEL, "out"],
+			[2, {"h": 17, "lean": 2, "head": -8, "r": [9, 15], "a": 78}, "hit"],
+			[2, {"h": 18, "lean": 10, "r": [7, -6], "a": 90}],
+			[2, {"h": 25, "lean": -2, "r": [4, 18], "a": 98, "f": [12, 0], "b": [-12, 0]}, "hit"],
+			[2, {"h": 23, "lean": 8, "r": [7, -6], "a": 90}],
+			[2, REACH, "hit"],
+			[5, {"ring": 2.0}, "out"]],
+			[_charge(4, 12)]),
 	]
