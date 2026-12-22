@@ -1,15 +1,20 @@
 extends RefCounted
-## Blue falling fast and dropping through a platform (#231), four ways each, both sides. They end in the pose the
-## landings begin with (marker land), so that a landing can follow at once. The fast fall starts from the pose in the
-## air. The platform stands [constant PLATFORM] pixels high; he drops off it out of standing. Key format: variant_kit.gd.
+## Blue falling fast and dropping through a platform (#231), both sides. The fast fall (four ways) starts from the
+## pose in the air: the point goes straight down at once and he flies after it into the ground (Dawid 2026-12-22;
+## the first four took too long). The spear sticks (marker land) and he comes down low beside it, as in his picked
+## landing, and pulls it out into the guard. The drop through the platform (picked) ends in the pose the landings
+## begin with. The platform stands [constant PLATFORM] pixels high; he drops off it out of standing.
+## Key format: variant_kit.gd.
 
 const Kit := preload("res://tools/variants/variant_kit.gd")
 const Stance := preload("res://tools/variants/blue_stance.gd")
 
 const PLATFORM: float = 100.0
-## Where the fast fall begins and how low he opens for the landing.
-const HIGH: float = 190.0
-const OPEN: float = 92.0
+## Where the fast fall begins; the ticks to turn the point down, already falling, and to the ground.
+const HIGH: float = 230.0
+const TURN: int = 2
+const TURNED: float = 208.0
+const FLY: int = 6
 const COMING_DOWN: int = 3
 
 
@@ -21,33 +26,44 @@ static func clips() -> Array[Dictionary]:
 	return out
 
 
-## The landings' first pose, both hands on the spear, [param more] changed.
-static func _landing(more: Dictionary = {}) -> Dictionary:
-	return Kit.mix(Kit.mix({"x": 0, "head": 0, "grip": true, "g": 14}, Stance.FALL), more)
+## The landings' first pose, both hands on the spear.
+static func _landing() -> Dictionary:
+	return Kit.mix({"x": 0, "head": 0, "grip": true, "g": 14}, Stance.FALL)
 
 
-static func _fall(id: String, notes: String, phases: Array, turned: Dictionary = {}, effects: Array = []) -> Dictionary:
-	return Kit.seq(id, notes, phases + [[COMING_DOWN, _landing(turned), "lin", "land"]], {"start": Kit.mix(Kit.AIR, {"h": HIGH}), "back": false, "effects": effects})
+## The point down in [param pose], down until it is in the ground (the hips at [param touch] then), the body comes
+## down beside the spear, [param aside] from where it does in the first way so that the shaft stays where it struck,
+## a breath, and out into the guard. [param over]: he lets go, rolls once over the spear stuck there, and takes it again.
+static func _fall(id: String, notes: String, pose: Dictionary, touch: float, aside: float = 0.0, over: Array = []) -> Dictionary:
+	var turned: float = 0.0 if over.is_empty() else 360.0
+	var low: Dictionary = {"x": aside - 7, "h": 14, "lean": 12, "bow": -3, "head": 12, "flip": turned, "f": [aside + 4, 0], "b": [aside - 13, 0], "r": [11, 17], "a": turned - 88, "g": -11, "ring": 3.0}
+	var down: Array = [[3, low, "out"], [6, {"h": 13.5}]]
+	if not over.is_empty():
+		var loose: Dictionary = Kit.mix(low, {"l": [8, 12], "W": over, "stuck": -88})
+		loose.erase("g")
+		down = [[1, {"W": over, "stuck": -88}, "lin"], [4, loose, "lin"], [1, {"hold": true, "grip": true, "a": turned - 88, "g": -11}, "lin"], [6, {"h": 13.5}]]
+	return Kit.seq(id, notes, [[TURN, Kit.mix(pose, {"h": TURNED}), "out"], [FLY, {"h": touch}, "lin", "land"]] + down + [
+		[5, {"h": 26, "lean": 4, "head": 4, "r": [4, 9], "a": turned - 62}, "in"], [6, Kit.guard(aside, {"flip": turned, "a": turned + 10}), "out"]],
+		{"start": Kit.mix(Kit.AIR, {"h": HIGH}), "back": false})
 
 
 static func _falls() -> Array[Dictionary]:
-	var gather: Dictionary = {"h": HIGH + 1, "lean": 24, "bow": -5, "head": 8, "fa": [13, 14], "ba": [2, 18], "r": [2, -4], "a": 24}
 	return [
-		_fall("fast_fall_01_grot", "Point: he turns the spear down and follows it, long and straight.", [
-			[3, Kit.mix(gather, {"r": [8, 7], "a": -50, "g": -11}), "out"], [8, {"h": OPEN, "lean": 9, "bow": -2, "head": 10, "r": [9, 5], "a": -87, "g": -11, "fa": [0, 32], "ba": [-9, 30]}, "in"]]),
-		_fall("fast_fall_02_kamien", "Stone: he pulls everything in and drops like a stone.", [
-			[3, gather, "out"], [8, {"h": OPEN, "lean": 30, "bow": -7, "head": 14, "r": [3, -13], "a": 4, "fa": [13, 12], "ba": [5, 14]}, "in"]]),
-		_fall("fast_fall_03_blysk", "Flash: a breath, and he is down; a bolt hangs where he fell.", [
-			[4, gather, "out"], [3, {"h": OPEN - 4, "lean": 6, "bow": -2, "head": 10, "r": [2, 6], "a": 78, "fa": [4, 32], "ba": [-6, 31]}, "snap"]], {}, [{"k": "bolt_dash", "f": 4, "len": 6, "size": 1.0}]),
-		_fall("fast_fall_04_sruba", "Screw: straight as a post, two turns on the way down, the spear upright against him.", [
-			[3, Kit.mix(gather, {"yaw": -40, "r": [5, -5], "a": 60}), "out"], [9, {"h": OPEN, "lean": 5, "bow": -2, "head": 6, "yaw": 660, "r": [5, 2], "a": 86, "fa": [3, 32], "ba": [-4, 32]}, "in"]], {"yaw": 720}),
+		_fall("fast_fall_05_pion", "Plumb: straight as a post over the point, the feet beside the shaft.",
+			{"lean": 5, "bow": -2, "head": 12, "r": [8, -9], "a": -89, "g": -11, "fa": [1, 32], "ba": [-6, 31]}, 45, -1),
+		_fall("fast_fall_06_nurek", "Dive: head first behind the point, the whole body in one line; he goes over it onto his feet.",
+			{"lean": 0, "bow": -2, "head": 0, "flip": 172, "r": [3, 19], "a": 83, "g": 11, "fa": [2, 32], "ba": [-4, 31]}, 86, -11, [3, 50]),
+		_fall("fast_fall_07_kolano", "Knee: high over the spear, one knee up, the other leg long, all his weight on the shaft.",
+			{"lean": 20, "bow": -4, "head": 12, "r": [9, -2], "a": -89, "g": -11, "fa": [13, 13], "ba": [-9, 31]}, 38, 4),
+		_fall("fast_fall_08_dosiad", "Rider: both feet on the shaft, curled over it, he rides the spear into the ground.",
+			{"lean": 26, "bow": -6, "head": 10, "r": [5, -3], "a": -89, "g": -11, "fa": [13, 19], "ba": [11, 22]}, 40, 2),
 	]
 
 
-static func _drop(id: String, notes: String, phases: Array, turned: Dictionary = {}, effects: Array = []) -> Dictionary:
+static func _drop(id: String, notes: String, phases: Array) -> Dictionary:
 	var start: Dictionary = Stance.standing()
-	return Kit.seq(id, notes, phases + [[COMING_DOWN, _landing(turned), "lin", "land"]],
-		{"start": Kit.mix(start, {"h": start["h"] + PLATFORM, "f": [9, PLATFORM], "b": [-5, PLATFORM]}), "back": false, "effects": effects})
+	return Kit.seq(id, notes, phases + [[COMING_DOWN, _landing(), "lin", "land"]],
+		{"start": Kit.mix(start, {"h": start["h"] + PLATFORM, "f": [9, PLATFORM], "b": [-5, PLATFORM]}), "back": false})
 
 
 static func _platform_drops() -> Array[Dictionary]:
@@ -55,11 +71,4 @@ static func _platform_drops() -> Array[Dictionary]:
 	return [
 		_drop("platform_drop_01_spokojnie", "Calm: the knees give, the platform lets him through, the spear stays on his shoulder until the end.", [
 			[4, sink, "out"], [3, {"h": PLATFORM + 4, "lean": 5, "bow": -2, "fa": [5, 30], "ba": [-5, 31]}, "in", "takeoff"], [3, {"h": 82, "r": [6, 3], "a": 110, "fa": [6, 31], "ba": [-6, 31]}, "lin"]]),
-		_drop("platform_drop_02_blysk", "Flash: down on his heels, and he is under the platform; a bolt hangs where he went through.", [
-			[4, Kit.mix(sink, {"h": PLATFORM + 15, "lean": 20}), "out"], [3, {"h": 72, "lean": 6, "bow": -2, "r": [4, 5], "a": 84, "fa": [4, 32], "ba": [-5, 31]}, "snap", "takeoff"]], {}, [{"k": "bolt_dash", "f": 4, "len": 6, "size": 0.8}]),
-		_drop("platform_drop_03_sruba", "Screw: he turns about himself on the way through, the spear upright against him.", [
-			[4, Kit.mix(sink, {"yaw": -35, "r": [6, -2], "a": 120}), "out"], [6, {"h": 80, "lean": 4, "bow": -2, "head": 4, "yaw": 290, "r": [5, 2], "a": 88, "fa": [3, 32], "ba": [-4, 32]}, "in", "takeoff"]], {"yaw": 360}),
-		_drop("platform_drop_04_salto", "Somersault: a small hop, rolled up tight, head first through the platform and out onto his feet.", [
-			[3, sink, "out"], [3, {"h": PLATFORM + 36, "lean": 22, "bow": -5, "flip": 50, "r": [3, -6], "a": 70, "grip": true, "fa": [12, 16], "ba": [5, 20]}, "out", "takeoff"],
-			[7, {"h": 84, "lean": 30, "bow": -7, "flip": 300, "a": 316, "fa": [13, 12], "ba": [6, 14]}, "lin"]], {"flip": 360, "a": 376}),
 	]
