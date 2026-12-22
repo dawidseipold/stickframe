@@ -1,7 +1,7 @@
 extends RefCounted
 ## Blue at walls and ledges, fast (#231, Dawid 2026-12-22). He can't slide down a wall: he drives the spear into it
 ## and leans on the wall, standing on the shaft; the shaft gives under him and throws him off it, and the spear flies after him. At a ledge he
-## hangs by one hand, one sole on the wall and the spear upright; the climb and the jump off are flashes and start
+## hangs by one hand, both soles on the wall and the spear upright; the climb and the jump off are flashes and start
 ## in that very pose. Both sides. The wall stands to his right (wall_x, wall_top are saved in the clip). On the
 ## spear he faces away from the wall, as in the game; there feet and hands are given from the hips and the
 ## chest and ahead is away from the wall. Key format: variant_kit.gd.
@@ -34,8 +34,8 @@ const THROW: float = 6.0
 ## Where the jump off leaves him.
 const AWAY: float = -118.0
 const AWAY_UP: float = 132.0
-## Hanging by the left hand from the edge, one sole on the wall, the other leg long, the spear upright at his side.
-const HANG: Dictionary = {"x": -3, "h": 78, "lean": 10, "bow": -2.5, "head": 0, "fa": [16.5, 7], "ba": [-1, 32], "r": [-9, -17], "a": 91, "L": [17, 112], "grip": false}
+## Hanging by the left hand from the edge, both soles on the wall, one above the other (Dawid 2026-12-22), the spear upright at his side.
+const HANG: Dictionary = {"x": -3, "h": 78, "lean": 10, "bow": -2.5, "head": 0, "fa": [16.5, 7], "ba": [16.5, 25], "r": [-9, -17], "a": 91, "L": [17, 112], "grip": false}
 const FLASH: Dictionary = {"k": "bolt_dash", "len": 5, "size": 1.0}
 
 
@@ -113,10 +113,10 @@ static func _spear_jump() -> Dictionary:
 ## Out of the air onto the edge: the hand catches, the body swings in under it, one sole stops it on the wall.
 static func _grab() -> Dictionary:
 	var from: Dictionary = {"x": -26, "h": 72, "lean": 12, "bow": -2, "fa": [12, 21], "ba": [-9, 27], "r": [-3, -8], "a": 10, "grip": true}
-	return Kit.seq("ledge_grab_01_reka", "By one hand: it catches, the long body swings in under it, one sole stops it on the wall and the spear settles upright at his side.", [
+	return Kit.seq("ledge_grab_01_reka", "By one hand: it catches, the long body swings in under it, one sole stops it on the wall, the other foot comes up under it and the spear settles upright at his side.", [
 		[3, {"x": -9, "h": 79, "lean": 16, "bow": -2, "L": [23, 112], "r": [-12, -10], "a": 116, "g": 14, "grip": false, "fa": [-6, 31], "ba": [-14, 28]}, "snap", "impact"],
 		[4, {"x": -5, "h": 74, "lean": 2, "bow": -5, "L": [19, 112], "r": [-8, -17], "a": 84, "fa": [18.5, 2], "ba": [8, 30]}, "out"],
-		[5, HANG], [12, {"h": 77.2, "lean": 11.5, "a": 90, "fa": [16.5, 6.2]}], [12, HANG]], {"start": from, "back": false})
+		[5, HANG], [12, {"h": 77.2, "lean": 11.5, "a": 90, "fa": [16.5, 6.2], "ba": [16.5, 24.2]}], [12, HANG]], {"start": from, "back": false})
 
 
 ## Out of the hang: drawn together under the edge, a flash, and he stands on it.
