@@ -1,6 +1,6 @@
 extends RefCounted
-## Blue's movement on the ground and his jumps (#231): twenty-two slots, five ways each, no effects
-## (storyboards approved by Dawid 2026-12-22). Loops run in place, everything else travels; jumps
+## Blue's movement on the ground and his jumps (#231), five ways each, no effects (storyboards approved
+## by Dawid 2026-12-22); the run, the dashes and the dodges are in blue_quick_moves.gd. Loops run in place, everything else travels; jumps
 ## are one clip with takeoff, apex and land markers to cut at. Key format: variant_kit.gd.
 
 const Kit := preload("res://tools/variants/variant_kit.gd")
@@ -16,8 +16,7 @@ static func clips() -> Array[Dictionary]:
 	_standing(out)
 	_walking(out)
 	_running(out)
-	_dashes(out)
-	_dodges(out)
+	_steps_back(out)
 	_jumps(out)
 	_more_jumps(out)
 	_landings(out)
@@ -49,32 +48,6 @@ static func _walk(id: String, notes: String, ticks: int, stride: float, lift: fl
 			keys.append([at + roundi(ticks * beat[0]), p, "lin"])
 	var last: Dictionary = keys[0][1].duplicate(true)
 	keys.append([ticks * 2, last, "lin"])
-	return {"id": id, "notes": notes, "loop": true, "end_hold": 1, "keys": keys, "start": keys[0][1]}
-
-
-## A run in place, two strides of [param ticks]: reach, plant, push, both feet off.
-static func _run(id: String, notes: String, ticks: int, stride: float, base: Dictionary, sway: Dictionary = {}, bounce: float = 1.0) -> Dictionary:
-	var keys: Array = []
-	var s: float = stride
-	var h: float = base.get("h", 28.0)
-	for step in 2:
-		var on: String = "f" if step == 0 else "b"
-		var off: String = "b" if step == 0 else "f"
-		var way: float = 1.0 if step == 0 else -1.0
-		for beat: Array in [[0.0, s * 0.75, 0.0, -s, 13.0, 0.0], [0.25, s * 0.1, 0.0, -s * 0.5, 15.0, -2.0], [0.55, -s * 0.85, 0.0, s * 0.7, 13.0, 2.0], [0.8, -s * 1.15, 8.0, s, 8.0, 3.5]]:
-			var p: Dictionary = base.duplicate(true)
-			p["x"] = 0.0
-			p["h"] = h + beat[5] * bounce
-			p[on] = [beat[1], beat[2] + maxf(0.0, beat[5] * bounce - 3.0)]
-			p[off] = [beat[3], beat[4]]
-			var swing: float = cos(PI * beat[0]) * way
-			for name: String in sway:
-				if p[name] is Array:
-					p[name] = [p[name][0] + sway[name] * swing, p[name][1]]
-				else:
-					p[name] = p[name] + sway[name] * swing
-			keys.append([ticks * step + roundi(ticks * beat[0]), p, "lin"])
-	keys.append([ticks * 2, keys[0][1].duplicate(true), "lin"])
 	return {"id": id, "notes": notes, "loop": true, "end_hold": 1, "keys": keys, "start": keys[0][1]}
 
 
@@ -128,11 +101,6 @@ static func _running(out: Array[Dictionary]) -> void:
 		Kit.seq("run_start_3_pochylenie", "A slow lean, then all at once.", [[13, {"x": 5, "h": 28, "lean": 30, "bow": -1, "r": [-8, -9], "a": 6}, "in"], [3, {"x": 14, "h": 25, "lean": 36, "f": [16, 0], "b": [0, 9]}, "snap"]] + first, {"back": false}),
 		Kit.seq("run_start_4_przysiad", "Out of a crouch, like off the blocks.", [[7, {"x": -2, "h": 17, "lean": 26, "bow": -3, "r": [-9, -8], "a": 6, "b": [-14, 0]}, "out"], [3, {}], [4, {"x": 14, "h": 28, "lean": 38, "f": [16, 0], "b": [-13, 2]}, "snap"]] + first, {"back": false}),
 		Kit.seq("run_start_5_grot_ciagnie", "The point drops and pulls him after it.", [[6, {"x": 1, "h": 28, "lean": 10, "r": [6, -6], "a": -16}, "out"], [5, {"x": 14, "h": 26, "lean": 34, "r": [12, -8], "a": -10, "f": [16, 0], "b": [0, 8]}, "in"]] + first, {"back": false}),
-		_run("run_1_biodro", "The spear level at the hip, nothing moves that need not.", 11, 17, {"h": 28, "lean": 20, "bow": -2, "r": [-8, -9], "a": 4, "g": 14}, {"r": 1.5}),
-		_run("run_2_z_tylu", "The spear trails behind him.", 11, 17, {"h": 28, "lean": 24, "bow": -2, "r": [-12, -9], "a": 196, "l": [4, -12]}, {"l": -9.0, "a": 2.0}),
-		_run("run_3_nisko", "Low, the point just over the ground.", 10, 18, {"h": 24, "lean": 34, "bow": -3, "r": [7, -10], "a": -8, "g": 13, "head": -8}, {"r": 1.0}, 0.6),
-		_run("run_4_susy", "Long bounds, more air than ground.", 14, 19, {"h": 29, "lean": 16, "bow": -1, "r": [-8, -9], "a": 14, "g": 14}, {"r": 2.0, "a": 3.0}, 1.6),
-		_run("run_5_nad_barkiem", "The spear over the shoulder, ready to be thrown.", 11, 17, {"h": 28, "lean": 18, "bow": -1, "r": [-9, 7], "a": 4, "l": [8, -8]}, {"l": -7.0, "a": 2.0}),
 	])
 	var from_run: Dictionary = {"start": RUN, "back": false}
 	var away: Array = [[7, {"x": 40, "h": 28, "lean": 24, "yaw": 180, "f": [54, 0], "b": [24, 6], "r": [-9, -8], "a": 8}, "in"], [5, {"x": 26, "h": 29, "lean": 20, "f": [22, 4], "b": [38, 0]}, "lin"]]
@@ -152,47 +120,13 @@ static func _running(out: Array[Dictionary]) -> void:
 	])
 
 
-static func _dashes(out: Array[Dictionary]) -> void:
-	var end := func(x: float) -> Array: return [10, Kit.guard(x, {"f": [x + 10, 0], "b": [x - 10, 0]})]
-	out.append_array([
-		Kit.seq("dash_1_plaski_lot", "One long, flat flight just over the ground.", [[4, {"x": -3, "h": 22, "lean": 22, "bow": -3, "r": [-10, -8], "a": 4}, "out"], [3, {"x": 22, "h": 25, "lean": 48, "r": [-12, -4], "a": 0, "fa": [16, 14], "ba": [-29, 10]}, "snap"], [5, {"x": 74, "h": 25, "lean": 44}, "lin"], [4, {"x": 92, "h": 21, "lean": 14, "f": [110, 0], "b": [78, 0]}, "out"], [5, {"x": 98, "f": [113, 0], "b": [84, 0]}, "out"], end.call(100)], {"back": false}),
-		Kit.seq("dash_2_pchniecie", "The spear pushes him off.", [[5, {"x": -2, "h": 23, "lean": 10, "bow": -2, "r": [-10, -14], "a": 32}, "out"], [3, {"x": 22, "h": 27, "lean": 40, "r": [-17, -8], "a": 18, "fa": [14, 18], "ba": [-26, 16]}, "snap"], [5, {"x": 72, "h": 27, "lean": 32, "r": [-10, -8], "a": 6}, "lin"], [4, {"x": 90, "h": 21, "lean": 12, "f": [108, 0], "b": [76, 0]}, "out"], [4, {"x": 95}, "out"], end.call(96)], {"back": false}),
-		Kit.seq("dash_3_slizg", "A slide on one leg, the other folded.", [[4, {"x": -2, "h": 23, "lean": 14, "bow": -2}, "out"], [3, {"x": 20, "h": 17, "lean": -16, "f": [46, 0], "b": [10, 0], "r": [4, -8], "a": 6}, "snap"], [9, {"x": 78, "h": 17, "lean": -20, "f": [104, 0], "b": [66, 0]}, "out"], [5, {"x": 88, "h": 22, "lean": 4, "f": [106, 0], "b": [76, 0]}, "out"], end.call(92)], {"back": false}),
-		Kit.seq("dash_4_bokiem", "Side-on, the point follows him.", [[4, {"x": -3, "h": 23, "lean": 12, "yaw": 50, "r": [-6, -8], "a": 184, "g": -12}, "out"], [3, {"x": 24, "h": 25, "lean": 26, "yaw": 80, "f": [44, 2], "b": [2, 2]}, "snap"], [6, {"x": 76, "h": 25, "f": [94, 0], "b": [56, 3]}, "lin"], [5, {"x": 90, "h": 23, "lean": 6, "yaw": 40, "f": [106, 0], "b": [76, 0]}, "out"], [11, Kit.guard(94, {"a": 10})]], {"back": false}),
-		Kit.seq("dash_5_dwa_kroki", "Two steps so quick there is no sound.", [[3, {"x": 1, "h": 26, "lean": 16}, "out"], [3, {"x": 26, "h": 26, "lean": 22, "b": [40, 0], "f": [10, 6]}, "snap"], [3, {"x": 46, "h": 27, "b": [40, 0], "f": [60, 6]}, "lin"], [3, {"x": 72, "h": 26, "f": [84, 0], "b": [56, 6]}, "snap"], [4, {"x": 82, "h": 25, "lean": 8, "f": [92, 0], "b": [70, 0]}, "out"], end.call(82)], {"back": false}),
-	])
-	var air := func(id: String, notes: String, wind: Dictionary, go: Dictionary, end_pose: Dictionary = {}) -> Dictionary:
-		return Kit.seq(id, notes, [[4, wind, "out"], [2, Kit.mix(go, {"x": 26}), "snap"], [6, Kit.mix(go, {"x": 80}), "lin"], [4, Kit.mix({"x": 92, "lean": 12}, end_pose), "out"], [9, Kit.mix(Kit.AIR, {"x": 94, "a": 10, "yaw": end_pose.get("yaw", 0.0)}), "out"]], {"start": Kit.AIR, "back": false})
-	out.append_array([
-		air.call("air_dash_1_linia", "The whole silhouette in one line.", {"lean": 20, "bow": -4, "fa": [12, 10], "ba": [6, 12]}, {"lean": 74, "bow": 0, "r": [16, 6], "a": 0, "fa": [-26, 13], "ba": [-31, 8]}),
-		air.call("air_dash_2_wymach", "The swing of the shaft gives the speed.", {"lean": -6, "r": [6, 6], "a": 50, "g": 9}, {"lean": 38, "r": [-14, -5], "a": 172, "g": -11, "fa": [15, 14], "ba": [-28, 13]}, {"a": 150}),
-		air.call("air_dash_3_skret", "He turns about the spear as he goes.", {"lean": 14, "r": [6, -4], "a": 4, "yaw": -30}, {"lean": 60, "r": [14, 4], "a": 0, "yaw": 360, "fa": [-22, 18], "ba": [-29, 13]}, {"yaw": 360}),
-		air.call("air_dash_4_podkurczenie", "Short, everything pulled in.", {"lean": 4, "bow": -2, "fa": [8, 20], "ba": [-4, 24]}, {"lean": 34, "bow": -6, "r": [4, -10], "a": 6, "fa": [12, 8], "ba": [5, 10]}),
-		air.call("air_dash_5_od_drzewca", "He kicks off his own shaft.", {"lean": -10, "r": [-6, -14], "a": 100, "g": 10, "fa": [-2, 14], "ba": [-8, 17]}, {"lean": 40, "r": [-13, -8], "a": 16, "fa": [-14, 29], "ba": [-24, 23]}),
-	])
-
-
-static func _dodges(out: Array[Dictionary]) -> void:
+static func _steps_back(out: Array[Dictionary]) -> void:
 	out.append_array([
 		Kit.seq("step_back_1_odskok", "A light hop back.", [[3, {"x": -1, "h": 26, "lean": 10}, "out"], [3, {"x": -12, "h": 32, "lean": 4, "f": [0, 6], "b": [-22, 6]}, "snap"], [4, {"x": -28, "h": 27, "f": [-17, 0], "b": [-38, 0]}, "in"], [4, {"h": 25, "lean": 8}, "out"], [9, Kit.guard(-29)]], {"back": false}),
 		Kit.seq("step_back_2_palce", "He shifts back on the toes; the head does not rise.", [[4, {"x": -6, "h": 28, "b": [-24, 0]}, "in"], [6, {"x": -18, "h": 28, "f": [-8, 1]}, "lin"], [9, Kit.guard(-18), "out"]], {"back": false}),
 		Kit.seq("step_back_3_linia", "The body leaves, the point stays on its line.", [[3, {"h": 27}, "out"], [4, {"x": -20, "h": 25, "lean": 24, "bow": -2, "r": [15, -4], "a": 2, "f": [-4, 0], "b": [-38, 0]}, "snap"], [7, {}], [10, Kit.guard(-26)]], {"back": false}),
 		Kit.seq("step_back_4_kolec", "The butt pushes him away.", [[4, {"h": 26, "lean": 4, "R": [10, 18], "a": 96}, "out"], [4, {"x": -22, "h": 31, "lean": -8, "R": [24, 30], "a": 118, "f": [-12, 5], "b": [-30, 4]}, "snap"], [5, {"x": -36, "h": 24, "lean": 6, "r": [-2, -4], "a": 50, "f": [-24, 0], "b": [-48, 0]}, "in"], [10, Kit.guard(-36), "out"]], {"back": false}),
 		Kit.seq("step_back_5_polobrot", "A half turn out of the line and back into it.", [[3, {"h": 28}, "out"], [6, {"x": -14, "h": 28, "yaw": 80, "f": [-6, 0], "b": [-24, 0], "r": [0, -8], "a": 30}, "in"], [5, {"x": -22, "yaw": 100, "f": [-14, 0], "b": [-32, 0]}, "lin"], [9, Kit.guard(-24), "out"]], {"back": false}),
-		Kit.seq("dodge_1_odchylenie", "Only the upper body leaves the line.", [[3, {"h": 28, "lean": -22, "bow": 4, "head": -10, "x": -4, "r": [2, -10], "a": 20}, "snap"], [10, {"lean": -26, "x": -5, "h": 27}, "out"], [5, {"lean": 0}]], {"back": 8}),
-		Kit.seq("dodge_2_cwierc", "A quarter turn; the blow passes his chest.", [[3, {"x": -2, "yaw": 85, "h": 30, "lean": -3, "r": [3, -8], "a": 84, "g": 11}, "snap"], [11, {"yaw": 92, "h": 30.5}, "out"], [4, {"yaw": 60}]], {"back": 8}),
-		Kit.seq("dodge_3_pod_cios", "Down under the blow and up again.", [[3, {"h": 17, "lean": 30, "bow": -4, "head": 6, "x": 2, "f": [15, 0], "b": [-13, 0], "r": [-6, -8], "a": 8}, "snap"], [9, {"x": 7, "h": 16}, "out"], [5, {"h": 22, "lean": 14}]], {"back": 8}),
-		Kit.seq("dodge_4_slizg", "A slide out of the way with the feet flat.", [[3, {"x": -10, "h": 23, "lean": 14, "f": [6, 0], "b": [-28, 0]}, "snap"], [9, {"x": -32, "h": 21, "f": [-16, 0], "b": [-50, 0]}, "out"], [10, Kit.guard(-36)]], {"back": false}),
-		Kit.seq("dodge_5_na_wloczni", "He plants the spear and swings himself over the blow.", [[4, {"h": 24, "lean": 8, "R": [10, 18], "a": 86}, "snap"], [5, {"x": 4, "h": 48, "lean": -6, "R": [6, 34], "a": 92, "fa": [22, 6], "ba": [16, 10]}, "up", "takeoff"], [7, {"x": 6, "h": 50, "R": [4, 34]}, "out"], [6, {"x": 6, "h": 24, "lean": 8, "R": [6, 26], "a": 80, "f": [16, 0], "b": [-5, 0]}, "down", "land"], [10, Kit.guard(5)]], {"back": false}),
-	])
-	var air := func(id: String, notes: String, pose: Dictionary, on: Dictionary = {}) -> Dictionary:
-		return Kit.seq(id, notes, [[3, pose, "snap"], [10, Kit.mix({"ring": 1.0}, on), "out"], [3, {}]], {"start": Kit.AIR, "back": 8})
-	out.append_array([
-		air.call("air_dodge_1_skret", "The torso twists out of the line.", {"yaw": 80, "lean": -12, "r": [2, -8], "a": 60, "fa": [8, 22], "ba": [-2, 28]}, {"yaw": 95}),
-		air.call("air_dodge_2_podkurczenie", "Everything pulled in.", {"lean": 26, "bow": -6, "head": 12, "r": [6, -11], "a": 20, "fa": [12, 8], "ba": [7, 10]}),
-		air.call("air_dodge_3_wokol_drzewca", "A turn round the shaft.", {"yaw": 150, "lean": 0, "r": [6, -4], "a": 88, "g": 11, "fa": [7, 24], "ba": [-3, 28]}, {"yaw": 330}),
-		air.call("air_dodge_4_w_tyl", "He leans back until the blow has passed over him.", {"lean": -58, "bow": 5, "head": -8, "r": [4, -8], "a": 14, "fa": [22, 14], "ba": [14, 22]}, {"lean": -66}),
-		air.call("air_dodge_5_waska", "Long and thin, nothing to hit.", {"lean": 2, "bow": 0, "r": [3, 14], "a": 89, "g": 13, "fa": [1, 33], "ba": [-3, 33]}),
 	])
 
 
