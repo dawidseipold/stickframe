@@ -79,25 +79,24 @@ static func clips() -> Array[Dictionary]:
 			"markers": {"in": 2, "impact": [14, 20, 26, 31, 37], "out": 58, "return": 58},
 		},
 		{
-			"id": "skill2_04_wir", "notes": "Wir: shaft on the nape, three turns, each lower and wider; the butt brakes in the ground.",
+			"id": "skill2_04_wir", "notes": "Wir: shaft on the nape, three turns, each lower and wider; the butt strikes, the ice stands up in front of him and he stays behind it.",
 			"keys": [
 				[0, {}], [2, {}],
-				[12, {"x": -2, "h": 28, "lean": 4, "bow": -1, "r": [-7, 4], "a": 176, "g": -14, "yaw": -45, "f": [8, 0], "b": [-12, 0]}, "out"],
-				[15, {"yaw": -52, "h": 27}],
-				[23, {"x": 8, "h": 28, "yaw": 180, "r": [-8, 0], "a": 180, "f": [16, 0], "b": [-2, 0]}, "in"],
-				[31, {"x": 18, "h": 24, "yaw": 540, "r": [-11, -6], "f": [29, 0], "b": [4, 0]}, "lin"],
-				[39, {"x": 28, "h": 20, "yaw": 900, "r": [-14, -10], "lean": 14, "f": [43, 0], "b": [8, 0]}, "lin"],
-				[44, {"x": 33, "h": 28, "yaw": 1050, "lean": 0, "r": [2, 8], "a": 110, "g": 10, "f": [45, 0], "b": [20, 0]}, "lin"],
-				[47, {"x": 35, "h": 21, "yaw": 1080, "lean": 12, "bow": -3, "R": [12, 17], "a": 88, "g": 15}, "snap"],
-				[51, {"h": 20, "ring": 1.5}, "out"],
-				[62, {"h": 21}],
-				[78, Kit.guard(34, {"f": [45, 0], "b": [24, 0]})],
+				[10, {"x": -2, "h": 28, "lean": 4, "bow": -1, "r": [-7, 4], "a": 176, "g": -14, "yaw": -45, "f": [8, 0], "b": [-12, 0]}, "out"],
+				[16, {"x": 8, "h": 28, "yaw": 180, "r": [-8, 0], "a": 180, "f": [16, 0], "b": [-2, 0]}, "in"],
+				[22, {"x": 18, "h": 24, "yaw": 540, "r": [-11, -6], "f": [29, 0], "b": [4, 0]}, "lin"],
+				[28, {"x": 28, "h": 20, "yaw": 900, "r": [-14, -10], "lean": 14, "f": [43, 0], "b": [8, 0]}, "lin"],
+				[32, {"x": 33, "h": 30, "yaw": 1080, "lean": -4, "r": [4, 12], "a": 100, "g": 13, "f": [45, 0], "b": [20, 0]}, "lin"],
+				[34, {"x": 35, "h": 20, "lean": 14, "bow": -3, "R": [12, 17], "a": 89, "g": 15}, "snap"],
+				[38, {"h": 19, "ring": 1.5}, "out"],
+				[52, {"h": 23, "lean": 10}],
+				[60, {"h": 27, "lean": 6, "R": [11, 22]}],
+				[74, Kit.guard(34, {"yaw": 1080, "f": [45, 0], "b": [24, 0]})],
 			],
 			"effects": [
-				{"k": "ice_nova", "f": 31, "spot": [18, 0], "size": 0.6},
-				{"k": "ice_crown", "f": 47, "spot": [46, 0], "size": 0.8, "seed": 6},
+				{"k": "ice_rampart", "f": 34, "to": [148, 0], "size": 0.62, "reach": 0.6, "seed": 6, "s": {"hold_ticks": 24}},
 			],
-			"markers": {"in": 2, "impact": [23, 31, 39, 47], "out": 62, "return": 62},
+			"markers": {"in": 2, "impact": [16, 22, 28, 34], "out": 52, "return": 60},
 		},
 		{
 			"id": "skill2_05_kaskada", "notes": "Kaskada: three cuts from above, each with a step, each heavier; he kneels on the last.",
@@ -126,28 +125,26 @@ static func clips() -> Array[Dictionary]:
 			"markers": {"in": 2, "impact": [21, 34, 52], "out": 72, "return": 72},
 		},
 		{
-			"id": "skill2_06_delta", "notes": "Delta: the point draws an arc over the ground, then three thrusts from one step open three arms of ice.",
+			"id": "skill2_06_delta", "notes": "Delta: a low turning cut, a rising cut that carries him up, a somersault, and a blow that opens the whole river.",
 			"keys": [
-				[0, {}], [2, {}],
-				[10, {"x": -6, "h": 22, "lean": 18, "bow": -2, "r": [-2, -10], "a": -18, "b": [-20, 0]}, "out"],
-				[16, {"x": -3, "h": 24, "lean": 2, "r": [-13, -9], "a": -14}, "in"],
-				[18, Kit.stab(11, -26, {"b": [-13, 0], "r": [13, -2]}), "snap"],
-				[21, {"r": [-6, -8], "lean": 14, "a": -4}],
-				[23, {"r": [15, -3], "lean": 26, "a": 0, "x": 13}, "snap"],
-				[26, {"r": [-6, -8], "lean": 10, "a": 14}],
-				[28, {"r": [15, 6], "lean": 22, "a": 24, "x": 15, "h": 25}, "snap"],
-				[32, {"r": [16, 7], "ring": 2.0}, "out"],
-				[42, {"lean": 19}],
-				[52, {"x": 0, "h": 27, "lean": 4, "b": [-12, 0], "f": [16, 0], "r": [-2, -8], "a": 16}],
-				[62, Kit.GUARD],
+				[0, {}],
+				[6, {"x": -4, "h": 21, "lean": 18, "bow": -2, "r": [-12, -7], "a": -2, "yaw": -70, "b": [-18, 0]}, "out"],
+				[12, {"x": 12, "h": 20, "lean": 20, "r": [14, -4], "a": -4, "yaw": 360, "f": [28, 0], "b": [-8, 0]}, "in"],
+				[15, {"x": 18, "h": 18, "lean": 26, "r": [3, -8], "a": -12, "b": [4, 0]}, "out"],
+				[18, {"x": 28, "h": 42, "lean": -10, "bow": 3, "r": [10, 14], "a": 112, "fa": [12, 16], "ba": [-8, 30]}, "snap"],
+				[25, {"x": 44, "h": 86, "lean": 4, "bow": -4, "r": [6, 8], "a": 140, "flip": 90, "fa": [14, 14], "ba": [6, 19]}, "up"],
+				[33, {"x": 62, "h": 88, "lean": -12, "bow": 4, "r": [0, 16], "a": 146, "flip": 360, "fa": [14, 18], "ba": [-12, 22], "head": -4}, "lin"],
+				[37, {"x": 82, "h": 17, "lean": 30, "bow": -4, "r": [15, -4], "a": -10, "f": [100, 0], "b": [62, 0], "head": 6}, "snap"],
+				[41, {"x": 84, "h": 15.5, "ring": 2.5}, "out"],
+				[54, {"lean": 26}],
+				[68, Kit.guard(86, {"flip": 360, "yaw": 360, "f": [99, 0], "b": [76, 0]})],
 			],
-			"dig": true,
 			"effects": [
-				{"k": "ice_shards", "f": 18, "to": [72, 0], "size": 0.55, "reach": 0.6},
-				{"k": "ice_shards", "f": 23, "to": [84, 0], "size": 0.85, "reach": 0.7, "seed": 4},
-				{"k": "ice_shards", "f": 28, "to": [98, 0], "size": 1.25, "reach": 0.7, "seed": 7},
+				{"k": "ice_shards", "f": 11, "to": [66, 0], "size": 0.6, "reach": 0.5},
+				{"k": "ice_spike", "f": 17, "to": [78, 0], "size": 0.9, "seed": 4},
+				{"k": "ice_wave", "f": 37, "to": [152, 0], "size": 1.1, "reach": 0.9, "seed": 7},
 			],
-			"markers": {"in": 2, "impact": [18, 23, 28], "out": 42, "return": 42},
+			"markers": {"in": 2, "impact": [12, 18, 37], "out": 54, "return": 54},
 		},
 		{
 			"id": "skill2_07_zimny_prad", "notes": "Zimny prąd: a thrust, a low slide past the target, a second thrust behind him without looking.",
@@ -202,30 +199,34 @@ static func clips() -> Array[Dictionary]:
 			"markers": {"in": 2, "impact": [22, 27, 32, 37, 44], "out": 62, "return": 62},
 		},
 		{
-			"id": "skill2_09_brod", "notes": "Bród: three light hops; on each landing the butt strikes and a bolt answers. The fourth step is silent.",
+			"id": "skill2_09_brod", "notes": "Bród: he crosses the opponent like lightning, there, back, and down from above; every crossing leaves a bolt behind.",
 			"keys": [
-				[0, {}], [7, {"h": 23, "lean": 12, "bow": -2, "R": [6, 26], "a": 70}, "out"],
-				[10, {"x": 5, "h": 32, "lean": 4, "R": [8, 40], "a": 88, "f": [10, 0], "b": [-5, 0]}, "snap"],
-				[17, {"x": 18, "h": 42, "R": [10, 48], "fa": [8, 26], "ba": [-4, 28]}, "up"],
-				[23, {"x": 28, "h": 23, "lean": 10, "R": [12, 17], "a": 90, "f": [36, 0], "b": [18, 0]}, "down"],
-				[27, {"x": 32, "h": 31, "R": [11, 34], "a": 86}],
-				[34, {"x": 45, "h": 43, "R": [10, 50], "fa": [8, 26], "ba": [-4, 28]}, "up"],
-				[40, {"x": 56, "h": 22, "R": [12, 17], "a": 90, "f": [65, 0], "b": [46, 0]}, "down"],
-				[44, {"x": 60, "h": 31, "R": [11, 34], "a": 86}],
-				[52, {"x": 74, "h": 47, "R": [10, 54], "fa": [9, 25], "ba": [-5, 28]}, "up"],
-				[59, {"x": 86, "h": 18, "lean": 18, "R": [13, 17], "a": 90, "f": [97, 0], "b": [72, 0]}, "down"],
-				[63, {"h": 17, "ring": 1.5}, "out"],
-				[72, {"h": 19}],
-				[84, {"x": 98, "h": 30, "lean": 2, "R": [6, 36], "a": 60, "f": [108, 0], "b": [90, 0]}],
-				[96, Kit.guard(100, {"f": [108, 0], "b": [90, 0]})],
+				[0, {}],
+				[7, Kit.load_up(-6, 2, {"h": 19, "lean": 26, "bow": -3, "b": [-22, 0], "f": [8, 0]}), "out"],
+				[10, {"x": 122, "h": 21, "lean": 48, "r": [17, -2], "a": 0, "fa": [18, 14], "ba": [-28, 9]}, "snap"],
+				[13, {"x": 134, "h": 18, "lean": 20, "f": [150, 0], "b": [112, 0]}, "out"],
+				[17, Kit.load_up(136, 2, {"yaw": 180, "h": 19, "lean": 26, "bow": -3})],
+				[20, {"x": 14, "h": 21, "lean": 48, "r": [17, -2], "a": 0, "fa": [18, 14], "ba": [-28, 9]}, "snap"],
+				[23, {"x": 2, "h": 18, "lean": 20, "f": [18, 0], "b": [-20, 0]}, "out"],
+				[27, Kit.mix(Kit.load_up(0, 20, {"yaw": 360, "h": 18, "lean": 20}), {})],
+				[33, {"x": 40, "h": 78, "lean": -14, "bow": 4, "r": [0, 16], "a": 140, "fa": [16, 15], "ba": [-14, 20]}, "up"],
+				[36, {"x": 48, "h": 80, "a": 146}],
+				[39, {"x": 62, "h": 16, "lean": 32, "bow": -4, "r": [15, -4], "a": -10, "f": [80, 0], "b": [42, 0]}, "snap"],
+				[43, {"x": 64, "h": 15, "ring": 2.5}, "out"],
+				[56, {"lean": 27}],
+				[70, Kit.guard(66, {"yaw": 360, "f": [79, 0], "b": [56, 0]})],
 			],
 			"effects": [
-				{"k": "bolt_quick", "f": 23, "to": [72, 0], "size": 0.9},
-				{"k": "bolt_quick", "f": 40, "to": [104, 0], "size": 1.1, "seed": 3},
-				{"k": "bolt_triple", "f": 58, "to": [130, 0], "size": 1.1, "seed": 5},
-				{"k": "bolt_ground", "f": 59, "spot": [98, 0], "len": 24, "size": 1.2},
+				{"k": "bolt_weapon", "f": 3, "len": 40},
+				{"k": "bolt_dash", "f": 8},
+				{"k": "bolt_quick", "f": 11, "to": [98, 0], "size": 1.0},
+				{"k": "bolt_dash", "f": 18},
+				{"k": "bolt_quick", "f": 21, "to": [104, 0], "size": 1.2, "seed": 3},
+				{"k": "bolt_strike", "f": 37, "to": [118, 0], "size": 1.6, "seed": 5},
+				{"k": "bolt_fist", "f": 39, "size": 1.8},
+				{"k": "bolt_ground", "f": 40, "spot": [118, 0], "len": 26, "size": 1.5},
 			],
-			"markers": {"in": 4, "impact": [23, 40, 59], "out": 72, "return": 72},
+			"markers": {"in": 2, "impact": [10, 20, 39], "out": 56, "return": 56},
 		},
 		{
 			"id": "skill2_10_prad_wsteczny", "notes": "Prąd wsteczny: thrust, a pull that drags him back, the butt sweeps up, the point comes down with thunder.",
@@ -256,4 +257,41 @@ static func clips() -> Array[Dictionary]:
 			],
 			"markers": {"in": 2, "impact": [12, 28, 39], "out": 56, "return": 76},
 		},
+		_twenty(),
 	]
+
+
+## Twenty thrusts in just over a second (Dawid 2026-12-22, a second take on "Rwąca rzeka").
+static func _twenty() -> Dictionary:
+	var angles: Array[float] = [-14, 8, -4, 18, 2, -10, 14, -2, 22, -8, 6, -16, 12, 0, 20, -6, 10, -12, 16, -2]
+	var keys: Array = [[0, {}], [9, Kit.load_up(-4, 0, {"h": 23, "b": [-18, 0], "f": [9, 0]}), "out"]]
+	var effects: Array = [{"k": "bolt_weapon", "f": 6, "len": 78}]
+	var hits: Array = []
+	var at: int = 9
+	for i in angles.size():
+		var a: float = angles[i]
+		var x: float = 9.0 + i * 0.6
+		at += 2
+		keys.append([at, {"x": x, "h": 23.0, "lean": 25.0, "bow": -3.0, "r": [15, -3 + a * 0.45], "a": a, "f": [27, 0], "b": [-11, 0]}, "snap"])
+		hits.append(at)
+		if i % 2 == 0:
+			effects.append({"k": "bolt_fist", "f": at, "size": 0.55 + 0.035 * i, "seed": i + 1})
+		if i % 5 == 2:
+			effects.append({"k": "ice_spike", "f": at, "to": [92 + i * 3, 0], "size": 0.4 + 0.03 * i, "seed": i + 2})
+		if i < angles.size() - 1:
+			at += 1
+			keys.append([at, {"x": x - 1.0, "lean": 17.0, "r": [-4, -5 + a * 0.2]}, "lin"])
+	keys.append([at + 7, Kit.load_up(12, 0, {"h": 21, "lean": -8, "f": [27, 0], "b": [-6, 0], "r": [-16, -7]}), "out"])
+	at += 9
+	keys.append([at, Kit.stab(42, 0, {"h": 20, "lean": 31, "f": [62, 0], "b": [18, 0], "r": [18, -3]}), "snap"])
+	hits.append(at)
+	keys.append([at + 4, {"x": 45, "h": 19, "ring": 2.5}, "out"])
+	keys.append([at + 18, {"lean": 27}])
+	keys.append([at + 32, Kit.guard(48, {"f": [61, 0], "b": [38, 0]})])
+	effects.append({"k": "bolt_fist", "f": at, "size": 1.8})
+	effects.append({"k": "ice_spikes", "f": at, "to": [134, 0], "size": 1.2, "reach": 0.7, "seed": 5, "s": {"rhythm": 0}})
+	return {
+		"id": "skill2_11_dwadziescia_pchniec", "notes": "Dwadzieścia pchnięć: twenty thrusts faster than the eye, then one with everything behind it.",
+		"keys": keys, "effects": effects,
+		"markers": {"in": 4, "impact": hits, "out": at + 18, "return": at + 18},
+	}
