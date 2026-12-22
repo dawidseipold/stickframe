@@ -1,6 +1,6 @@
 extends RefCounted
 ## Blue's quick movement (#231), in the manner of the attacks Dawid picked, fast and with whole turns: the run,
-## the dash on the ground and in the air, the dodge on the ground and in the air. Four runs, ten of the
+## the dash on the ground and in the air, the dodge on the ground and in the air. Three runs, ten of the
 ## others, to the right
 ## and as "<id>_lewo" to the left with the spear in the same hand. Loops run in place, a dash travels
 ## and never ends in an attack or a turn (docs/animation/patterns/dash.md). In the air the clip stays at one
@@ -19,18 +19,22 @@ const BALL: Dictionary = {"lean": 28, "bow": -7, "head": 12, "r": [7, -8], "g": 
 const BRAKE_REACH: float = 21.0
 ## A running foot on the ground: where it lands ahead of the hips, how far it goes back, and its height
 ## (just over 0.5, below that the kit would lift it as a step).
-const FOOT_DOWN: float = 24.0
-const STANCE_PATH: float = 51.0
+const FOOT_DOWN: float = 25.0
+const STANCE_PATH: float = 54.0
 const ON_GROUND: float = 0.6
+const FOOT_CLEAR: float = 1.5
 ## The body in one step of a run, at landing, mid-stance, push, early and late in the flight: pressed down (1)
 ## or thrown open (-1), and ahead of or behind its place.
-const PRESS: Array[float] = [0.3, 1.0, 0.0, -1.0, -0.7]
+const PRESS: Array[float] = [0.4, 1.0, 0.0, -1.0, -0.6]
 const SURGE: Array[float] = [-0.4, -1.0, 0.5, 1.0, 0.5]
-## Where in the flight its two poses are; between them the legs stay split.
-const FLIGHT_EARLY: float = 0.22
+## Where in the flight its two poses are.
+const FLIGHT_EARLY: float = 0.25
 const FLIGHT_LATE: float = 0.75
-## How far the body goes: pixels for x and h, degrees for the lean, the bow of the back.
-const PUMP: Dictionary = {"x": 2.0, "h": 3.5, "lean": 7.0, "bow": 1.5}
+## How far the body goes: pixels for x and h, degrees for the lean, the bow of the back, degrees for the head
+## and for the point of the spear.
+const PUMP: Dictionary = {"x": 2.5, "h": 4.0, "lean": 8.0, "bow": 2.0, "head": 9.0, "a": 4.0}
+## How many ticks each part comes after the hips. Together they would look stiff.
+const LATE: Dictionary = {"lean": 0.7, "bow": 1.5, "head": 2.4, "a": 2.6, "arms": 1.2}
 
 
 static func clips() -> Array[Dictionary]:
@@ -41,43 +45,78 @@ static func clips() -> Array[Dictionary]:
 	return out
 
 
-## A run in place, after Dawid's references (2026-12-22): the hips low, a short stance and a long flight.
+## A run in place, after Dawid's references (2026-12-22): the back nearly level, a short stance and a long flight.
 ## Each foot is on the ground for [param stance] ticks, then both are off it for [param flight]. On the ground a
 ## foot goes back by STANCE_PATH pixels evenly, so STANCE_PATH / stance is the speed (pixels per tick) the
 ## game has to move him at. The legs are straight where a runner's are: the pushing one until it has left
 ## the ground and on behind him, the other thrown out ahead; they fold only while passing under him.
 ##
 ## The whole body runs, not only the legs: once per step it is pressed down over the landing leg and thrown
-## open by the push ([param pump]), and once per stride the arms swing against the legs. [param arms]: for "r",
-## "l" and "a" the values [back, passing, ahead].
+## open by the push ([param pump]), and once per stride the arms swing against the legs. It is one wave from
+## the hips to the point of the spear, each part a little LATE, on smooth curves with a key on every tick.
+## [param arms]: for "r", "l" and "a" the values [back, passing, ahead].
 static func _bound(id: String, notes: String, stance: int, flight: int, base: Dictionary, arms: Dictionary, pump: Dictionary = {}) -> Dictionary:
 	var step: int = stance + flight
 	var early: float = stance + flight * FLIGHT_EARLY
 	var late: float = stance + flight * FLIGHT_LATE
 	# One foot through both steps: [tick, x, height].
-	var path: Array = [[0, FOOT_DOWN, ON_GROUND], [stance, FOOT_DOWN - STANCE_PATH, ON_GROUND], [early, -32.0, 8.0], [late, -31.0, 14.0], [step, -23.0, 18.0],
-		[step + stance * 0.5, -5.0, 13.0], [step + stance, 21.0, 14.0], [step + early, 31.0, 14.0], [step + late, 32.0, 9.0], [step * 2, FOOT_DOWN, ON_GROUND]]
+	var path: Array = [[0.0, FOOT_DOWN, ON_GROUND], [stance, FOOT_DOWN - STANCE_PATH, ON_GROUND], [early, -33.0, 7.0], [late, -30.0, 13.0], [step, -22.0, 12.0],
+		[step + stance * 0.5, -1.0, 4.0], [step + stance, 22.0, 5.0], [step + early, 32.0, 10.0], [step + late, 33.0, 8.0]]
 	var force: Dictionary = PUMP.merged(pump, true)
+	var press: Array = []
+	var surge: Array = []
 	var phases: Array[float] = [0.0, stance * 0.5, stance, early, late]
+	for i in phases.size():
+		press.append([phases[i], PRESS[i]])
+		surge.append([phases[i], SURGE[i]])
 	var keys: Array = []
-	for i in phases.size() * 2 + 1:
-		var phase: int = i % phases.size()
-		var at: float = (i / phases.size()) * step + phases[phase]
+	for at in step * 2 + 1:
 		var p: Dictionary = base.duplicate(true)
-		p["x"] = SURGE[phase] * force["x"]
-		p["h"] = float(base["h"]) - PRESS[phase] * force["h"]
-		p["lean"] = float(base["lean"]) + PRESS[phase] * force["lean"]
-		p["bow"] = float(base["bow"]) - PRESS[phase] * force["bow"]
-		p["f"] = _along(path, fposmod(at, step * 2))
-		p["b"] = _along(path, fposmod(at + step, step * 2))
+		p["x"] = _round_curve(surge, step, at)[0] * force["x"]
+		p["h"] = float(base["h"]) - _round_curve(press, step, at)[0] * force["h"]
+		p["lean"] = float(base["lean"]) + _round_curve(press, step, at - LATE["lean"])[0] * force["lean"]
+		p["bow"] = float(base["bow"]) - _round_curve(press, step, at - LATE["bow"])[0] * force["bow"]
+		p["head"] = float(base["head"]) + _round_curve(press, step, at - LATE["head"])[0] * force["head"]
+		p["f"] = _running_foot(path, stance, step, at)
+		p["b"] = _running_foot(path, stance, step, at + step)
 		# The front leg is the left one: the right hand goes ahead with it, the left hand back.
-		var swing: float = cos(PI * at / step)
 		for name: String in arms:
-			var there: float = -swing if name == "l" else swing
+			var swing: float = cos(PI * (at - (LATE["a"] if name == "a" else LATE["arms"])) / step) * (-1.0 if name == "l" else 1.0)
 			var way: Array = arms[name]
-			p[name] = [_bent(way[0][0], way[1][0], way[2][0], there), _bent(way[0][1], way[1][1], way[2][1], there)] if way[0] is Array else _bent(way[0], way[1], way[2], there)
-		keys.append([roundi(at), p, "lin"])
+			p[name] = [_bent(way[0][0], way[1][0], way[2][0], swing), _bent(way[0][1], way[1][1], way[2][1], swing)] if way[0] is Array else _bent(way[0], way[1], way[2], swing)
+		p["a"] = float(p["a"]) + _round_curve(press, step, at - LATE["a"])[0] * force["a"]
+		keys.append([at, p, "lin"])
 	return {"id": id, "notes": "%s Travels %.1f px per tick." % [notes, STANCE_PATH / stance], "loop": true, "trail": false, "end_hold": 1, "keys": keys, "start": keys[0][1]}
+
+
+## A foot at [param tick] of its [param path]: evenly back on the ground, a smooth curve through the air.
+static func _running_foot(path: Array, stance: int, step: int, tick: float) -> Array:
+	var at: float = fposmod(tick, step * 2)
+	if at <= stance:
+		return [FOOT_DOWN - STANCE_PATH * at / stance, ON_GROUND]
+	var place: Array = _round_curve(path, step * 2, at)
+	return [place[0], maxf(place[1], FOOT_CLEAR)]
+
+
+## The values of a smooth closed curve through [param points] ([tick, value, ...]) at [param tick]; it repeats
+## every [param period] ticks.
+static func _round_curve(points: Array, period: float, tick: float) -> Array:
+	var at: float = fposmod(tick, period)
+	var n: int = points.size()
+	var i: int = n - 1
+	while i > 0 and float(points[i][0]) > at:
+		i -= 1
+	var from: Array = points[i]
+	var to: Array = points[(i + 1) % n]
+	var before: Array = points[(i - 1 + n) % n]
+	var after: Array = points[(i + 2) % n]
+	var length: float = fposmod(float(to[0]) - float(from[0]), period)
+	var back: float = -fposmod(float(from[0]) - float(before[0]), period)
+	var beyond: float = length + fposmod(float(after[0]) - float(to[0]), period)
+	var out: Array = []
+	for k in range(1, from.size()):
+		out.append(cubic_interpolate_in_time(from[k], to[k], before[k], after[k], (at - float(from[0])) / length, length, back, beyond))
+	return out
 
 
 ## A smooth way through [param back] (at -1), [param passing] (at 0) and [param ahead] (at 1).
@@ -85,26 +124,15 @@ static func _bent(back: float, passing: float, ahead: float, at: float) -> float
 	return passing + (ahead - back) * 0.5 * at + ((ahead + back) * 0.5 - passing) * at * at
 
 
-## The place on [param path] ([tick, x, height] points) at [param tick].
-static func _along(path: Array, tick: float) -> Array:
-	for i in path.size() - 1:
-		if tick <= path[i + 1][0]:
-			var u: float = inverse_lerp(path[i][0], path[i + 1][0], tick)
-			return [lerpf(path[i][1], path[i + 1][1], u), lerpf(path[i][2], path[i + 1][2], u)]
-	return [path[-1][1], path[-1][2]]
-
-
-## All with both hands on the shaft and the point low ahead (Dawid 2026-12-22: no. 3's spear, no. 4's flights).
+## All with both hands on the shaft and the point low ahead, made from the longest bound (Dawid 2026-12-22).
 static func _runs() -> Array[Dictionary]:
 	return [
-		_bound("run_01_dlugi_sus", "Long bounds: the legs thrown out straight ahead and behind, the point low ahead.", 5, 9,
-			{"h": 22, "lean": 58, "bow": -1, "head": 6, "g": 14}, {"r": [[-13, -5], [-6, -11], [3, -8]], "a": [-13, -9, -4]}),
-		_bound("run_02_najdluzszy_sus", "The longest bounds: he hangs flat over the ground in a full split.", 5, 13,
-			{"h": 21, "lean": 66, "bow": -1, "head": 4, "g": 14}, {"r": [[-14, -4], [-6, -10], [4, -7]], "a": [-12, -8, -3]}, {"h": 4.5, "lean": 8.0, "x": 3.0}),
-		_bound("run_03_szybki_sus", "Quicker bounds: the same split, less time in the air, the spear rowed harder.", 4, 8,
-			{"h": 22, "lean": 54, "bow": -1, "head": 6, "g": 14}, {"r": [[-16, -3], [-6, -12], [6, -7]], "a": [-15, -9, -1]}, {"lean": 8.0}),
-		_bound("run_04_przy_ziemi", "Along the ground: the hips lowest, the point just over the ground, the spear nearly still.", 5, 10,
-			{"h": 19, "lean": 68, "bow": -1, "head": 4, "g": 14}, {"r": [[-9, -7], [-5, -9], [1, -8]], "a": [-10, -8, -6]}, {"h": 2.5, "lean": 6.0}),
+		_bound("run_01_plaski_sus", "Flat bound: a full split over the ground, the back level, the point low ahead.", 3, 9,
+			{"h": 18.5, "lean": 80, "bow": -1, "head": 2, "g": 13}, {"r": [[-13, -9], [-3, -12], [7, -8]], "a": [-6, -3, 1]}),
+		_bound("run_02_fala", "Wave: the same bound with the whole back working, he folds deep and snaps open.", 4, 9,
+			{"h": 19, "lean": 78, "bow": -1, "head": 2, "g": 13}, {"r": [[-16, -7], [-3, -13], [9, -7]], "a": [-7, -3, 3]}, {"h": 5.0, "lean": 13.0, "bow": 3.5, "head": 13.0, "x": 4.0, "a": 5.0}),
+		_bound("run_03_pocisk", "Missile: the quickest and lowest, the back never leaves the level.", 3, 7,
+			{"h": 17, "lean": 85, "bow": -1, "head": 0, "g": 13}, {"r": [[-12, -8], [-3, -11], [6, -8]], "a": [-5, -2, 1]}, {"h": 3.5, "lean": 6.0}),
 	]
 
 
