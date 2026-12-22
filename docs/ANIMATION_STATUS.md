@@ -46,7 +46,7 @@ Notes:
 | Walk / run up to wall | 🟡 | 🟡 | 🔴 | 🔴 | v45 `wallWalk`, `wallRun` |
 | Idle against wall | 🟡 | 🟡 | 🔴 | 🔴 | v45 `wallIdle` |
 | Wall slide | 🟡 | 🟡 | 🔴 | 🔴 | v45 `wallSlide40` |
-| Wall jump | ⚪ | 🔴 | 🔴 | 🔴 | red: no wall jump |
+| Wall jump | ⚪ | 🟡 | 🔴 | 🔴 | red: no wall jump |
 | Ledge hang | 🟡 | 🟡 | 🔴 | 🔴 | v45 `wallHang` (Z1) |
 | Ledge look (8 directions) | 🟡 | 🟡 | 🔴 | 🔴 | v45 `wallLook*` |
 | Ledge climb | 🟡 | 🟡 | 🔴 | 🔴 | v45 `wallClimb` (W2) |
