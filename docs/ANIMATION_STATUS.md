@@ -57,7 +57,7 @@ Notes:
 | Up-forward | 🟡 | 🟡 | 🔴 | 🔴 | v45 `attack2` Podcięcie, `variant4` Skos |
 | Up | 🟡 | 🟡 | 🔴 | 🔴 | v45 `attack3` Wybicie, `variant5` Pion |
 | Overhead | 🔴 | ⚪ | 🔴 | 🔴 | wanted for red (Dawid 2026-12-15); own input: down + attack |
-| Run attack | 🔴 | 🟡 | 🔴 | 🔴 |  |
+| Run attack | 🟡 | 🟡 | 🔴 | 🔴 | `variants/red/attack_run_*`: four light and four heavy, waiting for Dawid's pick (#43) |
 | **Air attacks (light + heavy each)** | | | | | |
 | Forward | 🟡 | 🟡 | 🔴 | 🔴 | v45 `air2` |
 | Up | 🟡 | 🟡 | 🔴 | 🔴 | v45 `air1` |

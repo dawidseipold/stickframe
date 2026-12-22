@@ -65,10 +65,49 @@ const LEFT_WEAPON_LAYER: float = 1.5
 const STEP_LIFT: float = 0.22
 const STEP_LIFT_MAX: float = 6.0
 
+## Who the clips are for: blue's numbers unless use() names another figure.
+## Red (#43): v44's proportions, the slab sword with its short handle.
+const BLUE: Dictionary = {"character": &"blue", "color": COLOR, "torso": TORSO, "neck_length": NECK, "upper_arm": UPPER_ARM,
+	"forearm": FOREARM, "thigh": THIGH, "shin": SHIN, "weapon": SFStickPose.Weapon.SPEAR, "weapon_size": SPEAR_SIZE, "weapon_tip": SPEAR_TIP, "weapon_butt": SPEAR_BUTT}
+const RED: Dictionary = {"character": &"red", "color": Color("#ff394b"), "torso": 15.0, "neck_length": 10.0, "upper_arm": 10.0,
+	"forearm": 10.0, "thigh": 14.4, "shin": 14.4, "weapon": SFStickPose.Weapon.CLEAVER, "weapon_size": 0.94, "weapon_tip": 34.0, "weapon_butt": -6.0}
+static var character: StringName = &"blue"
+static var color: Color = COLOR
+static var torso: float = TORSO
+static var neck_length: float = NECK
+static var upper_arm: float = UPPER_ARM
+static var forearm: float = FOREARM
+static var thigh: float = THIGH
+static var shin: float = SHIN
+static var leg_reach: float = LEG_REACH
+static var arm_reach: float = ARM_REACH
+static var weapon: SFStickPose.Weapon = SFStickPose.Weapon.SPEAR
+static var weapon_size: float = SPEAR_SIZE
+static var weapon_tip: float = SPEAR_TIP
+static var weapon_butt: float = SPEAR_BUTT
+
 ## What looked wrong while building (tip under the ground, hand off the shaft...), per clip.
 var warnings: PackedStringArray = PackedStringArray()
 ## The figure holds nothing (an opponent).
 var _bare: bool = false
+
+
+## Builds for [param figure] (BLUE or RED) from now on.
+static func use(figure: Dictionary) -> void:
+	character = figure["character"]
+	color = figure["color"]
+	torso = figure["torso"]
+	neck_length = figure["neck_length"]
+	upper_arm = figure["upper_arm"]
+	forearm = figure["forearm"]
+	thigh = figure["thigh"]
+	shin = figure["shin"]
+	leg_reach = thigh + shin - 0.4
+	arm_reach = upper_arm + forearm - 0.4
+	weapon = figure["weapon"]
+	weapon_size = figure["weapon_size"]
+	weapon_tip = figure["weapon_tip"]
+	weapon_butt = figure["weapon_butt"]
 
 
 ## [param a] with [param b]'s params on top.
@@ -211,8 +250,8 @@ static func stab(x: float, a: float = 0.0, more: Dictionary = {}) -> Dictionary:
 func build(spec: Dictionary) -> SFStickClip:
 	var clip := SFStickClip.new()
 	clip.id = StringName(spec["id"])
-	clip.character = spec.get("character", &"blue")
-	clip.color = spec.get("color", COLOR)
+	clip.character = spec.get("character", character)
+	clip.color = spec.get("color", color)
 	_bare = spec.get("bare", false)
 	clip.loop = spec.get("loop", false)
 	clip.notes = spec.get("notes", "")
@@ -265,7 +304,7 @@ static func _ride_the_point(clip: SFStickClip, e: SFStickEffect, height: float) 
 		var pose: SFStickPose = SFStickTiming.pose_at(clip, e.frame + i)
 		var key := SFStickEffectKey.new()
 		key.frame = i
-		key.spot = pose.weapon_root() + pose.weapon_direction() * SPEAR_TIP * SPEAR_SIZE + Vector3(0.0, height, 0.0)
+		key.spot = pose.weapon_root() + pose.weapon_direction() * weapon_tip * weapon_size + Vector3(0.0, height, 0.0)
 		e.moves.append(key)
 
 
@@ -345,7 +384,7 @@ func _states(spec: Dictionary) -> Array:
 			now["l"] = [hips.x + now["L"][0] - chest.x, now["L"][1] - chest.y]
 			now.erase("L")
 		if p.has("aim"):
-			var hand: Vector2 = chest + _limit(Vector2(now["r"][0], now["r"][1]), ARM_REACH)
+			var hand: Vector2 = chest + _limit(Vector2(now["r"][0], now["r"][1]), arm_reach)
 			var to: Vector2 = Vector2(hips.x + p["aim"][0], p["aim"][1]) - hand
 			var before: float = out[-1]["a"] if not out.is_empty() else 0.0
 			now["a"] = before + wrapf(rad_to_deg(to.angle()) - before, -180.0, 180.0)
@@ -364,7 +403,7 @@ static func _limit(v: Vector2, most: float) -> Vector2:
 
 static func _chest(s: Dictionary) -> Vector2:
 	var lean: float = deg_to_rad(s["lean"])
-	return Vector2(s["x"], s["h"]) + Vector2(sin(lean), cos(lean)) * TORSO
+	return Vector2(s["x"], s["h"]) + Vector2(sin(lean), cos(lean)) * torso
 
 
 ## Hips low enough for both planted feet to stay where they are.
@@ -373,7 +412,7 @@ static func _held_height(s: Dictionary) -> float:
 	for name: String in ["f", "b"]:
 		if s.has(name):
 			var dx: float = absf(float(s[name][0]) - float(s["x"]))
-			h = minf(h, float(s[name][1]) + sqrt(maxf(LEG_REACH * LEG_REACH - dx * dx, 16.0)))
+			h = minf(h, float(s[name][1]) + sqrt(maxf(leg_reach * leg_reach - dx * dx, 16.0)))
 	return h
 
 
@@ -442,21 +481,21 @@ func _pose_at(states: Array, t: int, id: StringName, dig: bool) -> SFStickPose:
 			if absf(to.x - from.x) > 2.0 and from.y < 0.5 and to.y < 0.5:
 				at.y += minf(absf(to.x - from.x) * STEP_LIFT, STEP_LIFT_MAX) * sin(PI * w)
 			var dx: float = absf(at.x - s["x"])
-			s["h"] = minf(s["h"], at.y + sqrt(maxf(LEG_REACH * LEG_REACH - dx * dx, 16.0)))
+			s["h"] = minf(s["h"], at.y + sqrt(maxf(leg_reach * leg_reach - dx * dx, 16.0)))
 		planted[side] = a.has(world) and b.has(world) and at.y < 0.05
 		feet.append(at)
 
 	var hips := Vector2(s["x"], s["h"])
 	var chest: Vector2 = _chest(s)
 	var neck: float = deg_to_rad(s["lean"] * 0.45 + 12.0 + s["head"])
-	var head: Vector2 = chest + Vector2(sin(neck), cos(neck)) * NECK
+	var head: Vector2 = chest + Vector2(sin(neck), cos(neck)) * neck_length
 	var ra := Vector2(a["r"][0], a["r"][1])
 	var rb := Vector2(b["r"][0], b["r"][1])
-	var hand_r: Vector2 = chest + _limit(ra.lerp(rb, w), ARM_REACH)
+	var hand_r: Vector2 = chest + _limit(ra.lerp(rb, w), arm_reach)
 	var dir := Vector2.from_angle(deg_to_rad(s["a"]))
 	var on_shaft: Vector2 = _shaft_grip(chest, hand_r, dir, s["g"])
-	var la: Vector2 = on_shaft if a["grip"] else chest + _limit(Vector2(a["l"][0], a["l"][1]), ARM_REACH)
-	var lb: Vector2 = on_shaft if b["grip"] else chest + _limit(Vector2(b["l"][0], b["l"][1]), ARM_REACH)
+	var la: Vector2 = on_shaft if a["grip"] else chest + _limit(Vector2(a["l"][0], a["l"][1]), arm_reach)
+	var lb: Vector2 = on_shaft if b["grip"] else chest + _limit(Vector2(b["l"][0], b["l"][1]), arm_reach)
 	var hand_l: Vector2 = la.lerp(lb, w)
 
 	var pose := SFStickPose.new()
@@ -465,10 +504,10 @@ func _pose_at(states: Array, t: int, id: StringName, dig: bool) -> SFStickPose:
 	pts[0] = _p(head, 0.0)
 	pts[1] = _p(chest, 0.0)
 	pts[2] = _p(hips, 0.0)
-	var arm_l: Array[Vector2] = _limb(chest, hand_l, UPPER_ARM, FOREARM, -1.0)
-	var arm_r: Array[Vector2] = _limb(chest, hand_r, UPPER_ARM, FOREARM, -1.0)
-	var leg_f: Array[Vector2] = _limb(hips, feet[0], THIGH, SHIN, 1.0)
-	var leg_b: Array[Vector2] = _limb(hips, feet[1], THIGH, SHIN, 1.0)
+	var arm_l: Array[Vector2] = _limb(chest, hand_l, upper_arm, forearm, -1.0)
+	var arm_r: Array[Vector2] = _limb(chest, hand_r, upper_arm, forearm, -1.0)
+	var leg_f: Array[Vector2] = _limb(hips, feet[0], thigh, shin, 1.0)
+	var leg_b: Array[Vector2] = _limb(hips, feet[1], thigh, shin, 1.0)
 	pts[3] = _p(arm_l[0], -DEPTH)
 	pts[4] = _p(arm_l[1], -DEPTH)
 	pts[5] = _p(arm_r[0], DEPTH)
@@ -480,15 +519,15 @@ func _pose_at(states: Array, t: int, id: StringName, dig: bool) -> SFStickPose:
 
 	# Limbs out of the plane: the knees go out over the feet, the elbows out and down.
 	if s["wide"] > 0.01:
-		_limb_out(pts, 2, 7, _p(feet[0], -DEPTH - s["wide"]), THIGH, SHIN, Vector3(1.0, 0.0, -s["wide"] / WIDE_KNEES))
-		_limb_out(pts, 2, 9, _p(feet[1], DEPTH + s["wide"]), THIGH, SHIN, Vector3(1.0, 0.0, s["wide"] / WIDE_KNEES))
+		_limb_out(pts, 2, 7, _p(feet[0], -DEPTH - s["wide"]), thigh, shin, Vector3(1.0, 0.0, -s["wide"] / WIDE_KNEES))
+		_limb_out(pts, 2, 9, _p(feet[1], DEPTH + s["wide"]), thigh, shin, Vector3(1.0, 0.0, s["wide"] / WIDE_KNEES))
 	if absf(s["lz"]) > 0.01:
-		_limb_out(pts, 1, 3, _p(hand_l, -DEPTH + s["lz"]), UPPER_ARM, FOREARM, Vector3(-0.2, 0.6, -1.0))
+		_limb_out(pts, 1, 3, _p(hand_l, -DEPTH + s["lz"]), upper_arm, forearm, Vector3(-0.2, 0.6, -1.0))
 	if absf(s["rz"]) > 0.01:
-		_limb_out(pts, 1, 5, _p(hand_r, DEPTH + s["rz"]), UPPER_ARM, FOREARM, Vector3(-0.2, 0.6, 1.0))
+		_limb_out(pts, 1, 5, _p(hand_r, DEPTH + s["rz"]), upper_arm, forearm, Vector3(-0.2, 0.6, 1.0))
 
-	pose.weapon = SFStickPose.Weapon.SPEAR
-	pose.weapon_size = SPEAR_SIZE
+	pose.weapon = weapon
+	pose.weapon_size = weapon_size
 	pose.weapon_hand = 6
 	var tilt: float = deg_to_rad(s["tilt"])
 	var dir3 := Vector3(dir.x * cos(tilt), -dir.y * cos(tilt), sin(tilt))
@@ -542,7 +581,7 @@ func _pose_at(states: Array, t: int, id: StringName, dig: bool) -> SFStickPose:
 		pose.weapon_hand = -1
 	if a["grip"] and b["grip"] and pose.weapon_hand == 6:
 		pose.both_hands = true
-		pose.grip_socket = (pts[4] - pts[6]).dot(dir3) / SPEAR_SIZE
+		pose.grip_socket = (pts[4] - pts[6]).dot(dir3) / weapon_size
 		var off: float = hand_l.distance_to(arm_l[1])
 		if off > 1.5:
 			warnings.append("%s @%d: left hand %.1f px off the shaft" % [id, t, off])
@@ -589,8 +628,8 @@ static func _turn_round(pose: SFStickPose) -> void:
 
 
 func _check(pose: SFStickPose, pts: PackedVector3Array, dir3: Vector3, id: StringName, t: int, dig: bool) -> void:
-	for end: float in ([] if _bare else [SPEAR_TIP, SPEAR_BUTT]):
-		var y: float = (pose.weapon_root() + dir3 * end * SPEAR_SIZE).y
+	for end: float in ([] if _bare else [weapon_tip, weapon_butt]):
+		var y: float = (pose.weapon_root() + dir3 * end * weapon_size).y
 		if y > (14.0 if dig else 3.5):
 			warnings.append("%s @%d: spear %s %.0f px under the ground" % [id, t, "tip" if end > 0.0 else "butt", y])
 	for k in [0, 2, 4, 6, 7, 9]:
@@ -600,15 +639,15 @@ func _check(pose: SFStickPose, pts: PackedVector3Array, dir3: Vector3, id: Strin
 
 ## Where the left hand holds the shaft: as near [param socket] as its arm reaches (it slides).
 static func _shaft_grip(chest: Vector2, root: Vector2, dir: Vector2, socket: float) -> Vector2:
-	var want: float = socket * SPEAR_SIZE
+	var want: float = socket * weapon_size
 	var best: Vector2 = root + dir * want
-	if best.distance_to(chest) <= ARM_REACH:
+	if best.distance_to(chest) <= arm_reach:
 		return best
 	var along: float = (chest - root).dot(dir)
 	var off: float = (chest - root - dir * along).length()
-	if off >= ARM_REACH:
+	if off >= arm_reach:
 		return root + dir * along
-	var half: float = sqrt(ARM_REACH * ARM_REACH - off * off)
+	var half: float = sqrt(arm_reach * arm_reach - off * off)
 	return root + dir * clampf(want, along - half, along + half)
 
 
