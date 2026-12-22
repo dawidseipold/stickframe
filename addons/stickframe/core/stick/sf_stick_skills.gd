@@ -683,7 +683,8 @@ static func _sky_path(spot: Vector3, top: Vector3, seed: int) -> Array[Vector3]:
 	return out
 
 
-## Where a strikes skill's bolts land: [ground point, delay ms, index].
+## Where a strikes skill's bolts land: [point on the ground or, with `in_air`, at the effect's own
+## height, delay ms, index].
 static func _strike_spots(ctx: Dictionary, p: Dictionary) -> Array:
 	var o: Vector3 = ctx[&"o"]
 	var h: Vector3 = ctx[&"h"]
@@ -696,7 +697,7 @@ static func _strike_spots(ctx: Dictionary, p: Dictionary) -> Array:
 	var ring: float = float(p.get(&"ring", 0.0)) * size
 	var area: float = float(p.get(&"area", 0.0)) * size
 	var side: Vector3 = h.cross(Vector3.DOWN).normalized()
-	var base := Vector3(o.x, 0.0, o.z) + h * ahead
+	var base := Vector3(o.x, o.y if bool(p.get(&"in_air", false)) else 0.0, o.z) + h * ahead
 	var out: Array = []
 	for i in n:
 		var spot: Vector3 = base + h * spacing * i

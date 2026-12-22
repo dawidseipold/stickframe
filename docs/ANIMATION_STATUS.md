@@ -11,7 +11,7 @@ Every animation slot of every character and where it stands. Update this file in
 
 Notes:
 - Red has the browser-prototype clips. All 98 v44 clips are **imported into the plugin** as starting points (#226, `animations/legacy_import/red/<v44 name>.tres`); Dawid polishes them and saves the finished ones to `animations/ready/`. Until then they stay 🟡 ([legacy/V45.md](legacy/V45.md) §10).
-- Blue: every 🟡 slot has variants to choose from in `animations/variants/blue/` (#231): 10 or 11 per skill, 20 ults, 10 per light and per heavy ground attack and per light air attack (each also as `_lewo`, facing left), 5 of everything else. A slot turns 🟢 when Dawid picks one.
+- Blue: every 🟡 slot has variants to choose from in `animations/variants/blue/` (#231): 10 or 11 per skill, 20 ults, 10 per light and per heavy attack, on the ground and in the air (each also as `_lewo`, facing left), 5 of everything else. A slot turns 🟢 when Dawid picks one.
 - Purple and green: nothing exists yet. Which of their slots are ⚪ is decided when Dawid fills the roster sheet for them; until then every slot shows 🔴.
 - The slot list follows the game's design: 5 standing directions served by 3 animations, 8 air directions served by 5 animations, light and heavy each; no back attacks. Facing left is the same animation seen from the other side (Dawid, 2026-12-15). Each row covers its light and heavy variant and both facings (e.g. "Up-forward" = up-right and up-left). If the game adds a slot, add a row.
 - Phase breakdowns and per-character notes for each slot: [animation/patterns/](animation/patterns/README.md). Known issue in the placeholder `walkTurn` (v44 frame 13): the sword is drawn in front of the head, which red's turn rule forbids.

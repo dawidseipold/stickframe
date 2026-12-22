@@ -69,11 +69,11 @@ static func _side() -> Array[Dictionary]:
 			[3, Kit.mix(FLAT, {"lean": 14, "bow": 1, "head": -6, "r": [20, -1], "fa": [-14, 28], "ba": [20, 9]}), "hit"],
 			[3, {"x": 8}, "out"]],
 			[_crystal(6, 88, 98, 0.32, 3)]),
-		_move("attack_air_side_light_04_wir", "Whirl: one level turn with the knees in, the blade cuts all the way round and stops on the point.", [
+		_move("attack_air_side_light_04_wir", "Whirl: one level turn with the knees in, the blade cuts all the way round and stops on the point, where ice breaks out.", [
 			[3, Kit.mix(COIL, {"yaw": -45}), "out"],
 			[6, Kit.mix(TUCK, {"lean": 10, "r": [16, -3], "a": 2, "yaw": 300}), "in"],
 			[3, Kit.mix(FLAT, {"yaw": 360}), "hit"]],
-			[Light._charge(3, 10)]),
+			[Light._charge(3, 10), _crystal(11, 88, 98, 0.34, 4)]),
 		_move("attack_air_side_light_05_z_gory", "From above: bent back like a bow with both arms high, he folds and the blade falls in front of him.", [
 			[5, {"h": 87, "lean": -20, "bow": 5, "head": -8, "r": [-5, 19], "a": 136, "g": 11, "fa": [4, 25], "ba": [-20, 21]}, "out"],
 			[3, Kit.mix(TUCK, {"x": 4, "h": 82, "lean": 42, "head": -8, "r": [18, -7], "a": -18, "fa": [18, 12], "ba": [8, 18]}), "hit"]],
