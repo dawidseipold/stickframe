@@ -16,7 +16,7 @@ const BACK: int = 13
 
 
 static func clips() -> Array[Dictionary]:
-	return Red.both_sides(_side() + _diag())
+	return Red.both_sides(_side() + _diag() + _up())
 
 
 static func _move(id: String, notes: String, phases: Array, effects: Array, x: float = 0.0, more: Dictionary = {}) -> Dictionary:
@@ -120,4 +120,46 @@ static func _diag() -> Array[Dictionary]:
 			[2, {"x": 12, "h": 28, "lean": -4, "bow": 1, "r": [4, 18], "a": 150}, "out"],
 			[3, {"x": 21, "h": 23, "lean": 26, "bow": -2, "head": 14, "r": [18, 9], "a": 32, "f": [35, 0], "b": [2, 0]}, "hit"],
 			[5, {"x": 24, "h": 21, "r": [18, 3], "a": 14}, "out"]], [_burst(5, 0.55, 2, [30, 56]), _slash(8, 4, 6)]),
+	]
+
+
+## Straight up: an opponent over his head. The blow starts low, in the legs.
+static func _up() -> Array[Dictionary]:
+	return [
+		_move("attack_up_light_03_podrzut", "Toss: both hands, out of a deep squat, the sword torn up in front of him until he stands on his toes.", [
+			[4, {"x": -1, "h": 16, "lean": 32, "bow": -4, "head": 26, "r": [-10, -8], "a": 214, "l": [8, -8], "f": [10, 0], "b": [-9, 0]}, "out"],
+			[4, {"x": 6, "h": 29, "lean": -8, "bow": 0, "head": 30, "r": [6, 19], "a": 444, "l": [-13, -2], "f": [12, 0], "b": [-5, 3]}, "hit"],
+			[5, {"x": 6, "h": 28, "lean": -12, "r": [1, 19], "a": 458}, "out"], [3, {}]], [_slash(4, 5, 4)]),
+		_move("attack_up_light_04_korona", "Crown: he turns under the sword and it draws a ring of fire over his head.", [
+			[4, {"x": -1, "h": 19, "lean": 24, "bow": -3, "head": 20, "yaw": 20, "r": [-15, 2], "a": 168, "l": [8, -10], "f": [11, 0], "b": [-8, 0]}, "out"],
+			[4, {"x": 5, "h": 28, "lean": -6, "bow": 0, "head": 28, "yaw": 200, "r": [-9, 18], "a": 124, "l": Red.FREE_HAND, "f": [12, 0], "b": [-2, 3]}, "hit"],
+			[4, {"x": 7, "h": 24, "lean": 8, "yaw": 360, "r": [-9, 14], "a": 134, "f": [17, 0], "b": [-3, 0]}, "out"], [3, {}]], [_slash(4, 8, 3, 1.1)]),
+		_move("attack_up_light_05_lanca", "Lance: he drops onto one knee and drives the sword straight up, a lance of fire leaves the point.", [
+			[4, {"x": 1, "h": 13, "lean": 14, "bow": -3, "head": 30, "r": [6, -6], "a": 86, "grip": true, "g": -5, "f": [13, 0], "b": [-8, 0]}, "out"],
+			[2, {"x": 5, "h": 26, "lean": 2, "bow": 0, "head": 30, "r": [8, 18], "a": 90, "f": [14, 0], "b": [-6, 0]}, "hit"],
+			[5, {"x": 5, "h": 28, "lean": 0, "ring": 2.0}, "out"], [3, {}]], [{"k": "blaze_lance", "f": 6, "len": 6, "angle": 90}]),
+		_move("attack_up_light_06_kolano", "Knee: the knee goes up into the opponent, the sword follows the same way and higher.", [
+			[3, {"x": 1, "h": 20, "lean": 22, "bow": -3, "head": 24, "r": [-13, -7], "a": 208, "l": [9, -7], "f": [11, 0], "b": [-6, 0]}, "out"],
+			[3, {"x": 9, "h": 29, "lean": -8, "bow": -1, "head": 28, "r": [-12, -8], "a": 212, "l": [-9, 4], "fa": [9, 9], "b": [6, 0]}, "hit"],
+			[3, {"x": 13, "h": 30, "lean": -8, "head": 30, "r": [6, 19], "a": 442, "l": [-13, -2], "fa": [11, 14], "b": [8, 2]}, "hit"],
+			[4, {"x": 15, "h": 26, "lean": 2, "r": [3, 18], "a": 456, "f": [23, 0], "b": [8, 0]}, "out"]], [_burst(5, 0.55, 5, [20, 38]), _slash(6, 4, 5)]),
+		_move("attack_up_light_07_kop", "Kick up: he leans back onto the sword stuck in the ground behind him and the boot goes straight up.", [
+			[4, {"x": -2, "h": 22, "lean": -22, "bow": -1, "head": 34, "r": [-14, -2], "a": 246, "l": [8, -4], "f": [8, 0], "b": [-8, 0]}, "out"],
+			[3, {"x": 3, "h": 25, "lean": -56, "bow": -1, "head": 44, "r": [-13, -6], "a": 260, "l": [12, 2], "fa": [9, -27], "b": [5, 0]}, "hit"],
+			[4, {"x": 4, "h": 25, "lean": -50, "fa": [13, -24]}, "out"],
+			[4, {"x": 6, "h": 24, "lean": -4, "r": [-8, 2], "a": 196, "f": [17, 0], "b": [-2, 0]}]], [_burst(6, 0.85, 5, [13, 56])]),
+		_move("attack_up_light_08_fala", "Wave: the burning crescent comes off the blade over his head and flies up.", [
+			[4, {"x": 3, "h": 18, "lean": 34, "bow": -3, "head": 24, "r": [4, -9], "a": 196, "l": [10, -8], "f": [14, 0], "b": [-10, 0]}, "out"],
+			[3, {"x": 3, "h": 28, "lean": -6, "bow": 0, "head": 30, "r": [4, 19], "a": 24, "l": [-13, -3], "f": [14, 0], "b": [-8, 0]}, "hit"],
+			[5, {"x": 4, "h": 27, "lean": 2, "r": [10, 14], "a": 2}, "out"], [3, {}]], [{"k": "blaze_wave", "f": 4, "len": 4, "angle": 90, "seed": 6}]),
+		_move("attack_up_light_09_mlynek", "Mill: the sword goes round twice over his head, turned from the wrist, like a rotor.", [
+			[3, {"x": 0, "h": 21, "lean": 16, "bow": -2, "head": 24, "r": [2, 8], "a": 176, "l": Red.FREE_HAND, "f": [11, 0], "b": [-9, 0]}, "out"],
+			[4, {"x": 3, "h": 27, "lean": -4, "bow": 0, "head": 30, "r": [2, 20], "a": -90, "f": [13, 0], "b": [-6, 0]}, "hit"],
+			[4, {"x": 4, "h": 29, "lean": -6, "r": [0, 20], "a": -340, "b": [-5, 3]}, "hit"],
+			[4, {"x": 5, "h": 25, "lean": 4, "r": [8, 14], "a": -352, "b": [-5, 0]}, "out"]], [_slash(3, 5, 7), _slash(8, 4, 8, 1.1)]),
+		_move("attack_up_light_10_srubka", "Screw: he jumps out of a squat and turns once round himself, the sword climbs in a spiral over him.", [
+			[4, {"x": -1, "h": 15, "lean": 30, "bow": -4, "head": 26, "yaw": 0, "r": [-14, -5], "a": 196, "l": [8, -9], "f": [9, 0], "b": [-8, 0]}, "out"],
+			[4, {"x": 4, "h": 38, "lean": 0, "bow": 0, "head": 26, "yaw": 190, "r": [-14, 9], "a": 146, "l": Red.FREE_HAND, "fa": [5, 25], "ba": [-5, 22]}, "hit"],
+			[4, {"x": 6, "h": 45, "lean": -6, "yaw": 360, "r": [2, 19], "a": 98, "fa": [7, 20], "ba": [-6, 25]}, "hit"],
+			[4, {"x": 8, "h": 19, "lean": 20, "bow": -3, "r": [4, 12], "a": 112, "f": [18, 0], "b": [-3, 0]}, "down"]], [_slash(4, 9, 3, 1.1)]),
 	]
