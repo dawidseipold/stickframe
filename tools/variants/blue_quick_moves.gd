@@ -22,6 +22,13 @@ const BRAKE_REACH: float = 21.0
 const FOOT_DOWN: float = 12.0
 const STANCE_PATH: float = 36.0
 const ON_GROUND: float = 0.6
+## The body in one step of a run, at landing, mid-stance, push and mid-flight: pressed down (1) or thrown open
+## (-1), ahead of or behind its place, and the head, which comes after the back.
+const PRESS: Array[float] = [0.35, 1.0, -0.3, -1.0]
+const SURGE: Array[float] = [-0.4, -1.0, 0.6, 1.0]
+const HEAD_LAG: Array[float] = [0.9, 0.3, -1.0, -0.3]
+## How far that goes: pixels for x and h, degrees for lean and head, the bow of the back.
+const PUMP: Dictionary = {"x": 2.0, "h": 3.0, "lean": 9.0, "bow": 2.5, "head": 7.0}
 
 
 static func clips() -> Array[Dictionary]:
@@ -32,29 +39,44 @@ static func clips() -> Array[Dictionary]:
 	return out
 
 
-## A charge in place, after Dawid's references (2026-12-22: "I don't feel speed or a threat"): the back
-## almost level, the hips low, a short stance and a long flight with the legs split wide. Each foot is on the
-## ground for [param stance] ticks, then both are off it for [param flight]. On the ground a foot goes
-## back by STANCE_PATH pixels evenly, so STANCE_PATH / stance is the speed (pixels per tick) the game has
-## to move him at. [param sway] goes with the legs.
-static func _charge(id: String, notes: String, stance: int, flight: int, base: Dictionary, sway: Dictionary = {}, effects: Array = [], split: float = 1.0) -> Dictionary:
+## A charge in place, after Dawid's references (2026-12-22): the back almost level, the hips low, a short
+## stance and a long flight with the legs split wide. Each foot is on the ground for [param stance] ticks,
+## then both are off it for [param flight]. On the ground a foot goes back by STANCE_PATH pixels evenly, so
+## STANCE_PATH / stance is the speed (pixels per tick) the game has to move him at.
+##
+## The whole body runs, not only the legs ("only his legs move, like in a cartoon"): once per step the body
+## is pressed down over the landing leg and thrown open by the push ([param pump]), and once per stride
+## the arms swing against the legs. [param arms]: for "l", "r" and "a" the values [back, passing, ahead].
+static func _charge(id: String, notes: String, stance: int, flight: int, base: Dictionary, arms: Dictionary, pump: Dictionary = {}, effects: Array = [], split: float = 1.0) -> Dictionary:
 	var step: int = stance + flight
 	# One foot through both steps: [tick, x, height].
 	var path: Array = [[0, FOOT_DOWN, ON_GROUND], [stance, FOOT_DOWN - STANCE_PATH, ON_GROUND], [stance + flight * 0.5, -29.0 * split, 9.0], [step, -25.0, 15.0],
 		[step + stance * 0.5, -8.0, 17.0], [step + stance, 15.0, 12.0], [step + stance + flight * 0.5, 27.0 * split, 7.0], [step * 2, FOOT_DOWN, ON_GROUND]]
+	var force: Dictionary = PUMP.merged(pump, true)
 	var keys: Array = []
 	for i in 9:
 		var at: float = (i / 4) * step + [0.0, stance * 0.5, stance, stance + flight * 0.5][i % 4]
 		var p: Dictionary = base.duplicate(true)
-		p["x"] = 0.0
-		p["h"] = float(base["h"]) + [-0.5, -1.5, 0.0, 2.0][i % 4]
+		p["x"] = SURGE[i % 4] * force["x"]
+		p["h"] = float(base["h"]) - PRESS[i % 4] * force["h"]
+		p["lean"] = float(base["lean"]) + PRESS[i % 4] * force["lean"]
+		p["bow"] = float(base["bow"]) - PRESS[i % 4] * force["bow"]
+		p["head"] = float(base["head"]) + HEAD_LAG[i % 4] * force["head"]
 		p["f"] = _along(path, fposmod(at, step * 2))
 		p["b"] = _along(path, fposmod(at + step, step * 2))
+		# The front leg is the left one: the right hand goes ahead with it, the left hand back.
 		var swing: float = cos(PI * at / step)
-		for name: String in sway:
-			p[name] = [p[name][0] + sway[name] * swing, p[name][1]] if p[name] is Array else p[name] + sway[name] * swing
+		for name: String in arms:
+			var there: float = -swing if name == "l" else swing
+			var way: Array = arms[name]
+			p[name] = [_bent(way[0][0], way[1][0], way[2][0], there), _bent(way[0][1], way[1][1], way[2][1], there)] if way[0] is Array else _bent(way[0], way[1], way[2], there)
 		keys.append([roundi(at), p, "lin"])
-	return {"id": id, "notes": "%s Travels %.1f px per tick." % [notes, STANCE_PATH / stance], "loop": true, "end_hold": 1, "keys": keys, "start": keys[0][1], "effects": effects}
+	return {"id": id, "notes": "%s Travels %.1f px per tick." % [notes, STANCE_PATH / stance], "loop": true, "trail": false, "end_hold": 1, "keys": keys, "start": keys[0][1], "effects": effects}
+
+
+## A smooth way through [param back] (at -1), [param passing] (at 0) and [param ahead] (at 1).
+static func _bent(back: float, passing: float, ahead: float, at: float) -> float:
+	return passing + (ahead - back) * 0.5 * at + ((ahead + back) * 0.5 - passing) * at * at
 
 
 ## The place on [param path] ([tick, x, height] points) at [param tick].
@@ -68,18 +90,18 @@ static func _along(path: Array, tick: float) -> Array:
 
 static func _runs() -> Array[Dictionary]:
 	return [
-		_charge("run_01_szarza", "Charge: the back level with the ground, the blade drawn low behind him in one line with it.", 4, 5,
-			{"h": 21, "lean": 66, "bow": -3, "head": -34, "r": [-17, 0], "a": 193, "l": [3, -13]}, {"l": -13.0, "a": 2.5, "lean": 2.0}),
-		_charge("run_02_drapieznik", "Beast of prey: lowest of all, the free hand almost sweeps the ground, the blade stands up behind his back.", 4, 4,
-			{"h": 19, "lean": 74, "bow": -4, "head": -42, "r": [-15, 5], "a": 156, "l": [10, -15]}, {"l": -8.0, "a": 4.0, "lean": 2.5}),
-		_charge("run_03_grot_nisko", "Low point: both hands on the shaft, the point just over the ground in front of him, ready to tear upwards.", 4, 5,
-			{"h": 21, "lean": 58, "bow": -3, "head": -30, "r": [-5, -8], "a": -9, "g": 14}, {"r": 2.5, "a": 1.5, "lean": 2.0}),
-		_charge("run_04_dlugie_loty", "Long flights: hardly any steps, he shoots forward flat over the ground with the legs split wide.", 4, 9,
-			{"h": 21, "lean": 68, "bow": -2, "head": -36, "r": [-17, 1], "a": 189, "l": [2, -13]}, {"l": -14.0, "a": 4.0, "lean": 3.0}, [], 1.08),
-		_charge("run_05_zamach", "Wound up: both hands at the back hip, the blade far behind, the whole run is the start of a blow.", 4, 5,
-			{"h": 21, "lean": 50, "bow": -4, "head": -24, "r": [-6, -11], "a": 197, "g": -13}, {"r": 2.0, "a": 3.0, "lean": 2.0}),
-		_charge("run_06_burza", "Storm: the quickest steps, the point ahead, lightning on the spear.", 3, 4,
-			{"h": 20, "lean": 70, "bow": -3, "head": -38, "r": [10, -3], "a": 1, "g": 13, "l": [-15, -3]}, {"r": 1.5, "a": 1.5, "lean": 1.5}, [{"k": "bolt_weapon", "f": 0, "len": 0, "size": 1.1}]),
+		_charge("run_01_szarza", "Charge: the back level with the ground, the blade behind him, dragged forward and thrown back with every stride, the free arm hacks through the air.", 4, 5,
+			{"h": 19, "lean": 72, "bow": -2, "head": 12}, {"r": [[-20, 3], [-13, -9], [-1, -10]], "a": [172, 182, 190], "l": [[-19, 4], [-2, -19], [19, -5]]}),
+		_charge("run_02_drapieznik", "Beast of prey: lowest of all, the free hand reaches out and claws the ground back under him, the blade stands up behind his back.", 4, 4,
+			{"h": 17.5, "lean": 77, "bow": -3, "head": 10}, {"r": [[-19, 6], [-14, 0], [-5, -5]], "a": [146, 158, 172], "l": [[-16, -4], [2, -21], [20, -9]]}, {"lean": 10.0, "bow": 3.0}),
+		_charge("run_03_grot_nisko", "Low point: both hands on the shaft, he rows with it, the point dips and tears ahead with every stride.", 4, 5,
+			{"h": 19, "lean": 66, "bow": -2, "head": 10, "g": 14}, {"r": [[-14, -3], [-6, -12], [5, -7]], "a": [-14, -6, 5]}, {"lean": 10.0}),
+		_charge("run_04_dlugie_loty", "Long flights: hardly any steps, he opens up flat over the ground, the arms thrown wide, and folds on landing.", 4, 9,
+			{"h": 19, "lean": 72, "bow": -1, "head": 14}, {"r": [[-21, 5], [-13, -8], [0, -10]], "a": [168, 181, 190], "l": [[-20, 6], [0, -19], [21, -2]]}, {"lean": 11.0, "h": 3.5, "bow": 3.5, "x": 3.0}, [], 1.08),
+		_charge("run_05_zamach", "Wound up: both hands at the back hip, the blade far behind; the shoulders wind it further back and let it come with every stride.", 4, 5,
+			{"h": 19, "lean": 62, "bow": -3, "head": 8, "g": -13}, {"r": [[-13, -7], [-6, -13], [3, -11]], "a": [173, 183, 191]}, {"lean": 11.0}),
+		_charge("run_06_burza", "Storm: the quickest steps, the point stabs ahead with every stride, lightning on the spear.", 3, 4,
+			{"h": 18.5, "lean": 73, "bow": -2, "head": 10}, {"r": [[-6, -9], [4, -8], [16, 0]], "a": [-7, -2, 5], "l": [[-19, 5], [-4, -19], [17, -8]]}, {"lean": 8.0}, [{"k": "bolt_weapon", "f": 0, "len": 0, "size": 1.1}]),
 	]
 
 

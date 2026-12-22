@@ -16,6 +16,7 @@ extends RefCounted
 ##   tilt        spear towards the viewer       wl   weapon layer (NAN = automatic)
 ##   ring        the spear shakes out by this many degrees from this key on
 ##   W           the spear let go: its holding point at [x, height] in the clip; hold = true takes it back
+## "trail": false on a clip leaves the weapon trail out (a run in place, where it would hang on the spot).
 ## Eases: io, in, out, lin, snap (strike), up (rise of a jump), down (fall).
 
 const COLOR := Color("#46caff")
@@ -232,7 +233,7 @@ func build(spec: Dictionary) -> SFStickClip:
 		if spec.get("left", false):
 			_turn_round(key.pose)
 		clip.keys.append(key)
-	for name: StringName in ([&"body_smear"] if _bare else [&"weapon_trail", &"body_smear"]):
+	for name: StringName in ([&"body_smear"] if _bare or not spec.get("trail", true) else [&"weapon_trail", &"body_smear"]):
 		var e := SFStickEffect.make(name, 0)
 		e.length = 0
 		clip.effects.append(e)
