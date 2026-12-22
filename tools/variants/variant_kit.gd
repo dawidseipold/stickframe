@@ -13,10 +13,12 @@ extends RefCounted
 ##   l           free left hand from the chest [forward, up]; L = [from the hips, height]; grip = back on the shaft
 ##   g           where the left hand holds the shaft (pixels from the right hand)
 ##   yaw, flip   body turned about the vertical / rolled head over heels (degrees, may pass 360)
+##   roll        the body turned about its own spear, like a drill (degrees, may pass 360; feet in the air)
 ##   tilt        spear towards the viewer       wl   weapon layer (NAN = automatic)
 ##   ring        the spear shakes out by this many degrees from this key on
 ##   W           the spear let go: its holding point at [x, height] in the clip; hold = true takes it back
 ## "trail": false on a clip leaves the weapon trail out (a run in place, where it would hang on the spot).
+## An effect with "ride": true stays on the point of the spear (a hanging crystal).
 ## Eases: io, in, out, lin, snap (strike), up (rise of a jump), down (fall).
 
 const COLOR := Color("#46caff")
@@ -35,11 +37,11 @@ const LEG_REACH: float = THIGH + SHIN - 0.4
 const ARM_REACH: float = UPPER_ARM + FOREARM - 0.4
 ## The guard every ground move starts from and returns to.
 const GUARD: Dictionary = {"x": 0.0, "h": 30.0, "lean": 6.0, "bow": -1.0, "head": 0.0, "f": [9, 0], "b": [-9, 0],
-	"r": [-5, -11], "a": 10.0, "grip": true, "g": 14.0, "yaw": 0.0, "flip": 0.0, "tilt": 0.0, "wl": NAN}
+	"r": [-5, -11], "a": 10.0, "grip": true, "g": 14.0, "yaw": 0.0, "flip": 0.0, "roll": 0.0, "tilt": 0.0, "wl": NAN}
 ## In the air: long, tucked a little, the spear ready. The clip stays at one height; the game moves him.
 const AIR: Dictionary = {"x": 0.0, "h": 84.0, "lean": 8.0, "bow": -1.0, "head": 0.0, "fa": [10, 23], "ba": [-7, 28],
 	"r": [-3, -8], "a": 10.0, "grip": true, "g": 14.0}
-const NUMBERS: PackedStringArray = ["x", "h", "lean", "bow", "head", "a", "g", "yaw", "flip", "tilt"]
+const NUMBERS: PackedStringArray = ["x", "h", "lean", "bow", "head", "a", "g", "yaw", "flip", "roll", "tilt"]
 const RING_DECAY: float = 9.0
 const RING_SPEED: float = 0.55
 const BREATH_DEGREES: float = 1.1
@@ -100,7 +102,7 @@ static func seq(id: String, notes: String, phases: Array, more: Dictionary = {})
 	var marks: Dictionary = more.get("markers", {}).duplicate(true)
 	var hits: Array = []
 	var at: int = 0
-	var angles: Dictionary = {"a": first["a"], "yaw": first["yaw"], "flip": first["flip"]}
+	var angles: Dictionary = {"a": first["a"], "yaw": first["yaw"], "flip": first["flip"], "roll": first["roll"]}
 	for phase: Array in phases:
 		at += int(phase[0])
 		var ease_name: String = phase[2] if phase.size() > 2 else "io"
@@ -133,6 +135,7 @@ static func seq(id: String, notes: String, phases: Array, more: Dictionary = {})
 		home["a"] = _over_the_top(angles["a"], rest["a"])
 		home["yaw"] = rest["yaw"] + 360.0 * roundf((float(angles["yaw"]) - rest["yaw"]) / 360.0)
 		home["flip"] = rest["flip"] + 360.0 * roundf((float(angles["flip"]) - rest["flip"]) / 360.0)
+		home["roll"] = rest["roll"] + 360.0 * roundf((float(angles["roll"]) - rest["roll"]) / 360.0)
 		if phases.any(func(ph: Array) -> bool: return ph[1].has("W")):
 			home["hold"] = true
 		keys.append([at + int(back), home])
@@ -233,6 +236,9 @@ func build(spec: Dictionary) -> SFStickClip:
 		if spec.get("left", false):
 			_turn_round(key.pose)
 		clip.keys.append(key)
+	for i in spec.get("effects", []).size():
+		if spec["effects"][i].get("ride", false):
+			_ride_the_point(clip, clip.effects[i], spec["effects"][i]["air"][1])
 	for name: StringName in ([&"body_smear"] if _bare or not spec.get("trail", true) else [&"weapon_trail", &"body_smear"]):
 		var e := SFStickEffect.make(name, 0)
 		e.length = 0
@@ -245,6 +251,16 @@ func build(spec: Dictionary) -> SFStickClip:
 			m.frame = mini(at, last)
 			clip.markers.append(m)
 	return clip
+
+
+## Keeps [param e], a crystal hanging [param height] over its own place, on the point of the spear as long as it lasts.
+static func _ride_the_point(clip: SFStickClip, e: SFStickEffect, height: float) -> void:
+	for i in mini(e.length, clip.keys[-1].frame - e.frame) + 1:
+		var pose: SFStickPose = SFStickTiming.pose_at(clip, e.frame + i)
+		var key := SFStickEffectKey.new()
+		key.frame = i
+		key.spot = pose.weapon_root() + pose.weapon_direction() * SPEAR_TIP * SPEAR_SIZE + Vector3(0.0, height, 0.0)
+		e.moves.append(key)
 
 
 ## The spec at its "tempo": wind-ups, holds and recoveries take that share of their written time,
@@ -468,6 +484,12 @@ func _pose_at(states: Array, t: int, id: StringName, dig: bool) -> SFStickPose:
 		for k in [8, 10]:
 			if planted[0 if k == 8 else 1] and absf(s["flip"]) < 0.01:
 				pts[k].y = minf(pts[k].y, 0.0)
+	var roll: float = deg_to_rad(s["roll"])
+	var rolled: bool = absf(sin(roll)) > 0.01 or cos(roll) < 0.0
+	if rolled:
+		var about := Basis(dir3.normalized(), roll)
+		for k in pts.size():
+			pts[k] = pts[6] + about * (pts[k] - pts[6])
 	pose.points = pts
 	pose.set_weapon_direction(dir3)
 	pose.weapon_free = pts[6]
@@ -484,6 +506,10 @@ func _pose_at(states: Array, t: int, id: StringName, dig: bool) -> SFStickPose:
 	pose.mirror_feet = facing < 0.0
 	pose.bend = s["bow"]
 	pose.weapon_layer = (5.5 if facing >= -0.05 else -1.0) if is_nan(b["wl"]) else b["wl"]
+	if rolled:
+		pose.bend = s["bow"] * cos(roll)
+		if is_nan(b["wl"]) and pts[1].z > pts[6].z:
+			pose.weapon_layer = -1.0
 	pose.airborne = a.has("fa") and b.has("fa") or (feet[0].y > 3.0 and feet[1].y > 3.0)
 	var pins := PackedInt32Array()
 	if planted[0] and absf(s["yaw"]) < 0.01:

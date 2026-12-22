@@ -82,6 +82,7 @@ const KINDS: Dictionary = {
 	&"bolt_weapon": ["Charged weapon", &"bolt", 0, 100, "Arcs crawling along the weapon", &"lightning", &"", {&"skill": &"aura", &"weapon": true, &"count": 4, &"flip_ms": 40.0, &"in_front": true}],
 	&"bolt_fist": ["Thunder blow", &"bolt", 8, 100, "A flash and bolts bursting where the blow lands", &"lightning", &"", {&"skill": &"burst", &"count": 7, &"reach": 24.0, &"after": 120.0, &"in_front": true}],
 	&"bolt_dash": ["Lightning dash", &"bolt", 20, 2, "A bolt left behind along the body's path", &"lightning", &"", {&"skill": &"dash", &"tail_ms": 200.0}],
+	&"bolt_swing": ["Lightning wave", &"bolt", 12, 100, "A wave of lightning that follows the blade through its swing and spreads out behind it", &"lightning", &"", {&"skill": &"swing", &"tail_ms": 170.0, &"spread": 0.25, &"min_speed": 1.1, &"after": 170.0}],
 	&"lightning": ["Giant strike (3D)", &"bolt", 30, 100, "The big 3D strike from the sky (the plugin's lightning simulation)", &"lightning", &"lightning", {}],
 	&"ice_glacier": ["Glacier wave", &"pin", 80, 8, "A huge, slow wave of ever bigger ice", &"ice", &"ice", {&"attack": 0, &"size": 1.7, &"steps": 9, &"density": 0.8, &"front_speed": 9.0}],
 	&"ice_shards": ["Shard line", &"pin", 50, 8, "Many small, sharp shards racing along the ground", &"ice", &"ice", {&"attack": 0, &"size": 0.5, &"density": 2.2, &"reach": 1.6, &"steps": 12, &"front_speed": 24.0}],

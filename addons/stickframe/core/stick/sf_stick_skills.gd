@@ -666,7 +666,59 @@ static func _bolts(clip: SFStickClip, view: SFStickView, ctx: Dictionary, p: Dic
 				var b3: Vector3 = _pose(clip, ctx, m1).points[from]
 				if a3.distance_to(b3) > 0.5:
 					out.append([view.to_screen(a3), view.to_screen(b3), power * (1.0 - float(i) / steps), seed + i + tick * 9, 0.3, 1, 1.0])
+		"swing":
+			out.append_array(_swing_wave(clip, view, ctx, p, tick))
 	return out
+
+
+## A wave behind a swinging blade: the way the blade's outer part took in the last `tail_ms`, as three rows of
+## bolts with spikes out of the outer one. It stays where the blade passed and spreads by `spread` of the
+## blade's length before it is gone. Slow parts of the swing (under `min_speed` px per ms) leave none.
+static func _swing_wave(clip: SFStickClip, view: SFStickView, ctx: Dictionary, p: Dictionary, tick: int) -> Array:
+	const STEPS: int = 10
+	const INNER: Array[float] = [0.84, 0.66]
+	const SPIKE: float = 0.4
+	var out: Array = []
+	var t: float = ctx[&"t"]
+	var seed: int = ctx[&"seed"]
+	var tail: float = float(p.get(&"tail_ms", 170.0))
+	var spread: float = float(p.get(&"spread", 0.25)) * float(ctx[&"size"])
+	var slowest: float = float(p.get(&"min_speed", 1.1))
+	var last: Array = []
+	for i in STEPS + 1:
+		var age: float = float(i) / STEPS
+		var ms: float = t - tail * age
+		if ms < 0.0 or ms > float(ctx[&"emit"]):
+			last = []
+			continue
+		var blade: Array = _blade_at(clip, ctx, ms)
+		var root: Vector3 = blade[0]
+		var along: Vector3 = blade[1]
+		var now: Array = [root + along * (1.0 + spread * age), root + along * INNER[0], root + along * INNER[1], root + along]
+		if not last.is_empty() and (last[3] as Vector3).distance_to(now[3]) > slowest * tail / STEPS:
+			var power: float = 1.0 - age * 0.85
+			out.append([view.to_screen(last[0]), view.to_screen(now[0]), power, seed + i + tick * 9, 0.22, 1, 1.0])
+			for row in INNER.size():
+				out.append([view.to_screen(last[row + 1]), view.to_screen(now[row + 1]), power * (0.8 - 0.25 * row), seed + i * 7 + row * 41 + tick * 5, 0.25, 0, 1.0])
+			if i % 2 == 0:
+				var out_of: Vector3 = (now[0] as Vector3) + along * SPIKE * _hr(seed, i * 3.0 + tick, 0.4, 1.0) - ((last[0] as Vector3) - now[0]) * 0.5
+				out.append([view.to_screen(now[0]), view.to_screen(out_of), power * 0.8, seed + i * 3 + tick * 11, 0.3, 1, 1.0])
+		last = now
+	return out
+
+
+## The weapon between two drawings at [param ms] of the effect: [where it is held, from there to its tip].
+static func _blade_at(clip: SFStickClip, ctx: Dictionary, ms: float) -> Array:
+	var frame_ms: float = 1000.0 / float(ctx[&"rate"])
+	var at: float = ms / frame_ms
+	var a: SFStickPose = _pose(clip, ctx, floorf(at) * frame_ms + 0.01)
+	var b: SFStickPose = _pose(clip, ctx, (floorf(at) + 1.0) * frame_ms + 0.01)
+	var u: float = at - floorf(at)
+	var from: Vector3 = a.weapon_direction()
+	var to: Vector3 = b.weapon_direction()
+	var dir: Vector3 = from.slerp(to, u) if from.dot(to) > -0.999 else (from if u < 0.5 else to)
+	var tip: float = lerpf(float(SFStickFx.TIP[a.weapon]) * a.weapon_size, float(SFStickFx.TIP[b.weapon]) * b.weapon_size, u)
+	return [a.weapon_root().lerp(b.weapon_root(), u), dir * tip]
 
 
 ## A strike's way down, from out of sight in the sky to the ground: joints one bolt height apart,
