@@ -1,0 +1,69 @@
+extends RefCounted
+## Red's heavy attacks from standing on the ground (#43, Dawid 2026-12-22: about ten in a pool with the old v44 clips).
+## No. 1 and 2 of a pool are the v44 clips; the new ones start at 3. A heavy one lands in 10-16 ticks, with the whole
+## body thrown after the sword, and stays in its end for a moment: the weight has to be stopped. Both sides.
+
+const Kit := preload("res://tools/variants/variant_kit.gd")
+const Red := preload("res://tools/variants/figure_red.gd")
+
+const LICK: float = 0.7
+const BACK: int = 15
+
+
+static func clips() -> Array[Dictionary]:
+	return Red.both_sides(_side())
+
+
+static func _move(id: String, notes: String, phases: Array, effects: Array, x: float = 0.0, more: Dictionary = {}) -> Dictionary:
+	return Red.stand(id, notes, phases, x, BACK, Kit.mix({"effects": effects, "fire": LICK, "trail": false}, more))
+
+
+static func _side() -> Array[Dictionary]:
+	return [
+		_move("attack_side_heavy_03_z_gory", "From above: a short leap with the sword far behind his back, both hands drive it into the ground and the flames run on.", [
+			[4, {"x": -2, "h": 16, "lean": 26, "bow": -4, "head": 24, "r": [-6, 8], "a": 150, "l": [4, 8], "f": [10, 0], "b": [-10, 0]}, "out"],
+			[5, {"x": 16, "h": 44, "lean": -16, "bow": 3, "head": 22, "r": [-6, 17], "a": 166, "l": [-4, 17], "fa": [13, 15], "ba": [-12, 19]}, "out"],
+			[3, {"x": 32, "h": 15, "lean": 58, "bow": -5, "head": 10, "r": [17, -7], "a": -9, "l": [12, -7], "f": [47, 0], "b": [8, 0]}, "hit"],
+			[7, {"x": 36, "h": 14, "ring": 3.0}, "out"], [4, {}]], [Red.slash(9, 5, 4, 1.25), Red.flames(12, 62, 1.0, 2)], 20),
+		_move("attack_side_heavy_04_dwa_obroty", "Two turns: a low ring at the knees, then a wider one off the ground at the chest.", [
+			[4, {"x": -2, "h": 20, "lean": 26, "bow": -3, "head": 16, "yaw": 24, "r": [-17, -7], "a": 192, "l": [8, -10], "f": [13, 0], "b": [-9, 0]}, "out"],
+			[3, {"x": 12, "h": 20, "lean": 22, "bow": -2, "yaw": 190, "r": [-18, -6], "a": 189, "l": Red.FREE_HAND, "f": [22, 0], "b": [4, 3]}, "hit"],
+			[4, {"x": 26, "h": 34, "lean": 14, "yaw": 420, "r": [-19, 0], "a": 182, "fa": [8, 20], "ba": [-9, 21]}, "lin"],
+			[3, {"x": 38, "h": 32, "lean": 12, "yaw": 552, "a": 181}, "hit"],
+			[5, {"x": 50, "h": 17, "lean": 30, "bow": -3, "yaw": 720, "r": [-17, -6], "a": 194, "f": [66, 0], "b": [32, 0]}, "out"],
+			[4, {"x": 53, "ring": 2.0}]], [Red.slash(4, 5, 3), Red.slash(10, 7, 5, 1.3)], 34),
+		_move("attack_side_heavy_05_salto", "Somersault: head over heels after his own sword, the blade splits the ground and fire comes out of the crack.", [
+			[4, {"x": 0, "h": 15, "lean": 36, "bow": -4, "head": 24, "r": [-12, -4], "a": 176, "l": [8, -6], "f": [10, 0], "b": [-9, 0]}, "out"],
+			[5, {"x": 20, "h": 48, "lean": 30, "bow": -5, "head": 24, "flip": 175, "r": [9, 13], "a": 126, "l": [6, 13], "fa": [14, 9], "ba": [10, 14]}, "out"],
+			[4, {"x": 40, "h": 17, "lean": 54, "bow": -5, "head": 12, "flip": 360, "r": [17, -5], "a": -10, "l": [12, -6], "f": [54, 0], "b": [18, 0]}, "hit"],
+			[7, {"x": 43, "h": 15, "ring": 3.0}, "out"], [4, {}]], [Red.slash(8, 6, 6, 1.2), Red.pillar(13, 86, 0.95, 4)], 28),
+		_move("attack_side_heavy_06_z_ziemi", "Off the ground: the sword scrapes a furrow behind him, then the hips turn and it is torn up through everything ahead.", [
+			[5, {"x": -4, "h": 15, "lean": 42, "bow": -4, "head": 24, "r": [-17, -5], "a": 197, "l": [9, -9], "f": [12, 0], "b": [-17, 0]}, "out"],
+			[5, {"x": 16, "h": 15, "lean": 46, "bow": -5, "head": 18, "r": [-18, -5], "a": 198, "f": [31, 0], "b": [-9, 0]}, "in"],
+			[3, {"x": 30, "h": 28, "lean": 4, "bow": 1, "head": 16, "r": [13, 13], "a": 412, "l": [-14, -2], "f": [44, 0], "b": [11, 0]}, "hit"],
+			[7, {"x": 33, "h": 29, "lean": -8, "r": [4, 19], "a": 446}, "out"], [4, {}]], [{"k": "blaze_wave", "f": 10, "len": 4, "angle": 10, "seed": 3, "size": 1.35}, Red.flames(11, 34, 0.7, 5)], 18),
+		_move("attack_side_heavy_07_szarza", "Charge: the point ahead, the whole body behind it, one long push over the ground and a great lance of fire at its end.", [
+			[6, {"x": -8, "h": 15, "lean": 2, "bow": -2, "head": 26, "r": [-13, -3], "a": 2, "grip": true, "g": -5, "f": [10, 0], "b": [-20, 0]}, "out"],
+			[4, {"x": 30, "h": 18, "lean": 58, "bow": -4, "head": 18, "r": [4, -3], "a": 0, "f": [44, 4], "b": [8, 0]}, "in"],
+			[2, {"x": 48, "h": 17, "lean": 62, "bow": -4, "head": 16, "r": [19, 2], "a": 0, "f": [66, 0], "b": [20, 0]}, "hit"],
+			[7, {"x": 54, "h": 16, "f": [71, 0], "b": [27, 0], "ring": 2.5}, "out"], [4, {}]], [{"k": "blaze_lance", "f": 11, "len": 8, "angle": 0, "size": 1.5, "seed": 3}, Red.burst(12, 0.8, 4, [108, 24])], 38),
+		_move("attack_side_heavy_08_mlyn", "Mill: the sword goes round three times over the shoulder, a step with every turn, faster and faster, the last one into the ground.", [
+			[4, {"x": 0, "h": 26, "lean": -6, "r": [2, 12], "a": 138, "l": Red.FREE_HAND}, "out"],
+			[4, {"x": 10, "h": 22, "lean": 24, "bow": -2, "head": 16, "r": [17, 2], "a": -20, "f": [24, 0], "b": [-6, 0]}, "hit"],
+			[4, {"x": 18, "h": 27, "lean": 0, "r": [2, 15], "a": -232, "b": [32, 0]}, "lin"],
+			[3, {"x": 26, "h": 21, "lean": 26, "r": [17, 2], "a": -380, "f": [24, 0], "b": [42, 0]}, "hit"],
+			[3, {"x": 36, "h": 28, "lean": -4, "bow": 1, "r": [0, 17], "a": -580, "f": [54, 5]}, "lin"],
+			[3, {"x": 48, "h": 15, "lean": 58, "bow": -5, "head": 10, "r": [17, -7], "a": -729, "l": [-12, 6], "f": [64, 0], "b": [28, 0]}, "hit"],
+			[6, {"x": 51, "h": 14, "ring": 3.0}, "out"], [3, {}]], [Red.slash(4, 5, 7), Red.slash(11, 5, 8, 1.15), Red.slash(18, 5, 9, 1.3), Red.burst(21, 1.0, 6, [98, 8])], 32),
+		_move("attack_side_heavy_09_wbicie", "Driven in: he plants the sword in the ground in front of him, leans on it, and the fire comes up ahead in three columns.", [
+			[5, {"x": 2, "h": 29, "lean": -8, "bow": 1, "head": 28, "r": [9, 18], "a": 262, "l": [6, 19], "f": [12, 0], "b": [-6, 3]}, "out"],
+			[3, {"x": 9, "h": 15, "lean": 34, "bow": -4, "head": 22, "r": [15, 7], "a": 272, "l": [12, 9], "f": [18, 0], "b": [-13, 0]}, "hit"],
+			[4, {"x": 9, "h": 14, "lean": 40}, "out"],
+			[13, {"x": 10, "h": 14, "lean": 38, "ring": 2.0}]], [Red.burst(8, 0.7, 3), Red.pillar(9, 50, 0.8, 2), Red.pillar(13, 82, 1.15, 3), Red.pillar(17, 122, 1.55, 5)], 0),
+		_move("attack_side_heavy_10_kosa", "Scythe: down to the ground, the sword mows a whole ring at the ankles, and with its swing he comes up into a second cut.", [
+			[4, {"x": 0, "h": 14, "lean": 34, "bow": -4, "head": 20, "yaw": 20, "r": [-17, -5], "a": 191, "l": [9, -10], "f": [15, 0], "b": [-13, 0]}, "out"],
+			[4, {"x": 12, "h": 11, "lean": 30, "bow": -3, "head": 18, "yaw": 190, "r": [-18, -5], "a": 184, "l": Red.FREE_HAND, "f": [26, 0], "b": [-4, 0]}, "hit"],
+			[4, {"x": 22, "h": 14, "lean": 34, "bow": -4, "yaw": 360, "r": [-17, -5], "a": 200, "f": [38, 0], "b": [4, 0]}, "lin"],
+			[3, {"x": 32, "h": 27, "lean": 6, "bow": 0, "head": 16, "r": [15, 11], "a": 402, "l": [-14, 0], "f": [46, 0], "b": [14, 0]}, "hit"],
+			[6, {"x": 35, "h": 28, "lean": -4, "r": [6, 18], "a": 438}, "out"], [3, {}]], [Red.slash(4, 7, 3, 1.1), Red.slash(12, 4, 5, 1.35)], 20),
+	]

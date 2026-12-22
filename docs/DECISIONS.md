@@ -6,6 +6,7 @@ Owner: Dawid. Newest first. A newer line wins over an older one and over everyth
 - **All of red's moves are gone through again, one kind at a time, about ten versions each** (Dawid 2026-12-22): the moves he already has go into the same numbered pool as the new ones, and Dawid picks by number, as with blue.
 - **Red gets new fire effects with these moves, made by Claude** (Dawid 2026-12-22). For red's fire this wins over "visual effects are made by ChatGPT" (2026-12-20).
 - **Light attack ahead** (Dawid 2026-12-22): no. 4 *Obrót* (`attack_side_light_04_obrot`). No. 8 *Fala* and 10 *Taran* suit the diagonal, so they are in that pool too; still to be seen.
+- **Light attack diagonally up** (Dawid 2026-12-22): no. 7 *Kop* (`attack_diag_light_07_kop`). **Straight up:** no. 1, his own old *Wybicie* (v44 `attack3`).
 
 ## 2026-12-22: blue's animation set (#231)
 - **Blue gets a full animation set in variants** (Dawid, 2026-12-21/22): 10 variants of each of his 3 skills, 20 ults, 5 variants of every other move in [ANIMATION_STATUS.md](ANIMATION_STATUS.md). He approved the storyboards and the full list of moves.

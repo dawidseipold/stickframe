@@ -44,3 +44,26 @@ static func run_on(id: String, notes: String, phases: Array, x: float, back: int
 ## Ends standing with the sword back on the shoulder at [param x].
 static func stand(id: String, notes: String, phases: Array, x: float, back: int = 14, more: Dictionary = {}) -> Dictionary:
 	return seq(id, notes, phases, Kit.mix({"start": IDLE, "home": IDLE, "back": back, "end_x": x}, more))
+
+
+## A burning crescent along the blade's path.
+static func slash(from: int, ticks: int, seed: int = 1, size: float = 1.0) -> Dictionary:
+	return {"k": "blaze_slash", "f": from, "len": ticks, "seed": seed, "size": size}
+
+
+## [param spot]: where it goes off ([ahead, height]), for a blow that is not the point's.
+static func burst(at: int, size: float = 0.7, seed: int = 1, spot: Array = []) -> Dictionary:
+	var out: Dictionary = {"k": "blaze_burst", "f": at, "len": 6, "size": size, "seed": seed}
+	if not spot.is_empty():
+		out["spot"] = spot
+	return out
+
+
+## Flames running over the ground from [param x].
+static func flames(at: int, x: float, size: float = 1.0, seed: int = 1) -> Dictionary:
+	return {"k": "blaze_ground", "f": at, "len": 12, "angle": 0, "size": size, "seed": seed, "spot": [x, 0]}
+
+
+## A column of fire out of the ground at [param x].
+static func pillar(at: int, x: float, size: float = 1.0, seed: int = 1) -> Dictionary:
+	return {"k": "blaze_pillar", "f": at, "len": 10, "size": size, "seed": seed, "spot": [x, 0]}
