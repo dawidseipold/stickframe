@@ -1,6 +1,6 @@
 extends RefCounted
 ## Blue's quick movement (#231), in the manner of the attacks Dawid picked, fast and with whole turns: the run,
-## the dash on the ground and in the air, the dodge on the ground and in the air. Three runs, ten of the
+## the dash on the ground and in the air, the dodge on the ground and in the air. One run, ten of the
 ## others, to the right
 ## and as "<id>_lewo" to the left with the spear in the same hand. Loops run in place, a dash travels
 ## and never ends in an attack or a turn (docs/animation/patterns/dash.md). In the air the clip stays at one
@@ -32,7 +32,9 @@ const FLIGHT_EARLY: float = 0.25
 const FLIGHT_LATE: float = 0.75
 ## How far the body goes: pixels for x and h, degrees for the lean, the bow of the back, degrees for the head
 ## and for the point of the spear.
-const PUMP: Dictionary = {"x": 2.5, "h": 4.0, "lean": 8.0, "bow": 2.0, "head": 9.0, "a": 4.0}
+## The lean goes the other way: over the leg he is rounded and his hips stay under his shoulders, in the
+## flight he dives. A level or hollow back over a bent leg only sticks his backside out (Dawid 2026-12-22).
+const PUMP: Dictionary = {"x": 2.5, "h": 2.5, "lean": -4.0, "bow": 1.0, "head": 4.0, "a": 4.0}
 ## How many ticks each part comes after the hips. Together they would look stiff.
 const LATE: Dictionary = {"lean": 0.7, "bow": 1.5, "head": 2.4, "a": 2.6, "arms": 1.2}
 
@@ -62,8 +64,8 @@ static func _bound(id: String, notes: String, stance: int, flight: int, base: Di
 	# One foot through both steps: [tick, x, height].
 	# After the push: straight behind, the heel comes up, folded, the knee through under him, driven up
 	# ahead, thrown out straight, down to the ground.
-	var path: Array = [[0.0, FOOT_DOWN, ON_GROUND], [stance, FOOT_DOWN - STANCE_PATH, ON_GROUND], [early, -31.0, 7.0], [(early + late) * 0.5, -30.0, 14.0], [late, -25.0, 19.0], [step, -15.0, 20.0],
-		[step + stance * 0.5, -1.0, 15.0], [step + stance, 14.0, 13.0], [step + early, 24.0, 14.0], [step + (early + late) * 0.5, 30.0, 13.0], [step + late, 31.0, 8.0]]
+	var path: Array = [[0.0, FOOT_DOWN, ON_GROUND], [stance, FOOT_DOWN - STANCE_PATH, ON_GROUND], [early, -30.0, 8.0], [(early + late) * 0.5, -28.0, 16.0], [late, -21.0, 21.0], [step, -9.0, 18.0],
+		[step + stance * 0.5, 4.0, 13.0], [step + stance, 15.0, 13.0], [step + early, 22.0, 16.0], [step + (early + late) * 0.5, 29.0, 15.0], [step + late, 31.0, 8.0]]
 	var force: Dictionary = PUMP.merged(pump, true)
 	var press: Array = []
 	var surge: Array = []
@@ -132,15 +134,11 @@ static func _bent(back: float, passing: float, ahead: float, at: float) -> float
 	return passing + (ahead - back) * 0.5 * at + ((ahead + back) * 0.5 - passing) * at * at
 
 
-## All with both hands on the shaft and the point low ahead, made from the longest bound (Dawid 2026-12-22).
+## Both hands on the shaft and the point low ahead. The back is always rounded, never hollow.
 static func _runs() -> Array[Dictionary]:
 	return [
-		_bound("run_01_sus", "Bound: leaning far forward, the legs through every phase, the point low ahead.", 5, 8,
-			{"h": 23, "lean": 71, "bow": -1, "head": 4, "g": 13}, {"r": [[-13, -7], [-4, -12], [6, -9]], "a": [-13, -9, -4]}),
-		_bound("run_02_fala", "Wave: the whole back works, he folds on landing and snaps open.", 5, 9,
-			{"h": 23.5, "lean": 71, "bow": -1, "head": 4, "g": 13}, {"r": [[-16, -5], [-4, -13], [9, -8]], "a": [-15, -9, -2]}, {"h": 4.5, "lean": 10.0, "bow": 3.5, "head": 12.0, "x": 3.5, "a": 5.0}),
-		_bound("run_03_szybki", "Quick: a shorter stance, less time in the air.", 4, 7,
-			{"h": 23, "lean": 73, "bow": -1, "head": 3, "g": 13}, {"r": [[-13, -6], [-4, -11], [7, -8]], "a": [-12, -8, -3]}, {"h": 3.5}),
+		_bound("run_03_szybki", "Quick bounds: a short stance, the back rounded over the spear, the legs through every phase.", 4, 7,
+			{"h": 24, "lean": 62, "bow": -3.2, "head": 11, "g": 13}, {"r": [[-10, -10], [-4, -12], [7, -9]], "a": [-12, -8, -3]}),
 	]
 
 
