@@ -68,6 +68,12 @@ static func mix(a: Dictionary, b: Dictionary) -> Dictionary:
 		for i in 2:
 			if b.has(pair[i]) and not b.has(pair[1 - i]):
 				out.erase(pair[1 - i])
+	# The free hand is either on the shaft or somewhere else.
+	if (b.has("l") or b.has("L")) and not b.has("grip"):
+		out.erase("grip")
+	elif b.get("grip", false):
+		out.erase("l")
+		out.erase("L")
 	return out
 
 
@@ -549,6 +555,11 @@ static func _effect(d: Dictionary) -> SFStickEffect:
 		e.origin = SFStickEffect.Origin.SPOT
 		e.spot = Vector3(float(d["from"][0]) - LANCE_AHEAD * ppm, 0.0, 0.0)
 		settings.set("lance_height", maxf(0.6, float(d["from"][1]) / ppm))
+	if d.has("air"):
+		# A hanging crystal round [x, height]; its pieces fall to the stage.
+		e.origin = SFStickEffect.Origin.SPOT
+		e.spot = Vector3(float(d["air"][0]), 0.0, 0.0)
+		settings.set("air_height", float(d["air"][1]) / (SFStickParticles.pixels_per_metre(e) * (settings as SFIceSettings).world_scale))
 	if d.has("angle"):
 		e.aim = SFStickEffect.Aim.FIXED
 		e.angle = -float(d["angle"])

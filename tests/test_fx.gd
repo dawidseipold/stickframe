@@ -445,7 +445,7 @@ func _check_spark_direction() -> void:
 
 
 ## Ice (#208): faceted crystal blades that grow, crack from the bottom, break into real pieces and
-## fall, with mist, frost and powder, shaded in flat bands; six attacks.
+## fall, with mist, frost and powder, shaded in flat bands; seven attacks.
 func _check_ice() -> void:
 	var s := SFIceSettings.new()
 	s.steps = 3
@@ -570,6 +570,25 @@ func _check_ice() -> void:
 	var after: Rect2i = lsim.render(ls, pixel, -lb.position).get_used_rect()
 	expect(after.end.x > int(-lb.position.x + (lance.lance_distance - 1.5) * lance.world_scale / pixel), "ice: the lance hits far away")
 	expect(not lsim._pieces.is_empty(), "ice: the lance shatters on impact")
+	# A hanging crystal is as deep as it is wide, bursts every way, and can be gone in the air.
+	var ball := SFIceSettings.new()
+	ball.attack = SFIceSettings.Attack.CLUSTER
+	ball.air_height = 9.0
+	ball.hold_ticks = 10
+	ball.air_fade_ticks = 20
+	var bsim := SFIceSim.new(ball)
+	var breaks: int = int(bsim._clusters[0][&"brk"])
+	bsim.run_to(breaks + 6)
+	var box := AABB(bsim._pieces[0][&"pos"], Vector3.ZERO)
+	var rising: int = 0
+	for piece: Dictionary in bsim._pieces:
+		box = box.expand(piece[&"pos"])
+		rising += 1 if (piece[&"vel"] as Vector3).y > 0.0 else 0
+	expect(box.position.y > 4.0, "ice: the crystal hangs in the air (lowest piece %.1f m)" % box.position.y)
+	expect(box.size.z > box.size.x * 0.7 and box.size.y > box.size.x * 0.7, "ice: the crystal isn't flat (%s)" % box.size)
+	expect(rising > 0, "ice: the crystal bursts upwards too")
+	bsim.run_to(breaks + 40)
+	expect(bsim._pieces.all(func(piece: Dictionary) -> bool: return int(piece[&"state"]) == 2), "ice: its pieces are gone after air_fade_ticks")
 	# Colours and the old format.
 	s.palette = SFIceSettings.Palette.CURSED
 	expect(s.get_colours() == SFIceSettings.preset_colours(SFIceSettings.Palette.CURSED) and s.colours == s.get_colours(), "ice: a palette preset fills the colours")

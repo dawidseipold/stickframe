@@ -56,6 +56,8 @@ static func tuned(e: SFStickEffect) -> Dictionary:
 	return p
 
 
+## Strikes start this many stick pixels above the ground, above any stage view.
+const SKY_HEIGHT: float = 700.0
 ## Defaults the shapes use when a preset doesn't say (kept in step with the code below).
 const _DEFAULTS: Dictionary = {&"reach": 30.0, &"length": 90.0, &"hop": 34.0, &"speed": 120.0, &"throw": 26.0, &"spacing": 30.0}
 const _COUNT_DEFAULTS: Dictionary = {&"count": 1, &"arcs": 4, &"throws": 2, &"ground_arcs": 3}
@@ -520,18 +522,23 @@ static func _bolts(clip: SFStickClip, view: SFStickView, ctx: Dictionary, p: Dic
 				if local < 0.0 or local > lead + last + fade:
 					continue
 				var top: Vector3 = s[0] + Vector3(0.0, -float(p.get(&"height", 150.0)) * size, 0.0) - (ctx[&"h"] as Vector3) * float(p.get(&"lean", 0.0)) * size
-				var a: Vector2 = view.to_screen(top)
+				var sky: Array[Vector3] = _sky_path(s[0], top, seed + int(s[2]) * 31)
 				var bb: Vector2 = view.to_screen(s[0])
 				var k: int = int(s[2])
 				if local < lead:
-					out.append([a, bb, 0.45, seed + k * 31, 0.22, 2, local / lead])
+					# The leader runs down from the sky.
+					var run: float = local / lead * (sky.size() - 1)
+					for i in sky.size() - 1:
+						if run > i:
+							out.append([view.to_screen(sky[i]), view.to_screen(sky[i + 1]), 0.45, seed + k * 31 + i, 0.22, 2, minf(1.0, run - i)])
 					continue
 				var after: float = local - lead
 				var power: float = 1.0 if after <= last else 1.0 - (after - last) / fade
 				# Re-strikes: bright on most flips, dim on some.
 				if after <= last and _h(seed + k, float(tick)) < 0.25:
 					power *= 0.45
-				out.append([a, bb, power, seed + k * 31 + tick * 7, 0.22, 3, 1.0])
+				for i in sky.size() - 1:
+					out.append([view.to_screen(sky[i]), view.to_screen(sky[i + 1]), power, seed + k * 31 + tick * 7 + i * 211, 0.22, 3 if i == sky.size() - 2 else 2, 1.0])
 				out.append([bb, 5.0 * size * power, power * 0.9])
 				for g in int(p.get(&"ground_arcs", 3)):
 					var ang: float = _hr(seed, tick * 3.0 + g + k * 17.0, 0.0, TAU)
@@ -659,6 +666,20 @@ static func _bolts(clip: SFStickClip, view: SFStickView, ctx: Dictionary, p: Dic
 				var b3: Vector3 = _pose(clip, ctx, m1).points[from]
 				if a3.distance_to(b3) > 0.5:
 					out.append([view.to_screen(a3), view.to_screen(b3), power * (1.0 - float(i) / steps), seed + i + tick * 9, 0.3, 1, 1.0])
+	return out
+
+
+## A strike's way down, from out of sight in the sky to the ground: joints one bolt height apart,
+## the last piece from [param top] to [param spot] (Dawid 2026-12-22: bolts must never start in
+## mid-air).
+static func _sky_path(spot: Vector3, top: Vector3, seed: int) -> Array[Vector3]:
+	var piece: Vector3 = top - spot
+	var out: Array[Vector3] = [spot]
+	var i: int = 0
+	while absf(out[0].y - spot.y) < SKY_HEIGHT and absf(piece.y) > 1.0:
+		var bend := Vector3(_hr(seed, i * 5.7, -0.12, 0.12) * absf(piece.y), 0.0, 0.0) if i > 0 else Vector3.ZERO
+		out.push_front(out[0] + piece + bend)
+		i += 1
 	return out
 
 

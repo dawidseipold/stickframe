@@ -18,6 +18,7 @@ enum Attack {
 	RAIN,    ## A dense, fast rain of icicles falling ahead of the caster and sticking in.
 	LANCE,   ## One big icicle charges high above the head, then shoots far and shatters on impact.
 	BARRAGE, ## Many small icicles form around the caster and fire one after another at great speed.
+	CLUSTER, ## A crystal hanging in the air at [member air_height], blades growing out of its centre every way.
 }
 
 ## The rhythm of a wave, rain or barrage (Dawid: "tick tick tick" or "tick, pause, tick, pause").
@@ -75,6 +76,12 @@ const _PRESETS: Dictionary = {
 @export_range(1, 20) var steps: int = 6
 ## Forward lean of the wave's clusters (outward for the crown), degrees.
 @export_range(0.0, 80.0, 0.5, "suffix:°") var lean_degrees: float = 38.0
+
+## Height of a hanging cluster's centre above the ground.
+@export_range(0.0, 40.0, 0.01, "suffix:m") var air_height: float = 4.0
+## How long the pieces of a hanging cluster fly before they are gone; 0 = they fall to the ground
+## and shatter there.
+@export_range(0, 120, 1, "suffix:ticks") var air_fade_ticks: int = 0
 
 @export_group("Timing")
 ## Ticks a cluster takes to burst out.
