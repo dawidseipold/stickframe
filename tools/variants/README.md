@@ -10,3 +10,13 @@ Blue's animation set, written as short key lists and built into stick clips.
 godot --headless --path . --script res://tools/variants/make_variants.gd              # everything
 godot --headless --path . --script res://tools/variants/make_variants.gd -- skill1_03 # clips with this in the name
 ```
+
+Helpers in the kit:
+
+- `guard`, `load_up`, `stab`: common poses at a given place, with any params changed; `mix` puts params on top of a pose.
+- `seq`: a clip from phases (`[ticks, {params}, ease, marker]`) that closes itself; used by all the basic moves.
+- `run`: running steps as keys.
+- `tempo` in a spec shortens wind-ups and recoveries, strikes keep their length.
+- Effects: `to` says where the ice or bolt comes up, `from` where a lance grows, `turn: 180` sends ice to the left.
+
+The variants are proposals: once Dawid picks one, save it to `animations/ready/`.

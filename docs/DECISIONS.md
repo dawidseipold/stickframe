@@ -4,6 +4,9 @@ Owner: Dawid. Newest first. A newer line wins over an older one and over everyth
 
 ## 2026-12-22: blue's animation set (#231)
 - **Blue gets a full animation set in variants** (Dawid, 2026-12-21/22): 10 variants of each of his 3 skills, 20 ults, 5 variants of every other move in [ANIMATION_STATUS.md](ANIMATION_STATUS.md). He approved the storyboards and the full list of moves.
+- **Blue's powers are ice and lightning, red's are fire** (Dawid 2026-12-22).
+- **It is a fast game** (Dawid 2026-12-22, review of skill 1): short wind-ups, quick strikes and swings. An effect must visibly come out of the weapon or the move, never out of nowhere, and nothing needless follows once the ice is up.
+- **Review of skills 2 and 3** (Dawid 2026-12-22): a take on the thrust series with twenty thrusts (skill 2, no. 11); a forest of icicles that he flies through, breaking them together with the opponent (skill 3, no. 3); plain bow-and-shoot and hopping variants were dull and are reworked.
 - Part of the approved storyboards: his elements are **ice and lightning**, no fire (his old water theme waits until the water effect is finished); ults are one continuous stage action, cutscenes come later for the ones Dawid picks.
 
 ## 2026-12-21: back to the original stickman, Simple workspace (#228)
