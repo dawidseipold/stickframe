@@ -88,8 +88,7 @@ static func _side() -> Array[Dictionary]:
 			[3, {"x": 18, "h": 28, "lean": 0, "r": [4, 10], "a": 82}, "out"],
 			[3, {"x": 25, "h": 23, "lean": 24, "r": [17, -2], "a": 184, "f": [43, 0], "b": [7, 0]}, "hit"],
 			[4, {"x": 28, "h": 31, "lean": -8, "bow": 2, "r": [2, 15], "a": 100}, "out"],
-			[3, Kit.mix(CHOP, {"x": 40, "f": [59, 0], "b": [13, 0], "a": -16}), "hit"]],
-			[_charge(18, 16)]),
+			[3, Kit.mix(CHOP, {"x": 40, "f": [59, 0], "b": [13, 0], "a": -16}), "hit"]]),
 		_move("attack_side_heavy_06_z_kolana", "Off the knee: he goes down, waits, and the leg that knelt drives him into the longest thrust.", [
 			[8, Kit.mix(KNEEL, {"x": -6, "f": [9, 0], "b": [-22, 0], "r": [-14, -9], "a": 3, "g": 15}), "out"], [6, {"h": 14}],
 			[3, Kit.mix(LONG, {"x": 34, "f": [54, 0], "b": [2, 0], "l": [-16, -6]}), "hit"]],
@@ -109,8 +108,7 @@ static func _side() -> Array[Dictionary]:
 			[7, Kit.mix(KNEEL, {"yaw": -45, "r": [11, -4], "a": 6, "g": 10}), "out"], [4, {}],
 			[7, {"x": 6, "h": 18, "r": [14, -4], "a": 4, "yaw": 360, "f": [20, 0], "b": [-10, 0]}, "hit"],
 			[6, {"x": 10, "h": 32, "lean": -12, "bow": 3, "r": [1, 17], "a": 112, "g": 11, "f": [21, 0], "b": [-3, 0]}, "out"], [2, {}],
-			[3, Kit.mix(CHOP, {"x": 26, "f": [45, 0], "b": [-1, 0]}), "hit"]],
-			[_ice("ice_nova", 15, {"spot": [6, 0]}, 0.45, 2)]),
+			[3, Kit.mix(CHOP, {"x": 26, "f": [45, 0], "b": [-1, 0]}), "hit"]]),
 		_move("attack_side_heavy_10_dwa_groty", "Twice through: a thrust, the spear is torn back out, and the second one goes deeper.", [
 			[9, DEEP, "out"], [4, {}],
 			[3, Kit.mix(LONG, {"x": 22, "f": [43, 0], "b": [-9, 0], "lean": 36, "a": 5, "r": [20, 0]}), "hit"], [3, {"ring": 2.0}, "out"],
@@ -141,7 +139,7 @@ static func _diagonal() -> Array[Dictionary]:
 		_move("attack_diag_heavy_04_kolano", "Knee drive: up on one leg, the back knee and the spear go for the same point.", [
 			[8, Kit.mix(KNEEL, {"x": -5, "r": [-12, -8], "a": 42, "g": 15}), "out"], [5, {"h": 14}],
 			[3, Kit.mix(KNEE_UP, {"x": 14, "lean": 18, "bow": 1, "f": [13, 0], "b": [28, 21], "r": [16, 14], "a": 47}), "hit"]],
-			[_bolt(16, 1.0, 5)], {"past": {"x": 16, "h": 32.4, "b": [31, 22]}}),
+			[], {"past": {"x": 16, "h": 32.4, "b": [31, 22]}}),
 		_move("attack_diag_heavy_05_grzbiet", "From the back: the spear is thrown over the shoulder and stops on the diagonal, then he leans the whole body into it.", [
 			[8, {"x": -6, "h": 20, "lean": 24, "bow": -5, "r": [-3, 6], "a": 202, "g": 10, "f": [7, 0], "b": [-22, 0]}, "out"], [5, {"a": 208}],
 			[4, {"x": 6, "h": 29, "lean": 6, "r": [11, 9], "a": 34, "f": [20, 0], "b": [-9, 0]}, "hit"],
@@ -162,8 +160,7 @@ static func _diagonal() -> Array[Dictionary]:
 			[4, {"x": 6, "h": 32, "lean": -12, "bow": 3, "r": [8, 17], "a": 88, "f": [18, 0], "b": [-8, 0]}, "hit"], [3, {"a": 100}, "out"],
 			[4, {"x": 13, "h": 23, "lean": 24, "bow": -3, "r": [16, -2], "a": 4, "f": [28, 0], "b": [-3, 0]}, "hit"],
 			[5, {"x": 13, "h": 20, "lean": 8, "r": [-12, -7], "a": 40, "g": 14}, "out"],
-			[3, Kit.mix(RISE, {"x": 27, "f": [38, 0], "b": [8, 1]}), "hit"]],
-			[_charge(8, 24)]),
+			[3, Kit.mix(RISE, {"x": 27, "f": [38, 0], "b": [8, 1]}), "hit"]]),
 		_move("attack_diag_heavy_09_kolec_i_kolano", "Hook and knee: the butt end lifts, he sinks under it, and rises on one leg behind the blade.", [
 			[8, {"x": -4, "h": 18, "lean": 24, "bow": -4, "r": [1, -11], "a": 118, "g": 10, "b": [-19, 0]}, "out"], [3, {}],
 			[3, {"x": 7, "h": 31, "lean": 4, "bow": 1, "r": [17, 10], "a": 228, "f": [20, 0], "b": [-9, 0]}, "hit"],
@@ -211,8 +208,7 @@ static func _up() -> Array[Dictionary]:
 			[7, Kit.mix(KNEEL, {"x": -3}), "out"], [4, {"h": 14}],
 			[3, Kit.mix(KNEE_UP, {"x": 6, "f": [7, 0], "b": [15, 20], "h": 32, "a": 84, "r": [8, 19]}), "hit"], [3, {"ring": 2.0}, "out"],
 			[5, {"x": 10, "h": 16, "lean": 18, "bow": -4, "f": [-3, 0], "b": [25, 0], "r": [8, -8], "a": 88}, "out"], [2, {}],
-			[3, Kit.mix(KNEE_UP, {"x": 20, "b": [21, 0], "f": [30, 22], "a": 91}), "hit"]],
-			[_bolt(14, 0.7, 3), _bolt(27, 1.0, 5)]),
+			[3, Kit.mix(KNEE_UP, {"x": 20, "b": [21, 0], "f": [30, 22], "a": 91}), "hit"]]),
 		_move("attack_up_heavy_07_zza_plecow", "Over the shoulder: folded over his knee with the spear along his back, he unfolds and it flies over the top.", [
 			[8, Kit.mix(KNEEL, {"lean": 38, "bow": -6, "r": [-1, 6], "a": 200, "g": 10}), "out"], [6, {"h": 14, "a": 206}],
 			[4, Kit.mix(REACH, {"x": 4, "r": [6, 21], "a": 84, "f": [11, 0], "b": [-5, 1]}), "hit"]], [], {"past": {"a": 78}}),
@@ -230,6 +226,5 @@ static func _up() -> Array[Dictionary]:
 			[2, {"h": 16, "lean": 2, "head": -8, "r": [9, 15], "a": 78}, "hit"], [3, {"h": 18, "lean": 12, "r": [7, -7], "a": 90}],
 			[2, {"h": 22, "lean": 0, "r": [4, 17], "a": 99, "f": [13, 0], "b": [-14, 0]}, "hit"], [3, {"h": 21, "lean": 12, "r": [7, -7], "a": 90}],
 			[2, {"h": 28, "lean": -2, "r": [8, 18], "a": 80, "f": [11, 0], "b": [-10, 0]}, "hit"], [5, {"h": 18, "lean": 18, "bow": -4, "r": [7, -9], "a": 90}, "out"], [2, {}],
-			[3, REACH, "hit"]],
-			[_charge(8, 25), _bolt(33, 0.9, 4)]),
+			[3, REACH, "hit"]]),
 	]
