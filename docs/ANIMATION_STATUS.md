@@ -53,8 +53,8 @@ Notes:
 | Ledge jump away | 🟡 | 🟡 | 🔴 | 🔴 | v45 J01–J10; candidates J03, J07, J10 |
 | Ledge attack | 🔴 | 🟡 | 🔴 | 🔴 |  |
 | **Ground attacks (light + heavy each)** | | | | | |
-| Forward | 🟡 | 🟡 | 🔴 | 🔴 | v45 `attack1` Wypad, `variant3` Przebicie (one clip each, no L/H split); light: `variants/red/attack_side_light_*`, eight new next to these two, waiting for Dawid's pick (#43) |
-| Up-forward | 🟡 | 🟡 | 🔴 | 🔴 | v45 `attack2` Podcięcie, `variant4` Skos |
+| Forward | 🟡 | 🟡 | 🔴 | 🔴 | v45 `attack1` Wypad, `variant3` Przebicie (one clip each, no L/H split); light: `variants/red/attack_side_light_*`, eight new next to these two, Dawid took no. 4 `attack_side_light_04_obrot` (#43) |
+| Up-forward | 🟡 | 🟡 | 🔴 | 🔴 | v45 `attack2` Podcięcie, `variant4` Skos; light: `variants/red/attack_diag_light_*`, waiting for Dawid's pick (#43) |
 | Up | 🟡 | 🟡 | 🔴 | 🔴 | v45 `attack3` Wybicie, `variant5` Pion |
 | Overhead | 🔴 | ⚪ | 🔴 | 🔴 | wanted for red (Dawid 2026-12-15); own input: down + attack |
 | Run attack | 🟡 | 🟡 | 🔴 | 🔴 | `variants/red/attack_run_*`: four light and four heavy, waiting for Dawid's pick (#43) |
