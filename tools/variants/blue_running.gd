@@ -8,8 +8,12 @@ extends RefCounted
 const Kit := preload("res://tools/variants/variant_kit.gd")
 const Light := preload("res://tools/variants/blue_light_ground.gd")
 const Heavy := preload("res://tools/variants/blue_heavy_ground.gd")
+const Quick := preload("res://tools/variants/blue_quick_moves.gd")
 
-## The stride every one of them starts from.
+## The run Dawid picked. The picked attacks (light 07, heavy 09) begin in its first drawing, the front foot
+## just down, and go on at its speed.
+const PICKED_RUN: String = "run_02_nizej"
+## The stride the others start from.
 const RUN: Dictionary = {"h": 29, "lean": 22, "bow": -2, "r": [-10, -8], "a": 8, "f": [14, 0], "b": [-17, 9]}
 ## Ticks of the last half stride of a light one, and of the brake of a heavy one.
 const STRIDE: int = 5
@@ -31,6 +35,14 @@ static func clips() -> Array[Dictionary]:
 	return out
 
 
+## The first pose of the picked run.
+static func _picked_stride() -> Dictionary:
+	for run: Dictionary in Quick._runs():
+		if run["id"] == PICKED_RUN:
+			return run["start"]
+	return RUN
+
+
 ## The front foot down at [param foot], the hips over it, the back leg swinging through.
 static func _on_front(x: float, foot: float, more: Dictionary = {}) -> Dictionary:
 	return Kit.mix({"x": x, "h": 28, "lean": 24, "bow": -2, "f": [foot, 0], "b": [x + 9, 12]}, more)
@@ -42,14 +54,14 @@ static func _on_back(x: float, foot: float, more: Dictionary = {}) -> Dictionary
 
 
 ## Ends in the next stride with the hips at [param x].
-static func _on(id: String, notes: String, phases: Array, x: float, effects: Array = []) -> Dictionary:
-	return Kit.seq(id, notes, phases, {"start": RUN, "back": STRIDE, "end_x": x, "effects": effects, "ice_fade": Light.QUICK_ICE_FADE})
+static func _on(id: String, notes: String, phases: Array, x: float, effects: Array = [], start: Dictionary = RUN) -> Dictionary:
+	return Kit.seq(id, notes, phases, {"start": start, "back": STRIDE, "end_x": x, "effects": effects, "ice_fade": Light.QUICK_ICE_FADE})
 
 
 ## Rings out sliding ([param past]: where to) and stands up into the guard at [param x].
-static func _stop(id: String, notes: String, phases: Array, past: Dictionary, x: float, effects: Array = []) -> Dictionary:
+static func _stop(id: String, notes: String, phases: Array, past: Dictionary, x: float, effects: Array = [], start: Dictionary = RUN) -> Dictionary:
 	return Kit.seq(id, notes, phases + [[8, Kit.mix(past, {"ring": 3.0}), "out"], [4, {}]],
-		{"start": RUN, "home": Kit.GUARD, "back": BRAKE, "end_x": x, "effects": effects, "ice_fade": Light.QUICK_ICE_FADE})
+		{"start": start, "home": Kit.GUARD, "back": BRAKE, "end_x": x, "effects": effects, "ice_fade": Light.QUICK_ICE_FADE})
 
 
 static func _light() -> Array[Dictionary]:
@@ -97,12 +109,12 @@ static func _light() -> Array[Dictionary]:
 			[4, _on_back(82, 77, {"f": [90, 11]}), "lin"]], 97,
 			[Light._ice("ice_crystal", 6, {"air": [114, 58]}, 0.32, 3)]),
 		_on("attack_run_light_07_nozyce", "Scissors: down across on one step, back up on the next.", [
-			[4, {"x": 15, "h": 29, "lean": -4, "bow": 2, "r": [-3, 14], "a": 118, "g": 11, "b": [8, 13]}],
-			[3, {"x": 28, "h": 26, "lean": 32, "bow": -3, "r": [16, -7], "a": -22, "f": [14, 2], "b": [45, 3]}, "hit"],
-			[2, {"x": 36, "a": -28, "b": [46, 0], "f": [28, 11]}, "lin"],
-			[3, {"x": 47, "h": 31, "lean": -6, "bow": 3, "r": [15, 10], "a": 54, "f": [62, 9]}, "hit"],
-			[5, _on_front(66, 76, {"lean": 10, "r": [8, 6], "a": 74}), "lin"],
-			[5, _on_back(85, 90, {"a": 20}), "lin"]], 100),
+			[4, {"x": 42, "h": 25, "lean": 4, "bow": -1, "head": 4, "r": [-3, 14], "a": 118, "g": 11, "b": [50, 12]}],
+			[3, {"x": 68, "h": 24, "lean": 40, "bow": -3, "r": [16, -7], "a": -22, "f": [44, 9], "b": [86, 2]}, "hit"],
+			[2, {"x": 84, "a": -28, "b": [87, 0], "f": [78, 11]}, "lin"],
+			[3, {"x": 106, "h": 27, "lean": 6, "bow": 0, "r": [15, 10], "a": 54, "f": [123, 10]}, "hit"],
+			[5, _on_front(142, 150, {"h": 24, "lean": 42, "r": [8, 0], "a": 30}), "lin"],
+			[5, _on_back(186, 192, {"h": 21, "lean": 58, "r": [-6, -10], "a": -10}), "lin"]], 230, [], _picked_stride()),
 		_on("attack_run_light_08_blysk", "Flash: a stride ends in lightning and he is already behind the point, far ahead, still running.", [
 			[4, {"x": 11, "h": 19, "lean": 36, "bow": -4, "r": [-16, -5], "a": 2, "b": [-4, 7]}],
 			[3, Kit.mix(LUNGE, {"x": 78, "h": 20, "lean": 48, "head": -16, "r": [20, 2], "f": [99, 0], "b": [50, 3]}), "hit"],
@@ -188,13 +200,13 @@ static func _heavy() -> Array[Dictionary]:
 			{"x": 114, "f": [103, 0], "b": [134, 0]}, 122,
 			[Heavy._ice("ice_crystal", 16, {"air": [154, 62]}, 0.55, 9)]),
 		_stop("attack_run_heavy_09_dwa_blyski", "Two flashes: gone, a stab, gone again, a deeper stab; two bolts hang where he passed.", [
-			[5, {"x": 12, "h": 18, "lean": 36, "bow": -4, "r": [-16, -5], "a": 2, "b": [-6, 5]}, "out"],
-			[3, Kit.mix(LUNGE, {"x": 62, "lean": 42, "r": [20, 1], "a": 4, "f": [82, 0], "b": [32, 0]}), "hit"], [2, {"ring": 2.0}, "out"],
-			[5, {"x": 70, "h": 17, "lean": 24, "bow": -4, "r": [-16, -5], "a": 2, "f": [83, 0], "b": [54, 0]}, "out"],
-			[3, Kit.mix(LONG, {"x": 128, "f": [149, 0], "b": [96, 0], "a": -1}), "hit"]],
-			{"x": 138, "f": [159, 0], "b": [107, 0]}, 140,
-			[{"k": "bolt_dash", "f": 5, "len": 4, "size": 0.9}, Light._bolt(8, 0.7, 2),
-			{"k": "bolt_dash", "f": 15, "len": 4, "size": 1.0, "seed": 3}, Light._bolt(18, 1.1, 5)]),
+			[4, {"x": 36, "h": 17, "lean": 46, "bow": -4, "r": [-16, -5], "a": 2, "b": [22, 5]}, "lin"],
+			[3, Kit.mix(LUNGE, {"x": 90, "lean": 42, "r": [20, 1], "a": 4, "f": [110, 0], "b": [60, 0]}), "hit"], [2, {"ring": 2.0}, "out"],
+			[5, {"x": 98, "h": 17, "lean": 24, "bow": -4, "r": [-16, -5], "a": 2, "f": [111, 0], "b": [82, 0]}, "out"],
+			[3, Kit.mix(LONG, {"x": 156, "f": [177, 0], "b": [124, 0], "a": -1}), "hit"]],
+			{"x": 166, "f": [187, 0], "b": [135, 0]}, 168,
+			[{"k": "bolt_dash", "f": 4, "len": 4, "size": 0.9}, Light._bolt(7, 0.7, 2),
+			{"k": "bolt_dash", "f": 14, "len": 4, "size": 1.0, "seed": 3}, Light._bolt(17, 1.1, 5)], _picked_stride()),
 		_stop("attack_run_heavy_10_na_lodzie", "On the ice: the run throws him down on a knee over a sheet of ice, he turns once as he slides, and the slide ends in the thrust.", [
 			[5, {"x": 18, "h": 16, "lean": 14, "bow": -4, "r": [11, -4], "a": 6, "g": 10, "yaw": -50, "f": [35, 0], "b": [3, 0]}, "out"],
 			[8, {"x": 58, "h": 16, "r": [17, -2], "a": 6, "yaw": 340, "f": [75, 0], "b": [43, 0]}, "hit"],
