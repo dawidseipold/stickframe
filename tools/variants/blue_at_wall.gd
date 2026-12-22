@@ -25,7 +25,7 @@ const LOOKS: Dictionary = {
 
 static func clips() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	for spec: Dictionary in _approaches() + _run_ins() + _idles() + _looks():
+	for spec: Dictionary in _approaches() + _run_ins() + _idles() + _hangs() + _looks():
 		out.append(spec)
 		var left: Dictionary = Kit.to_left(spec)
 		left["wall_x"] = -float(spec["wall_x"])
@@ -86,6 +86,15 @@ static func _idles() -> Array[Dictionary]:
 		_idle("wall_idle_02_dlon", "Hand: facing the wall, one hand flat on it, the spear on his shoulder, the head hangs.",
 			Kit.mix(STEEP, Kit.mix(_feet(w - 22.0, 8, 9), {"h": 29.5, "lean": 12, "bow": -3, "head": 20, "l": [18, 1]})), {"h": [0.5, 1], "lean": [1.0, 1], "head": [4.0, 1], "a": [1.2, 1]}),
 	]
+
+
+## Hanging still: one breath, the hand and both soles stay where they are. The looks start and end here.
+static func _hangs() -> Array[Dictionary]:
+	var spec: Dictionary = Stance._idle("hang_01_spokojnie", "Hanging by one hand, both soles on the wall, breathing.", Walls.HANG,
+		{"h": [0.6, 1], "fa": [[0.0, 0.6], 1], "ba": [[0.0, 0.6], 1], "lean": [0.8, 1], "head": [2.0, 1], "a": [1.0, 1]})
+	spec["wall_x"] = Walls.WALL
+	spec["wall_top"] = Walls.TOP
+	return [spec]
 
 
 static func _looks() -> Array[Dictionary]:
