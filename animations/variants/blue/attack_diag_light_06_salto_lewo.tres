@@ -1,0 +1,879 @@
+[gd_resource type="Resource" script_class="SFStickClip" format=3]
+
+[ext_resource type="Script" path="res://addons/stickframe/core/stick/sf_stick_effect.gd" id="1_q4n16"]
+[ext_resource type="Script" path="res://addons/stickframe/core/stick/sf_stick_effect_key.gd" id="2_txsb7"]
+[ext_resource type="Script" path="res://addons/stickframe/core/fx/sf_ice_settings.gd" id="3_3uo4h"]
+[ext_resource type="Script" path="res://addons/stickframe/core/stick/sf_stick_key.gd" id="4_3ou81"]
+[ext_resource type="Script" path="res://addons/stickframe/core/stick/sf_stick_pose.gd" id="5_0dhh4"]
+[ext_resource type="Script" path="res://addons/stickframe/core/data/sf_marker.gd" id="6_etn35"]
+[ext_resource type="Script" path="res://addons/stickframe/core/stick/sf_stick_clip.gd" id="7_qemrs"]
+
+[sub_resource type="Resource" id="Resource_nfb7d"]
+script = ExtResource("3_3uo4h")
+attack = 2
+size = 0.6
+reach = 0.5
+density = 0.7
+air_fade_ticks = 10
+grow_ticks = 3
+hold_ticks = 0
+crack_ticks = 6
+push = 1
+front_speed = 40.0
+clear_ticks = 8
+tail_ticks = 42
+mist = 0.4
+colours = PackedColorArray(0.039215688, 0.15686275, 0.27450982, 1, 0.07058824, 0.32156864, 0.5019608, 1, 0.11764706, 0.5176471, 0.7058824, 1, 0.27450982, 0.72156864, 0.87058824, 1, 0.54901963, 0.8862745, 0.9647059, 1, 0.8235294, 0.972549, 1, 1, 1, 1, 1, 1)
+format_version = 2
+
+[sub_resource type="Resource" id="Resource_n6181"]
+script = ExtResource("1_q4n16")
+kind = &"ice_spike"
+frame = 7
+length = 56
+aim = 1
+size = 0.42
+rng_seed = 5
+origin = 3
+spot = Vector3(-6.2294, 0, 0)
+settings = SubResource("Resource_nfb7d")
+size_track = PackedVector2Array()
+turn = 180.0
+format_version = 4
+
+[sub_resource type="Resource" id="Resource_kqdfv"]
+script = ExtResource("1_q4n16")
+kind = &"weapon_trail"
+length = 0
+size_track = PackedVector2Array()
+format_version = 4
+
+[sub_resource type="Resource" id="Resource_bicv7"]
+script = ExtResource("1_q4n16")
+kind = &"body_smear"
+length = 0
+anchor = 2
+size_track = PackedVector2Array()
+format_version = 4
+
+[sub_resource type="Resource" id="Resource_35u5r"]
+script = ExtResource("5_0dhh4")
+points = PackedVector3Array(-4.1876845, -56.095917, 0, -1.7769839, -46.90687, 0, 0, -30, 0, 2.1390715, -36.09417, 3, -9.185562, -38.094837, 3, 9.631127, -45.456013, -3, 3.2230163, -35.90687, -3, -9.477013, -16.493103, 3, -9, 0, 3, -0.47701216, -13.506896, -3, 9, 0, -3)
+weapon = 3
+weapon_angle = -169.99999862831365
+weapon_size = 0.9
+weapon_second_angle = nan
+weapon_free = Vector3(3.2230163, -35.90687, -3)
+both_hands = true
+grip_socket = 14.000000423855251
+weapon_layer = 1.5
+bend = 1.0
+gaze = -1.0
+toes = PackedFloat32Array()
+mirror_feet = true
+pinned = PackedInt32Array(8, 10)
+format_version = 2
+
+[sub_resource type="Resource" id="Resource_5e0s2"]
+script = ExtResource("4_3ou81")
+pose = SubResource("Resource_35u5r")
+format_version = 1
+
+[sub_resource type="Resource" id="Resource_y5h1g"]
+script = ExtResource("5_0dhh4")
+points = PackedVector3Array(-6.8309374, -49.656395, 0, -3.7273278, -40.677666, 0, 0.875, -24.3125, 0, -3.4680643, -29.180588, 3, -14.958143, -28.70302, 3, 6.213408, -34.895645, -3, -3.5398278, -28.802666, -3, -13.331903, -15.921201, 3, -9, 0, 3, -3.8711262, -8.509833, -3, 10.75, -0.8630905, -3)
+weapon = 3
+weapon_angle = 179.50000000242628
+weapon_size = 0.9
+weapon_second_angle = nan
+weapon_free = Vector3(-3.5398278, -28.802666, -3)
+both_hands = true
+grip_socket = 12.687500847710503
+weapon_layer = 1.5
+bend = 2.3125
+gaze = -1.0
+toes = PackedFloat32Array()
+mirror_feet = true
+pinned = PackedInt32Array(8)
+format_version = 2
+
+[sub_resource type="Resource" id="Resource_55oy2"]
+script = ExtResource("4_3ou81")
+frame = 1
+pose = SubResource("Resource_y5h1g")
+format_version = 1
+
+[sub_resource type="Resource" id="Resource_w5ek8"]
+script = ExtResource("5_0dhh4")
+points = PackedVector3Array(-8.639982, -44.733063, 0, -5.050652, -35.937225, 0, 1.5, -20.25, 0, -7.6088223, -24.725367, 3, -18.772736, -21.96547, 3, 2.5337725, -27.292776, -3, -8.300652, -23.437225, -3, -14.3352165, -15.61363, 3, -9, 0, 3, -3.9906416, -4.6903453, -3, 12, -0.6222534, -3)
+weapon = 3
+weapon_angle = 171.9999987684496
+weapon_size = 0.9
+weapon_second_angle = nan
+weapon_free = Vector3(-8.300652, -23.437225, -3)
+both_hands = true
+grip_socket = 11.749999788072374
+weapon_layer = 1.5
+bend = 3.25
+gaze = -1.0
+toes = PackedFloat32Array()
+mirror_feet = true
+pinned = PackedInt32Array(8)
+format_version = 2
+
+[sub_resource type="Resource" id="Resource_vnqk2"]
+script = ExtResource("4_3ou81")
+frame = 2
+pose = SubResource("Resource_w5ek8")
+format_version = 1
+
+[sub_resource type="Resource" id="Resource_oa4mk"]
+script = ExtResource("5_0dhh4")
+points = PackedVector3Array(-9.686442, -41.649513, 0, -5.8085613, -32.977028, 0, 1.875, -17.8125, 0, -10.366471, -22.418835, 3, -20.951141, -17.922752, 3, -0.0050230026, -23.04884, -3, -11.121061, -20.102028, -3, -14.471411, -15.566427, 3, -8.999999, 0, 3, -3.6181126, -2.253718, -3, 12.75, -0.17167854, -3)
+weapon = 3
+weapon_angle = 167.49999968627463
+weapon_size = 0.9
+weapon_second_angle = nan
+weapon_free = Vector3(-11.121061, -20.102028, -3)
+both_hands = true
+grip_socket = 11.187499364217123
+weapon_layer = 1.5
+bend = 3.8125
+gaze = -1.0
+toes = PackedFloat32Array()
+mirror_feet = true
+pinned = PackedInt32Array(8)
+format_version = 2
+
+[sub_resource type="Resource" id="Resource_rf3cg"]
+script = ExtResource("4_3ou81")
+frame = 3
+pose = SubResource("Resource_oa4mk")
+format_version = 1
+
+[sub_resource type="Resource" id="Resource_xqeo8"]
+script = ExtResource("5_0dhh4")
+points = PackedVector3Array(-10.042757, -40.592205, 0, -6.0660486, -31.964588, 0, 2, -17, 0, -11.4249115, -21.78949, 3, -21.671978, -16.569561, 3, -0.8944149, -21.693066, -3, -12.066049, -18.964588, -3, -14.438603, -15.57792, 3, -9, 0, 3, -3.4386034, -1.42208, -3, 13, 0, -3)
+weapon = 3
+weapon_angle = 165.9999996742407
+weapon_size = 0.9
+weapon_second_angle = nan
+weapon_free = Vector3(-12.066049, -18.964588, -3)
+both_hands = true
+grip_socket = 11.000001695421007
+weapon_layer = 1.5
+bend = 4.0
+gaze = -1.0
+toes = PackedFloat32Array()
+mirror_feet = true
+pinned = PackedInt32Array()
+format_version = 2
+
+[sub_resource type="Resource" id="Resource_cpw5e"]
+script = ExtResource("4_3ou81")
+frame = 4
+pose = SubResource("Resource_xqeo8")
+format_version = 1
+
+[sub_resource type="Resource" id="Resource_dxbbl"]
+script = ExtResource("5_0dhh4")
+points = PackedVector3Array(-6.2705784, -47.561584, 0, -3.927806, -38.35499, 0, 0.4962963, -21.94074, 0, -10.895989, -29.20652, 3, -22.078352, -31.89069, 3, -1.3571967, -27.145973, -3, -12.228388, -30.896599, -3, -14.831556, -15.832797, 3, -11.234728, 0.2703972, 3, -4.434172, -6.1946163, -3, 9.337721, 2.8930092, -3)
+weapon = 3
+weapon_angle = -174.23703709077887
+weapon_size = 0.9
+weapon_second_angle = nan
+weapon_free = Vector3(-12.228388, -30.896599, -3)
+both_hands = true
+grip_socket = 11.000000635782877
+weapon_layer = 1.5
+bend = 2.2814814814814817
+gaze = -1.0
+toes = PackedFloat32Array()
+mirror_feet = true
+pinned = PackedInt32Array()
+format_version = 2
+
+[sub_resource type="Resource" id="Resource_12ot0"]
+script = ExtResource("4_3ou81")
+frame = 5
+pose = SubResource("Resource_dxbbl")
+format_version = 1
+
+[sub_resource type="Resource" id="Resource_4h86i"]
+script = ExtResource("5_0dhh4")
+points = PackedVector3Array(-0.4519813, -55.390648, 0, -0.5415561, -45.891068, 0, -1.6296296, -28.925926, 0, -11.7248, -43.21057, 3, -18.953264, -52.154804, 3, -6.4073024, -35.999504, -3, -10.717276, -46.661316, -3, -15.299284, -19.685226, 3, -16.268145, -3.2136974, 3, -4.179063, -12.624075, -3, 1.8454947, 2.736742, -3)
+weapon = 3
+weapon_angle = -146.29629596905156
+weapon_size = 0.9
+weapon_second_angle = nan
+weapon_free = Vector3(-10.717276, -46.661316, -3)
+both_hands = true
+grip_socket = 10.99999533759223
+weapon_layer = 1.5
+bend = -0.14814814814814792
+gaze = -1.0
+toes = PackedFloat32Array()
+mirror_feet = true
+pinned = PackedInt32Array()
+format_version = 2
+
+[sub_resource type="Resource" id="Resource_xf2tg"]
+script = ExtResource("4_3ou81")
+frame = 6
+pose = SubResource("Resource_4h86i")
+format_version = 1
+
+[sub_resource type="Resource" id="Resource_8rb3u"]
+script = ExtResource("5_0dhh4")
+points = PackedVector3Array(8.242081, -62.85964, 0, 4.370223, -54.18446, 0, -5, -40, 0, -2.9618316, -63.04397, 3, -6.5552635, -73.96813, 3, -6.790237, -56.95829, -3, -5.3652725, -68.36967, -3, -20.544813, -34.467484, 3, -25.510857, -18.73254, 3, -12.004942, -25.060764, -3, -12.185873, -8.561756, -3)
+weapon = 3
+weapon_angle = -102.00000105023366
+weapon_size = 0.9
+weapon_second_angle = nan
+weapon_free = Vector3(-5.3652725, -68.36967, -3)
+both_hands = true
+grip_socket = 6.3594866
+weapon_layer = 1.5
+bend = -4.0
+gaze = -1.0
+toes = PackedFloat32Array()
+mirror_feet = true
+airborne = true
+pinned = PackedInt32Array()
+format_version = 2
+
+[sub_resource type="Resource" id="Resource_5x435"]
+script = ExtResource("4_3ou81")
+frame = 7
+pose = SubResource("Resource_8rb3u")
+format_version = 1
+
+[sub_resource type="Resource" id="Resource_6smys"]
+script = ExtResource("5_0dhh4")
+points = PackedVector3Array(24.565075, -42.45706, 0, 15.067087, -42.261505, 0, -1.76, -44.68, 0, 15.945066, -53.727943, 3, 20.946817, -64.08325, 3, 9.887485, -52.529015, -3, 21.01944, -55.415115, -3, -9.109921, -59.452564, 3, -25.173615, -55.68325, 3, -15.948777, -53.10191, -3, -28.638046, -42.55523, -3)
+weapon = 3
+weapon_angle = -90.47999847147437
+weapon_size = 0.9
+weapon_second_angle = nan
+weapon_free = Vector3(21.01944, -55.415115, -3)
+both_hands = true
+grip_socket = 9.631600909762913
+weapon_layer = 1.5
+bend = -4.0
+gaze = -1.0
+toes = PackedFloat32Array()
+mirror_feet = true
+airborne = true
+pinned = PackedInt32Array()
+format_version = 2
+
+[sub_resource type="Resource" id="Resource_x24cn"]
+script = ExtResource("4_3ou81")
+frame = 8
+pose = SubResource("Resource_6smys")
+format_version = 1
+
+[sub_resource type="Resource" id="Resource_v1lig"]
+script = ExtResource("5_0dhh4")
+points = PackedVector3Array(15.847946, -26.632723, 0, 9.63928, -33.823166, 0, 0.76, -48.32, 0, 11.567926, -45.160286, 3, 22.655283, -48.213245, 3, 11.840844, -45.110462, -3, 21.195383, -38.42148, -3, 10.686972, -61.49973, 3, -2.5253422, -71.383286, 3, 3.421024, -64.604004, -3, -12.863551, -67.261566, -3)
+weapon = 3
+weapon_angle = -81.51999690126712
+weapon_size = 0.9
+weapon_second_angle = nan
+weapon_free = Vector3(21.195383, -38.42148, -3)
+both_hands = true
+grip_socket = 11.000001695421007
+weapon_layer = 1.5
+bend = -4.0
+gaze = -1.0
+toes = PackedFloat32Array()
+mirror_feet = true
+airborne = true
+pinned = PackedInt32Array()
+format_version = 2
+
+[sub_resource type="Resource" id="Resource_xm6ll"]
+script = ExtResource("4_3ou81")
+frame = 9
+pose = SubResource("Resource_v1lig")
+format_version = 1
+
+[sub_resource type="Resource" id="Resource_is6qu"]
+script = ExtResource("5_0dhh4")
+points = PackedVector3Array(2.042045, -24.505093, 0, 1.2409256, -33.971252, 0, 2.56, -50.92, 0, 3.7725234, -45.189144, 3, 14.799744, -41.925644, 3, 8.207544, -43.12091, -3, 12.257469, -32.357635, -3, 18.909117, -53.146286, 3, 14.449064, -69.03207, 3, 16.567686, -59.639786, -3, 5.4719963, -71.8519, -3)
+weapon = 3
+weapon_angle = -75.11999895865134
+weapon_size = 0.9
+weapon_second_angle = nan
+weapon_free = Vector3(12.257469, -32.357635, -3)
+both_hands = true
+grip_socket = 10.99999639723036
+weapon_layer = 1.5
+bend = -4.0
+gaze = -1.0
+toes = PackedFloat32Array()
+mirror_feet = true
+airborne = true
+pinned = PackedInt32Array()
+format_version = 2
+
+[sub_resource type="Resource" id="Resource_j8o6e"]
+script = ExtResource("4_3ou81")
+frame = 10
+pose = SubResource("Resource_is6qu")
+format_version = 1
+
+[sub_resource type="Resource" id="Resource_hwmup"]
+script = ExtResource("5_0dhh4")
+points = PackedVector3Array(-6.5458775, -28.101889, 0, -3.8101742, -37.199463, 0, 3.64, -52.48, 0, -0.88670754, -48.321667, 3, 8.760693, -42.062458, 3, 5.326339, -44.183315, -3, 5.583351, -32.686184, -3, 19.198355, -46.98568, 3, 21.367105, -63.34253, 3, 20.124237, -53.201054, -3, 15.085063, -68.91273, -3)
+weapon = 3
+weapon_angle = -71.27999942131427
+weapon_size = 0.9
+weapon_second_angle = nan
+weapon_free = Vector3(5.583351, -32.686184, -3)
+both_hands = true
+grip_socket = 11.000001695421007
+weapon_layer = 1.5
+bend = -4.0
+gaze = -1.0
+toes = PackedFloat32Array()
+mirror_feet = true
+airborne = true
+pinned = PackedInt32Array()
+format_version = 2
+
+[sub_resource type="Resource" id="Resource_5w4y3"]
+script = ExtResource("4_3ou81")
+frame = 11
+pose = SubResource("Resource_hwmup")
+format_version = 1
+
+[sub_resource type="Resource" id="Resource_d3e5k"]
+script = ExtResource("5_0dhh4")
+points = PackedVector3Array(-9.143963, -30.080414, 0, -5.2932606, -38.765, 0, 4, -53, 0, -2.2511396, -49.855328, 3, 6.805625, -42.76837, 3, 4.4197893, -44.921837, -3, 3.4196253, -33.465412, -3, 18.496399, -45.11936, 3, 22.883673, -61.025394, 3, 20.365736, -50.899364, -3, 17.673903, -67.17831, -3)
+weapon = 3
+weapon_angle = -70.00000050863798
+weapon_size = 0.9
+weapon_second_angle = nan
+weapon_free = Vector3(3.4196253, -33.465412, -3)
+both_hands = true
+grip_socket = 11.000002755059135
+weapon_layer = 1.5
+bend = -4.0
+gaze = -1.0
+toes = PackedFloat32Array()
+mirror_feet = true
+airborne = true
+pinned = PackedInt32Array()
+format_version = 2
+
+[sub_resource type="Resource" id="Resource_b4olt"]
+script = ExtResource("4_3ou81")
+frame = 12
+pose = SubResource("Resource_d3e5k")
+format_version = 1
+
+[sub_resource type="Resource" id="Resource_xqfrx"]
+script = ExtResource("5_0dhh4")
+points = PackedVector3Array(-15.658667, -34.80007, 0, -8.304006, -40.8133, 0, 6, -50, 0, -7.3726835, -52.27553, 3, -2.5622444, -41.82997, 3, 3.1761131, -41.489212, -3, -3.2528343, -31.954086, -3, 16.589142, -37.34614, 3, 27.26018, -49.93101, 3, 20.875433, -42.860565, -3, 24.768124, -58.894806, -3)
+weapon = 3
+weapon_angle = -85.99999815767423
+weapon_size = 0.9
+weapon_second_angle = nan
+weapon_free = Vector3(-3.2528343, -31.954086, -3)
+both_hands = true
+grip_socket = 11.000001695421007
+weapon_layer = 1.5
+bend = -2.8
+gaze = -1.0
+toes = PackedFloat32Array()
+mirror_feet = true
+airborne = true
+pinned = PackedInt32Array()
+format_version = 2
+
+[sub_resource type="Resource" id="Resource_ajuy4"]
+script = ExtResource("4_3ou81")
+frame = 13
+pose = SubResource("Resource_xqfrx")
+format_version = 1
+
+[sub_resource type="Resource" id="Resource_afi0w"]
+script = ExtResource("5_0dhh4")
+points = PackedVector3Array(-18.08751, -42.42336, 0, -8.810886, -44.471344, 0, 8, -47, 0, -6.840102, -33.14147, 3, -10.746395, -43.957703, 3, 1.557539, -39.496834, -3, -8.6880665, -34.27404, -3, 13.22152, -31.347982, 3, 28.309513, -38.026497, 3, 19.884304, -35.553894, -3, 30.184565, -48.44399, -3)
+weapon = 3
+weapon_angle = -102.00001917264322
+weapon_size = 0.9
+weapon_second_angle = nan
+weapon_free = Vector3(-8.6880665, -34.27404, -3)
+both_hands = true
+grip_socket = 11.000001695421007
+weapon_layer = 1.5
+bend = -1.5999999999999996
+gaze = -1.0
+toes = PackedFloat32Array()
+mirror_feet = true
+airborne = true
+pinned = PackedInt32Array()
+format_version = 2
+
+[sub_resource type="Resource" id="Resource_vfpen"]
+script = ExtResource("4_3ou81")
+frame = 14
+pose = SubResource("Resource_afi0w")
+format_version = 1
+
+[sub_resource type="Resource" id="Resource_p8cv6"]
+script = ExtResource("5_0dhh4")
+points = PackedVector3Array(-15.575806, -50.932056, 0, -6.373167, -48.573776, 0, 10, -44, 0, -10.853373, -37.982376, 3, -15.857264, -48.336655, 3, 0.28357792, -39.196266, -3, -11.209492, -39.595474, -3, 9.139318, -27.52246, 3, 25.61764, -26.676912, 3, 17.69101, -29.402107, -3, 32.717422, -36.21804, -3)
+weapon = 3
+weapon_angle = -118.00000886997285
+weapon_size = 0.9
+weapon_second_angle = nan
+weapon_free = Vector3(-11.209492, -39.595474, -3)
+both_hands = true
+grip_socket = 11.000000635782877
+weapon_layer = 1.5
+bend = -0.40000000000000036
+gaze = -1.0
+toes = PackedFloat32Array()
+mirror_feet = true
+airborne = true
+pinned = PackedInt32Array()
+format_version = 2
+
+[sub_resource type="Resource" id="Resource_obl3a"]
+script = ExtResource("4_3ou81")
+frame = 15
+pose = SubResource("Resource_p8cv6")
+format_version = 1
+
+[sub_resource type="Resource" id="Resource_cps7a"]
+script = ExtResource("5_0dhh4")
+points = PackedVector3Array(-8.213703, -58.1335, 0, -1.0656118, -51.876114, 0, 12, -41, 0, -9.675432, -44.252403, 3, -16.525444, -53.489677, 3, 0.21019363, -40.4471, -3, -9.648327, -46.36821, -3, 5.1902347, -25.97079, 3, 19.369741, -17.53328, 3, 14.765326, -24.73338, -3, 31.212057, -23.408615, -3)
+weapon = 3
+weapon_angle = -133.99998716686716
+weapon_size = 0.9
+weapon_second_angle = nan
+weapon_free = Vector3(-9.648327, -46.36821, -3)
+both_hands = true
+grip_socket = 11.000002755059135
+weapon_layer = 1.5
+bend = 0.8000000000000007
+gaze = -1.0
+toes = PackedFloat32Array()
+mirror_feet = true
+airborne = true
+pinned = PackedInt32Array()
+format_version = 2
+
+[sub_resource type="Resource" id="Resource_rowrk"]
+script = ExtResource("4_3ou81")
+frame = 16
+pose = SubResource("Resource_cps7a")
+format_version = 1
+
+[sub_resource type="Resource" id="Resource_uh2an"]
+script = ExtResource("5_0dhh4")
+points = PackedVector3Array(2.979082, -62.082596, 0, 6.533769, -53.272705, 0, 14, -38, 0, -4.2487164, -49.2742, 3, -12.216776, -57.56637, 3, 2.1087198, -42.658142, -3, -3.6431274, -52.616364, -3, 2.2047234, -26.462173, 3, 10.552393, -12.229591, 3, 11.7385845, -21.655704, -3, 25.11063, -11.989349, -3)
+weapon = 3
+weapon_angle = -149.99997668671435
+weapon_size = 0.9
+weapon_second_angle = nan
+weapon_free = Vector3(-3.6431274, -52.616364, -3)
+both_hands = true
+grip_socket = 10.999999576144749
+weapon_layer = 1.5
+bend = 2.0
+gaze = -1.0
+toes = PackedFloat32Array()
+mirror_feet = true
+airborne = true
+pinned = PackedInt32Array()
+format_version = 2
+
+[sub_resource type="Resource" id="Resource_lrltj"]
+script = ExtResource("4_3ou81")
+frame = 17
+pose = SubResource("Resource_uh2an")
+format_version = 1
+
+[sub_resource type="Resource" id="Resource_0c34l"]
+script = ExtResource("5_0dhh4")
+points = PackedVector3Array(3.0905418, -59.97361, 0, 6.6688857, -51.1733, 0, 14.111111, -35.88889, 0, -3.5079956, -45.81783, 3, -11.152973, -54.408775, 3, 3.6977663, -40.063736, -3, -2.3760033, -49.82895, -3, 2.8777409, -23.803303, 3, 9.883724, -8.864553, 3, 13.138121, -19.417603, -3, 25.948063, -9.017822, -3)
+weapon = 3
+weapon_angle = -152.44444526267728
+weapon_size = 0.9
+weapon_second_angle = nan
+weapon_free = Vector3(-2.3760033, -49.82895, -3)
+both_hands = true
+grip_socket = 11.000000635782877
+weapon_layer = 1.5
+bend = 2.0
+gaze = -1.0
+toes = PackedFloat32Array()
+mirror_feet = true
+airborne = true
+pinned = PackedInt32Array()
+format_version = 2
+
+[sub_resource type="Resource" id="Resource_oi5vl"]
+script = ExtResource("4_3ou81")
+frame = 18
+pose = SubResource("Resource_0c34l")
+format_version = 1
+
+[sub_resource type="Resource" id="Resource_u7aow"]
+script = ExtResource("5_0dhh4")
+points = PackedVector3Array(3.44141, -53.65364, 0, 7.087245, -44.881077, 0, 14.444445, -29.555555, 0, -0.3274784, -36.090637, 3, -8.160219, -44.51074, 3, 9.985435, -33.75226, -3, 1.1295347, -41.088684, -3, 2.946784, -17.721123, 3, 6.871551, -1.6947002, 3, 14.97463, -13.064075, -3, 27.642082, -2.4912014, -3)
+weapon = 3
+weapon_angle = -159.7777772228009
+weapon_size = 0.9
+weapon_second_angle = nan
+weapon_free = Vector3(1.1295347, -41.088684, -3)
+both_hands = true
+grip_socket = 10.999998516506619
+weapon_layer = 1.5
+bend = 2.0
+gaze = -1.0
+toes = PackedFloat32Array()
+mirror_feet = true
+pinned = PackedInt32Array()
+format_version = 2
+
+[sub_resource type="Resource" id="Resource_yibqe"]
+script = ExtResource("4_3ou81")
+frame = 19
+pose = SubResource("Resource_u7aow")
+format_version = 1
+
+[sub_resource type="Resource" id="Resource_h8udy"]
+script = ExtResource("5_0dhh4")
+points = PackedVector3Array(4.0326223, -43.120667, 0, 7.7893534, -34.395016, 0, 15, -19, 0, 6.8265486, -22.935392, 3, -4.0143013, -26.772833, 3, 17.074121, -27.609512, -3, 5.7893515, -25.395018, -3, -1.2843571, -16.341106, 3, 0.9999981, -1.9073486e-06, 3, 13.698456, -2.5514145, -3, 29.999996, 1.9073486e-06, -3)
+weapon = 3
+weapon_angle = -171.9999903138019
+weapon_size = 0.9
+weapon_second_angle = nan
+weapon_free = Vector3(5.7893515, -25.395018, -3)
+both_hands = true
+grip_socket = 10.999999576144749
+weapon_layer = 1.5
+bend = 2.0
+gaze = -1.0
+toes = PackedFloat32Array()
+mirror_feet = true
+pinned = PackedInt32Array(8, 10)
+format_version = 2
+
+[sub_resource type="Resource" id="Resource_ndxp3"]
+script = ExtResource("4_3ou81")
+frame = 20
+hold = 2
+pose = SubResource("Resource_h8udy")
+format_version = 1
+
+[sub_resource type="Resource" id="Resource_hn18k"]
+script = ExtResource("5_0dhh4")
+points = PackedVector3Array(2.911992, -44.848312, 0, 6.5124106, -36.057007, 0, 13.106996, -20.388203, 0, 6.1456704, -24.562857, 3, -4.7388906, -28.274504, 3, 16.392014, -30.171139, -3, 5.3958106, -26.80461, -3, -3.0640516, -17.109901, 3, -0.2620077, -0.8495636, 3, 11.002397, -4.022976, -3, 27.349792, -1.7840786, -3)
+weapon = 3
+weapon_angle = -171.7476014143704
+weapon_size = 0.9
+weapon_second_angle = nan
+weapon_free = Vector3(5.3958106, -26.80461, -3)
+both_hands = true
+grip_socket = 11.378599802652994
+weapon_layer = 1.5
+bend = 1.8737997256515775
+gaze = -1.0
+toes = PackedFloat32Array()
+mirror_feet = true
+pinned = PackedInt32Array()
+format_version = 2
+
+[sub_resource type="Resource" id="Resource_iq246"]
+script = ExtResource("4_3ou81")
+frame = 22
+hold = 2
+pose = SubResource("Resource_hn18k")
+format_version = 1
+
+[sub_resource type="Resource" id="Resource_iuccr"]
+script = ExtResource("5_0dhh4")
+points = PackedVector3Array(0.38018227, -48.726974, 0, 3.6144533, -39.79448, 0, 8.744856, -23.587105, 0, 4.651004, -28.34129, 3, -6.3616104, -31.653744, 3, 14.414579, -35.843884, -3, 4.533519, -29.96046, -3, -6.8540964, -18.209126, 3, -3.1700993, -2.1256504, 3, 5.0266914, -7.5114937, -3, 21.242794, -4.4638615, -3)
+weapon = 3
+weapon_angle = -171.16596934965503
+weapon_size = 0.9
+weapon_second_angle = nan
+weapon_free = Vector3(4.533519, -29.96046, -3)
+both_hands = true
+grip_socket = 12.251029544406467
+weapon_layer = 1.5
+bend = 1.5829903978052127
+gaze = -1.0
+toes = PackedFloat32Array()
+mirror_feet = true
+pinned = PackedInt32Array()
+format_version = 2
+
+[sub_resource type="Resource" id="Resource_fp37n"]
+script = ExtResource("4_3ou81")
+frame = 24
+hold = 2
+pose = SubResource("Resource_iuccr")
+format_version = 1
+
+[sub_resource type="Resource" id="Resource_488pf"]
+script = ExtResource("5_0dhh4")
+points = PackedVector3Array(-2.3738585, -52.86783, 0, 0.44484234, -43.795624, 0, 3.8888888, -27.148148, 0, 3.0775414, -32.601032, 3, -8.107407, -35.274414, 3, 11.71236, -41.494965, -3, 3.6300259, -33.31414, -3, -9.6874695, -17.770914, 3, -6.407412, -1.6002235, 3, -0.10685253, -11.139273, -3, 14.444441, -3.360464, -3)
+weapon = 3
+weapon_angle = -170.51849541756155
+weapon_size = 0.9
+weapon_second_angle = nan
+weapon_free = Vector3(3.6300259, -33.31414, -3)
+both_hands = true
+grip_socket = 13.22222179836697
+weapon_layer = 1.5
+bend = 1.2592592592592593
+gaze = -1.0
+toes = PackedFloat32Array()
+mirror_feet = true
+pinned = PackedInt32Array()
+format_version = 2
+
+[sub_resource type="Resource" id="Resource_d3guj"]
+script = ExtResource("4_3ou81")
+frame = 26
+hold = 2
+pose = SubResource("Resource_488pf")
+format_version = 1
+
+[sub_resource type="Resource" id="Resource_5hkax"]
+script = ExtResource("5_0dhh4")
+points = PackedVector3Array(-4.247783, -55.633415, 0, -1.7241921, -46.47473, 0, 0.5144033, -29.62277, 0, 2.022739, -35.60227, 3, -9.28423, -37.700462, 3, 9.672285, -44.93515, -3, 3.0357513, -35.54332, -3, -9.745613, -16.700617, 3, -8.657069, -0.23656273, 3, -0.836042, -13.178127, -3, 9.720159, -0.4967785, -3)
+weapon = 3
+weapon_angle = -170.06857532190082
+weapon_size = 0.9
+weapon_second_angle = nan
+weapon_free = Vector3(3.0357513, -35.54332, -3)
+both_hands = true
+grip_socket = 13.897116978963215
+weapon_layer = 1.5
+bend = 1.0342935528120714
+gaze = -1.0
+toes = PackedFloat32Array()
+mirror_feet = true
+pinned = PackedInt32Array()
+format_version = 2
+
+[sub_resource type="Resource" id="Resource_rb1xr"]
+script = ExtResource("4_3ou81")
+frame = 28
+pose = SubResource("Resource_5hkax")
+format_version = 1
+
+[sub_resource type="Resource" id="Resource_emqnd"]
+script = ExtResource("5_0dhh4")
+points = PackedVector3Array(-4.5198393, -56.04836, 0, -2.0438697, -46.876686, 0, 0, -30, 0, 1.8721834, -36.063984, 3, -9.452451, -38.06465, 3, 9.364242, -45.425827, -3, 2.9561284, -35.876686, -3, -9.477015, -16.493105, 3, -9.000006, -1.9073486e-06, 3, -0.47701505, -13.506897, -3, 8.999994, 1.9073486e-06, -3)
+weapon = 3
+weapon_angle = -170.0000003099194
+weapon_size = 0.9
+weapon_second_angle = nan
+weapon_free = Vector3(2.9561284, -35.876686, -3)
+both_hands = true
+grip_socket = 14.000000423855251
+weapon_layer = 1.5
+bend = 1.0
+gaze = -1.0
+toes = PackedFloat32Array()
+mirror_feet = true
+pinned = PackedInt32Array(8, 10)
+format_version = 2
+
+[sub_resource type="Resource" id="Resource_ss5up"]
+script = ExtResource("4_3ou81")
+frame = 29
+hold = 4
+pose = SubResource("Resource_emqnd")
+format_version = 1
+
+[sub_resource type="Resource" id="Resource_yqlbc"]
+script = ExtResource("5_0dhh4")
+points = PackedVector3Array(-4.4372983, -56.060623, 0, -1.977548, -46.88459, 0, 0, -30, 0, 1.9385058, -36.071888, 3, -9.386128, -38.072556, 3, 9.430564, -45.43373, -3, 3.02245, -35.88459, -3, -9.477015, -16.493105, 3, -9.000006, -1.9073486e-06, 3, -0.47701505, -13.506897, -3, 8.999994, 1.9073486e-06, -3)
+weapon = 3
+weapon_angle = -170.0000003099194
+weapon_size = 0.9
+weapon_second_angle = nan
+weapon_free = Vector3(3.02245, -35.88459, -3)
+both_hands = true
+grip_socket = 14.000000423855251
+weapon_layer = 1.5
+bend = 1.0
+gaze = -1.0
+toes = PackedFloat32Array()
+mirror_feet = true
+pinned = PackedInt32Array(8, 10)
+format_version = 2
+
+[sub_resource type="Resource" id="Resource_3cn47"]
+script = ExtResource("4_3ou81")
+frame = 33
+hold = 4
+pose = SubResource("Resource_yqlbc")
+format_version = 1
+
+[sub_resource type="Resource" id="Resource_q66ip"]
+script = ExtResource("5_0dhh4")
+points = PackedVector3Array(-4.332425, -56.075775, 0, -1.8932823, -46.89424, 0, 0, -30, 0, 2.0227704, -36.08154, 3, -9.301864, -38.082207, 3, 9.514829, -45.443382, -3, 3.1067157, -35.89424, -3, -9.477015, -16.493105, 3, -9.000006, -1.9073486e-06, 3, -0.47701505, -13.506897, -3, 8.999994, 1.9073486e-06, -3)
+weapon = 3
+weapon_angle = -170.0000003099194
+weapon_size = 0.9
+weapon_second_angle = nan
+weapon_free = Vector3(3.1067157, -35.89424, -3)
+both_hands = true
+grip_socket = 14.000000423855251
+weapon_layer = 1.5
+bend = 1.0
+gaze = -1.0
+toes = PackedFloat32Array()
+mirror_feet = true
+pinned = PackedInt32Array(8, 10)
+format_version = 2
+
+[sub_resource type="Resource" id="Resource_0i561"]
+script = ExtResource("4_3ou81")
+frame = 37
+hold = 4
+pose = SubResource("Resource_q66ip")
+format_version = 1
+
+[sub_resource type="Resource" id="Resource_2ov84"]
+script = ExtResource("5_0dhh4")
+points = PackedVector3Array(-4.2145596, -56.092243, 0, -1.7985787, -46.904587, 0, 0, -30, 0, 2.117474, -36.091885, 3, -9.20716, -38.092552, 3, 9.609532, -45.453728, -3, 3.2014194, -35.904587, -3, -9.477015, -16.493105, 3, -9.000006, -1.9073486e-06, 3, -0.47701505, -13.506897, -3, 8.999994, 1.9073486e-06, -3)
+weapon = 3
+weapon_angle = -170.0000003099194
+weapon_size = 0.9
+weapon_second_angle = nan
+weapon_free = Vector3(3.2014194, -35.904587, -3)
+both_hands = true
+grip_socket = 14.000000423855251
+weapon_layer = 1.5
+bend = 1.0
+gaze = -1.0
+toes = PackedFloat32Array()
+mirror_feet = true
+pinned = PackedInt32Array(8, 10)
+format_version = 2
+
+[sub_resource type="Resource" id="Resource_4heqc"]
+script = ExtResource("4_3ou81")
+frame = 41
+hold = 4
+pose = SubResource("Resource_2ov84")
+format_version = 1
+
+[sub_resource type="Resource" id="Resource_83k83"]
+script = ExtResource("5_0dhh4")
+points = PackedVector3Array(-4.0942206, -56.10844, 0, -1.7018883, -46.914597, 0, 0, -30, 0, 2.2141652, -36.101894, 3, -9.110469, -38.102562, 3, 9.7062235, -45.463737, -3, 3.2981095, -35.914597, -3, -9.477015, -16.493105, 3, -9.000006, -1.9073486e-06, 3, -0.47701505, -13.506897, -3, 8.999994, 1.9073486e-06, -3)
+weapon = 3
+weapon_angle = -170.0000003099194
+weapon_size = 0.9
+weapon_second_angle = nan
+weapon_free = Vector3(3.2981095, -35.914597, -3)
+both_hands = true
+grip_socket = 14.000000423855251
+weapon_layer = 1.5
+bend = 1.0
+gaze = -1.0
+toes = PackedFloat32Array()
+mirror_feet = true
+pinned = PackedInt32Array(8, 10)
+format_version = 2
+
+[sub_resource type="Resource" id="Resource_74m5o"]
+script = ExtResource("4_3ou81")
+frame = 45
+hold = 4
+pose = SubResource("Resource_83k83")
+format_version = 1
+
+[sub_resource type="Resource" id="Resource_tfg6g"]
+script = ExtResource("5_0dhh4")
+points = PackedVector3Array(-3.9821646, -56.122963, 0, -1.6118551, -46.923416, 0, 0, -30, 0, 2.3041978, -36.110714, 3, -9.020436, -38.11138, 3, 9.796256, -45.472557, -3, 3.3881428, -35.923416, -3, -9.477015, -16.493105, 3, -9.000006, -1.9073486e-06, 3, -0.47701505, -13.506897, -3, 8.999994, 1.9073486e-06, -3)
+weapon = 3
+weapon_angle = -170.0000003099194
+weapon_size = 0.9
+weapon_second_angle = nan
+weapon_free = Vector3(3.3881428, -35.923416, -3)
+both_hands = true
+grip_socket = 14.000000423855251
+weapon_layer = 1.5
+bend = 1.0
+gaze = -1.0
+toes = PackedFloat32Array()
+mirror_feet = true
+pinned = PackedInt32Array(8, 10)
+format_version = 2
+
+[sub_resource type="Resource" id="Resource_36aci"]
+script = ExtResource("4_3ou81")
+frame = 49
+hold = 4
+pose = SubResource("Resource_tfg6g")
+format_version = 1
+
+[sub_resource type="Resource" id="Resource_yig0k"]
+script = ExtResource("5_0dhh4")
+points = PackedVector3Array(-3.8884256, -56.134693, 0, -1.5365404, -46.93042, 0, 0, -30, 0, 2.3795133, -36.117718, 3, -8.945121, -38.118385, 3, 9.871572, -45.47956, -3, 3.4634576, -35.93042, -3, -9.477015, -16.493105, 3, -9.000006, -1.9073486e-06, 3, -0.47701505, -13.506897, -3, 8.999994, 1.9073486e-06, -3)
+weapon = 3
+weapon_angle = -170.0000003099194
+weapon_size = 0.9
+weapon_second_angle = nan
+weapon_free = Vector3(3.4634576, -35.93042, -3)
+both_hands = true
+grip_socket = 14.000000423855251
+weapon_layer = 1.5
+bend = 1.0
+gaze = -1.0
+toes = PackedFloat32Array()
+mirror_feet = true
+pinned = PackedInt32Array(8, 10)
+format_version = 2
+
+[sub_resource type="Resource" id="Resource_tr1hb"]
+script = ExtResource("4_3ou81")
+frame = 53
+hold = 4
+pose = SubResource("Resource_yig0k")
+format_version = 1
+
+[sub_resource type="Resource" id="Resource_qonpo"]
+script = ExtResource("6_etn35")
+kind = &"impact"
+frame = 7
+format_version = 2
+
+[sub_resource type="Resource" id="Resource_w4u85"]
+script = ExtResource("6_etn35")
+kind = &"out"
+frame = 20
+format_version = 2
+
+[sub_resource type="Resource" id="Resource_r2rt5"]
+script = ExtResource("6_etn35")
+kind = &"return"
+frame = 20
+format_version = 2
+
+[resource]
+script = ExtResource("7_qemrs")
+id = &"attack_diag_light_06_salto_lewo"
+character = &"blue"
+color = Color(0.27450982, 0.7921569, 1, 1)
+keys = Array[ExtResource("4_3ou81")]([SubResource("Resource_5e0s2"), SubResource("Resource_55oy2"), SubResource("Resource_vnqk2"), SubResource("Resource_rf3cg"), SubResource("Resource_cpw5e"), SubResource("Resource_12ot0"), SubResource("Resource_xf2tg"), SubResource("Resource_5x435"), SubResource("Resource_x24cn"), SubResource("Resource_xm6ll"), SubResource("Resource_j8o6e"), SubResource("Resource_5w4y3"), SubResource("Resource_b4olt"), SubResource("Resource_ajuy4"), SubResource("Resource_vfpen"), SubResource("Resource_obl3a"), SubResource("Resource_rowrk"), SubResource("Resource_lrltj"), SubResource("Resource_oi5vl"), SubResource("Resource_yibqe"), SubResource("Resource_ndxp3"), SubResource("Resource_iq246"), SubResource("Resource_fp37n"), SubResource("Resource_d3guj"), SubResource("Resource_rb1xr"), SubResource("Resource_ss5up"), SubResource("Resource_3cn47"), SubResource("Resource_0i561"), SubResource("Resource_4heqc"), SubResource("Resource_74m5o"), SubResource("Resource_36aci"), SubResource("Resource_tr1hb")])
+markers = Array[ExtResource("6_etn35")]([SubResource("Resource_qonpo"), SubResource("Resource_w4u85"), SubResource("Resource_r2rt5")])
+effects = Array[ExtResource("1_q4n16")]([SubResource("Resource_n6181"), SubResource("Resource_kqdfv"), SubResource("Resource_bicv7")])
+wall_x = nan
+wall_top = nan
+loop = false
+notes = "Backflip: the blade swings up in front as he throws himself over backwards."
+format_version = 1

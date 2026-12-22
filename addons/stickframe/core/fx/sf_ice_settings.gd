@@ -100,6 +100,8 @@ const _PRESETS: Dictionary = {
 @export_range(1.0, 60.0, 0.1, "suffix:m/s") var front_speed: float = 14.0
 ## Ticks the frost and rubble take to clear after the break.
 @export_range(1, 240) var clear_ticks: int = 30
+## Ticks from the break until nothing is left of the ice; small, quick ice needs less.
+@export_range(20, 300) var tail_ticks: int = 135
 
 @export_group("Lance")
 ## Length of the lance, its height above the ground while charging, and where it hits.

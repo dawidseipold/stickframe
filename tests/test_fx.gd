@@ -589,6 +589,9 @@ func _check_ice() -> void:
 	expect(rising > 0, "ice: the crystal bursts upwards too")
 	bsim.run_to(breaks + 40)
 	expect(bsim._pieces.all(func(piece: Dictionary) -> bool: return int(piece[&"state"]) == 2), "ice: its pieces are gone after air_fade_ticks")
+	var long_ticks: int = ball.length_ticks
+	ball.tail_ticks = 30
+	expect(ball.length_ticks < long_ticks, "ice: tail_ticks makes quick ice end sooner")
 	# Colours and the old format.
 	s.palette = SFIceSettings.Palette.CURSED
 	expect(s.get_colours() == SFIceSettings.preset_colours(SFIceSettings.Palette.CURSED) and s.colours == s.get_colours(), "ice: a palette preset fills the colours")

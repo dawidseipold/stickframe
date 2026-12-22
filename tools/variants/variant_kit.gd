@@ -51,6 +51,8 @@ const ICE_PACE: Dictionary = {"hold_ticks": 8, "crack_ticks": 16, "clear_ticks":
 const LANCE_AHEAD: float = 1.4
 ## The giant strike lands with the blow instead of a second after it.
 const STRIKE_PACE: Dictionary = {"leader_ticks": 4, "strike_ticks": 44, "fade_ticks": 18}
+## The spear in the far hand (facing left): over the far leg and arm, under the near leg and the body.
+const LEFT_WEAPON_LAYER: float = 1.5
 const STEP_LIFT: float = 0.22
 const STEP_LIFT_MAX: float = 6.0
 
@@ -167,6 +169,27 @@ static func run(at: int, x: float, steps: int, stride: float, ticks: int, more: 
 	return keys
 
 
+## The same move facing left ("<id>_lewo"): the body turned round, not mirrored, so the spear stays
+## in his right hand. Effects are moved to the other side; build() turns the figure.
+static func to_left(spec: Dictionary) -> Dictionary:
+	var out: Dictionary = spec.duplicate(true)
+	out["id"] = "%s_lewo" % spec["id"]
+	out["left"] = true
+	for e: Dictionary in out.get("effects", []):
+		for place: String in ["spot", "to", "air", "from"]:
+			if e.has(place):
+				e[place][0] = -float(e[place][0])
+		if e.has("to") or e.has("from"):
+			e["turn"] = 180.0 - float(e.get("turn", 0.0))
+		if e.has("angle"):
+			e["angle"] = 180.0 - float(e["angle"])
+		for m: Array in e.get("moves", []):
+			m[1] = -float(m[1])
+			if m.size() > 3:
+				m[3] = 180.0 - float(m[3])
+	return out
+
+
 ## A full thrust with the hips at [param x]: front leg bent under him, back leg long.
 static func stab(x: float, a: float = 0.0, more: Dictionary = {}) -> Dictionary:
 	return mix({"x": x, "h": 23.0, "lean": 25.0, "bow": -3.0, "f": [x + 16, 0], "b": [x - 23, 0], "r": [14, -4 + wrapf(a, -180.0, 180.0) * 0.2], "a": a, "g": 13.0}, more)
@@ -192,7 +215,7 @@ func build(spec: Dictionary) -> SFStickClip:
 	var over: int = 0
 	for e in clip.effects:
 		if e.length > 0:
-			over = maxi(over, e.frame + e.length - (ICE_FADE if SFStickEffect.simulation_of(e.kind) == &"ice" else 0))
+			over = maxi(over, e.frame + e.length - (int(spec.get("ice_fade", ICE_FADE)) if SFStickEffect.simulation_of(e.kind) == &"ice" else 0))
 	if over > last and spec.get("tail", true):
 		var rest: Dictionary = states[-1].duplicate(true)
 		rest["t"] = over
@@ -204,6 +227,8 @@ func build(spec: Dictionary) -> SFStickClip:
 		key.frame = t
 		key.hold = (frames[i + 1] - t) if i + 1 < frames.size() else int(spec.get("end_hold", 4))
 		key.pose = _pose_at(states, t, clip.id, spec.get("dig", false))
+		if spec.get("left", false):
+			_turn_round(key.pose)
 		clip.keys.append(key)
 	for name: StringName in ([&"body_smear"] if _bare else [&"weapon_trail", &"body_smear"]):
 		var e := SFStickEffect.make(name, 0)
@@ -474,6 +499,22 @@ func _pose_at(states: Array, t: int, id: StringName, dig: bool) -> SFStickPose:
 			warnings.append("%s @%d: left hand %.1f px off the shaft" % [id, t, off])
 	_check(pose, pts, dir3, id, t, dig)
 	return pose
+
+
+## Turns a finished pose half round the vertical axis: it faces left, the right hand is the far one.
+static func _turn_round(pose: SFStickPose) -> void:
+	var dir: Vector3 = pose.weapon_direction()
+	var pts: PackedVector3Array = pose.points
+	for i in pts.size():
+		pts[i] = Vector3(-pts[i].x, pts[i].y, -pts[i].z)
+	pose.points = pts
+	pose.set_weapon_direction(Vector3(-dir.x, dir.y, -dir.z))
+	pose.weapon_free = Vector3(-pose.weapon_free.x, pose.weapon_free.y, -pose.weapon_free.z)
+	pose.gaze = -pose.gaze
+	pose.bend = -pose.bend
+	pose.mirror_feet = not pose.mirror_feet
+	# On the far side now: behind the body and the near arm, in front of the far leg and arm.
+	pose.weapon_layer = LEFT_WEAPON_LAYER if pose.weapon_layer > 3.0 else 5.5
 
 
 func _check(pose: SFStickPose, pts: PackedVector3Array, dir3: Vector3, id: StringName, t: int, dig: bool) -> void:

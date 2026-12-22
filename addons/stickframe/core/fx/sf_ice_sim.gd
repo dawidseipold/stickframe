@@ -26,8 +26,6 @@ const _ART_PIXEL: float = 0.0256
 const _GRAVITY: float = 9.8
 ## Fastest a piece leaves a breaking hanging cluster (m/s).
 const _BURST_MAX: float = 4.5
-## Extra ticks after the hold for the ice to break, fall and clear.
-const _TAIL_TICKS: int = 135
 ## Ticks a missile flies.
 const _FLIGHT_TICKS: int = 5
 ## Particle kinds.
@@ -282,7 +280,7 @@ static func plan(s: SFIceSettings) -> Dictionary:
 			m[&"brk"] = hold_end + int(maxf(0.0, (m[&"impact"] as Vector3).x - 0.4) / s.front_speed * 60.0) + rng.randi_range(0, 4)
 		if m[&"shatter"]:
 			m[&"brk"] = int(m[&"hit"]) + 2
-	var tail: int = _TAIL_TICKS
+	var tail: int = s.tail_ticks
 	if s.attack == SFIceSettings.Attack.CLUSTER and s.air_fade_ticks > 0:
 		tail = mini(tail, s.air_fade_ticks + 24)
 	return {&"clusters": clusters, &"missiles": missiles, &"last": last, &"hold_end": hold_end, &"total": hold_end + tail}

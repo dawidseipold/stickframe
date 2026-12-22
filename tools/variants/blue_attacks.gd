@@ -1,6 +1,6 @@
 extends RefCounted
-## Blue's basic attacks (#231): twenty slots, five ways each, no effects (storyboards approved by
-## Dawid 2026-12-22). Light ones hit within 7 ticks, heavy ones wind up and carry their weight
+## Blue's basic attacks (#231): five ways each, no effects (storyboards approved by Dawid
+## 2026-12-22); the light ones from standing are in blue_light_ground.gd. Light ones hit within 7 ticks, heavy ones wind up and carry their weight
 ## through. Key format: variant_kit.gd.
 
 const Kit := preload("res://tools/variants/variant_kit.gd")
@@ -37,19 +37,7 @@ static func _heavy(id: String, notes: String, wind: Dictionary, hit: Dictionary,
 
 
 static func _side(out: Array[Dictionary]) -> void:
-	var load: Dictionary = {"x": -3, "h": 27, "lean": 0, "r": [-13, -9], "a": 2, "b": [-12, 0]}
 	out.append_array([
-		_light("attack_side_light_1_sztych", "Short thrust from the guard, both hands.", load,
-			{"x": 6, "h": 27, "lean": 17, "bow": -2, "r": [12, -6], "a": 0, "f": [18, 0], "b": [-10, 0]}),
-		_light("attack_side_light_2_jedna_reka", "One hand lets the shaft run out; the other opens behind.", load,
-			{"x": 6, "h": 27, "lean": 20, "bow": -2, "r": [20, -3], "a": 0, "l": [-13, -8], "f": [18, 0], "b": [-10, 0]}),
-		_light("attack_side_light_3_kolec", "The butt comes round from below and jabs forward.", {"x": -2, "h": 28, "lean": -4, "r": [2, -4], "a": 100, "g": 11},
-			{"x": 7, "h": 27, "lean": 14, "bow": -2, "r": [16, -6], "a": 172, "f": [18, 0], "b": [-10, 0]}),
-		_light("attack_side_light_4_dwa_dzgniecia", "Two quick stabs, the second further.", load,
-			{"x": 3, "h": 28, "lean": 12, "r": [8, -6], "a": 4, "f": [14, 0]},
-			[[3, {"r": [-8, -8], "lean": 4}], [2, {"x": 9, "h": 26, "lean": 20, "bow": -2, "r": [14, -5], "a": -3, "f": [23, 0]}, "hit"], [3, {"ring": 1.5}, "out"]]),
-		_light("attack_side_light_5_drzewce", "A slap with the length of the shaft from the back shoulder.", {"x": -2, "h": 28, "lean": -8, "bow": 1, "r": [-6, 6], "a": 120, "g": 11},
-			{"x": 5, "h": 27, "lean": 14, "bow": -2, "r": [12, -4], "a": -4, "f": [17, 0], "b": [-10, 0]}),
 		_heavy("attack_side_heavy_1_wypad", "A long lunge: weight far back, then all of it behind the point.", Kit.load_up(-8, 2, {"h": 23, "b": [-21, 0], "f": [6, 0], "r": [-15, -7]}),
 			Kit.stab(16, 0, {"f": [34, 0], "b": [-8, 0], "r": [17, -4], "lean": 29}), [], {}, {"x": 18}),
 		_heavy("attack_side_heavy_2_zamiecenie", "A wide sweep from behind, level, the hips lead.", {"x": -6, "h": 25, "lean": -8, "bow": 1, "r": [-12, -3], "a": 172, "g": -10, "yaw": -35, "b": [-18, 0]},
@@ -66,16 +54,6 @@ static func _side(out: Array[Dictionary]) -> void:
 
 static func _diagonal(out: Array[Dictionary]) -> void:
 	out.append_array([
-		_light("attack_diag_light_1_sztych", "Thrust up at forty-five degrees.", {"x": -2, "h": 25, "lean": -2, "r": [-10, -12], "a": 38, "b": [-12, 0]},
-			{"x": 4, "h": 30, "lean": 8, "r": [12, 6], "a": 45, "f": [15, 0], "b": [-9, 0]}),
-		_light("attack_diag_light_2_kolec", "The butt flicks up past the front hand.", {"h": 26, "lean": 8, "r": [4, -10], "a": 130, "g": 11},
-			{"x": 4, "h": 30, "lean": 2, "r": [13, 6], "a": 222, "f": [14, 0]}),
-		_light("attack_diag_light_3_polkrok", "A half step in, the point leads up.", {"x": -4, "h": 26, "lean": 4, "r": [-9, -11], "a": 24, "f": [2, 0], "b": [-13, 0]},
-			{"x": 9, "h": 29, "lean": 12, "r": [14, 4], "a": 40, "f": [21, 0], "b": [-7, 0]}),
-		_light("attack_diag_light_4_od_ziemi", "The point starts at the ground and rips up.", {"x": -2, "h": 24, "lean": 14, "r": [2, -9], "a": -24, "b": [-12, 0]},
-			{"x": 5, "h": 30, "lean": 2, "bow": 1, "r": [12, 5], "a": 58, "f": [16, 0]}),
-		_light("attack_diag_light_5_ciecie", "A fast cut from the wrists, down and up again.", {"h": 27, "lean": 4, "r": [2, -6], "a": -8},
-			{"x": 3, "h": 29, "lean": 4, "r": [10, 2], "a": 66, "f": [14, 0]}, [[4, {"a": 30, "r": [9, 1]}, "out"]]),
 		_heavy("attack_diag_heavy_1_wyprost", "Deep crouch, then the legs straighten the whole line up to the point.", {"x": -4, "h": 18, "lean": 12, "bow": -2, "r": [-10, -11], "a": 30, "b": [-16, 0]},
 			{"x": 6, "h": 32, "lean": 12, "bow": 1, "r": [15, 10], "a": 46, "f": [16, 0], "b": [-6, 0]}, [], {}, {"h": 32.4, "r": [16, 12]}),
 		_heavy("attack_diag_heavy_2_zamach", "The whole shaft swings up from behind the hip.", {"x": -4, "h": 23, "lean": 18, "bow": -3, "r": [2, -6], "a": -22, "g": 10, "b": [-16, 0]},
@@ -91,16 +69,6 @@ static func _diagonal(out: Array[Dictionary]) -> void:
 
 static func _up(out: Array[Dictionary]) -> void:
 	out.append_array([
-		_light("attack_up_light_1_sztych", "Straight up, close to the body.", {"h": 26, "lean": -2, "r": [6, -8], "a": 84, "g": 12},
-			{"h": 32, "lean": -4, "head": -5, "r": [6, 18], "a": 89, "f": [7, 0], "b": [-7, 0]}),
-		_light("attack_up_light_2_drzewce", "The shaft is pushed level over the head.", {"h": 26, "lean": 2, "r": [6, -4], "a": 172, "g": -13},
-			{"h": 32, "lean": -3, "head": -5, "r": [-4, 20], "a": 178, "f": [7, 0], "b": [-7, 0]}),
-		_light("attack_up_light_3_kolec", "The spear flips and the butt goes up.", {"h": 27, "lean": 4, "r": [8, -3], "a": 170, "g": 10},
-			{"h": 32, "lean": -4, "head": -4, "r": [7, 20], "a": 255, "f": [7, 0], "b": [-7, 0]}, [[4, {"a": 215, "r": [8, 12]}]]),
-		_light("attack_up_light_4_z_palcow", "Up on the toes; the last inch comes from the ankles.", {"h": 24, "lean": 4, "r": [5, -6], "a": 80, "g": 11},
-			{"h": 32.6, "lean": -6, "bow": 2, "head": -8, "r": [5, 21], "a": 90, "f": [5, 2], "b": [-5, 2]}),
-		_light("attack_up_light_5_podwojny", "Two short stabs up.", {"h": 27, "lean": 0, "r": [6, -6], "a": 80, "g": 12},
-			{"h": 31, "lean": -3, "r": [6, 12], "a": 86, "head": -4}, [[3, {"h": 28, "r": [6, 0]}], [2, {"h": 32, "lean": -5, "r": [6, 20], "a": 92, "head": -6}, "hit"], [3, {"ring": 1.5}, "out"]]),
 		_heavy("attack_up_heavy_1_wybicie", "He leaves the ground with it for a moment.", {"h": 18, "lean": 14, "bow": -3, "r": [6, -7], "a": 74, "g": 12, "b": [-12, 0]},
 			{"h": 44, "lean": -6, "bow": 2, "head": -7, "r": [6, 21], "a": 90, "fa": [5, 32], "ba": [-6, 31]},
 			[[2, {"h": 32, "r": [6, 2], "a": 86, "f": [6, 1], "b": [-7, 2]}, "in"]], {}, {"h": 47}),

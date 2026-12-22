@@ -17,6 +17,7 @@ Helpers in the kit:
 - `guard`, `load_up`, `stab`: common poses at a given place, with any params changed; `mix` puts params on top of a pose.
 - `seq`: a clip from phases (`[ticks, {params}, ease, marker]`) that closes itself; used by all the basic moves.
 - `run`: running steps as keys.
+- `to_left`: the same move facing left (`<id>_lewo`): the figure turned round, not mirrored, so the spear stays in the right hand; effects move to the other side.
 - `tempo` in a spec shortens wind-ups and recoveries, strikes keep their length.
 - Effects: `to` says where the ice or bolt comes up, `from` where a lance grows, `turn: 180` sends ice to the left.
 
