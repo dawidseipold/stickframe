@@ -17,6 +17,7 @@ extends RefCounted
 ##   wide        feet apart sideways, each this far out (pixels; shows when the body is turned to the viewer)
 ##   rz, lz      hand moved sideways, towards his right + (arms folded, hands on the knees)
 ##   tilt        spear towards the viewer       wl   weapon layer (NAN = automatic)
+##   gaze        1 he looks where his body faces, -1 over his shoulder
 ##   ring        the spear shakes out by this many degrees from this key on
 ##   W           the spear let go: its holding point at [x, height] in the clip; hold = true takes it back
 ##   stuck       with W: the angle at which the spear stays on the stage however the body turns (stuck in a wall)
@@ -520,7 +521,7 @@ func _pose_at(states: Array, t: int, id: StringName, dig: bool) -> SFStickPose:
 	pose.both_hands = false
 	var facing: float = cos(deg_to_rad(s["yaw"]))
 	pose.turn = absf(sin(deg_to_rad(s["yaw"]))) * 0.9
-	pose.gaze = facing
+	pose.gaze = facing * lerpf(a.get("gaze", 1.0), b.get("gaze", 1.0), w)
 	pose.mirror_feet = facing < 0.0
 	# The drawing bows to one side of the screen: turned round, the same back bows to the other.
 	pose.bend = s["bow"] * facing
