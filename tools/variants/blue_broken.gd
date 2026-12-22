@@ -6,8 +6,9 @@ extends RefCounted
 
 const Kit := preload("res://tools/variants/variant_kit.gd")
 const Blocks := preload("res://tools/variants/blue_blocks.gd")
-## Flat on his back, the head away from the opponent, the spear beside him.
-const LYING: Dictionary = {"h": 5, "lean": -84, "bow": 0, "head": 4, "fa": [29, 1], "ba": [25, -3], "r": [-6, -5], "a": 178, "l": [-4, -5]}
+## Really flat on his back (Dawid 2026-12-22): head, back, legs and arms in one line on the ground, the head away
+## from the opponent, the spear beside him.
+const LYING: Dictionary = {"h": 3, "lean": -90, "bow": 0, "head": -46, "fa": [33, 0], "ba": [33, 0], "r": [22, 0], "a": 180, "l": [23, 0]}
 ## The blow through the guard: the arms fly open.
 const OPEN: Dictionary = {"lean": -14, "bow": 0, "head": -28, "r": [-4, 16], "a": 128, "l": [-12, 13]}
 
@@ -45,7 +46,7 @@ static func _ground() -> Array[Dictionary]:
 
 static func _air() -> Array[Dictionary]:
 	var opts: Dictionary = {"back": false, "start": Kit.mix(Kit.mix(Kit.AIR, {"lean": 8, "bow": -4, "fa": [14, 14], "ba": [3, 20]}), Blocks._across(0.0, 11.0))}
-	var bounce := func(x: float) -> Array: return [[3, _lie(x - 5, {"h": 10, "lean": -70, "bow": -4, "head": 14, "fa": [28, 0], "ba": [24, -3]}), "out"], [3, _lie(x - 9), "in"], [24, {"head": 8}]]
+	var bounce := func(x: float) -> Array: return [[3, _lie(x - 5, {"h": 9, "lean": -78, "bow": -3, "head": -30, "fa": [31, 5], "ba": [30, 5]}), "out"], [3, _lie(x - 9), "in"], [24, {}]]
 	return [
 		Kit.seq("guard_break_air_01_kamien", "Stone: the arms fly open and he drops straight down onto his back.", [
 			[2, Kit.mix(OPEN, {"x": -7, "h": 85, "fa": [15, 22], "ba": [6, 27]}), "hit"],
