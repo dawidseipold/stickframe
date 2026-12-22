@@ -1,8 +1,7 @@
 extends RefCounted
-## Four versions each of the two attacks out of the run Dawid picked (#231, 2026-12-22): the light Scissors with a
-## wave of lightning behind every cut and a thrust that flies on into the run, and the heavy Two flashes, whose
-## second stab is a flight with ice on the point, turning about his own spear, ice hanging in the
-## air behind him. Both sides. Key format: variant_kit.gd.
+## The two attacks out of the run (#231, Dawid 2026-12-22). Light: the picked Wheel, lightning behind the cut and
+## a thrust that flies on into the run. Heavy: four versions of Two flashes, whose second stab is a flight with
+## ice on the point, turning about his own spear, great ice spikes shooting up behind him. Both sides. Key format: variant_kit.gd.
 
 const Kit := preload("res://tools/variants/variant_kit.gd")
 const Light := preload("res://tools/variants/blue_light_ground.gd")
@@ -25,8 +24,7 @@ const FIRST_FLASH: int = 4
 const FIRST_STAB: int = 7
 const DRAWN_BACK: int = 14
 const TIP_ICE: float = 0.19
-const TRAIL_ICE: float = 0.3
-## How far behind his hips it comes up: at his feet.
+## How far behind his hips the spikes come up: at his feet.
 const TRAIL_BEHIND: float = 28.0
 ## The flash where a light thrust lands is short: he flies on through it.
 const FLASH: int = 2
@@ -55,29 +53,11 @@ static func _on(id: String, notes: String, phases: Array, x: float, effects: Arr
 
 static func _light() -> Array[Dictionary]:
 	return [
-		_on("attack_run_light_07a_wypad", "Scissors with a lunge: up, down, up, each with a wave of lightning, and a thrust that flies on into the next stride.", [
-			[4, CUT_UP], [3, CUT_DOWN, "hit"],
-			[3, {"x": 104, "h": 26, "lean": 14, "bow": -2, "r": [13, 10], "a": 62, "b": [92, 0], "f": [120, 12]}, "hit"],
-			[4, Kit.mix(COIL, {"x": 144, "f": [150, 0], "b": [132, 9]}), "lin"],
-			[3, Kit.mix(THRUST, {"x": 198}), "hit"], [5, Kit.mix(GLIDE, {"x": 266}), "lin"]], 326,
-			[_wave(0, 11), _flash_at(17, 0.8)]),
-		_on("attack_run_light_07b_szybki", "Shorter: up, down, and straight out of the low end of the cut into the thrust.", [
-			[4, CUT_UP], [3, CUT_DOWN, "hit"],
-			[4, Kit.mix(COIL, {"x": 112, "h": 18, "a": -4, "b": [100, 0], "f": [118, 9]}), "lin"],
-			[3, Kit.mix(THRUST, {"x": 170, "h": 22}), "hit"], [5, Kit.mix(GLIDE, {"x": 240, "h": 22}), "lin"]], 300,
-			[_wave(0, 8, 1.6), _wave(11, 4, 1.0, 4), _flash_at(14, 0.9)]),
 		_on("attack_run_light_07c_kolo", "Wheel: the first cut goes on into a full wheel of lightning over a leap, and the thrust shoots out of it.", [
 			[4, CUT_UP],
 			[6, {"x": 112, "h": 50, "lean": 26, "bow": -4, "head": 6, "r": [8, 5], "a": 336, "g": 8, "fa": [13, 15], "ba": [-10, 20]}, "lin"],
 			[3, Kit.mix(THRUST, {"x": 168, "h": 38, "a": 350}), "hit"], [6, Kit.mix(GLIDE, {"x": 244, "a": 355}), "lin"]], 304,
 			[_wave(0, 11, 1.6), _flash_at(13, 0.8)]),
-		_on("attack_run_light_07d_z_gory", "From above: the cut up lifts him off the ground, he cuts down and up in the air and dives behind the point into the next stride.", [
-			[4, Kit.mix(CUT_UP, {"x": 46, "h": 30, "fa": [-16, 27], "ba": [12, 14]})],
-			[4, {"x": 98, "h": 54, "lean": 44, "bow": -4, "r": [16, -6], "a": -30, "fa": [10, 14], "ba": [-14, 18]}, "hit"],
-			[3, {"x": 136, "h": 57, "lean": 16, "bow": -2, "r": [13, 10], "a": 60}, "hit"],
-			[3, Kit.mix(COIL, {"x": 172, "h": 52, "a": -22, "r": [-14, 2], "fa": [8, 16], "ba": [-14, 18]}), "lin"],
-			[3, Kit.mix(THRUST, {"x": 222, "h": 36, "lean": 80, "a": -20}), "hit"], [4, Kit.mix(GLIDE, {"x": 274, "a": -10}), "lin"]], 332,
-			[_wave(0, 12, 1.6), _flash_at(17, 0.9)]),
 	]
 
 
@@ -95,48 +75,50 @@ static func _flash(id: String, notes: String, second: Array, past: Dictionary, x
 static func _on_the_point(from: int, hold: int, size: float = TIP_ICE) -> Dictionary:
 	var e: Dictionary = Light._ice("ice_crystal", from, {"air": [0, 40], "s": {"hold_ticks": hold}}, size, 7)
 	e["ride"] = true
+	e["s"]["sharpness"] = 1.5
 	return e
 
 
-## Ice left hanging in the air on a spiral behind him: [param count] crystals from [param x0] to [param x1], one each
-## time he has passed.
-static func _spiral(from: int, ticks: int, x0: float, x1: float, h: float, wide: float, turns: float, count: int, size: float = TRAIL_ICE) -> Array:
-	var out: Array = []
-	for i in count:
-		var u: float = (i + 0.5) / count
-		out.append(Light._ice("ice_crystal", from + roundi(u * ticks) - 1, {"air": [lerpf(x0, x1, u) - TRAIL_BEHIND, h + wide * cos(TAU * turns * u)], "s": {"hold_ticks": 3}}, size * (0.8 + 0.4 * u), 11 + i))
-	return out
+## Great spikes out of the ground at [param x], leaning by [param lean] degrees after him, standing until
+## tick [param until].
+static func _spikes(at: int, x: float, size: float, lean: float, until: int, seed: int, more: Dictionary = {}) -> Dictionary:
+	var e: Dictionary = Light._ice("ice_great_spikes", at, {"to": [x, 0], "s": Kit.mix({"hold_ticks": maxi(until - at - 8, 0), "lean_degrees": lean}, more)}, size, seed)
+	return e
 
 
-## Ice out of the ground behind him as he passes over it, each piece bigger than the last.
-static func _ground_row(from: int, ticks: int, x0: float, x1: float, count: int) -> Array:
+## Spikes shooting up right behind him as he flies from [param x0] to [param x1], each bigger than the last.
+static func _spike_row(from: int, ticks: int, x0: float, x1: float, count: int, small: float, big: float, lean: float, until: int) -> Array:
 	var out: Array = []
 	for i in count:
 		var u: float = float(i) / (count - 1)
-		out.append(Light._ice("ice_spike", from + roundi(u * ticks), {"to": [lerpf(x0, x1, u) - TRAIL_BEHIND, 0]}, lerpf(0.14, 0.36, u), 21 + i))
+		out.append(_spikes(from + roundi(u * ticks), lerpf(x0, x1, u) - TRAIL_BEHIND, lerpf(small, big, u), lean, until, 31 + i))
 	return out
 
 
 static func _heavy() -> Array[Dictionary]:
 	return [
-		_flash("attack_run_heavy_09a_wiertlo", "Drill: a stab as before, then he shoots forward with ice on the point, turns once about his spear and leaves ice hanging behind him.", [
-			[3, Kit.mix(DRILL, {"x": 126, "h": 36}), "snap"], [9, {"x": 226, "h": 38, "roll": 360}, "lin"],
-			[3, Kit.mix(Heavy.LONG, {"x": 264, "f": [285, 0], "b": [232, 0], "a": -1, "head": 0}), "hit"]],
-			{"x": 276, "f": [297, 0], "b": [245, 0]}, 278,
-			[_on_the_point(12, 13), Light._bolt(29, 0.9, 5)] + _spiral(17, 9, 126, 226, 40, 14, 1.0, 5)),
-		_flash("attack_run_heavy_09b_dwa_obroty", "Twice round: faster and further, two turns about the spear, a denser spiral of small ice.", [
-			[3, Kit.mix(DRILL, {"x": 128, "h": 36, "lean": 80}), "snap"], [12, {"x": 268, "h": 38, "roll": 720}, "lin"],
-			[3, Kit.mix(Heavy.LONG, {"x": 306, "f": [327, 0], "b": [274, 0], "a": -1, "head": 0}), "hit"]],
-			{"x": 320, "f": [341, 0], "b": [289, 0]}, 322,
-			[_on_the_point(12, 16), Light._bolt(32, 0.9, 5)] + _spiral(17, 12, 128, 268, 40, 17, 2.0, 8, 0.24)),
-		_flash("attack_run_heavy_09c_lukiem", "In an arc: up off the back leg, over the top turning about the spear, and down behind the point; ice bursts where it lands.", [
-			[4, Kit.mix(DRILL, {"x": 134, "h": 56, "lean": 54, "a": 22}), "up"], [8, {"x": 218, "h": 58, "lean": 92, "a": -24, "roll": 360}, "lin"],
-			[3, Kit.mix(Heavy.LONG, {"x": 254, "f": [275, 0], "b": [222, 0], "a": -10, "head": 0}), "hit"]],
-			{"x": 264, "f": [285, 0], "b": [233, 0]}, 266,
-			[_on_the_point(12, 13), Light._ice("ice_spike", 28, {"to": [348, 0]}, 0.34, 5)] + _spiral(18, 8, 134, 218, 62, 12, 1.0, 4)),
-		_flash("attack_run_heavy_09d_lodowy_slad", "A trail of ice: low over the ground, one turn, ice grows bigger and bigger behind him, and a big crystal opens at the point.", [
-			[3, Kit.mix(DRILL, {"x": 130, "h": 32}), "snap"], [9, {"x": 238, "h": 34, "roll": 360}, "lin"],
-			[3, Kit.mix(Heavy.LONG, {"x": 276, "f": [297, 0], "b": [244, 0], "a": 0, "head": 0}), "hit"]],
+		_flash("attack_run_heavy_09e_kolce", "Spikes: a stab as before, then he shoots forward with ice on the point, turns once about his spear, and great ice spikes shoot out of the ground behind him, each bigger than the last.", [
+			[3, Kit.mix(DRILL, {"x": 126, "h": 36}), "snap"], [9, {"x": 236, "h": 38, "roll": 360}, "lin"],
+			[3, Kit.mix(Heavy.LONG, {"x": 274, "f": [295, 0], "b": [242, 0], "a": -1, "head": 0}), "hit"]],
 			{"x": 286, "f": [307, 0], "b": [255, 0]}, 288,
-			[_on_the_point(12, 12, 0.22), Light._ice("ice_crystal", 28, {"air": [350, 26]}, 0.5, 9)] + _ground_row(16, 10, 130, 250, 5)),
+			[_on_the_point(12, 13), Light._bolt(29, 0.9, 5)] + _spike_row(16, 11, 126, 252, 4, 0.34, 0.72, 20, 46)),
+		_flash("attack_run_heavy_09f_las", "Forest of spikes: further, two turns about the spear, a dense row of upright spikes of uneven height behind him.", [
+			[3, Kit.mix(DRILL, {"x": 128, "h": 36, "lean": 80}), "snap"], [12, {"x": 278, "h": 38, "roll": 720}, "lin"],
+			[3, Kit.mix(Heavy.LONG, {"x": 316, "f": [337, 0], "b": [284, 0], "a": -1, "head": 0}), "hit"]],
+			{"x": 330, "f": [351, 0], "b": [299, 0]}, 332,
+			[_on_the_point(12, 16), Light._bolt(32, 0.9, 5),
+			_spikes(16, 96, 0.5, 4, 48, 41), _spikes(18, 130, 0.36, -8, 48, 42), _spikes(20, 164, 0.66, 6, 48, 43),
+			_spikes(23, 200, 0.42, -6, 48, 44), _spikes(25, 234, 0.74, 5, 48, 45), _spikes(28, 268, 0.44, 12, 48, 46)]),
+		_flash("attack_run_heavy_09g_lukiem", "In an arc: up off the back leg and over the top turning about the spear, the spikes shooting up under him after his heels; the biggest stands where he came over.", [
+			[4, Kit.mix(DRILL, {"x": 134, "h": 62, "lean": 54, "a": 22}), "up"], [8, {"x": 226, "h": 66, "lean": 92, "a": -24, "roll": 360}, "lin"],
+			[3, Kit.mix(Heavy.LONG, {"x": 266, "f": [287, 0], "b": [234, 0], "a": -10, "head": 0}), "hit"]],
+			{"x": 276, "f": [297, 0], "b": [245, 0]}, 278,
+			[_on_the_point(12, 13), Light._bolt(29, 0.9, 5),
+			_spikes(17, 104, 0.36, 26, 47, 51), _spikes(20, 142, 0.56, 22, 47, 52), _spikes(24, 192, 0.84, 18, 47, 53)]),
+		_flash("attack_run_heavy_09h_wachlarz", "One great fan: low over the ground, one turn, a few spikes on the way, and as the stab lands a huge fan of spikes bursts open behind his back.", [
+			[3, Kit.mix(DRILL, {"x": 130, "h": 32}), "snap"], [9, {"x": 246, "h": 34, "roll": 360}, "lin"],
+			[3, Kit.mix(Heavy.LONG, {"x": 284, "f": [305, 0], "b": [252, 0], "a": 0, "head": 0}), "hit"]],
+			{"x": 296, "f": [317, 0], "b": [265, 0]}, 298,
+			[_on_the_point(12, 13), Light._bolt(29, 0.9, 5), _spikes(17, 108, 0.3, 24, 48, 61), _spikes(20, 146, 0.38, 24, 48, 62),
+			_spikes(27, 206, 1.0, -6, 48, 63, {"density": 1.8})]),
 	]

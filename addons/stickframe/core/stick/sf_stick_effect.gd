@@ -94,6 +94,7 @@ const KINDS: Dictionary = {
 	&"ice_nova": ["Frost nova", &"pin", 40, 2, "A quick ring of low blades bursting out all round", &"ice", &"ice", {&"attack": 1, &"size": 0.6, &"steps": 3, &"lean_degrees": 62.0, &"hold_ticks": 20}],
 	&"ice_burst": ["Shatter burst", &"pin", 40, 2, "A crown that shatters at once", &"ice", &"ice", {&"attack": 1, &"hold_ticks": 0, &"ending": 0}],
 	&"ice_crystal": ["Hanging crystal", &"pin", 60, 2, "A crystal hanging in the air, blades growing out of it every way; it falls and shatters", &"ice", &"ice", {&"attack": 6}],
+	&"ice_great_spikes": ["Great spikes", &"pin", 60, 2, "A few great, needle-sharp spikes shooting out of the ground", &"ice", &"ice", {&"attack": 7, &"sharpness": 1.7, &"lean_degrees": 14.0}],
 	&"ice_hail": ["Hailstorm", &"pin", 70, 100, "A thick hail of small icicles", &"ice", &"ice", {&"attack": 3, &"size": 0.55, &"density": 2.5}],
 	&"ice_icicles": ["Falling icicles", &"pin", 60, 100, "A few huge icicles dropping from above", &"ice", &"ice", {&"attack": 3, &"size": 1.8, &"density": 0.3}],
 	&"ice_lance_far": ["Long lance", &"pin", 80, 0, "A longer lance shot further, hitting harder", &"ice", &"ice", {&"attack": 4, &"lance_length": 5.0, &"lance_distance": 18.0, &"impact_strength": 1.8}],

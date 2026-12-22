@@ -19,6 +19,7 @@ enum Attack {
 	LANCE,   ## One big icicle charges high above the head, then shoots far and shatters on impact.
 	BARRAGE, ## Many small icicles form around the caster and fire one after another at great speed.
 	CLUSTER, ## A crystal hanging in the air at [member air_height], blades growing out of its centre every way.
+	SPIKES,  ## A few great spikes shooting out of one root at the caster's feet, small ones round it.
 }
 
 ## The rhythm of a wave, rain or barrage (Dawid: "tick tick tick" or "tick, pause, tick, pause").
@@ -72,9 +73,11 @@ const _PRESETS: Dictionary = {
 ## Scale of the whole effect against the character: the attacks are designed round a 2.86 m
 ## figure; 0.6 fits the stickman (about 1.7 m), so the ice keeps the size Dawid approved (the biggest crystals two to three times the figure).
 @export_range(0.1, 4.0, 0.01) var world_scale: float = 0.6
+## How sharp the blades are: 1 = blocky blades, some broken off flat; more = thinner, tapering to a needle point.
+@export_range(1.0, 4.0, 0.01) var sharpness: float = 1.0
 ## Steps of a wave.
 @export_range(1, 20) var steps: int = 6
-## Forward lean of the wave's clusters (outward for the crown), degrees.
+## Forward lean of the wave's clusters (outward for the crown) and of the spikes, degrees.
 @export_range(0.0, 80.0, 0.5, "suffix:°") var lean_degrees: float = 38.0
 
 ## Height of a hanging cluster's centre above the ground.

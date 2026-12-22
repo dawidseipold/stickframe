@@ -247,6 +247,13 @@ static func plan(s: SFIceSettings) -> Dictionary:
 				var out := Vector3(cos(a) * sqrt(1.0 - up * up), up, sin(a) * sqrt(1.0 - up * up)) * core * 0.3 * rng.randf_range(0.7, 1.15) * k_reach
 				clusters.append(_ball(_cluster(rng, s, out.x, out.z, core * rng.randf_range(0.35, 0.6), 2 + k / 2, 6, k % 3 == 0, rng.randi_range(9, 15)), s.air_height + out.y))
 			last = 12
+		SFIceSettings.Attack.SPIKES:
+			# A few great spikes out of one root, small ones round it.
+			var lean_s := Vector3(0, 0, -1) * deg_to_rad(s.lean_degrees)
+			clusters.append(_cluster(rng, s, 0.0, 0.0, 8.0 * k_size, 0, 5, true, maxi(3, roundi(5 * k_count)), 36.0, lean_s))
+			for k in int(6 * k_count):
+				clusters.append(_cluster(rng, s, rng.randf_range(-1.7, 1.7) * k_size * k_reach, rng.randf_range(-1.2, 1.2) * k_size, rng.randf_range(1.4, 3.2) * k_size, 1 + k / 2, 4, false, 3, 30.0, lean_s))
+			last = 8
 		_:
 			# Wave: the trend grows, but each step varies in size, spacing, depth, count and timing.
 			var steps: int = maxi(s.steps, 1)
@@ -337,10 +344,10 @@ func _build_cluster(d: Dictionary) -> void:
 			axis = (Vector3(cos(turn) * sqrt(1.0 - h * h), h, sin(turn) * sqrt(1.0 - h * h)) + Vector3(_rng.randf_range(-0.2, 0.2), _rng.randf_range(-0.2, 0.2), _rng.randf_range(-0.2, 0.2))).normalized()
 			at = -axis * size * 0.03
 			length = size * (_rng.randf_range(0.5, 0.72) if k % 3 == 0 else _rng.randf_range(0.26, 0.46))
-		var radius: float = length * _rng.randf_range(0.1, 0.17)
+		var radius: float = length * _rng.randf_range(0.1, 0.17) / s.sharpness
 		var flat: float = _rng.randf_range(0.55, 0.95)
 		var basis: Basis = SFIceCrystal.basis_from(axis, _rng.randf() * TAU) * Basis.from_scale(Vector3(1.0, 1.0, flat))
-		var planes: Array[Plane] = SFIceCrystal.transform_planes(SFIceCrystal.blade(_rng, length, radius), Transform3D(basis, at))
+		var planes: Array[Plane] = SFIceCrystal.transform_planes(SFIceCrystal.blade(_rng, length, radius, 0.0, s.sharpness), Transform3D(basis, at))
 		var b: Dictionary = SFIceCrystal.body(planes)
 		if (b[&"tris"] as PackedVector3Array).is_empty():
 			continue
