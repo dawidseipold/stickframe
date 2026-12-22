@@ -522,10 +522,11 @@ func _pose_at(states: Array, t: int, id: StringName, dig: bool) -> SFStickPose:
 	pose.turn = absf(sin(deg_to_rad(s["yaw"]))) * 0.9
 	pose.gaze = facing
 	pose.mirror_feet = facing < 0.0
-	pose.bend = s["bow"]
+	# The drawing bows to one side of the screen: turned round, the same back bows to the other.
+	pose.bend = s["bow"] * facing
 	pose.weapon_layer = (5.5 if facing >= -0.05 else -1.0) if is_nan(b["wl"]) else b["wl"]
 	if rolled:
-		pose.bend = s["bow"] * cos(roll)
+		pose.bend = s["bow"] * facing * cos(roll)
 		if is_nan(b["wl"]) and pts[1].z > pts[6].z:
 			pose.weapon_layer = -1.0
 	pose.airborne = a.has("fa") and b.has("fa") or (feet[0].y > 3.0 and feet[1].y > 3.0)

@@ -1,6 +1,6 @@
 extends RefCounted
 ## Blue at walls and ledges, fast (#231, Dawid 2026-12-22). He can't slide down a wall: he drives the spear into it
-## and leans on the wall, standing on the shaft; the jump off is a kick off the wall and the spear flies after him. At a ledge he
+## and leans on the wall, standing on the shaft; the jump off is a kick off the wall (four versions) and the spear flies after him. At a ledge he
 ## hangs by one hand, one sole on the wall and the spear upright; the climb and the jump off are flashes and start
 ## in that very pose. Both sides. The wall stands to his right (wall_x, wall_top are saved in the clip). On the
 ## spear he faces away from the wall, as in the game; there feet and hands are given from the hips and the
@@ -16,20 +16,18 @@ const POINT: Vector2 = Vector2(27, 62)
 const TO_HAND: float = 51.3
 const SHAFT: float = 1.5
 ## He leans there as if it were nothing: the shoulders on the wall, the hips off it, one long leg out towards
-## the free end of the shaft, the other sole on the wall, arms folded, the chin down at the opponent (Dawid 2026-12-22). Bent knees close together, a
-## level seat or a hand at the hip look dainty. Hips, their height over the shaft, and where the foot on it is.
+## the free end of the shaft, the other foot on it a little off the wall, arms folded, the chin down at the opponent (Dawid 2026-12-22). Bent knees close together, a
+## level seat or a hand at the hip look dainty. Hips, their height over the shaft, and where the far foot is.
 const LEAN_X: float = -1.0
 const LEAN_UP: float = 23.2
 const FEET: float = -20.0
 const LEAN: Dictionary = {"yaw": 150, "lean": -30, "bow": -1, "head": 34, "wide": 1, "r": [7, -8], "l": [6, -11], "rz": -5, "lz": 5}
-## How far ahead of the hips that foot stands, and where the sole on the wall is from them [ahead, down].
+## How far ahead of the hips that foot stands, and how far behind them the near one.
 const FRONT: float = 23.0
-const SOLE: Vector2 = Vector2(-15.5, 12)
+const NEAR: float = 7.0
 ## How far the shaft gives under him when he lands (degrees), and his knees then: hardly at all.
 const BEND: float = 5.0
 const DIP: float = 4.0
-## How long he hangs in the air with his hand out before the spear comes (ticks).
-const CALL: int = 7
 ## Where the jump off leaves him.
 const AWAY: float = -118.0
 const AWAY_UP: float = 132.0
@@ -40,7 +38,7 @@ const FLASH: Dictionary = {"k": "bolt_dash", "len": 5, "size": 1.0}
 
 static func clips() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	for spec: Dictionary in [_spear_stand(), _spear_jump()]:
+	for spec: Dictionary in [_spear_stand()] + _spear_jumps():
 		spec["wall_x"] = WALL
 		out.append(spec)
 	for spec: Dictionary in [_grab(), _climb(), _ledge_jump()]:
@@ -64,7 +62,7 @@ static func _stuck(bend: float = 0.0) -> Dictionary:
 static func _leaning(dip: float = 0.0, bend: float = 0.0, more: Dictionary = {}) -> Dictionary:
 	var up: float = LEAN_UP - dip
 	var under: float = POINT.y + SHAFT - (POINT.x - FEET) * tan(deg_to_rad(bend))
-	var pose: Dictionary = Kit.mix(LEAN, {"x": LEAN_X, "h": under + up, "fa": [FRONT, up], "ba": [SOLE.x, SOLE.y - dip]})
+	var pose: Dictionary = Kit.mix(LEAN, {"x": LEAN_X, "h": under + up, "fa": [FRONT, up], "ba": [-NEAR, up]})
 	return Kit.mix(Kit.mix(pose, _stuck(bend)), more)
 
 
@@ -72,7 +70,7 @@ static func _leaning(dip: float = 0.0, bend: float = 0.0, more: Dictionary = {})
 static func _spear_stand() -> Dictionary:
 	var from: Dictionary = {"x": -62, "h": 66, "lean": 14, "bow": -2, "fa": [12, 21], "ba": [-9, 27], "r": [-3, -8], "a": 10}
 	var still: Dictionary = _leaning()
-	return Kit.seq("wall_stand_02_oparty", "Leaning: the spear into the wall, a half turn over the shaft, and he leans with his shoulders on the wall, one leg out towards the end of the shaft, the other sole on the wall, arms folded, the head down, as if he had been waiting there.", [
+	return Kit.seq("wall_stand_02_oparty", "Leaning: the spear into the wall, a half turn over the shaft, and he leans with his shoulders on the wall, one leg out towards the end of the shaft, the other foot on it near the wall, arms folded, the head down, as if he had been waiting there.", [
 		[3, {"x": -56, "h": 60, "lean": 20, "bow": -4, "r": [-14, 0], "a": 0, "fa": [14, 16], "ba": [-12, 24]}, "out"],
 		[2, {"x": -44, "h": 54, "lean": 40, "bow": -2, "R": [44 + POINT.x - TO_HAND, POINT.y], "a": 0, "g": -10, "fa": [4, 26], "ba": [-22, 22]}, "hit"],
 		[6, Kit.mix({"x": -20, "h": 100, "yaw": 90, "lean": 12, "bow": -4, "r": [10, -8], "l": [-10, -8], "fa": [8, 20], "ba": [-6, 24]}, _stuck()), "out"],
@@ -80,19 +78,54 @@ static func _spear_stand() -> Dictionary:
 		[12, _leaning(0.3, 0.0, {"lean": -28.5})], [12, still]], {"start": from, "back": false})
 
 
-## Out of the lean: both soles up on the wall, legs straight off it, and he is gone; in the air he holds his hand out,
-## and only then the spear tears itself out, turns over and flies into it.
-static func _spear_jump() -> Dictionary:
-	return Kit.seq("wall_jump_02_oparty", "Off the wall: he folds both soles onto it and kicks off, a bolt hangs where he went; high up he holds his hand out, and only then the spear tears itself out of the wall, turns over and flies into it.", [
-		[4, Kit.mix({"x": -3, "h": 92, "yaw": 180, "lean": 48, "bow": -6, "head": -8, "wide": 0, "rz": 0, "lz": 0, "r": [-4, -14], "l": [10, -10], "fa": [-16, 2], "ba": [-16, 13]}, _stuck()), "out"],
-		[2, Kit.mix({"x": -17, "h": 97, "lean": 62, "bow": -1, "head": -14, "r": [-14, -10], "l": [16, 6], "fa": [-30, 6], "ba": [-29, 14]}, _stuck(-3.0)), "snap", "takeoff"],
-		[3, Kit.mix({"x": AWAY + 26, "h": AWAY_UP - 2, "lean": 44, "bow": -2, "head": -8, "r": [-12, -8], "l": [15, 4], "fa": [-26, 18], "ba": [-18, 26]}, _stuck(2.0)), "out", "apex"],
-		[CALL, Kit.mix({"x": AWAY + 14, "h": AWAY_UP + 3, "lean": 28, "bow": -3, "r": [-20, 8], "l": [13, -4], "fa": [4, 24], "ba": [-22, 21]}, _stuck()), "out", "call"],
-		[3, {"x": AWAY + 11, "h": AWAY_UP + 2, "lean": 25, "r": [-20, 9], "W": [-46, 84], "stuck": 50}, "in"],
-		[3, {"x": AWAY + 8, "h": AWAY_UP + 1, "lean": 21, "r": [-19, 9], "fa": [7, 22], "W": [-84, 126], "stuck": 130}, "lin"],
-		[2, {"x": AWAY + 6, "h": AWAY_UP, "lean": 18, "bow": -3, "hold": true, "r": [-18, 8], "a": 24, "fa": [10, 20], "ba": [-18, 23]}, "lin", "catch"],
-		[6, {"x": AWAY, "h": AWAY_UP - 6, "lean": 14, "bow": -2, "head": 0, "grip": true, "r": [-3, -8], "a": 10, "g": 14, "fa": [11, 21], "ba": [-9, 27]}, "out"]],
-		{"start": _leaning(), "back": false, "effects": [Kit.mix(FLASH, {"f": 6})]})
+## A jump off the wall out of the lean; the spear stays in the wall until he calls it.
+static func _spear_jump(name: String, notes: String, phases: Array, flash_at: int) -> Dictionary:
+	return Kit.seq("wall_jump_%s" % name, notes, phases, {"start": _leaning(), "back": false, "effects": [Kit.mix(FLASH, {"f": flash_at})]})
+
+
+static func _spear_jumps() -> Array[Dictionary]:
+	# Both soles on the wall, folded; the back stays long, only the legs fold.
+	var fold: Array = [4, Kit.mix({"x": -4, "h": 90, "yaw": 180, "lean": 38, "bow": -2, "head": -6, "wide": 0, "rz": 0, "lz": 0, "r": [-8, -16], "l": [2, -16], "fa": [-15, 1], "ba": [-15, 11]}, _stuck()), "out"]
+	var guard: Dictionary = {"x": AWAY, "h": AWAY_UP - 6, "lean": 10, "bow": -1, "head": 0, "grip": true, "r": [-3, -8], "a": 10, "g": 14, "fa": [11, 21], "ba": [-9, 27]}
+	var out: Array[Dictionary] = []
+	out.append(_spear_jump("01_strzala", "Arrow: both legs straight off the wall, the whole body one line with the arms along it; high up he comes upright, holds a hand back without looking and the spear flies into it.", [
+		fold,
+		[2, Kit.mix({"x": -18, "h": 98, "lean": 62, "bow": 0, "head": -20, "r": [-15, -14], "l": [-13, -16], "fa": [-29, 13], "ba": [-29, 15]}, _stuck(-3.0)), "snap", "takeoff"],
+		[4, Kit.mix({"x": AWAY + 34, "h": AWAY_UP, "lean": 66, "fa": [-29, 12], "ba": [-28, 17]}, _stuck(2.0)), "out", "apex"],
+		[6, Kit.mix({"x": AWAY + 12, "h": AWAY_UP + 4, "lean": 14, "bow": -1, "head": 0, "r": [-21, -7.5], "l": [4, -20], "fa": [7, 27], "ba": [-9, 30]}, _stuck()), "io", "call"],
+		[3, {"x": AWAY + 9, "h": AWAY_UP + 3, "lean": 10, "r": [-21, -7], "W": [-52, 88], "stuck": 60}, "in"],
+		[3, {"x": AWAY + 6, "h": AWAY_UP + 1, "W": [-88, 128], "stuck": 150}, "lin"],
+		[2, {"x": AWAY + 4, "h": AWAY_UP - 1, "hold": true, "r": [-18, -8], "a": 14}, "lin", "catch"],
+		[5, guard, "out"]], 6))
+	out.append(_spear_jump("02_salto", "Somersault: off the wall and up, tucked once over forwards; he opens out of it with his hand up and the spear flies into it.", [
+		fold,
+		[2, Kit.mix({"x": -16, "h": 108, "lean": 30, "bow": 0, "head": -8, "r": [6, 16], "l": [8, 15], "fa": [-24, 21], "ba": [-22, 24]}, _stuck(-3.0)), "snap", "takeoff"],
+		[4, Kit.mix({"x": AWAY + 58, "h": AWAY_UP + 10, "lean": 30, "bow": -5, "head": 10, "flip": 120, "r": [10, -14], "l": [10, -14], "fa": [13, 9], "ba": [9, 12]}, _stuck(2.0)), "lin", "apex"],
+		[4, Kit.mix({"x": AWAY + 26, "h": AWAY_UP + 10, "flip": 280}, _stuck()), "lin"],
+		[3, Kit.mix({"x": AWAY + 14, "h": AWAY_UP + 5, "lean": 6, "bow": -1, "head": 0, "flip": 360, "r": [-10, 18], "l": [13, -10], "fa": [8, 27], "ba": [-8, 30]}, _stuck()), "out", "call"],
+		[3, {"x": AWAY + 10, "h": AWAY_UP + 3, "W": [-50, 96], "stuck": 70}, "in"],
+		[3, {"x": AWAY + 6, "h": AWAY_UP + 1, "W": [-92, 158], "stuck": 160}, "lin"],
+		[2, {"x": AWAY + 4, "h": AWAY_UP - 1, "hold": true, "r": [-8, 18], "a": 6}, "lin", "catch"],
+		[5, guard, "out"]], 6))
+	out.append(_spear_jump("03_sruba", "Screw: off the wall straight as a post, spinning about himself; the spear flies into the spin, he takes it and it goes round with him once more.", [
+		fold,
+		[2, Kit.mix({"x": -18, "h": 102, "lean": 44, "bow": 0, "head": -12, "r": [-6, -20], "l": [-4, -20], "fa": [-27, 18], "ba": [-26, 20]}, _stuck(-3.0)), "snap", "takeoff"],
+		[4, Kit.mix({"x": AWAY + 50, "h": AWAY_UP + 6, "yaw": 360, "lean": 12, "head": 0, "r": [5, -10], "l": [5, -9], "fa": [2, 32], "ba": [-3, 32]}, _stuck(2.0)), "lin", "apex"],
+		[4, Kit.mix({"x": AWAY + 24, "h": AWAY_UP + 6, "yaw": 540, "lean": 4, "r": [-22, 2], "l": [16, 2]}, _stuck()), "lin", "call"],
+		[4, {"x": AWAY + 14, "h": AWAY_UP + 4, "yaw": 550, "W": [-62, 108], "stuck": 80}, "in"],
+		[3, {"x": AWAY + 10, "h": AWAY_UP + 3, "yaw": 600, "hold": true, "a": 0}, "lin", "catch"],
+		[5, {"x": AWAY + 4, "h": AWAY_UP, "yaw": 860, "r": [-17, 0], "a": 0, "fa": [5, 31], "ba": [-6, 31]}, "lin"],
+		[4, Kit.mix(guard, {"yaw": 900}), "out"]], 6))
+	out.append(_spear_jump("04_blysk", "Flash: one lazy step onto the wall and he is gone; he hangs upright and still in the air, an open hand at his side, the spear comes to it like a shot and turns once in his fingers.", [
+		[4, Kit.mix({"x": -4, "h": 88, "yaw": 180, "lean": 6, "bow": -1, "head": 6, "wide": 0, "rz": 0, "lz": 0, "r": [-3, -21], "l": [3, -21], "fa": [-12, 26], "ba": [-15, 9]}, _stuck()), "out"],
+		[2, Kit.mix({"x": -20, "h": 96, "lean": 26, "bow": 0, "head": 0, "r": [-9, -19], "l": [-6, -20], "fa": [8, 16], "ba": [-29, 14]}, _stuck(-3.0)), "snap", "takeoff"],
+		[2, Kit.mix({"x": AWAY + 10, "h": AWAY_UP + 4, "lean": 8, "head": 8, "r": [-5, -21], "l": [1, -22], "fa": [4, 31], "ba": [-6, 32]}, _stuck(2.0)), "out", "apex"],
+		[8, Kit.mix({"x": AWAY + 6, "h": AWAY_UP + 2, "lean": 2, "head": 12, "r": [-15.5, -16], "l": [2, -22], "fa": [2, 32], "ba": [-5, 32]}, _stuck()), "out", "call"],
+		[3, {"x": AWAY + 5, "h": AWAY_UP + 1, "W": [-76, 112], "stuck": 160}, "in"],
+		[1, {"x": AWAY + 4, "h": AWAY_UP + 1, "hold": true, "r": [-13, -16], "a": 20}, "lin", "catch"],
+		[6, {"x": AWAY + 2, "h": AWAY_UP - 2, "r": [-8, -14], "a": 370}, "lin"],
+		[4, Kit.mix(guard, {"a": 370}), "out"]], 6))
+	return out
 
 
 ## Out of the air onto the edge: the hand catches, the body swings in under it, one sole stops it on the wall.
