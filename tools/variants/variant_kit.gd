@@ -91,7 +91,8 @@ static func load_up(x: float, a: float = 2.0, more: Dictionary = {}) -> Dictiona
 
 ## A clip from phases that follow each other: [ticks, {params}, ease, marker]. The ease "hit" is a
 ## strike (snap) that also sets an impact marker. Unless [param more] says "back": false the clip
-## closes with "back" ticks (12) to the pose it began with, the spear passing over the top.
+## closes with "back" ticks (12) to the pose it began with ("home" names another), the spear
+## passing over the top.
 static func seq(id: String, notes: String, phases: Array, more: Dictionary = {}) -> Dictionary:
 	var first: Dictionary = mix(GUARD, more.get("start", {}))
 	var keys: Array = [[0, {}]]
@@ -116,7 +117,8 @@ static func seq(id: String, notes: String, phases: Array, more: Dictionary = {})
 	if back is int:
 		marks["out"] = at
 		marks["return"] = at
-		var home: Dictionary = first.duplicate(true)
+		var rest: Dictionary = mix(GUARD, more["home"]) if more.has("home") else first
+		var home: Dictionary = rest.duplicate(true)
 		if home.get("grip", false):
 			home["grip"] = true
 		var x: float = more.get("end_x", 0.0)
@@ -127,15 +129,15 @@ static func seq(id: String, notes: String, phases: Array, more: Dictionary = {})
 		if home.has("fa"):
 			home.erase("f")
 			home.erase("b")
-		home["a"] = _over_the_top(angles["a"], first["a"])
-		home["yaw"] = first["yaw"] + 360.0 * roundf((float(angles["yaw"]) - first["yaw"]) / 360.0)
-		home["flip"] = first["flip"] + 360.0 * roundf((float(angles["flip"]) - first["flip"]) / 360.0)
+		home["a"] = _over_the_top(angles["a"], rest["a"])
+		home["yaw"] = rest["yaw"] + 360.0 * roundf((float(angles["yaw"]) - rest["yaw"]) / 360.0)
+		home["flip"] = rest["flip"] + 360.0 * roundf((float(angles["flip"]) - rest["flip"]) / 360.0)
 		if phases.any(func(ph: Array) -> bool: return ph[1].has("W")):
 			home["hold"] = true
 		keys.append([at + int(back), home])
 	var out: Dictionary = {"id": id, "notes": notes, "keys": keys, "markers": marks}
 	for name: String in more:
-		if name not in ["back", "end_x", "markers"]:
+		if name not in ["back", "end_x", "home", "markers"]:
 			out[name] = more[name]
 	return out
 
