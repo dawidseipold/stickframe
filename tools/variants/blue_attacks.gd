@@ -1,6 +1,7 @@
 extends RefCounted
 ## Blue's basic attacks (#231): five ways each, no effects (storyboards approved by Dawid
-## 2026-12-22); the light ones from standing are in blue_light_ground.gd. Light ones hit within 7 ticks, heavy ones wind up and carry their weight
+## 2026-12-22). Attacks ahead, diagonally up and up from standing are in blue_light_ground.gd and
+## blue_heavy_ground.gd. Light ones hit within 7 ticks, heavy ones wind up and carry their weight
 ## through. Key format: variant_kit.gd.
 
 const Kit := preload("res://tools/variants/variant_kit.gd")
@@ -8,9 +9,6 @@ const Kit := preload("res://tools/variants/variant_kit.gd")
 
 static func clips() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	_side(out)
-	_diagonal(out)
-	_up(out)
 	_overhead(out)
 	_running(out)
 	_air_side(out)
@@ -34,55 +32,6 @@ static func _heavy(id: String, notes: String, wind: Dictionary, hit: Dictionary,
 	phases.append_array(before)
 	phases.append_array([[3, hit, "hit"], [5, Kit.mix(past, {"ring": 2.5}), "out"], [11, {}]])
 	return Kit.seq(id, notes, phases, Kit.mix({"back": 16}, more))
-
-
-static func _side(out: Array[Dictionary]) -> void:
-	out.append_array([
-		_heavy("attack_side_heavy_1_wypad", "A long lunge: weight far back, then all of it behind the point.", Kit.load_up(-8, 2, {"h": 23, "b": [-21, 0], "f": [6, 0], "r": [-15, -7]}),
-			Kit.stab(16, 0, {"f": [34, 0], "b": [-8, 0], "r": [17, -4], "lean": 29}), [], {}, {"x": 18}),
-		_heavy("attack_side_heavy_2_zamiecenie", "A wide sweep from behind, level, the hips lead.", {"x": -6, "h": 25, "lean": -8, "bow": 1, "r": [-12, -3], "a": 172, "g": -10, "yaw": -35, "b": [-18, 0]},
-			{"x": 8, "h": 22, "lean": 20, "bow": -2, "yaw": 180, "r": [-13, -5], "a": 180, "f": [24, 0], "b": [-10, 0]}, [], {}, {"yaw": 340, "x": 10}),
-		_heavy("attack_side_heavy_3_obrot", "A full turn on the front foot that ends in the thrust.", {"x": -3, "h": 25, "lean": 4, "r": [-8, -8], "a": 4, "yaw": -30, "b": [-14, 0]},
-			Kit.stab(18, 0, {"f": [35, 0], "b": [-5, 0], "r": [16, -4], "yaw": 360}), [[9, {"x": 8, "h": 27, "lean": 6, "yaw": 220, "f": [14, 0], "b": [0, 0]}, "in"]], {}, {"x": 20}),
-		_heavy("attack_side_heavy_4_rozbieg", "Two steps of run-up, then the lunge.", Kit.load_up(-6, 2, {"b": [-18, 0], "f": [6, 0]}),
-			Kit.stab(42, 0, {"f": [60, 0], "b": [18, 0], "r": [17, -4], "lean": 29}),
-			[[7, {"x": 6, "h": 28, "lean": 14, "b": [18, 0], "r": [-12, -8]}], [6, {"x": 22, "h": 26, "lean": 16, "f": [36, 0]}, "in"]], {"end_x": 38}, {"x": 45}),
-		_heavy("attack_side_heavy_5_puszczenie", "The front hand lets go and the shaft runs out to its end.", Kit.load_up(-8, -2, {"h": 23, "b": [-21, 0], "r": [-16, -5], "g": 20}),
-			Kit.stab(14, 0, {"f": [32, 0], "b": [-9, 0], "r": [20, -2], "l": [-15, -7], "lean": 32}), [], {}, {"x": 17, "r": [21, -2]}),
-	])
-
-
-static func _diagonal(out: Array[Dictionary]) -> void:
-	out.append_array([
-		_heavy("attack_diag_heavy_1_wyprost", "Deep crouch, then the legs straighten the whole line up to the point.", {"x": -4, "h": 18, "lean": 12, "bow": -2, "r": [-10, -11], "a": 30, "b": [-16, 0]},
-			{"x": 6, "h": 32, "lean": 12, "bow": 1, "r": [15, 10], "a": 46, "f": [16, 0], "b": [-6, 0]}, [], {}, {"h": 32.4, "r": [16, 12]}),
-		_heavy("attack_diag_heavy_2_zamach", "The whole shaft swings up from behind the hip.", {"x": -4, "h": 23, "lean": 18, "bow": -3, "r": [2, -6], "a": -22, "g": 10, "b": [-16, 0]},
-			{"x": 6, "h": 31, "lean": -6, "bow": 2, "r": [12, 10], "a": 62, "f": [17, 0], "b": [-8, 0]}, [], {}, {"a": 84, "lean": -9}),
-		_heavy("attack_diag_heavy_3_obrot", "A turn, and the thrust climbs out of it.", {"x": -3, "h": 25, "lean": 4, "r": [-8, -8], "a": 10, "yaw": -30, "b": [-14, 0]},
-			{"x": 13, "h": 30, "lean": 14, "r": [15, 7], "a": 44, "yaw": 360, "f": [26, 0], "b": [-2, 0]}, [[9, {"x": 6, "h": 23, "lean": 8, "yaw": 210, "f": [14, 0], "b": [-2, 0]}, "in"]]),
-		_heavy("attack_diag_heavy_4_przyklek", "From one knee; only the upper body and arms rise into it.", {"x": 0, "h": 17, "lean": 10, "bow": -2, "r": [-9, -8], "a": 22, "f": [14, 0], "b": [-17, 3]},
-			{"x": 5, "h": 21, "lean": 10, "bow": 1, "r": [16, 11], "a": 48, "f": [16, 0], "b": [-16, 2]}),
-		_heavy("attack_diag_heavy_5_za_koniec", "Both hands at the butt end, the longest arc he has.", {"x": -5, "h": 25, "lean": 12, "bow": -2, "r": [-4, 0], "a": -6, "g": 7, "b": [-16, 0]},
-			{"x": 6, "h": 30, "lean": -4, "bow": 2, "r": [17, 6], "a": 50, "f": [19, 0], "b": [-8, 0]}, [], {}, {"a": 72, "r": [15, 10]}),
-	])
-
-
-static func _up(out: Array[Dictionary]) -> void:
-	out.append_array([
-		_heavy("attack_up_heavy_1_wybicie", "He leaves the ground with it for a moment.", {"h": 18, "lean": 14, "bow": -3, "r": [6, -7], "a": 74, "g": 12, "b": [-12, 0]},
-			{"h": 44, "lean": -6, "bow": 2, "head": -7, "r": [6, 21], "a": 90, "fa": [5, 32], "ba": [-6, 31]},
-			[[2, {"h": 32, "r": [6, 2], "a": 86, "f": [6, 1], "b": [-7, 2]}, "in"]], {}, {"h": 47}),
-		_heavy("attack_up_heavy_2_wielkie_kolo", "One big circle that passes overhead.", {"x": -3, "h": 26, "lean": 12, "bow": -2, "r": [8, 4], "a": -14, "g": 9, "b": [-13, 0]},
-			{"x": 2, "h": 32, "lean": -8, "bow": 2, "head": -6, "r": [6, 19], "a": 96}, [], {}, {"a": 158, "r": [-2, 17], "lean": -12}),
-		Kit.seq("attack_up_heavy_3_podrzut", "The spear leaves his hands, turns once and is caught on the way up.", [
-			[9, {"h": 24, "lean": 4, "r": [8, -4], "a": 60, "g": 10}, "out"], [3, {"h": 32, "r": [7, 14], "a": 90}, "hit"],
-			[9, {"W": [9, 92], "a": 270, "r": [6, 13], "l": [8, 8], "head": -8, "lean": -4}, "out"], [8, {"W": [9, 72], "a": 440}, "in"],
-			[3, {"hold": true, "r": [6, 20], "a": 450, "grip": true, "g": 12, "h": 32.4}, "hit"], [5, {"ring": 2.0}, "out"], [9, {}]], {"back": 16}),
-		_heavy("attack_up_heavy_4_kleku", "From one knee, a straight push to the sky.", {"h": 17, "lean": 8, "bow": -2, "r": [7, -6], "a": 82, "g": 12, "f": [13, 0], "b": [-17, 3]},
-			{"h": 21, "lean": -6, "bow": 2, "head": -7, "r": [6, 21], "a": 90, "b": [-15, 2]}),
-		_heavy("attack_up_heavy_5_mlynek", "A windmill in front, and the thrust falls out of it upwards.", {"h": 30, "lean": -4, "r": [6, 14], "a": 120, "g": 7},
-			{"h": 32.4, "lean": -6, "bow": 2, "head": -6, "r": [6, 21], "a": 810, "g": 12}, [[7, {"a": 420}, "in"], [6, {"a": 720, "h": 26, "r": [6, 12]}, "lin"]]),
-	])
 
 
 static func _overhead(out: Array[Dictionary]) -> void:
