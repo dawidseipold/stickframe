@@ -1,6 +1,6 @@
 extends RefCounted
 ## Blue's quick movement (#231), in the manner of the attacks Dawid picked, fast and with whole turns: the run,
-## the dash on the ground and in the air, the dodge on the ground and in the air. One run, ten of the
+## the dash on the ground and in the air, the dodge on the ground and in the air. Four runs, ten of the
 ## others, to the right
 ## and as "<id>_lewo" to the left with the spear in the same hand. Loops run in place, a dash travels
 ## and never ends in an attack or a turn (docs/animation/patterns/dash.md). In the air the clip stays at one
@@ -23,6 +23,9 @@ const FOOT_DOWN: float = 23.0
 const STANCE_PATH: float = 47.0
 const ON_GROUND: float = 0.6
 const FOOT_CLEAR: float = 1.5
+## The legs of a run: "down" where the foot lands, "path" how far it goes back on the ground, "lift" how high it
+## is carried and "split" how far it goes in the air (1 = a sprinter's).
+const LEGS: Dictionary = {"down": FOOT_DOWN, "path": STANCE_PATH, "lift": 1.0, "split": 1.0}
 ## The body in one step of a run, at landing, mid-stance, push, early and late in the flight: pressed down (1)
 ## or thrown open (-1), and ahead of or behind its place.
 const PRESS: Array[float] = [0.4, 1.0, 0.0, -1.0, -0.6]
@@ -49,7 +52,7 @@ static func clips() -> Array[Dictionary]:
 
 ## A run in place, after Dawid's references (2026-12-22): the back nearly level, a short stance and a long flight.
 ## Each foot is on the ground for [param stance] ticks, then both are off it for [param flight]. On the ground a
-## foot goes back by STANCE_PATH pixels evenly, so STANCE_PATH / stance is the speed (pixels per tick) the
+## foot goes back by its path (LEGS, [param legs]) evenly, so path / stance is the speed (pixels per tick) the
 ## game has to move him at. The legs are straight where a runner's are: the pushing one until it has left
 ## the ground and on behind him, the other thrown out ahead; they fold only while passing under him.
 ##
@@ -57,15 +60,19 @@ static func clips() -> Array[Dictionary]:
 ## open by the push ([param pump]), and once per stride the arms swing against the legs. It is one wave from
 ## the hips to the point of the spear, each part a little LATE, on smooth curves with a key on every tick.
 ## [param arms]: for "r", "l" and "a" the values [back, passing, ahead].
-static func _bound(id: String, notes: String, stance: int, flight: int, base: Dictionary, arms: Dictionary, pump: Dictionary = {}) -> Dictionary:
+static func _bound(id: String, notes: String, stance: int, flight: int, base: Dictionary, arms: Dictionary, pump: Dictionary = {}, legs: Dictionary = {}) -> Dictionary:
 	var step: int = stance + flight
+	var leg: Dictionary = LEGS.merged(legs, true)
 	var early: float = stance + flight * FLIGHT_EARLY
 	var late: float = stance + flight * FLIGHT_LATE
 	# One foot through both steps: [tick, x, height].
 	# After the push: straight behind, the heel comes up, folded, the knee through under him, driven up
 	# ahead, thrown out straight, down to the ground.
-	var path: Array = [[0.0, FOOT_DOWN, ON_GROUND], [stance, FOOT_DOWN - STANCE_PATH, ON_GROUND], [early, -30.0, 8.0], [(early + late) * 0.5, -28.0, 16.0], [late, -21.0, 21.0], [step, -9.0, 18.0],
+	var path: Array = [[0.0, leg["down"], ON_GROUND], [stance, leg["down"] - leg["path"], ON_GROUND], [early, -30.0, 8.0], [(early + late) * 0.5, -28.0, 16.0], [late, -21.0, 21.0], [step, -9.0, 18.0],
 		[step + stance * 0.5, 4.0, 13.0], [step + stance, 15.0, 13.0], [step + early, 22.0, 16.0], [step + (early + late) * 0.5, 29.0, 15.0], [step + late, 31.0, 8.0]]
+	for i in range(2, path.size()):
+		path[i][1] *= leg["split"]
+		path[i][2] *= leg["lift"]
 	var force: Dictionary = PUMP.merged(pump, true)
 	var press: Array = []
 	var surge: Array = []
@@ -96,14 +103,14 @@ static func _bound(id: String, notes: String, stance: int, flight: int, base: Di
 			p[name] = [_bent(way[0][0], way[1][0], way[2][0], swing), _bent(way[0][1], way[1][1], way[2][1], swing)] if way[0] is Array else _bent(way[0], way[1], way[2], swing)
 		p["a"] = float(p["a"]) + _round_curve(press, step, at - LATE["a"])[0] * force["a"]
 		keys.append([at, p, "lin"])
-	return {"id": id, "notes": "%s Travels %.1f px per tick." % [notes, STANCE_PATH / stance], "loop": true, "trail": false, "end_hold": 1, "keys": keys, "start": keys[0][1]}
+	return {"id": id, "notes": "%s Travels %.1f px per tick." % [notes, leg["path"] / stance], "loop": true, "trail": false, "end_hold": 1, "keys": keys, "start": keys[0][1]}
 
 
 ## A foot at [param tick] of its [param path]: evenly back on the ground, a smooth curve through the air.
 static func _running_foot(path: Array, stance: int, step: int, tick: float) -> Array:
 	var at: float = fposmod(tick, step * 2)
 	if at <= stance:
-		return [FOOT_DOWN - STANCE_PATH * at / stance, ON_GROUND]
+		return [lerpf(path[0][1], path[1][1], at / stance), ON_GROUND]
 	var place: Array = _round_curve(path, step * 2, at)
 	return [place[0], maxf(place[1], FOOT_CLEAR)]
 
@@ -137,8 +144,14 @@ static func _bent(back: float, passing: float, ahead: float, at: float) -> float
 ## Both hands on the shaft and the point low ahead. The back is always rounded, never hollow.
 static func _runs() -> Array[Dictionary]:
 	return [
-		_bound("run_03_szybki", "Quick bounds: a short stance, the back rounded over the spear, the legs through every phase.", 4, 7,
+		_bound("run_01_szybki", "Quick bounds: a short stance, the back rounded over the spear, the legs through every phase.", 4, 7,
 			{"h": 24, "lean": 62, "bow": -3.2, "head": 11, "g": 13}, {"r": [[-10, -10], [-4, -12], [7, -9]], "a": [-12, -8, -3]}),
+		_bound("run_02_nizej", "The same, lower: the hips nearer the ground, the legs bent more.", 4, 7,
+			{"h": 20.5, "lean": 65, "bow": -3.2, "head": 10, "g": 13}, {"r": [[-10, -9], [-4, -11], [7, -8]], "a": [-9, -6, -2]}, {}, {"down": 25.0, "path": 50.0, "lift": 0.85}),
+		_bound("run_03_wlocznia_wyzej", "The same with the spear up at the chest, level, aimed at the opponent.", 4, 7,
+			{"h": 24, "lean": 60, "bow": -3.2, "head": 10, "g": 13}, {"r": [[-9, -3], [-1, -5], [8, -2]], "a": [-5, -1, 3]}),
+		_bound("run_04_dlugie_kroki", "Long low steps, each like the last but one before a jump: the foot far out ahead, the hips sink through and drive on, the feet close over the ground.", 5, 10,
+			{"h": 18.5, "lean": 60, "bow": -3.2, "head": 12, "g": 13}, {"r": [[-10, -6], [-3, -9], [8, -6]], "a": [-8, -5, -1]}, {"h": 2.0, "x": 3.0}, {"down": 26.0, "path": 51.0, "lift": 0.55, "split": 1.06}),
 	]
 
 
