@@ -19,8 +19,8 @@ const BALL: Dictionary = {"lean": 28, "bow": -7, "head": 12, "r": [7, -8], "g": 
 const BRAKE_REACH: float = 21.0
 ## A running foot on the ground: where it lands ahead of the hips, how far it goes back, and its height
 ## (just over 0.5, below that the kit would lift it as a step).
-const FOOT_DOWN: float = 25.0
-const STANCE_PATH: float = 54.0
+const FOOT_DOWN: float = 23.0
+const STANCE_PATH: float = 47.0
 const ON_GROUND: float = 0.6
 const FOOT_CLEAR: float = 1.5
 ## The body in one step of a run, at landing, mid-stance, push, early and late in the flight: pressed down (1)
@@ -60,8 +60,10 @@ static func _bound(id: String, notes: String, stance: int, flight: int, base: Di
 	var early: float = stance + flight * FLIGHT_EARLY
 	var late: float = stance + flight * FLIGHT_LATE
 	# One foot through both steps: [tick, x, height].
-	var path: Array = [[0.0, FOOT_DOWN, ON_GROUND], [stance, FOOT_DOWN - STANCE_PATH, ON_GROUND], [early, -33.0, 7.0], [late, -30.0, 13.0], [step, -22.0, 12.0],
-		[step + stance * 0.5, -1.0, 4.0], [step + stance, 22.0, 5.0], [step + early, 32.0, 10.0], [step + late, 33.0, 8.0]]
+	# After the push: straight behind, the heel comes up, folded, the knee through under him, driven up
+	# ahead, thrown out straight, down to the ground.
+	var path: Array = [[0.0, FOOT_DOWN, ON_GROUND], [stance, FOOT_DOWN - STANCE_PATH, ON_GROUND], [early, -31.0, 7.0], [(early + late) * 0.5, -30.0, 14.0], [late, -25.0, 19.0], [step, -15.0, 20.0],
+		[step + stance * 0.5, -1.0, 15.0], [step + stance, 14.0, 13.0], [step + early, 24.0, 14.0], [step + (early + late) * 0.5, 30.0, 13.0], [step + late, 31.0, 8.0]]
 	var force: Dictionary = PUMP.merged(pump, true)
 	var press: Array = []
 	var surge: Array = []
@@ -77,8 +79,14 @@ static func _bound(id: String, notes: String, stance: int, flight: int, base: Di
 		p["lean"] = float(base["lean"]) + _round_curve(press, step, at - LATE["lean"])[0] * force["lean"]
 		p["bow"] = float(base["bow"]) - _round_curve(press, step, at - LATE["bow"])[0] * force["bow"]
 		p["head"] = float(base["head"]) + _round_curve(press, step, at - LATE["head"])[0] * force["head"]
-		p["f"] = _running_foot(path, stance, step, at)
-		p["b"] = _running_foot(path, stance, step, at + step)
+		# A foot in the air hangs from the hips; given as a place on the ground it would hold them down.
+		for side: Array in [["f", "fa", 0], ["b", "ba", step]]:
+			var foot: Array = _running_foot(path, stance, step, at + side[2])
+			if foot[1] > ON_GROUND:
+				p.erase(side[0])
+				p[side[1]] = [foot[0] - p["x"], p["h"] - foot[1]]
+			else:
+				p[side[0]] = foot
 		# The front leg is the left one: the right hand goes ahead with it, the left hand back.
 		for name: String in arms:
 			var swing: float = cos(PI * (at - (LATE["a"] if name == "a" else LATE["arms"])) / step) * (-1.0 if name == "l" else 1.0)
@@ -127,12 +135,12 @@ static func _bent(back: float, passing: float, ahead: float, at: float) -> float
 ## All with both hands on the shaft and the point low ahead, made from the longest bound (Dawid 2026-12-22).
 static func _runs() -> Array[Dictionary]:
 	return [
-		_bound("run_01_plaski_sus", "Flat bound: a full split over the ground, the back level, the point low ahead.", 3, 9,
-			{"h": 18.5, "lean": 80, "bow": -1, "head": 2, "g": 13}, {"r": [[-13, -9], [-3, -12], [7, -8]], "a": [-6, -3, 1]}),
-		_bound("run_02_fala", "Wave: the same bound with the whole back working, he folds deep and snaps open.", 4, 9,
-			{"h": 19, "lean": 78, "bow": -1, "head": 2, "g": 13}, {"r": [[-16, -7], [-3, -13], [9, -7]], "a": [-7, -3, 3]}, {"h": 5.0, "lean": 13.0, "bow": 3.5, "head": 13.0, "x": 4.0, "a": 5.0}),
-		_bound("run_03_pocisk", "Missile: the quickest and lowest, the back never leaves the level.", 3, 7,
-			{"h": 17, "lean": 85, "bow": -1, "head": 0, "g": 13}, {"r": [[-12, -8], [-3, -11], [6, -8]], "a": [-5, -2, 1]}, {"h": 3.5, "lean": 6.0}),
+		_bound("run_01_sus", "Bound: leaning far forward, the legs through every phase, the point low ahead.", 5, 8,
+			{"h": 23, "lean": 71, "bow": -1, "head": 4, "g": 13}, {"r": [[-13, -7], [-4, -12], [6, -9]], "a": [-13, -9, -4]}),
+		_bound("run_02_fala", "Wave: the whole back works, he folds on landing and snaps open.", 5, 9,
+			{"h": 23.5, "lean": 71, "bow": -1, "head": 4, "g": 13}, {"r": [[-16, -5], [-4, -13], [9, -8]], "a": [-15, -9, -2]}, {"h": 4.5, "lean": 10.0, "bow": 3.5, "head": 12.0, "x": 3.5, "a": 5.0}),
+		_bound("run_03_szybki", "Quick: a shorter stance, less time in the air.", 4, 7,
+			{"h": 23, "lean": 73, "bow": -1, "head": 3, "g": 13}, {"r": [[-13, -6], [-4, -11], [7, -8]], "a": [-12, -8, -3]}, {"h": 3.5}),
 	]
 
 
