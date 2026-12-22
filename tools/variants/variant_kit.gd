@@ -49,6 +49,8 @@ const ICE_FADE: int = 35
 const ICE_PACE: Dictionary = {"hold_ticks": 8, "crack_ticks": 16, "clear_ticks": 14}
 ## Where a lance starts, metres ahead of its source (as in SFIceSim).
 const LANCE_AHEAD: float = 1.4
+## The giant strike lands with the blow instead of a second after it.
+const STRIKE_PACE: Dictionary = {"leader_ticks": 4, "strike_ticks": 44, "fade_ticks": 18}
 const STEP_LIFT: float = 0.22
 const STEP_LIFT_MAX: float = 6.0
 
@@ -60,6 +62,10 @@ var warnings: PackedStringArray = PackedStringArray()
 static func mix(a: Dictionary, b: Dictionary) -> Dictionary:
 	var out: Dictionary = a.duplicate(true)
 	out.merge(b, true)
+	for pair: Array in [["fa", "f"], ["ba", "b"], ["R", "r"], ["L", "l"]]:
+		for i in 2:
+			if b.has(pair[i]) and not b.has(pair[1 - i]):
+				out.erase(pair[1 - i])
 	return out
 
 
@@ -514,6 +520,10 @@ static func _effect(d: Dictionary) -> SFStickEffect:
 	if settings is SFIceSettings:
 		for name: String in ICE_PACE:
 			settings.set(name, ICE_PACE[name])
+		e.length = SFStickParticles.length_ticks(e)
+	elif settings is SFLightningSettings:
+		for name: String in STRIKE_PACE:
+			settings.set(name, STRIKE_PACE[name])
 		e.length = SFStickParticles.length_ticks(e)
 	if d.has("s"):
 		for name: String in d["s"]:
