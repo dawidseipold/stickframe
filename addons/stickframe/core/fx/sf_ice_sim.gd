@@ -24,8 +24,8 @@ const _DT: float = 1.0 / 60.0
 ## Metres per art pixel the particle sizes were designed at (1 = one pixel there).
 const _ART_PIXEL: float = 0.0256
 const _GRAVITY: float = 9.8
-## Extra ticks after the hold for the ice to break, fall and clear.
-const _TAIL_TICKS: int = 135
+## Fastest a piece leaves a breaking hanging cluster (m/s).
+const _BURST_MAX: float = 4.5
 ## Ticks a missile flies.
 const _FLIGHT_TICKS: int = 5
 ## Particle kinds.
@@ -140,7 +140,13 @@ static func get_bounds(s: SFIceSettings, pixel_size: float) -> Rect2:
 		var size: float = d[&"size"]
 		side = maxf(side, absf(float(d[&"x"])) + size * 0.9)
 		side = maxf(side, absf(float(d[&"z"])) + size * 0.9)
-		up = maxf(up, size * 1.1)
+		up = maxf(up, size * 1.1 + float(d.get(&"y", 0.0)))
+		if d.has(&"ball"):
+			# Its pieces fly outwards for as long as they fall.
+			var flight: float = sqrt(2.0 * float(d[&"y"]) / _GRAVITY)
+			if s.air_fade_ticks > 0:
+				flight = minf(flight, s.air_fade_ticks * _DT)
+			side = maxf(side, absf(float(d[&"x"])) + size * 0.7 + flight * _BURST_MAX)
 	for d: Dictionary in p[&"missiles"]:
 		var from: Vector3 = d[&"from"]
 		var impact: Vector3 = d[&"impact"]
@@ -230,6 +236,24 @@ static func plan(s: SFIceSettings) -> Dictionary:
 				var launch: int = 24 + k + pause + rng.randi_range(0, 1)
 				missiles.append(_missile(impact, dir, rng.randf_range(0.6, 1.0) * k_size, start, appear, launch, launch + 4, true, true))
 				last = launch + 10
+		SFIceSettings.Attack.CLUSTER:
+			# One great star of blades in the air, smaller ones grown onto it all round.
+			var core: float = 4.4 * k_size
+			clusters.append(_ball(_cluster(rng, s, 0.0, 0.0, core, 0, 8, true, 40), s.air_height))
+			var n: int = maxi(4, int(8 * k_count))
+			for k in n:
+				var up: float = 1.0 - 2.0 * (k + 0.5) / n
+				var a: float = k * 2.39996 + rng.randf_range(-0.3, 0.3)
+				var out := Vector3(cos(a) * sqrt(1.0 - up * up), up, sin(a) * sqrt(1.0 - up * up)) * core * 0.3 * rng.randf_range(0.7, 1.15) * k_reach
+				clusters.append(_ball(_cluster(rng, s, out.x, out.z, core * rng.randf_range(0.35, 0.6), 2 + k / 2, 6, k % 3 == 0, rng.randi_range(9, 15)), s.air_height + out.y))
+			last = 12
+		SFIceSettings.Attack.SPIKES:
+			# A few great spikes out of one root, small ones round it.
+			var lean_s := Vector3(0, 0, -1) * deg_to_rad(s.lean_degrees)
+			clusters.append(_cluster(rng, s, 0.0, 0.0, 8.0 * k_size, 0, 5, true, maxi(3, roundi(5 * k_count)), 36.0, lean_s))
+			for k in int(6 * k_count):
+				clusters.append(_cluster(rng, s, rng.randf_range(-1.7, 1.7) * k_size * k_reach, rng.randf_range(-1.2, 1.2) * k_size, rng.randf_range(1.4, 3.2) * k_size, 1 + k / 2, 4, false, 3, 30.0, lean_s))
+			last = 8
 		_:
 			# Wave: the trend grows, but each step varies in size, spacing, depth, count and timing.
 			var steps: int = maxi(s.steps, 1)
@@ -263,7 +287,10 @@ static func plan(s: SFIceSettings) -> Dictionary:
 			m[&"brk"] = hold_end + int(maxf(0.0, (m[&"impact"] as Vector3).x - 0.4) / s.front_speed * 60.0) + rng.randi_range(0, 4)
 		if m[&"shatter"]:
 			m[&"brk"] = int(m[&"hit"]) + 2
-	return {&"clusters": clusters, &"missiles": missiles, &"last": last, &"hold_end": hold_end, &"total": hold_end + _TAIL_TICKS}
+	var tail: int = s.tail_ticks
+	if s.attack == SFIceSettings.Attack.CLUSTER and s.air_fade_ticks > 0:
+		tail = mini(tail, s.air_fade_ticks + 24)
+	return {&"clusters": clusters, &"missiles": missiles, &"last": last, &"hold_end": hold_end, &"total": hold_end + tail}
 
 
 static func _cluster(rng: RandomNumberGenerator, s: SFIceSettings, x: float, z: float, size: float, start: int, grow: int, big: bool,
@@ -280,6 +307,13 @@ static func _cluster(rng: RandomNumberGenerator, s: SFIceSettings, x: float, z: 
 	return {&"x": x, &"z": z, &"size": size, &"start": start, &"grow": grow, &"big": big, &"count": count, &"spread": spread, &"yaw": yaw, &"lean": lean}
 
 
+## Cluster [param c] as a ball of blades with its centre [param height] metres up.
+static func _ball(c: Dictionary, height: float) -> Dictionary:
+	c[&"ball"] = true
+	c[&"y"] = height
+	return c
+
+
 static func _missile(impact: Vector3, dir: Vector3, length: float, from: Vector3, appear: int, launch: int, hit: int,
 		hover: bool, fast: bool, shatter: bool = false) -> Dictionary:
 	return {&"impact": impact, &"dir": dir, &"length": length, &"from": from, &"appear": appear, &"launch": launch, &"hit": hit,
@@ -294,6 +328,7 @@ func _build_cluster(d: Dictionary) -> void:
 	var size: float = d[&"size"]
 	var crystals: Array[Dictionary] = []
 	var bodies: Array[Dictionary] = []
+	var ball: bool = d.has(&"ball")
 	for k in int(d[&"count"]):
 		var u: float = sqrt(_rng.randf()) if k > 0 else 0.0
 		var a: float = _rng.randf() * TAU
@@ -302,32 +337,39 @@ func _build_cluster(d: Dictionary) -> void:
 		var lean: float = deg_to_rad(lerpf(4.0, float(d[&"spread"]), u) + _rng.randf_range(-6.0, 6.0))
 		var axis: Vector3 = (Vector3.UP * cos(lean) + out * sin(lean)).normalized()
 		var length: float = size * lerpf(1.0, 0.45, u) * _rng.randf_range(0.75, 1.05)
-		var radius: float = length * _rng.randf_range(0.1, 0.17)
+		if ball:
+			# Evenly every way (a sunflower on a sphere), a few long blades among short ones.
+			var h: float = 1.0 - 2.0 * (k + 0.5) / float(d[&"count"])
+			var turn: float = k * 2.39996
+			axis = (Vector3(cos(turn) * sqrt(1.0 - h * h), h, sin(turn) * sqrt(1.0 - h * h)) + Vector3(_rng.randf_range(-0.2, 0.2), _rng.randf_range(-0.2, 0.2), _rng.randf_range(-0.2, 0.2))).normalized()
+			at = -axis * size * 0.03
+			length = size * (_rng.randf_range(0.5, 0.72) if k % 3 == 0 else _rng.randf_range(0.26, 0.46))
+		var radius: float = length * _rng.randf_range(0.1, 0.17) / s.sharpness
 		var flat: float = _rng.randf_range(0.55, 0.95)
 		var basis: Basis = SFIceCrystal.basis_from(axis, _rng.randf() * TAU) * Basis.from_scale(Vector3(1.0, 1.0, flat))
-		var planes: Array[Plane] = SFIceCrystal.transform_planes(SFIceCrystal.blade(_rng, length, radius), Transform3D(basis, at))
+		var planes: Array[Plane] = SFIceCrystal.transform_planes(SFIceCrystal.blade(_rng, length, radius, 0.0, s.sharpness), Transform3D(basis, at))
 		var b: Dictionary = SFIceCrystal.body(planes)
 		if (b[&"tris"] as PackedVector3Array).is_empty():
 			continue
 		bodies.append(b)
 		crystals.append({&"planes": planes, &"length": length})
 	var rocks: Array[Dictionary] = []
-	if s.rubble:
+	if s.rubble and not ball:
 		for k in int(int(d[&"count"]) * 0.6):
 			var a: float = _rng.randf() * TAU
 			var r: float = size * _rng.randf_range(0.2, 0.45)
 			rocks.append(SFIceCrystal.rock(_rng, Vector3(cos(a) * r, 0.0, sin(a) * r), size * _rng.randf_range(0.03, 0.07)))
-	var pos := Vector3(float(d[&"x"]), 0.0, float(d[&"z"]))
+	var pos := Vector3(float(d[&"x"]), float(d.get(&"y", 0.0)), float(d[&"z"]))
 	_clusters.append({&"desc": d, &"body": SFIceCrystal.merge(bodies), &"crystals": crystals, &"rubble": SFIceCrystal.merge(rocks),
 		&"pos": pos, &"xf": Transform3D(), &"shown": false, &"rub_shown": false, &"fade": 1.0, &"broken": false, &"brk": int(d[&"brk"])})
-	if s.frost:
+	if s.frost and not ball:
 		_decals.append({&"body": _frost_body(size * 0.45 + 0.08), &"pos": pos, &"start": int(d[&"start"]) - 2, &"bias": _FROST_BIAS})
-	if s.ground_cracks and d[&"big"]:
+	if s.ground_cracks and d[&"big"] and not ball:
 		_decals.append({&"body": _crack_body(size * 0.9 + 0.2), &"pos": pos, &"start": int(d[&"start"]), &"bias": _CRACK_BIAS})
 	if s.rubble:
 		for k in (4 if d[&"big"] else 2):
 			var a: float = _rng.randf() * TAU
-			_chips.append({&"start": int(d[&"start"]) + _rng.randi_range(1, int(d[&"grow"])), &"pos": pos + Vector3(0, size * 0.3, 0),
+			_chips.append({&"start": int(d[&"start"]) + _rng.randi_range(1, int(d[&"grow"])), &"pos": pos + Vector3(0, 0.0 if ball else size * 0.3, 0),
 				&"vel": Vector3(cos(a) * _rng.randf_range(0.8, 2.2), _rng.randf_range(2.0, 4.5), sin(a) * 0.8),
 				&"scale": _rng.randf_range(0.5, 1.3) * clampf(size, 0.3, 1.0)})
 
@@ -455,9 +497,12 @@ func _plan_surroundings_inner(s: SFIceSettings, hold_end: int) -> void:
 	for c in _clusters:
 		var d: Dictionary = c[&"desc"]
 		var size: float = float(d[&"size"]) if not c.has(&"missile") else float(d[&"length"]) * 0.8
-		var at := Vector3(float(d[&"x"]), 0.0, float(d.get(&"z", (d.get(&"impact", Vector3.ZERO) as Vector3).z)))
+		var ball: bool = d.has(&"ball")
+		# Dust and glints lie around a hanging ball, not above it.
+		var low: float = float(d.get(&"y", 0.0)) - (size * 0.6 if ball else 0.0)
+		var at := Vector3(float(d[&"x"]), low, float(d.get(&"z", (d.get(&"impact", Vector3.ZERO) as Vector3).z)))
 		var start: int = d[&"start"]
-		if s.mist > 0.0:
+		if s.mist > 0.0 and not ball:
 			for k in int(clampf(size * 3.0, 1.0, 14.0) * s.mist):
 				var a: float = _rng.randf() * TAU
 				var r: float = size * _rng.randf_range(0.1, 0.45)
@@ -484,7 +529,9 @@ func _plan_surroundings_inner(s: SFIceSettings, hold_end: int) -> void:
 	if s.push == SFIceSettings.Push.SIDE and s.ending == SFIceSettings.Ending.SHATTER:
 		var far: float = 0.0
 		for c in _clusters:
-			far = maxf(far, float((c[&"desc"] as Dictionary)[&"x"]) + 2.0)
+			# The sweep runs along the ground, so ice that hangs in the air doesn't raise it.
+			if not (c[&"desc"] as Dictionary).has(&"ball"):
+				far = maxf(far, float((c[&"desc"] as Dictionary)[&"x"]) + 2.0)
 		var x: float = 0.4
 		while x < far:
 			var t: int = hold_end + int((x - 0.4) / s.front_speed * 60.0)
@@ -531,7 +578,7 @@ func _update_cluster(c: Dictionary) -> void:
 	if lean.length() > 0.0001:
 		basis = Basis(lean.normalized(), lean.length()) * basis
 	var sxz: float = lerpf(0.6, 1.0, minf(g, 1.0))
-	var scale := Vector3(sxz, g, sxz)
+	var scale := Vector3(sxz, g, sxz) if not d.has(&"ball") else Vector3.ONE * maxf(g, 0.01)
 	if s.ending == SFIceSettings.Ending.MELT and tick >= brk:
 		var m: float = clampf(float(tick - brk) / 40.0, 0.0, 1.0)
 		pos.y -= float(d[&"size"]) * 0.7 * m
@@ -789,6 +836,8 @@ func _fracture(c: Dictionary, crack: int) -> void:
 			lowest = p
 	var origin: Vector3 = lowest + Vector3(_rng.randf_range(-0.1, 0.1), 0.05, _rng.randf_range(-0.1, 0.1))
 	origin.y = maxf(origin.y, 0.05)
+	if (c[&"desc"] as Dictionary).has(&"ball"):
+		origin = xf.origin  # A hanging ball cracks from its heart.
 	var made: Array[Dictionary] = []
 	var dmax: float = 0.1
 	for cr: Dictionary in crystals:
@@ -824,6 +873,10 @@ func _fracture(c: Dictionary, crack: int) -> void:
 		if c.has(&"kick"):
 			p[&"kick"] = c[&"kick"]
 			p[&"fall"] = brk + _rng.randi_range(0, 1)
+		if (c[&"desc"] as Dictionary).has(&"ball"):
+			# It bursts from its heart, up and down as well as sideways.
+			p[&"burst"] = ((p[&"home"] as Vector3) - origin).normalized()
+			p[&"fall"] = brk + _rng.randi_range(0, 2)
 		_pieces.append(p)
 
 
@@ -854,6 +907,8 @@ func _sim_pieces() -> void:
 			var vel: Vector3 = (p[&"out"] as Vector3) * _rng.randf_range(0.15, 0.7) + lean + push
 			if p.has(&"kick"):
 				vel += (p[&"kick"] as Vector3) * _rng.randf_range(0.4, 1.1) + (p[&"out"] as Vector3) * _rng.randf_range(1.0, 3.0) + Vector3(0, _rng.randf_range(0.5, 2.5), 0)
+			if p.has(&"burst"):
+				vel = (p[&"burst"] as Vector3) * _rng.randf_range(0.8, _BURST_MAX) + (p[&"out"] as Vector3) * _rng.randf_range(0.0, 0.6)
 			p[&"vel"] = vel
 			p[&"ang"] = Vector3(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1), _rng.randf_range(-1, 1)).normalized() * _rng.randf_range(0.8, 3.5)
 		var v: Vector3 = p[&"vel"]
@@ -878,6 +933,11 @@ func _sim_pieces() -> void:
 		p[&"pos"] = pos
 		if p.has(&"rest"):
 			p[&"fade"] = 1.0 - clampf(float(tick - int(p[&"rest"]) - 12) / 18.0, 0.0, 1.0)
+			if float(p[&"fade"]) <= 0.0:
+				p[&"state"] = 2
+				continue
+		if p.has(&"burst") and settings.air_fade_ticks > 0:
+			p[&"fade"] = 1.0 - clampf(float(tick - int(p[&"fall"])) / settings.air_fade_ticks, 0.0, 1.0)
 			if float(p[&"fade"]) <= 0.0:
 				p[&"state"] = 2
 				continue

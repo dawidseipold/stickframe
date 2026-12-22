@@ -56,6 +56,8 @@ static func tuned(e: SFStickEffect) -> Dictionary:
 	return p
 
 
+## Strikes start this many stick pixels above the ground, above any stage view.
+const SKY_HEIGHT: float = 700.0
 ## Defaults the shapes use when a preset doesn't say (kept in step with the code below).
 const _DEFAULTS: Dictionary = {&"reach": 30.0, &"length": 90.0, &"hop": 34.0, &"speed": 120.0, &"throw": 26.0, &"spacing": 30.0}
 const _COUNT_DEFAULTS: Dictionary = {&"count": 1, &"arcs": 4, &"throws": 2, &"ground_arcs": 3}
@@ -520,18 +522,23 @@ static func _bolts(clip: SFStickClip, view: SFStickView, ctx: Dictionary, p: Dic
 				if local < 0.0 or local > lead + last + fade:
 					continue
 				var top: Vector3 = s[0] + Vector3(0.0, -float(p.get(&"height", 150.0)) * size, 0.0) - (ctx[&"h"] as Vector3) * float(p.get(&"lean", 0.0)) * size
-				var a: Vector2 = view.to_screen(top)
+				var sky: Array[Vector3] = _sky_path(s[0], top, seed + int(s[2]) * 31)
 				var bb: Vector2 = view.to_screen(s[0])
 				var k: int = int(s[2])
 				if local < lead:
-					out.append([a, bb, 0.45, seed + k * 31, 0.22, 2, local / lead])
+					# The leader runs down from the sky.
+					var run: float = local / lead * (sky.size() - 1)
+					for i in sky.size() - 1:
+						if run > i:
+							out.append([view.to_screen(sky[i]), view.to_screen(sky[i + 1]), 0.45, seed + k * 31 + i, 0.22, 2, minf(1.0, run - i)])
 					continue
 				var after: float = local - lead
 				var power: float = 1.0 if after <= last else 1.0 - (after - last) / fade
 				# Re-strikes: bright on most flips, dim on some.
 				if after <= last and _h(seed + k, float(tick)) < 0.25:
 					power *= 0.45
-				out.append([a, bb, power, seed + k * 31 + tick * 7, 0.22, 3, 1.0])
+				for i in sky.size() - 1:
+					out.append([view.to_screen(sky[i]), view.to_screen(sky[i + 1]), power, seed + k * 31 + tick * 7 + i * 211, 0.22, 3 if i == sky.size() - 2 else 2, 1.0])
 				out.append([bb, 5.0 * size * power, power * 0.9])
 				for g in int(p.get(&"ground_arcs", 3)):
 					var ang: float = _hr(seed, tick * 3.0 + g + k * 17.0, 0.0, TAU)
@@ -659,10 +666,77 @@ static func _bolts(clip: SFStickClip, view: SFStickView, ctx: Dictionary, p: Dic
 				var b3: Vector3 = _pose(clip, ctx, m1).points[from]
 				if a3.distance_to(b3) > 0.5:
 					out.append([view.to_screen(a3), view.to_screen(b3), power * (1.0 - float(i) / steps), seed + i + tick * 9, 0.3, 1, 1.0])
+		"swing":
+			out.append_array(_swing_wave(clip, view, ctx, p, tick))
 	return out
 
 
-## Where a strikes skill's bolts land: [ground point, delay ms, index].
+## A wave behind a swinging blade: the way the blade's outer part took in the last `tail_ms`, as three rows of
+## bolts with spikes out of the outer one. It stays where the blade passed and spreads by `spread` of the
+## blade's length before it is gone. Slow parts of the swing (under `min_speed` px per ms) leave none.
+static func _swing_wave(clip: SFStickClip, view: SFStickView, ctx: Dictionary, p: Dictionary, tick: int) -> Array:
+	const STEPS: int = 10
+	const INNER: Array[float] = [0.84, 0.66]
+	const SPIKE: float = 0.4
+	var out: Array = []
+	var t: float = ctx[&"t"]
+	var seed: int = ctx[&"seed"]
+	var tail: float = float(p.get(&"tail_ms", 170.0))
+	var spread: float = float(p.get(&"spread", 0.25)) * float(ctx[&"size"])
+	var slowest: float = float(p.get(&"min_speed", 1.1))
+	var last: Array = []
+	for i in STEPS + 1:
+		var age: float = float(i) / STEPS
+		var ms: float = t - tail * age
+		if ms < 0.0 or ms > float(ctx[&"emit"]):
+			last = []
+			continue
+		var blade: Array = _blade_at(clip, ctx, ms)
+		var root: Vector3 = blade[0]
+		var along: Vector3 = blade[1]
+		var now: Array = [root + along * (1.0 + spread * age), root + along * INNER[0], root + along * INNER[1], root + along]
+		if not last.is_empty() and (last[3] as Vector3).distance_to(now[3]) > slowest * tail / STEPS:
+			var power: float = 1.0 - age * 0.85
+			out.append([view.to_screen(last[0]), view.to_screen(now[0]), power, seed + i + tick * 9, 0.22, 1, 1.0])
+			for row in INNER.size():
+				out.append([view.to_screen(last[row + 1]), view.to_screen(now[row + 1]), power * (0.8 - 0.25 * row), seed + i * 7 + row * 41 + tick * 5, 0.25, 0, 1.0])
+			if i % 2 == 0:
+				var out_of: Vector3 = (now[0] as Vector3) + along * SPIKE * _hr(seed, i * 3.0 + tick, 0.4, 1.0) - ((last[0] as Vector3) - now[0]) * 0.5
+				out.append([view.to_screen(now[0]), view.to_screen(out_of), power * 0.8, seed + i * 3 + tick * 11, 0.3, 1, 1.0])
+		last = now
+	return out
+
+
+## The weapon between two drawings at [param ms] of the effect: [where it is held, from there to its tip].
+static func _blade_at(clip: SFStickClip, ctx: Dictionary, ms: float) -> Array:
+	var frame_ms: float = 1000.0 / float(ctx[&"rate"])
+	var at: float = ms / frame_ms
+	var a: SFStickPose = _pose(clip, ctx, floorf(at) * frame_ms + 0.01)
+	var b: SFStickPose = _pose(clip, ctx, (floorf(at) + 1.0) * frame_ms + 0.01)
+	var u: float = at - floorf(at)
+	var from: Vector3 = a.weapon_direction()
+	var to: Vector3 = b.weapon_direction()
+	var dir: Vector3 = from.slerp(to, u) if from.dot(to) > -0.999 else (from if u < 0.5 else to)
+	var tip: float = lerpf(float(SFStickFx.TIP[a.weapon]) * a.weapon_size, float(SFStickFx.TIP[b.weapon]) * b.weapon_size, u)
+	return [a.weapon_root().lerp(b.weapon_root(), u), dir * tip]
+
+
+## A strike's way down, from out of sight in the sky to the ground: joints one bolt height apart,
+## the last piece from [param top] to [param spot] (Dawid 2026-12-22: bolts must never start in
+## mid-air).
+static func _sky_path(spot: Vector3, top: Vector3, seed: int) -> Array[Vector3]:
+	var piece: Vector3 = top - spot
+	var out: Array[Vector3] = [spot]
+	var i: int = 0
+	while absf(out[0].y - spot.y) < SKY_HEIGHT and absf(piece.y) > 1.0:
+		var bend := Vector3(_hr(seed, i * 5.7, -0.12, 0.12) * absf(piece.y), 0.0, 0.0) if i > 0 else Vector3.ZERO
+		out.push_front(out[0] + piece + bend)
+		i += 1
+	return out
+
+
+## Where a strikes skill's bolts land: [point on the ground or, with `in_air`, at the effect's own
+## height, delay ms, index].
 static func _strike_spots(ctx: Dictionary, p: Dictionary) -> Array:
 	var o: Vector3 = ctx[&"o"]
 	var h: Vector3 = ctx[&"h"]
@@ -675,7 +749,7 @@ static func _strike_spots(ctx: Dictionary, p: Dictionary) -> Array:
 	var ring: float = float(p.get(&"ring", 0.0)) * size
 	var area: float = float(p.get(&"area", 0.0)) * size
 	var side: Vector3 = h.cross(Vector3.DOWN).normalized()
-	var base := Vector3(o.x, 0.0, o.z) + h * ahead
+	var base := Vector3(o.x, o.y if bool(p.get(&"in_air", false)) else 0.0, o.z) + h * ahead
 	var out: Array = []
 	for i in n:
 		var spot: Vector3 = base + h * spacing * i

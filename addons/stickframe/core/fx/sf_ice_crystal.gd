@@ -9,12 +9,13 @@ extends RefCounted
 
 ## The planes (outward normals, local space, axis +y from the root) of one tapered faceted blade
 ## [param length] long and [param radius] thick. [param back_tip] > 0 gives a second, shorter point
-## at the back (a free-flying icicle, pointed at both ends), as a share of the length.
-static func blade(rng: RandomNumberGenerator, length: float, radius: float, back_tip: float = 0.0) -> Array[Plane]:
+## at the back (a free-flying icicle, pointed at both ends), as a share of the length. [param sharpness]
+## above 1 starts the point lower down and never breaks it off.
+static func blade(rng: RandomNumberGenerator, length: float, radius: float, back_tip: float = 0.0, sharpness: float = 1.0) -> Array[Plane]:
 	var planes: Array[Plane] = []
 	var sides: int = rng.randi_range(4, 6)
 	var y0: float = -0.15 * length
-	var body: float = length * rng.randf_range(0.35, 0.6)
+	var body: float = length * rng.randf_range(0.35, 0.6) / sharpness
 	var top_r: float = radius * rng.randf_range(0.45, 0.7)
 	var t: float = atan((radius - top_r) / (body - y0))
 	var twist: float = rng.randf() * TAU
@@ -34,7 +35,7 @@ static func blade(rng: RandomNumberGenerator, length: float, radius: float, back
 		var n := Vector3(cos(b) * cos(phi), sin(phi), sin(b) * cos(phi))
 		planes.append(Plane(n, n.dot(tip)))
 	# Sometimes a chisel cut across the tip, like broken anime ice.
-	if rng.randf() < 0.35:
+	if rng.randf() < 0.35 and sharpness <= 1.0:
 		var c: float = rng.randf() * TAU
 		var e: float = deg_to_rad(rng.randf_range(35.0, 60.0))
 		var n := Vector3(cos(c) * sin(e), cos(e), sin(c) * sin(e))

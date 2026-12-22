@@ -488,6 +488,10 @@ func _check_skills() -> void:
 	var bolt := SFStickEffect.make(&"bolt_beam", 0)
 	bolt.reach = 0.5
 	expect(is_equal_approx(float(SFStickSkills.tuned(bolt)[&"length"]), 60.0), "reach shortens a lightning beam")
+	var in_air: Array = SFStickSkills._strike_spots({&"o": Vector3(20.0, -80.0, 0.0), &"h": Vector3.RIGHT, &"size": 1.0, &"seed": 1}, SFStickSkills.params(&"bolt_point"))
+	expect((in_air[0][0] as Vector3).is_equal_approx(Vector3(20.0, -80.0, 0.0)), "a bolt onto a point ends in the air")
+	var sky: Array[Vector3] = SFStickSkills._sky_path(Vector3.ZERO, Vector3(10.0, -150.0, 0.0), 3)
+	expect(absf(sky[0].y) >= SFStickSkills.SKY_HEIGHT and absf(sky[-1].y) < 1.0, "a strike comes from the sky down to its spot (%.0f px)" % absf(sky[0].y))
 	expect(blasts >= 19, "about 20 fire skills built on the explosion (%d)" % blasts)
 	expect(silent.is_empty(), "every skill draws while it runs (silent: %s)" % ", ".join(silent))
 

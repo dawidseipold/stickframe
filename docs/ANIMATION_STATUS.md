@@ -10,8 +10,9 @@ Every animation slot of every character and where it stands. Update this file in
 | ⚪ | Not needed: this character doesn't have the move. |
 
 Notes:
-- Only red has animations so far: the browser-prototype clips. All 98 v44 clips are **imported into the plugin** as starting points (#226, `animations/legacy_import/red/<v44 name>.tres`); Dawid polishes them and saves the finished ones to `animations/ready/`. Until then they stay 🟡 ([legacy/V45.md](legacy/V45.md) §10).
-- Blue, purple and green: nothing exists yet. Which of their slots are ⚪ is decided when Dawid fills the roster sheet for them; until then every slot shows 🔴.
+- Red has the browser-prototype clips. All 98 v44 clips are **imported into the plugin** as starting points (#226, `animations/legacy_import/red/<v44 name>.tres`); Dawid polishes them and saves the finished ones to `animations/ready/`. Until then they stay 🟡 ([legacy/V45.md](legacy/V45.md) §10).
+- Blue: every basic slot has a pick in `animations/variants/blue/` (#231, [Blue's picks](#blues-picks)), each also as `_lewo`, facing left; it stays 🟡 until Dawid has polished it. The skills (10 or 11 variants each, 20 extra) and the 20 ults wait for his choice.
+- Purple and green: nothing exists yet. Which of their slots are ⚪ is decided when Dawid fills the roster sheet for them; until then every slot shows 🔴.
 - The slot list follows the game's design: 5 standing directions served by 3 animations, 8 air directions served by 5 animations, light and heavy each; no back attacks. Facing left is the same animation seen from the other side (Dawid, 2026-12-15). Each row covers its light and heavy variant and both facings (e.g. "Up-forward" = up-right and up-left). If the game adds a slot, add a row.
 - Phase breakdowns and per-character notes for each slot: [animation/patterns/](animation/patterns/README.md). Known issue in the placeholder `walkTurn` (v44 frame 13): the sword is drawn in front of the head, which red's turn rule forbids.
 - Jumps and other state-driven moves are short reusable clips (start / rise loop / apex / fall loop / land), switched by the game's state machine.
@@ -19,70 +20,100 @@ Notes:
 | Slot | Red | Blue | Purple | Green | Notes (red) |
 |---|---|---|---|---|---|
 | **Locomotion** | | | | | |
-| Idle / stance | 🟡 | 🔴 | 🔴 | 🔴 | v45 `idle` |
-| Walk | 🟡 | 🔴 | 🔴 | 🔴 | v45 `walk` |
-| Walk turn | 🟡 | 🔴 | 🔴 | 🔴 | v45 `walkTurn` |
-| Run start | 🟡 | 🔴 | 🔴 | 🔴 | v45 `runStart` |
-| Run | 🟡 | 🔴 | 🔴 | 🔴 | v45 `run` |
-| Run turn / brake | 🟡 | 🔴 | 🔴 | 🔴 | v45 `runTurn` |
-| Run stop | 🔴 | 🔴 | 🔴 | 🔴 |  |
-| Ground dash | 🟡 | 🔴 | 🔴 | 🔴 | v45 `dash` |
-| Air dash | ⚪ | 🔴 | 🔴 | 🔴 | red has no air dash |
-| Crouch | 🟡 | 🔴 | 🔴 | 🔴 | v45 `crouch40` |
-| Step back | 🟡 | 🔴 | 🔴 | 🔴 | v45 `misc402` |
-| Ground dodge | 🟡 | 🔴 | 🔴 | 🔴 | v45 `misc403` (low dodge), short |
-| Air dodge | ⚪ | 🔴 | 🔴 | 🔴 | red: air block only |
+| Idle / stance | 🟡 | 🟡 | 🔴 | 🔴 | v45 `idle` |
+| Walk | 🟡 | 🟡 | 🔴 | 🔴 | v45 `walk` |
+| Walk turn | 🟡 | 🟡 | 🔴 | 🔴 | v45 `walkTurn` |
+| Run start | 🟡 | 🟡 | 🔴 | 🔴 | v45 `runStart` |
+| Run | 🟡 | 🟡 | 🔴 | 🔴 | v45 `run` |
+| Run turn / brake | 🟡 | 🟡 | 🔴 | 🔴 | v45 `runTurn` |
+| Run stop | 🔴 | 🟡 | 🔴 | 🔴 |  |
+| Ground dash | 🟡 | 🟡 | 🔴 | 🔴 | v45 `dash` |
+| Air dash | ⚪ | 🟡 | 🔴 | 🔴 | red has no air dash |
+| Crouch | 🟡 | 🟡 | 🔴 | 🔴 | v45 `crouch40` |
+| Step back | 🟡 | 🟡 | 🔴 | 🔴 | v45 `misc402` |
+| Ground dodge | 🟡 | 🟡 | 🔴 | 🔴 | v45 `misc403` (low dodge), short |
+| Air dodge | ⚪ | 🟡 | 🔴 | 🔴 | red: air block only |
 | **Jumps** | | | | | |
-| Jump up (start / rise / apex / fall / land) | 🟡 | 🔴 | 🔴 | 🔴 | v45 `jump`; split into state clips |
-| Side jump | 🟡 | 🔴 | 🔴 | 🔴 | v45 `sideJump` |
-| Walk jump | 🟡 | 🔴 | 🔴 | 🔴 | v45 `walkJump` |
-| Run jump | 🟡 | 🔴 | 🔴 | 🔴 | v45 `runJump` |
-| Double jump | 🔴 | 🔴 | 🔴 | 🔴 |  |
-| Fast fall | 🟡 | 🔴 | 🔴 | 🔴 | v45 `fastDrop` |
-| Landing light / heavy | 🔴 | 🔴 | 🔴 | 🔴 |  |
-| Drop through platform | 🔴 | 🔴 | 🔴 | 🔴 |  |
+| Jump up (start / rise / apex / fall / land) | 🟡 | 🟡 | 🔴 | 🔴 | v45 `jump`; split into state clips |
+| Side jump | 🟡 | 🟡 | 🔴 | 🔴 | v45 `sideJump` |
+| Walk jump | 🟡 | 🟡 | 🔴 | 🔴 | v45 `walkJump` |
+| Run jump | 🟡 | 🟡 | 🔴 | 🔴 | v45 `runJump` |
+| Double jump | 🔴 | 🟡 | 🔴 | 🔴 |  |
+| Fast fall | 🟡 | 🟡 | 🔴 | 🔴 | v45 `fastDrop` |
+| Landing light / heavy | 🔴 | 🟡 | 🔴 | 🔴 |  |
+| Drop through platform | 🔴 | 🟡 | 🔴 | 🔴 |  |
 | **Wall and ledge** | | | | | |
-| Walk / run up to wall | 🟡 | 🔴 | 🔴 | 🔴 | v45 `wallWalk`, `wallRun` |
-| Idle against wall | 🟡 | 🔴 | 🔴 | 🔴 | v45 `wallIdle` |
-| Wall slide | 🟡 | 🔴 | 🔴 | 🔴 | v45 `wallSlide40` |
-| Wall jump | ⚪ | 🔴 | 🔴 | 🔴 | red: no wall jump |
-| Ledge hang | 🟡 | 🔴 | 🔴 | 🔴 | v45 `wallHang` (Z1) |
-| Ledge look (8 directions) | 🟡 | 🔴 | 🔴 | 🔴 | v45 `wallLook*` |
-| Ledge climb | 🟡 | 🔴 | 🔴 | 🔴 | v45 `wallClimb` (W2) |
-| Ledge jump away | 🟡 | 🔴 | 🔴 | 🔴 | v45 J01–J10; candidates J03, J07, J10 |
-| Ledge attack | 🔴 | 🔴 | 🔴 | 🔴 |  |
+| Walk / run up to wall | 🟡 | 🟡 | 🔴 | 🔴 | v45 `wallWalk`, `wallRun` |
+| Idle against wall | 🟡 | 🟡 | 🔴 | 🔴 | v45 `wallIdle` |
+| Wall slide | 🟡 | ⚪ | 🔴 | 🔴 | v45 `wallSlide40`; blue stands on his spear stuck in the wall instead |
+| Wall jump | ⚪ | 🟡 | 🔴 | 🔴 | red: no wall jump |
+| Ledge hang | 🟡 | 🟡 | 🔴 | 🔴 | v45 `wallHang` (Z1) |
+| Ledge look (8 directions) | 🟡 | 🟡 | 🔴 | 🔴 | v45 `wallLook*` |
+| Ledge climb | 🟡 | 🟡 | 🔴 | 🔴 | v45 `wallClimb` (W2) |
+| Ledge jump away | 🟡 | 🟡 | 🔴 | 🔴 | v45 J01–J10; candidates J03, J07, J10 |
+| Ledge attack | 🔴 | 🟡 | 🔴 | 🔴 |  |
 | **Ground attacks (light + heavy each)** | | | | | |
-| Forward | 🟡 | 🔴 | 🔴 | 🔴 | v45 `attack1` Wypad, `variant3` Przebicie (one clip each, no L/H split) |
-| Up-forward | 🟡 | 🔴 | 🔴 | 🔴 | v45 `attack2` Podcięcie, `variant4` Skos |
-| Up | 🟡 | 🔴 | 🔴 | 🔴 | v45 `attack3` Wybicie, `variant5` Pion |
-| Overhead | 🔴 | 🔴 | 🔴 | 🔴 | wanted for red (Dawid 2026-12-15); own input: down + attack |
-| Run attack | 🔴 | 🔴 | 🔴 | 🔴 |  |
+| Forward | 🟡 | 🟡 | 🔴 | 🔴 | v45 `attack1` Wypad, `variant3` Przebicie (one clip each, no L/H split) |
+| Up-forward | 🟡 | 🟡 | 🔴 | 🔴 | v45 `attack2` Podcięcie, `variant4` Skos |
+| Up | 🟡 | 🟡 | 🔴 | 🔴 | v45 `attack3` Wybicie, `variant5` Pion |
+| Overhead | 🔴 | ⚪ | 🔴 | 🔴 | wanted for red (Dawid 2026-12-15); own input: down + attack |
+| Run attack | 🔴 | 🟡 | 🔴 | 🔴 |  |
 | **Air attacks (light + heavy each)** | | | | | |
-| Forward | 🟡 | 🔴 | 🔴 | 🔴 | v45 `air2` |
-| Up | 🟡 | 🔴 | 🔴 | 🔴 | v45 `air1` |
-| Down | 🟡 | 🔴 | 🔴 | 🔴 | v45 `air4` |
-| Down-forward | 🟡 | 🔴 | 🔴 | 🔴 | v45 `air3` |
-| Up-forward | 🔴 | 🔴 | 🔴 | 🔴 | v45 `air0` as reference; storyboard in review |
+| Forward | 🟡 | 🟡 | 🔴 | 🔴 | v45 `air2` |
+| Up | 🟡 | 🟡 | 🔴 | 🔴 | v45 `air1` |
+| Down | 🟡 | 🟡 | 🔴 | 🔴 | v45 `air4` |
+| Down-forward | 🟡 | 🟡 | 🔴 | 🔴 | v45 `air3` |
+| Up-forward | 🔴 | 🟡 | 🔴 | 🔴 | v45 `air0` as reference; storyboard in review |
 | **Block** | | | | | |
-| Ground block (5 directions, 3 animations) | 🟡 | 🔴 | 🔴 | 🔴 | v45 `groundBlock*` |
-| Air block (8 directions, 5 animations) | 🟡 | 🔴 | 🔴 | 🔴 | v45 `airBlock*` |
+| Ground block (5 directions, 3 animations) | 🟡 | 🟡 | 🔴 | 🔴 | v45 `groundBlock*` |
+| Air block (8 directions, 5 animations) | 🟡 | 🟡 | 🔴 | 🔴 | v45 `airBlock*` |
 | **Reactions** | | | | | |
-| Hit light / heavy (ground) | 🔴 | 🔴 | 🔴 | 🔴 |  |
-| Hit in air / hitstun | 🔴 | 🔴 | 🔴 | 🔴 |  |
-| Poise break ground | 🟡 | 🔴 | 🔴 | 🔴 | v45 `groundBreak`; ragdoll in plugin |
-| Poise break air | 🟡 | 🔴 | 🔴 | 🔴 | v45 `airBreak`; ragdoll in plugin |
+| Hit light / heavy (ground) | 🔴 | 🟡 | 🔴 | 🔴 |  |
+| Hit in air / hitstun | 🔴 | 🟡 | 🔴 | 🔴 |  |
+| Poise break ground | 🟡 | 🟡 | 🔴 | 🔴 | v45 `groundBreak`; ragdoll in plugin |
+| Poise break air | 🟡 | 🟡 | 🔴 | 🔴 | v45 `airBreak`; ragdoll in plugin |
 | Knockdown (ragdoll) | 🔴 | 🔴 | 🔴 | 🔴 | physics, see PHYSICS.md |
-| Get up quick (poise left) | 🔴 | 🔴 | 🔴 | 🔴 |  |
-| Get up slow (after ragdoll) | 🔴 | 🔴 | 🔴 | 🔴 |  |
-| Wall bounce | 🔴 | 🔴 | 🔴 | 🔴 |  |
-| KO | 🔴 | 🔴 | 🔴 | 🔴 |  |
-| Fatigue / loss of balance | 🟡 | 🔴 | 🔴 | 🔴 | v45 `misc404`, `misc405` |
+| Get up quick (poise left) | 🔴 | 🟡 | 🔴 | 🔴 |  |
+| Get up slow (after ragdoll) | 🔴 | 🟡 | 🔴 | 🔴 |  |
+| Wall bounce | 🔴 | 🟡 | 🔴 | 🔴 |  |
+| KO | 🔴 | 🟡 | 🔴 | 🔴 |  |
+| Fatigue / loss of balance | 🟡 | 🟡 | 🔴 | 🔴 | v45 `misc404`, `misc405` |
 | **Skills** | | | | | |
-| Special 1 | 🟡 | 🔴 | 🔴 | 🔴 | v45 `skill1`; Dawid redesigns |
-| Special 2 | 🟡 | 🔴 | 🔴 | 🔴 | v45 `skill2` S10; Dawid redesigns |
-| Special 3 | 🟡 | 🔴 | 🔴 | 🔴 | v45 `skill3` + E-variants; Dawid redesigns |
-| Ultimate | 🟡 | 🔴 | 🔴 | 🔴 | v45 U01–U10, Dec 2026 tests; all rejected as final |
+| Special 1 | 🟡 | 🟡 | 🔴 | 🔴 | v45 `skill1`; Dawid redesigns |
+| Special 2 | 🟡 | 🟡 | 🔴 | 🔴 | v45 `skill2` S10; Dawid redesigns |
+| Special 3 | 🟡 | 🟡 | 🔴 | 🔴 | v45 `skill3` + E-variants; Dawid redesigns |
+| Ultimate | 🟡 | 🟡 | 🔴 | 🔴 | v45 U01–U10, Dec 2026 tests; all rejected as final |
 | **Personality** | | | | | |
-| Taunts (up to 4) | 🟡 | 🔴 | 🔴 | 🔴 | v45 `aura`…`aura4`; "come on" preferred |
-| Intro | 🔴 | 🔴 | 🔴 | 🔴 |  |
-| Victory | 🔴 | 🔴 | 🔴 | 🔴 |  |
+| Taunts (up to 4) | 🟡 | 🟡 | 🔴 | 🔴 | v45 `aura`…`aura4`; "come on" preferred |
+| Intro | 🔴 | 🟡 | 🔴 | 🔴 |  |
+| Victory | 🔴 | 🟡 | 🔴 | 🔴 |  |
+
+## Blue's picks
+
+What Dawid picked for blue (2026-12-22), accepted for now and to be polished by him in Stickframe. In `animations/variants/blue/`, each also as `<id>_lewo`, facing left. The 4 skills and the ult are not picked yet.
+
+| Move | Clip |
+|---|---|
+| Standing | `idle_04_na_barku` |
+| Shoulder to guard, back | `ready_04_krok`, `relax_04_krok` |
+| Walk, turn | `walk_08_grozny`, `walk_turn_02_na_piecie` |
+| Run: start, run, turn, stop | `run_start_02_blysk`, `run_02_nizej`, `run_turn_04_blysk`, `run_stop_01_poslizg` |
+| Dash, air dash | `dash_02_blysk`, `air_dash_04_blysk` |
+| Crouch, step back | `crouch_05_zaczajony`, `step_back_02_odskok` |
+| Dodge, air dodge | `dodge_07_blysk`, `air_dodge_06_blysk` |
+| Jumps: up, side, out of the walk, out of the run, second | `jump_up_04_blysk`, `jump_side_02_sus`, `jump_walk_02_dlugi_krok`, `jump_run_04_blysk`, `jump_double_03_sruba` |
+| Fast fall, landings, platform | `fast_fall_08_dosiad`, `land_light_05_nisko`, `land_heavy_05_nisko`, `platform_drop_01_spokojnie` |
+| At a wall: walk up, run in, stand | `wall_approach_02_dlon`, `wall_run_in_02_stopa`, `wall_idle_02_dlon` |
+| On the spear in the wall, jump off | `wall_stand_02_oparty`, `wall_jump_03_sruba` |
+| Ledge: grab, hang, looks, climb, jump, attack | `ledge_grab_01_reka`, `hang_01_spokojnie`, `hang_look_<direction>_01_glowa`, `ledge_climb_04_blysk`, `ledge_jump_04_blysk`, `ledge_attack_01_blysk` |
+| Light attacks: ahead, diagonal, up, out of the run | `attack_side_light_05_mlynek`, `attack_diag_light_04_kolec`, `attack_up_light_08_kolano`, `attack_run_light_07c_kolo` |
+| Heavy attacks: ahead, diagonal, up, out of the run | `attack_side_heavy_08_z_gory`, `attack_diag_heavy_09_kolec_i_kolano`, `attack_up_heavy_08_wir`, `attack_run_heavy_09f_las` |
+| Light air attacks: ahead, up diagonal, up, down diagonal, down | `attack_air_side_light_04_wir`, `attack_air_diag_up_light_05_wir`, `attack_air_up_light_05_luk`, `attack_air_diag_down_light_10_smiglo`, `attack_air_down_light_05_salto` |
+| Heavy air attacks, same order | `attack_air_side_heavy_01_wielki_wir`, `attack_air_diag_up_heavy_06_rozdarcie`, `attack_air_up_heavy_05_korona`, `attack_air_diag_down_heavy_07_grad`, `attack_air_down_heavy_02_grom` |
+| Block, ground and air | `block_<way>_01_twardy`, `block_air_<way>_01_twardy` |
+| Hits: light, heavy, air | `hit_light_01_glowa`, `hit_heavy_01_hamuje`, `hit_air_01_zgiety` |
+| Guard break: ground, air | `guard_break_01_kolano`, `guard_break_air_01_kamien` |
+| Getting up: quick, slow | `get_up_03_sprezynka`, `get_up_slow_02_reka` |
+| Wall bounce, knockout | `wall_bounce_02_kolano`, `knockout_03_na_plecy` |
+| Off balance, tired | `off_balance_02_do_tylu`, `tired_04_zwieszony` |
+| Entrance, taunt, victory | `intro_01_piorun`, `taunt_01_oparty_plecami`, `victory_03_z_nieba` |
