@@ -1,8 +1,9 @@
 extends RefCounted
-## Blue standing, walking and landing (#231). He stands with the spear on his shoulder (picked by Dawid
-## 2026-12-22), four walks in that pose and four calm, low landings. Standing and walking are loops: smooth waves,
-## each part of the body a little later than the hips, so that he is never stiff. A walk goes in place, its notes
-## say how fast the game has to move him. Every landing has a light version and a heavy one. The back is never hollow. Both sides ("<id>_lewo"). Key format: variant_kit.gd.
+## Blue standing, walking, landing, taking the spear off the shoulder and back, crouching (#231). He stands with
+## the spear on his shoulder, walks slowly and heavily in that pose and lands low and calm (picked by Dawid
+## 2026-12-22). Standing and walking are loops: smooth waves, each part of the body a little later than the hips, so
+## that he is never stiff. The walk goes in place, its notes say how fast the game has to move him. The landing has a
+## light version and a heavy one. The back is never hollow. Both sides ("<id>_lewo"). Key format: variant_kit.gd.
 
 const Kit := preload("res://tools/variants/variant_kit.gd")
 const Quick := preload("res://tools/variants/blue_quick_moves.gd")
@@ -14,17 +15,21 @@ const LATE: Dictionary = {"h": 0.0, "x": 0.0, "lean": 3.0, "bow": 5.0, "head": 9
 const BREATH_STEP: int = 2
 ## The shaft on his shoulder, one hand on it, the other arm loose.
 const ON_SHOULDER: Dictionary = {"r": [8, -3], "l": [-1, -21], "a": 152}
+const STAND: Dictionary = {"x": -2, "h": 30.5, "lean": 2, "bow": -2, "head": 5, "f": [9, 0], "b": [-5, 0], "r": [8, -3], "l": [-1, -21], "a": 152}
+const STAND_BREATH: Dictionary = {"x": [0.8, 1], "h": [0.5, 1], "lean": [1.0, 1], "head": [2.0, 1], "r": [[0.0, 0.7], 1], "a": [1.8, 1], "l": [[1.2, 0.5], 1]}
 ## How much of two steps a foot stays on the ground.
 const STANCE: float = 0.6
 ## When in a step the hips are lowest.
 const LOWEST: float = 0.12
+## Half a breath down in the crouch (ticks).
+const CROUCH_BREATH: int = 18
 const ON_GROUND: float = Quick.ON_GROUND
 const FALL: Dictionary = {"h": 62, "lean": 4, "bow": -2, "fa": [7, 30], "ba": [-5, 31], "r": [-3, -9], "a": 16}
 
 
 static func clips() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	for spec: Dictionary in _idles() + _walks() + _landings():
+	for spec: Dictionary in _idles() + _walks() + _landings() + _ready() + _relaxed() + _crouches():
 		out.append(spec)
 		out.append(Kit.to_left(spec))
 	return out
@@ -51,11 +56,15 @@ static func _idle(id: String, notes: String, base: Dictionary, sway: Dictionary)
 	return _loop(id, notes, keys)
 
 
+## The first drawing of the standing loop, [param more] changed.
+static func standing(more: Dictionary = {}) -> Dictionary:
+	return Kit.mix(_swayed(STAND, STAND_BREATH, BREATH, 0.0), more)
+
+
 static func _idles() -> Array[Dictionary]:
 	return [
 		_idle("idle_04_na_barku", "On the shoulder: the shaft lies on his shoulder, one hand on it, the weight on the back leg, the other arm loose.",
-			Kit.mix(ON_SHOULDER, {"x": -2, "h": 30.5, "lean": 2, "bow": -2, "head": 5, "f": [9, 0], "b": [-5, 0]}),
-			{"x": [0.8, 1], "h": [0.5, 1], "lean": [1.0, 1], "head": [2.0, 1], "r": [[0.0, 0.7], 1], "a": [1.8, 1], "l": [[1.2, 0.5], 1]}),
+			STAND, STAND_BREATH),
 	]
 
 
@@ -89,15 +98,6 @@ static func _walk(id: String, notes: String, step: int, reach: float, lift: floa
 
 static func _walks() -> Array[Dictionary]:
 	return [
-		_walk("walk_05_plynny", "Smooth: even steps, the feet close over the ground, the free arm swings a little.", 27, 13.0, 3.0, 1.4,
-			Kit.mix(ON_SHOULDER, {"x": 0, "lean": 5, "bow": -2, "head": 4}),
-			{"lean": [0.8, 2], "head": [1.0, 2], "r": [[0.4, 0.5], 2], "l": [[-6.5, 0.8], 1], "a": [1.4, 2]}),
-		_walk("walk_06_luz", "Easy: slow, he rolls from one leg to the other, the shoulders and the spear sway after him.", 33, 13.5, 3.0, 1.7,
-			Kit.mix(ON_SHOULDER, {"x": 0, "lean": 2, "bow": -1.5, "head": 5, "yaw": 0}),
-			{"yaw": [9.0, 1], "lean": [1.5, 2], "head": [2.0, 2], "r": [[0.6, 0.8], 2], "l": [[-7.5, 1.2], 1], "a": [3.2, 1]}),
-		_walk("walk_07_dlugi", "Long: he glides in long low steps, the upper body hardly moves.", 29, 18.0, 2.2, 1.0,
-			Kit.mix(ON_SHOULDER, {"x": 0, "lean": 9, "bow": -2.5, "head": 2}),
-			{"lean": [0.6, 2], "head": [0.7, 2], "r": [[0.3, 0.3], 2], "l": [[-5.0, 0.6], 1], "a": [1.0, 2]}),
 		_walk("walk_08_grozny", "Threat: slow and heavy, the chin down, the free arm hangs still.", 38, 12.0, 2.2, 1.1,
 			Kit.mix(ON_SHOULDER, {"x": 0, "lean": 7, "bow": -2.5, "head": 11}),
 			{"lean": [1.0, 2], "head": [0.9, 2], "r": [[0.3, 0.5], 2], "l": [[-1.8, 0.3], 1], "a": [1.6, 1]}),
@@ -119,26 +119,55 @@ static func _landings() -> Array[Dictionary]:
 		_land("land_heavy_05_nisko", "Low, from high up: down to the heels, a moment of stillness, and he rises slowly.", true, [
 			[4, Kit.mix(calm, {"h": 13.5, "lean": 16, "bow": -3, "head": 16, "f": [10, 0], "b": [-5, 0], "a": 12, "ring": 1.5}), "out"],
 			[7, {"h": 13}], [10, tall], [2, {}], [6, Kit.guard(0.0), "out"]]),
-		_land("land_light_06_szeroko", "Wide: the feet land far apart, he sits deep between them.", false, [
-			[4, Kit.mix(calm, {"h": 18, "lean": 14, "head": 6, "f": [17, 0], "b": [-18, 0], "r": [-10, -15], "a": 8}), "out"],
-			[2, {"h": 17.5}], [6, Kit.mix(tall, {"h": 29, "f": [12, 0], "b": [-12, 0]})], [5, Kit.guard(0.0), "out"]]),
-		_land("land_heavy_06_szeroko", "Wide, from high up: the feet slide apart until he is close to the ground, then he draws them in again.", true, [
-			[3, Kit.mix(calm, {"h": 17, "lean": 18, "bow": -3, "head": 8, "f": [19, 0], "b": [-20, 0], "r": [-12, -12], "a": 8}), "out"],
-			[5, {"h": 15.5, "lean": 22, "f": [23, 0], "b": [-24, 0], "ring": 1.5}, "out"],
-			[5, {}], [9, Kit.mix(tall, {"h": 29, "f": [11, 0], "b": [-11, 0]})], [6, Kit.guard(0.0), "out"]]),
-		_land("land_light_07_na_jednej", "One leg: deep on the back leg, the front one straight out ahead of him.", false, [
-			[4, Kit.mix(calm, {"h": 16, "lean": 12, "head": 8, "f": [27, 0], "b": [-5, 0], "r": [-10, -14], "a": 10}), "out"],
-			[2, {"h": 15.5}], [6, Kit.mix(tall, {"h": 29, "x": 6, "f": [16, 0], "b": [-5, 0]})], [6, Kit.guard(6.0, {"f": [16, 0], "b": [-4, 0]}), "out"]]),
-		_land("land_heavy_07_na_jednej", "One leg, from high up: down onto the heel of the back leg, the front one slides out long, and he rises over it.", true, [
-			[3, Kit.mix(calm, {"h": 13.5, "lean": 14, "bow": -3, "head": 10, "f": [25, 0], "b": [-4, 0], "r": [-12, -11], "a": 12}), "out"],
-			[5, {"h": 12, "lean": 20, "f": [30, 0], "ring": 1.5}, "out"],
-			[5, {}], [9, Kit.mix(tall, {"h": 28.5, "x": 12, "f": [23, 0], "b": [0, 0]})], [6, Kit.guard(13.0, {"f": [23, 0], "b": [2, 0]}), "out"]]),
-		_land("land_light_08_na_bark", "Onto the shoulder: deep on both legs, and as he rises the spear goes over onto his shoulder, the way he stands.", false, [
-			[4, Kit.mix(calm, {"h": 18, "lean": 10, "head": 10, "f": [11, 0], "b": [-9, 0]}), "out"],
-			[2, {"h": 17.5, "a": 10}], [7, Kit.mix(ON_SHOULDER, {"x": -1, "h": 29.5, "lean": 5, "bow": -2, "head": 5, "f": [9, 0], "b": [-6, 0]})],
-			[4, Kit.mix(ON_SHOULDER, {"x": -2, "h": 30.5, "lean": 2, "b": [-5, 0], "ring": 1.5}), "out"]]),
-		_land("land_heavy_08_na_bark", "Onto the shoulder, from high up: down to the heels, still, then he rises slowly and lays the spear on his shoulder.", true, [
-			[4, Kit.mix(calm, {"h": 13.5, "lean": 17, "bow": -3, "head": 15, "f": [12, 0], "b": [-5, 0], "a": 10, "ring": 1.5}), "out"],
-			[7, {"h": 13}], [11, Kit.mix(ON_SHOULDER, {"x": -1, "h": 29.5, "lean": 6, "bow": -2, "head": 6, "f": [9, 0], "b": [-6, 0]})],
-			[5, Kit.mix(ON_SHOULDER, {"x": -2, "h": 30.5, "lean": 2, "b": [-5, 0], "ring": 1.5}), "out"]]),
+	]
+
+
+## Off the shoulder into the guard.
+static func _ready() -> Array[Dictionary]:
+	var from: Dictionary = {"start": standing(), "back": false}
+	return [
+		Kit.seq("ready_01_zrzut", "Drop: the shoulder throws the spear off, it falls over into both hands.", [
+			[3, {"h": 28.5, "lean": -1, "r": [7, 3], "a": 122}, "out"], [3, {"h": 28, "lean": 8, "r": [1, -7], "a": 34, "grip": true}, "in"], [4, Kit.guard(0.0, {"ring": 2.5}), "out"]], from),
+		Kit.seq("ready_02_smiglo", "Wheel: one whole turn of the spear in front of him, and it stops in both hands.", [
+			[3, {"h": 29.5, "lean": 0, "r": [8, 8], "a": 100}, "in"], [5, {"h": 30.5, "lean": 5, "r": [11, 11], "a": -110}, "lin"], [3, {"h": 29, "r": [5, 2], "a": -285}, "lin"], [4, Kit.guard(0.0, {"a": -350, "ring": 2.0}), "out"]], from),
+		Kit.seq("ready_03_obrot", "Turn: he turns about himself, the spear comes down off the shoulder and round with him.", [
+			[3, {"h": 27, "lean": 8, "yaw": -35, "a": 140}, "out"], [6, {"x": 0, "h": 27, "lean": 9, "bow": -3, "yaw": 215, "r": [10, -4], "l": [-9, -13], "a": 40}, "lin"], [4, Kit.guard(0.0, {"yaw": 360, "ring": 2.0}), "out"]], from),
+		Kit.seq("ready_04_krok", "Step: one heavy step forward, and the spear comes down with the foot.", [
+			[4, {"x": 3, "h": 31.5, "lean": 4, "fa": [15, 22], "r": [7, 5], "a": 118}, "out"], [3, {"x": 11, "h": 25.5, "lean": 14, "bow": -3, "head": 4, "f": [23, 0], "r": [-2, -10], "a": 2, "grip": true, "ring": 3.0}, "in"],
+			[3, {}], [6, Kit.guard(13.0, {"f": [23, 0], "b": [2, 0]})]], from),
+	]
+
+
+## Out of the guard back onto the shoulder, slower and calm.
+static func _relaxed() -> Array[Dictionary]:
+	var end: Dictionary = {"back": false}
+	return [
+		Kit.seq("relax_01_zrzut", "Drop: a push from the legs, and the spear falls over onto his shoulder.", [
+			[4, {"h": 28, "lean": 9, "r": [-1, -9], "a": 22, "l": [2, -16]}, "out"], [6, {"h": 31, "lean": 0, "r": [8, 5], "a": 118, "l": [0, -20], "b": [-5, 0]}, "in"], [6, standing({"ring": 2.0}), "out"]], end),
+		Kit.seq("relax_02_smiglo", "Wheel: one whole turn of the spear in front of him, and it lies on his shoulder.", [
+			[4, {"h": 29, "lean": 7, "r": [6, 5], "a": 60, "l": [1, -19]}, "in"], [6, {"h": 31, "lean": 3, "r": [11, 11], "a": 290, "b": [-5, 0]}, "lin"], [3, {"r": [9, 7], "a": 440}, "lin"], [6, standing({"a": 512, "ring": 2.0}), "out"]], end),
+		Kit.seq("relax_03_obrot", "Turn: he turns about himself and the spear goes up onto the shoulder on the way.", [
+			[4, {"h": 27.5, "lean": 9, "yaw": -30, "r": [-2, -8], "a": 20}, "out"], [8, {"x": -1, "h": 28.5, "lean": 7, "bow": -3, "yaw": 215, "r": [9, 3], "l": [-7, -15], "a": 110}, "lin"], [6, standing({"yaw": 360, "ring": 2.0}), "out"]], end),
+		Kit.seq("relax_04_krok", "Step: one slow step back, and the spear goes up with him.", [
+			[4, {"x": 1, "h": 27, "lean": 9, "r": [-3, -10], "a": 14}, "out"], [8, {"x": -8, "h": 30, "lean": 0, "b": [-18, 0], "r": [8, 5], "a": 116, "l": [-1, -20]}, "io"], [7, standing({"x": -13, "f": [-2, 0], "b": [-16, 0], "ring": 2.0}), "out"]], end),
+	]
+
+
+## Out of standing into [param low], a breath down there (between the markers low and rise), up again.
+static func _crouch(id: String, notes: String, down: int, low: Dictionary, up: Array = []) -> Dictionary:
+	var h: float = low["h"]
+	var phases: Array = [[down, low, "out", "low"], [CROUCH_BREATH, {"h": h + 0.7, "head": float(low["head"]) - 1.5}], [CROUCH_BREATH, {"h": h, "head": low["head"]}, "io", "rise"]]
+	return Kit.seq(id, notes, phases + up + [[7, standing(), "io"]], {"start": standing(), "back": false})
+
+
+static func _crouches() -> Array[Dictionary]:
+	return [
+		_crouch("crouch_01_na_piecie", "On the heel: the spear stays on his shoulder, the free arm rests on the knee.", 6,
+			Kit.mix(ON_SHOULDER, {"x": -2, "h": 14, "lean": 13, "bow": -3, "head": 6, "f": [11, 0], "b": [-6, 0], "L": [15, 17]})),
+		_crouch("crouch_02_straznik", "Guardian: down on one knee, the spear upright on the ground beside him.", 7,
+			{"x": -1, "h": 17.5, "lean": 5, "bow": -2.5, "head": 12, "f": [13, 0], "b": [-17, 0], "R": [17, 20], "L": [10, 20], "a": 90}, [[4, {"h": 21, "r": [9, 3], "a": 112}, "in"]]),
+		_crouch("crouch_03_wykrok", "Lunge: low over the front leg, the back one long behind him, the spear trails low at his back.", 6,
+			{"x": 3, "h": 17.5, "lean": 30, "bow": -4, "head": 4, "f": [18, 0], "b": [-22, 0], "r": [-9, -9], "L": [19, 18], "a": 186}, [[3, {"h": 24, "lean": 14, "r": [2, -4], "l": [2, -17], "a": 168}, "in"]]),
+		_crouch("crouch_04_zaczajony", "In wait: long and low, one hand on the ground, the spear drawn back, the point at the enemy.", 5,
+			{"x": 0, "h": 17.5, "lean": 48, "bow": -5, "head": -4, "f": [17, 0], "b": [-20, 0], "r": [-10, -10], "a": 5, "L": [25, 1]}, [[4, {"h": 24, "lean": 20, "head": 0, "r": [6, 2], "l": [2, -16], "a": 100}, "in"]]),
 	]
