@@ -21,10 +21,10 @@ Notes:
 |---|---|---|---|---|---|
 | **Locomotion** | | | | | |
 | Idle / stance | 🟡 | 🟡 | 🔴 | 🔴 | v45 `idle` |
-| Walk | 🟡 | 🟡 | 🔴 | 🔴 | v45 `walk` |
+| Walk | 🟡 | 🟡 | 🔴 | 🔴 | v45 `walk`; new: `variants/red/walk_*`, waiting for Dawid's pick (#43) |
 | Walk turn | 🟡 | 🟡 | 🔴 | 🔴 | v45 `walkTurn` |
 | Run start | 🟡 | 🟡 | 🔴 | 🔴 | v45 `runStart` |
-| Run | 🟡 | 🟡 | 🔴 | 🔴 | v45 `run` |
+| Run | 🟡 | 🟡 | 🔴 | 🔴 | v45 `run`; new: `variants/red/run_*`, waiting for Dawid's pick (#43) |
 | Run turn / brake | 🟡 | 🟡 | 🔴 | 🔴 | v45 `runTurn` |
 | Run stop | 🔴 | 🟡 | 🔴 | 🔴 |  |
 | Ground dash | 🟡 | 🟡 | 🔴 | 🔴 | v45 `dash` |
@@ -59,11 +59,11 @@ Notes:
 | Overhead | 🟡 | ⚪ | 🔴 | 🔴 | wanted for red (Dawid 2026-12-15); own input: down + attack; light no. 5 `attack_over_light_05_tupniecie`, heavy no. 6 `attack_over_heavy_06_wielkie_kolo` (#43) |
 | Run attack | 🟡 | 🟡 | 🔴 | 🔴 | light no. 3 `attack_run_light_03_pchniecie`, heavy no. 5 `attack_run_heavy_05_szarza` (#43) |
 | **Air attacks (light + heavy each)** | | | | | |
-| Forward | 🟡 | 🟡 | 🔴 | 🔴 | v45 `air2`; light: `variants/red/attack_air_side_light_*`, heavy: `attack_air_side_heavy_*`, waiting for Dawid's pick (#43) |
-| Up | 🟡 | 🟡 | 🔴 | 🔴 | v45 `air1`; light: `variants/red/attack_air_up_light_*`, heavy: `attack_air_up_heavy_*`, waiting for Dawid's pick (#43) |
-| Down | 🟡 | 🟡 | 🔴 | 🔴 | v45 `air4`; light: `variants/red/attack_air_down_light_*`, heavy: `attack_air_down_heavy_*`, waiting for Dawid's pick (#43) |
-| Down-forward | 🟡 | 🟡 | 🔴 | 🔴 | v45 `air3`; light: `variants/red/attack_air_diag_down_light_*`, heavy: `attack_air_diag_down_heavy_*`, waiting for Dawid's pick (#43) |
-| Up-forward | 🟡 | 🟡 | 🔴 | 🔴 | v45 `air0`; light: `variants/red/attack_air_diag_up_light_*`, heavy: `attack_air_diag_up_heavy_*`, waiting for Dawid's pick (#43) |
+| Forward | 🟡 | 🟡 | 🔴 | 🔴 | v45 `air2`; light: the v44 clip; heavy: no. 5 `attack_air_side_heavy_05_dwa_salta` (#43) |
+| Up | 🟡 | 🟡 | 🔴 | 🔴 | v45 `air1`; light: the v44 clip; heavy: no. 2 `attack_air_up_heavy_02_podrzut` (#43) |
+| Down | 🟡 | 🟡 | 🔴 | 🔴 | v45 `air4`; light: no. 9 `attack_air_down_light_09_nurek`; heavy: the v44 clip (#43) |
+| Down-forward | 🟡 | 🟡 | 🔴 | 🔴 | v45 `air3`; light: no. 5 `attack_air_diag_down_light_05_kop`; heavy: the v44 clip (#43) |
+| Up-forward | 🟡 | 🟡 | 🔴 | 🔴 | v45 `air0`; light: the v44 clip; heavy: the v44 clip (#43) |
 | **Block** | | | | | |
 | Ground block (5 directions, 3 animations) | 🟡 | 🟡 | 🔴 | 🔴 | v45 `groundBlock*` |
 | Air block (8 directions, 5 animations) | 🟡 | 🟡 | 🔴 | 🔴 | v45 `airBlock*` |

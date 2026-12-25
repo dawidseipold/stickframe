@@ -78,7 +78,7 @@ static func _walk(id: String, notes: String, step: int, reach: float, lift: floa
 	var off: float = cycle - on
 	var path: Array = [[0.0, reach, ON_GROUND], [on * 0.5, 0.0, ON_GROUND], [on, -reach, ON_GROUND], [on + off * 0.3, -reach * 0.72, lift], [on + off * 0.65, reach * 0.4, lift * 0.55], [on + off * 0.9, reach * 0.99, lift * 0.3]]
 	# As high as both straight legs allow with the feet farthest apart.
-	var low: float = ON_GROUND + sqrt(Kit.LEG_REACH * Kit.LEG_REACH - reach * reach)
+	var low: float = ON_GROUND + sqrt(Kit.leg_reach * Kit.leg_reach - reach * reach)
 	var keys: Array = []
 	for at in step * 2 + 1:
 		var p: Dictionary = _swayed(base, sway, cycle, at + step * 0.5)
