@@ -35,7 +35,7 @@ static func seq(id: String, notes: String, phases: Array, more: Dictionary = {})
 	spec["effects"] = [fire] + spec.get("effects", [])
 	# Only standing he stays in the last pose; out of any other he goes on at once, a wait there is a stop in mid-move.
 	var home: Dictionary = more.get("home", more.get("start", {}))
-	if more.get("back", 0) is bool or home.get("h", 0.0) != IDLE["h"] or home.get("a", 0.0) != IDLE["a"]:
+	if more.get("back", 0) is bool or home.get("lean", 0.0) != IDLE["lean"] or home.get("a", 0.0) != IDLE["a"]:
 		spec.merge({"tail": false, "end_hold": 1}, true)
 	return spec
 

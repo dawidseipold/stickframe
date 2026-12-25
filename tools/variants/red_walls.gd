@@ -87,9 +87,9 @@ static func _run_ins() -> Array[Dictionary]:
 			[4, Kit.mix(fly, {"h": 30, "lean": 30}), "lin"], [3, {"x": w - 27, "h": 34, "lean": 4, "bow": -4, "head": 20, "fa": [25, 8], "ba": [-12, 25], "l": [10, 0]}, "lin", "impact"],
 			[3, {"x": w - 17, "h": 32, "lean": 14, "bow": -5, "fa": [15, 4], "ba": [-8, 26]}, "out"], [5, {"x": w - 36, "h": 28, "lean": 4, "bow": -3, "r": [-10, 2], "a": 160, "fa": [16, 20], "ba": [-8, 25]}, "out"],
 			[3, {"x": w - 42, "h": 17, "lean": 26, "bow": -5, "head": 24, "f": [w - 30, 0], "b": [w - 54, 0]}, "in", "land"], [4, {}]], 42, [Red.burst(7, 0.5, 3, [w - 3, 27])]),
-		_run_in("wall_run_in_03_bark", "Shoulder: he doesn't brake at all, the shoulder goes into the wall and fire comes out of it.", [
+		_run_in("wall_run_in_03_bark", "Shoulder: he doesn't brake at all, the shoulder goes into the wall (no explosion, Dawid 2026-12-25).", [
 			[5, Kit.mix(Jumps.LEAP, {"x": 56, "h": 20, "lean": 56, "l": [6, -6]}), "lin"], [3, {"x": w - 20, "h": 21, "lean": 36, "bow": -5, "head": 14, "l": [8, -8], "f": [w - 12, 0], "b": [w - 44, 0]}, "lin", "impact"],
-			[2, {"x": w - 17, "h": 19, "lean": 40}, "out"], [5, {"ring": 1.5}], [6, {"x": w - 26, "h": 21, "lean": 24, "f": [w - 15, 0], "b": [w - 40, 0], "r": [-10, -4], "a": 170}, "out"]], 28, [Red.burst(8, 1.1, 5, [w - 3, 38])]),
+			[2, {"x": w - 17, "h": 19, "lean": 40}, "out"], [5, {"ring": 1.5}], [6, {"x": w - 26, "h": 21, "lean": 24, "f": [w - 15, 0], "b": [w - 40, 0], "r": [-10, -4], "a": 170}, "out"]], 28, []),
 		_run_in("wall_run_in_04_rece", "Hand: he catches himself on one hand, the arm and the front knee give, he hangs there a moment and pushes off.", [
 			[5, Kit.mix(Jumps.LEAP, {"x": 54, "h": 21, "lean": 46, "l": [12, 2]}), "lin"], [2, {"x": w - 27, "h": 23, "lean": 22, "bow": -3, "head": 16, "L": [26, 46], "f": [w - 14, 0], "ba": [-18, 18]}, "lin", "impact"],
 			[3, {"x": w - 20, "h": 20, "lean": 30, "bow": -5, "L": [19, 43], "f": [w - 12, 0], "b": [w - 36, 0]}, "out"], [5, {}], [6, {"x": w - 26, "h": 25, "lean": 8, "l": [12, -6], "r": [-6, -4], "a": 158}, "out"]], 28, []),
