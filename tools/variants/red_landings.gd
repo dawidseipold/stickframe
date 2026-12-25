@@ -16,7 +16,8 @@ const PLUNGE: int = 5
 ## Falling on his feet: the legs reach for the ground, the sword up behind him.
 const FALLING: Dictionary = {"x": 0, "h": 56, "lean": 14, "bow": -3, "head": 20, "r": [-6, 4], "a": 142, "l": [10, -2], "fa": [8, 25], "ba": [-6, 26]}
 const TOUCHING: Dictionary = {"h": 26, "lean": 18, "f": [8, 0], "b": [-8, 0]}
-const DROP: int = 3
+## Ticks from FALLING to the ground, at the speed the platform drop has by then.
+const DROP: int = 2
 ## How high the platform stands that he drops through.
 const PLATFORM: float = 90.0
 
@@ -112,26 +113,28 @@ static func _heavy() -> Array[Dictionary]:
 	]
 
 
-## Off the platform out of the stance, [param phases], into FALLING.
-static func _drop(id: String, notes: String, phases: Array, effects: Array = [], back: int = 3) -> Dictionary:
-	var end: Dictionary = Kit.mix(FALLING, {"yaw": Red.last(phases, "yaw", 0.0), "flip": Red.last(phases, "flip", 0.0)})
+## Off the platform out of the stance: [param phases] until he is through, then [param ticks] into FALLING. He falls faster
+## and faster all the way and is at the landings' speed in FALLING, so the two join without a stop in the air.
+static func _drop(id: String, notes: String, phases: Array, effects: Array = [], ticks: int = 3) -> Dictionary:
+	var end: Dictionary = Kit.mix(FALLING, {"yaw": 360.0 * roundf(Red.last(phases, "yaw", 0.0) / 360.0 + 0.2), "flip": 360.0 * roundf(Red.last(phases, "flip", 0.0) / 360.0 + 0.2)})
 	end["a"] = Red.near(FALLING["a"] + end["flip"], Red.last(phases, "a", Red.IDLE["a"]))
-	return Red.seq(id, notes, phases + [[back, end, "lin", "land"]],
+	return Red.seq(id, notes, phases + [[ticks, end, "lin"]],
 		Kit.mix({"start": Kit.mix(Red.IDLE, {"h": Red.IDLE["h"] + PLATFORM, "f": [8, PLATFORM], "b": [-7, PLATFORM]}), "back": false}, _more(effects)))
 
 
 static func _platform_drops() -> Array[Dictionary]:
 	var sink: Dictionary = {"h": PLATFORM + 15, "lean": 26, "bow": -5, "head": 28}
+	var through: Dictionary = {"h": PLATFORM + 3, "lean": 8, "bow": -2, "fa": [5, 26], "ba": [-5, 27]}
 	return [
 		_drop("platform_drop_01_spokojnie", "Plain: the knees give and the platform lets him through.", [
-			[4, sink, "out"], [3, {"h": PLATFORM + 2, "lean": 8, "bow": -2, "r": [4, -4], "a": 124, "fa": [5, 26], "ba": [-5, 27]}, "in", "takeoff"], [3, {"h": 74}, "lin"]]),
+			[3, sink, "out"], [3, Kit.mix(through, {"r": [4, -4], "a": 124}), "down", "takeoff"]]),
 		_drop("platform_drop_02_ostrze", "Blade first: the sword swings down through the platform and pulls him after it.", [
-			[3, {"h": PLATFORM + 24, "lean": 4, "r": [10, 8], "a": 60, "l": [9, 7]}, "out"], [3, Kit.mix(sink, {"r": [14, -8], "a": -80, "l": [12, -6]}), "in", "takeoff"],
-			[3, {"h": 84, "lean": 20, "bow": -4, "fa": [4, 24], "ba": [-9, 24]}, "lin"], [3, {"h": 68, "r": [-2, -10], "a": -150}, "lin"]], [Red.slash(3, 6, 4, 1.1), Red.burst(6, 0.6, 3, [12, PLATFORM])]),
+			[2, {"h": PLATFORM + 25, "lean": 4, "r": [10, 8], "a": 60, "l": [9, 7]}, "out"], [3, Kit.mix(sink, {"r": [14, -8], "a": -80, "l": [12, -6]}), "in"],
+			[3, Kit.mix(through, {"lean": 20, "bow": -4, "a": -130, "r": [2, -12]}), "down", "takeoff"]], [Red.slash(2, 6, 4, 1.1), Red.burst(5, 0.6, 3, [12, PLATFORM])]),
 		_drop("platform_drop_03_obrot", "Turn: he screws himself down through it.", [
-			[3, Kit.mix(sink, {"yaw": -40, "r": [-10, 0], "a": 170, "l": Red.FREE_HAND}), "out"], [4, {"h": PLATFORM + 4, "lean": 14, "bow": -2, "yaw": 180, "r": [-17, 0], "a": 180, "fa": [5, 26], "ba": [-5, 27]}, "in", "takeoff"], [4, {"h": 72, "yaw": 360, "r": [-12, 2], "a": 164}, "lin"]], [Red.slash(4, 8, 3, 1.05)]),
+			[3, Kit.mix(sink, {"yaw": -40, "r": [-14, 0], "a": 176, "l": Red.FREE_HAND}), "out"], [3, Kit.mix(through, {"lean": 14, "yaw": 170, "r": [-18, 0], "a": 180}), "down", "takeoff"]], [Red.slash(3, 6, 3, 1.05)]),
 		_drop("platform_drop_04_salto", "Somersault: a small hop and over his head down through it.", [
-			[3, sink, "out"], [3, Kit.mix(Jumps.BALL, {"h": PLATFORM + 36, "flip": 60}), "out", "takeoff"], [5, {"h": 82, "flip": 320}, "in"], [1, {"h": 74, "flip": 360}, "lin"]], [Red.slash(5, 8, 6, 1.0)]),
+			[3, sink, "out"], [3, Kit.mix(Jumps.BALL, {"h": PLATFORM + 34, "flip": 70}), "out"], [4, {"h": PLATFORM + 17, "flip": 220}, "down", "takeoff"]], [Red.slash(5, 8, 6, 1.0)], 4),
 		_drop("platform_drop_05_smuga", "Streak: down small, and he is under it; a line of fire marks the hole.", [
-			[3, Kit.mix(sink, {"h": PLATFORM + 11, "lean": 44}), "out"], [2, {"h": 72, "lean": 14, "bow": -2, "r": [0, 17], "a": 100, "fa": [4, 27], "ba": [-5, 26]}, "lin", "takeoff"], [2, {"h": 66}, "lin"]], [Red.burst(4, 0.6, 4, [0, PLATFORM + 4]), {"k": "blaze_lance", "f": 4, "len": 5, "angle": -90, "size": 0.8, "spot": [0, PLATFORM + 14]}]),
+			[3, Kit.mix(sink, {"h": PLATFORM + 11, "lean": 44}), "out"], [1, Kit.mix(through, {"h": PLATFORM - 2, "r": [0, 17], "a": 100}), "lin", "takeoff"]], [Red.burst(3, 0.6, 4, [0, PLATFORM + 4]), {"k": "blaze_lance", "f": 3, "len": 5, "angle": -90, "size": 0.8, "spot": [0, PLATFORM + 14]}], 2),
 	]

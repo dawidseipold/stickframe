@@ -34,14 +34,14 @@ Notes:
 | Ground dodge | 🟡 | 🟡 | 🔴 | 🔴 | v45 `misc403` (low dodge), short |
 | Air dodge | ⚪ | 🟡 | 🔴 | 🔴 | red: air block only |
 | **Jumps** | | | | | |
-| Jump up (start / rise / apex / fall / land) | 🟡 | 🟡 | 🔴 | 🔴 | v45 `jump`, split into state clips; new: `variants/red/jump_up_*`, waiting for Dawid's pick (#43) |
-| Side jump | 🟡 | 🟡 | 🔴 | 🔴 | v45 `sideJump`; new: `variants/red/jump_side_*`, waiting for Dawid's pick (#43) |
-| Walk jump | 🟡 | 🟡 | 🔴 | 🔴 | v45 `walkJump`; new: `variants/red/jump_walk_*`, waiting for Dawid's pick (#43) |
-| Run jump | 🟡 | 🟡 | 🔴 | 🔴 | v45 `runJump`; new: `variants/red/jump_run_*`, waiting for Dawid's pick (#43) |
-| Double jump | 🟡 | 🟡 | 🔴 | 🔴 | `variants/red/jump_double_*`, waiting for Dawid's pick (#43) |
-| Fast fall | 🟡 | 🟡 | 🔴 | 🔴 | v45 `fastDrop`; new: `variants/red/fast_fall_*`, waiting for Dawid's pick (#43) |
-| Landing light / heavy | 🟡 | 🟡 | 🔴 | 🔴 | `variants/red/land_light_*`, `land_heavy_*`, waiting for Dawid's pick (#43) |
-| Drop through platform | 🟡 | 🟡 | 🔴 | 🔴 | `variants/red/platform_drop_*`, waiting for Dawid's pick (#43) |
+| Jump up (start / rise / apex / fall / land) | 🟡 | 🟡 | 🔴 | 🔴 | v45 `jump`, split into state clips; Dawid took this old clip (#43) |
+| Side jump | 🟡 | 🟡 | 🔴 | 🔴 | v45 `sideJump`; Dawid took this old clip (#43) |
+| Walk jump | 🟡 | 🟡 | 🔴 | 🔴 | v45 `walkJump`; Dawid took this old clip (#43) |
+| Run jump | 🟡 | 🟡 | 🔴 | 🔴 | v45 `runJump`; Dawid took this old clip (#43) |
+| Double jump | 🟡 | 🟡 | 🔴 | 🔴 | Dawid took no. 7 `jump_double_07_sruba` (#43) |
+| Fast fall | 🟡 | 🟡 | 🔴 | 🔴 | v45 `fastDrop`; Dawid took no. 2 `fast_fall_02_wbicie` (#43) |
+| Landing light / heavy | 🟡 | 🟡 | 🔴 | 🔴 | Dawid took light no. 1 `land_light_01_spokojnie`, heavy no. 3 `land_heavy_03_krater` (#43) |
+| Drop through platform | 🟡 | 🟡 | 🔴 | 🔴 | `variants/red/platform_drop_*`: Dawid took none (they stopped in the air), corrected, waiting for his pick (#43) |
 | **Wall and ledge** | | | | | |
 | Walk / run up to wall | 🟡 | 🟡 | 🔴 | 🔴 | v45 `wallWalk`, `wallRun` |
 | Idle against wall | 🟡 | 🟡 | 🔴 | 🔴 | v45 `wallIdle` |

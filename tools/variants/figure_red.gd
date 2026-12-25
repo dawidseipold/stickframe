@@ -33,6 +33,10 @@ static func seq(id: String, notes: String, phases: Array, more: Dictionary = {})
 	var spec: Dictionary = Kit.seq(id, notes, phases, more)
 	var fire: Dictionary = {"k": "fire_trail", "f": 0, "len": int(spec["keys"][-1][0]) + 4, "size": more.get("fire", FIRE)}
 	spec["effects"] = [fire] + spec.get("effects", [])
+	# Only standing he stays in the last pose; out of any other he goes on at once, a wait there is a stop in mid-move.
+	var home: Dictionary = more.get("home", more.get("start", {}))
+	if more.get("back", 0) is bool or home.get("h", 0.0) != IDLE["h"] or home.get("a", 0.0) != IDLE["a"]:
+		spec.merge({"tail": false, "end_hold": 1}, true)
 	return spec
 
 
