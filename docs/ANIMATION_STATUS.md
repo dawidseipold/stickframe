@@ -35,13 +35,13 @@ Notes:
 | Air dodge | ⚪ | 🟡 | 🔴 | 🔴 | red: air block only |
 | **Jumps** | | | | | |
 | Jump up (start / rise / apex / fall / land) | 🟡 | 🟡 | 🔴 | 🔴 | v45 `jump`, split into state clips; new: `variants/red/jump_up_*`, waiting for Dawid's pick (#43) |
-| Side jump | 🟡 | 🟡 | 🔴 | 🔴 | v45 `sideJump` |
-| Walk jump | 🟡 | 🟡 | 🔴 | 🔴 | v45 `walkJump` |
+| Side jump | 🟡 | 🟡 | 🔴 | 🔴 | v45 `sideJump`; new: `variants/red/jump_side_*`, waiting for Dawid's pick (#43) |
+| Walk jump | 🟡 | 🟡 | 🔴 | 🔴 | v45 `walkJump`; new: `variants/red/jump_walk_*`, waiting for Dawid's pick (#43) |
 | Run jump | 🟡 | 🟡 | 🔴 | 🔴 | v45 `runJump`; new: `variants/red/jump_run_*`, waiting for Dawid's pick (#43) |
 | Double jump | 🟡 | 🟡 | 🔴 | 🔴 | `variants/red/jump_double_*`, waiting for Dawid's pick (#43) |
-| Fast fall | 🟡 | 🟡 | 🔴 | 🔴 | v45 `fastDrop` |
-| Landing light / heavy | 🔴 | 🟡 | 🔴 | 🔴 |  |
-| Drop through platform | 🔴 | 🟡 | 🔴 | 🔴 |  |
+| Fast fall | 🟡 | 🟡 | 🔴 | 🔴 | v45 `fastDrop`; new: `variants/red/fast_fall_*`, waiting for Dawid's pick (#43) |
+| Landing light / heavy | 🟡 | 🟡 | 🔴 | 🔴 | `variants/red/land_light_*`, `land_heavy_*`, waiting for Dawid's pick (#43) |
+| Drop through platform | 🟡 | 🟡 | 🔴 | 🔴 | `variants/red/platform_drop_*`, waiting for Dawid's pick (#43) |
 | **Wall and ledge** | | | | | |
 | Walk / run up to wall | 🟡 | 🟡 | 🔴 | 🔴 | v45 `wallWalk`, `wallRun` |
 | Idle against wall | 🟡 | 🟡 | 🔴 | 🔴 | v45 `wallIdle` |

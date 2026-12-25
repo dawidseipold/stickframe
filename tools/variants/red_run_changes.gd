@@ -34,7 +34,7 @@ static func _start(id: String, notes: String, phases: Array, x: float, effects: 
 	var last: float = LEAP["a"]
 	for phase: Array in phases:
 		last = phase[1].get("a", last)
-	return Red.seq(id, notes, phases + [[leap, Kit.mix(LEAP, {"x": x, "a": _near(LEAP["a"], last)}), "in"]],
+	return Red.seq(id, notes, phases + [[leap, Kit.mix(LEAP, {"x": x, "a": Red.near(LEAP["a"], last)}), "in"]],
 		Kit.mix({"start": Red.IDLE, "home": Moving.stride(), "back": INTO_RUN, "end_x": x + LAST_FLIGHT}, _fire(effects)))
 
 
@@ -53,15 +53,10 @@ static func _turn(id: String, notes: String, phases: Array, x: float, effects: A
 	var last: float = LEAP["a"]
 	for phase: Array in phases:
 		last = phase[1].get("a", last)
-	round["a"] = _near(LEAP["a"], last)
-	into["a"] = _near(into["a"], last)
+	round["a"] = Red.near(LEAP["a"], last)
+	into["a"] = Red.near(into["a"], last)
 	return Red.seq(id, notes, phases + [[leap, Kit.mix(Kit.mix(LEAP, round), {"x": x}), "in"], [INTO_RUN, into, "lin"]],
 		Kit.mix({"start": Moving.stride(), "back": false}, _fire(effects)))
-
-
-## [param angle] in the turn that is nearest to [param last], so that the sword does not go round on the way.
-static func _near(angle: float, last: float) -> float:
-	return last + wrapf(angle - last, -180.0, 180.0)
 
 
 static func _starts() -> Array[Dictionary]:

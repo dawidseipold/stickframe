@@ -67,3 +67,15 @@ static func flames(at: int, x: float, size: float = 1.0, seed: int = 1) -> Dicti
 ## A column of fire out of the ground at [param x].
 static func pillar(at: int, x: float, size: float = 1.0, seed: int = 1) -> Dictionary:
 	return {"k": "blaze_pillar", "f": at, "len": 10, "size": size, "seed": seed, "spot": [x, 0]}
+
+
+## [param angle] in the turn that is nearest to [param last_angle], so that the sword does not go round on the way.
+static func near(angle: float, last_angle: float) -> float:
+	return last_angle + wrapf(angle - last_angle, -180.0, 180.0)
+
+
+## The last value [param phases] give [param param], or [param first] if they never name it.
+static func last(phases: Array, param: String, first: float) -> float:
+	for phase: Array in phases:
+		first = phase[1].get(param, first)
+	return first

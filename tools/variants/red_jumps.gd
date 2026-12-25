@@ -46,22 +46,11 @@ static func _more(effects: Array) -> Dictionary:
 	return {"effects": effects, "fire": LICK, "trail": false}
 
 
-## [param angle] in the turn that is nearest to [param last], so that the sword does not go round on the way.
-static func _near(angle: float, last: float) -> float:
-	return last + wrapf(angle - last, -180.0, 180.0)
-
-
-static func _last(phases: Array, param: String, first: float) -> float:
-	for phase: Array in phases:
-		first = phase[1].get(param, first)
-	return first
-
-
 ## Coil, stretch, [param air], the fall, the knees take it, back up into the stance.
 static func _up(id: String, notes: String, stretch: Dictionary, air: Array, effects: Array = [], coil: Dictionary = {}) -> Dictionary:
 	var off: Dictionary = Kit.mix(STRETCH, stretch)
-	var round: Dictionary = {"yaw": _last(air, "yaw", 0.0), "flip": _last(air, "flip", 0.0)}
-	var a: float = _near(REACH["a"] + round["flip"], _last(air, "a", off.get("a", COIL["a"])))
+	var round: Dictionary = {"yaw": Red.last(air, "yaw", 0.0), "flip": Red.last(air, "flip", 0.0)}
+	var a: float = Red.near(REACH["a"] + round["flip"], Red.last(air, "a", off.get("a", COIL["a"])))
 	round["a"] = a
 	var touch: Dictionary = Kit.mix(round, {"h": 26, "lean": 20, "f": [13, 0], "b": [-5, 0]})
 	return Red.seq(id, notes, [[DOWN, Kit.mix(COIL, coil), "out"], [PUSHING, off, "snap", "takeoff"]] + air
@@ -106,8 +95,8 @@ static func _standing() -> Array[Dictionary]:
 ## Off the front foot without slowing down, [param air], and out of the LEAP at [param x] into the run again.
 static func _leap(id: String, notes: String, push: Dictionary, air: Array, x: float, effects: Array = [], fall: int = 8) -> Dictionary:
 	var off: Dictionary = Kit.mix(PUSHED, push)
-	var round: Dictionary = {"x": x, "yaw": _last(air, "yaw", 0.0), "flip": _last(air, "flip", 0.0), "roll": _last(air, "roll", 0.0)}
-	round["a"] = _near(LEAP["a"] + round["flip"], _last(air, "a", off["a"]))
+	var round: Dictionary = {"x": x, "yaw": Red.last(air, "yaw", 0.0), "flip": Red.last(air, "flip", 0.0), "roll": Red.last(air, "roll", 0.0)}
+	round["a"] = Red.near(LEAP["a"] + round["flip"], Red.last(air, "a", off["a"]))
 	return Red.seq(id, notes, [[RUN_PUSH, off, "lin", "takeoff"]] + air + [[fall, Kit.mix(LEAP, round), "down", "land"]],
 		Kit.mix({"start": Moving.stride(), "back": INTO_RUN, "end_x": x + LAST_FLIGHT}, _more(effects)))
 
@@ -149,8 +138,8 @@ static func _running() -> Array[Dictionary]:
 
 ## Gathered in the air, a push against nothing, up, and into the pose in the air.
 static func _again(id: String, notes: String, gather: Dictionary, phases: Array, effects: Array = []) -> Dictionary:
-	var air: Dictionary = Kit.mix(Red.AIR, {"x": 8, "h": SECOND_TOP - 4, "yaw": _last(phases, "yaw", 0.0), "flip": _last(phases, "flip", 0.0)})
-	air["a"] = _near(Red.AIR["a"] + air["flip"], _last(phases, "a", gather.get("a", GATHER["a"])))
+	var air: Dictionary = Kit.mix(Red.AIR, {"x": 8, "h": SECOND_TOP - 4, "yaw": Red.last(phases, "yaw", 0.0), "flip": Red.last(phases, "flip", 0.0)})
+	air["a"] = Red.near(Red.AIR["a"] + air["flip"], Red.last(phases, "a", gather.get("a", GATHER["a"])))
 	return Red.seq(id, notes, [[3, Kit.mix(GATHER, gather), "out"]] + phases + [[6, air, "in"]], Kit.mix({"start": Red.AIR, "back": false}, _more(effects)))
 
 
