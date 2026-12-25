@@ -197,10 +197,10 @@ static func _walk_turns() -> Array[Dictionary]:
 			[8, {"x": 4, "h": 26.5, "f": [12, 0], "b": [-4, 0], "head": 12}, "out"],
 			[10, {"x": 6, "h": 27, "lean": 2, "yaw": 70, "a": 176, "fa": [6, 27], "ba": [-8, 27]}, "io"],
 			[10, {"x": 7, "h": 26, "yaw": 160, "lean": 8, "fa": [5, 26], "ba": [-9, 26]}, "io"]], 9),
-		_walk_turn("walk_turn_04_zarzuca", "Over the head: the sword swings from one shoulder over his head, he turns under it and it comes down on the neck again.", [
-			[6, {"x": 4, "h": 24, "lean": 12, "bow": -4, "r": [2, 8], "a": 150, "l": [4, 8], "f": [12, 0], "b": [-4, 0]}, "out"],
-			[7, {"x": 6, "h": 28, "lean": -4, "bow": -1, "yaw": 90, "r": [4, 18], "a": 80, "l": [4, 17], "fa": [5, 28], "ba": [-6, 28]}, "in"],
-			[6, {"x": 7, "h": 24, "lean": 12, "bow": -4, "yaw": 180, "r": [7, 6], "a": 178, "l": [-7, 6], "fa": [9, 24], "ba": [-9, 24]}, "out"]], 9, 7.0, 180.0, 0.0, [Red.slash(8, 9, 4, 0.8)]),
+		_walk_turn("walk_turn_04_zarzuca", "Over the head: the sword swings from one shoulder over his head, he turns under it and it comes down on the neck again. The free arm stays down.", [
+			[6, {"x": 4, "h": 24, "lean": 12, "bow": -4, "r": [2, 8], "a": 150, "l": [2, -19], "f": [12, 0], "b": [-4, 0]}, "out"],
+			[7, {"x": 6, "h": 28, "lean": -4, "bow": -1, "yaw": 90, "r": [4, 18], "a": 80, "l": [-3, -19], "fa": [5, 28], "ba": [-6, 28]}, "in"],
+			[6, {"x": 7, "h": 24, "lean": 12, "bow": -4, "yaw": 180, "r": [7, 6], "a": 178, "l": [3, -19], "fa": [9, 24], "ba": [-9, 24]}, "out"]], 9, 7.0, 180.0, 0.0, [Red.slash(8, 9, 4, 0.8)]),
 		_walk_turn("walk_turn_05_przez_plecy", "Back to us: he turns the other way round, his back to the viewer, the sword sweeps past behind him.", [
 			[6, {"x": 5, "h": 26, "lean": 8, "f": [12, 0], "b": [-4, 0]}, "out"],
 			[12, {"x": 7, "h": 25, "lean": 6, "yaw": -165, "a": 177, "fa": [7, 25], "ba": [-9, 25]}, "io"]], 9, 7.0, -180.0),

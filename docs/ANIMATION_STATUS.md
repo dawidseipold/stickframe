@@ -22,11 +22,11 @@ Notes:
 | **Locomotion** | | | | | |
 | Idle / stance | 🟡 | 🟡 | 🔴 | 🔴 | v45 `idle` |
 | Walk | 🟡 | 🟡 | 🔴 | 🔴 | v45 `walk`; Dawid took no. 6 `walk_06_na_karku` (#43) |
-| Walk turn | 🟡 | 🟡 | 🔴 | 🔴 | v45 `walkTurn`; new: `variants/red/walk_turn_*`, waiting for Dawid's pick (#43) |
-| Run start | 🟡 | 🟡 | 🔴 | 🔴 | v45 `runStart`; new: `variants/red/run_start_*`, waiting for Dawid's pick (#43) |
+| Walk turn | 🟡 | 🟡 | 🔴 | 🔴 | v45 `walkTurn`; Dawid took no. 4 `walk_turn_04_zarzuca` (#43) |
+| Run start | 🟡 | 🟡 | 🔴 | 🔴 | v45 `runStart`; Dawid took no. 10 `run_start_10_smuga` (#43) |
 | Run | 🟡 | 🟡 | 🔴 | 🔴 | v45 `run`; Dawid took no. 8 `run_08_ramiona_w_tyl` (#43) |
-| Run turn / brake | 🟡 | 🟡 | 🔴 | 🔴 | v45 `runTurn`; new: `variants/red/run_turn_*`, waiting for Dawid's pick (#43) |
-| Run stop | 🟡 | 🟡 | 🔴 | 🔴 | `variants/red/run_stop_*`, waiting for Dawid's pick (#43) |
+| Run turn / brake | 🟡 | 🟡 | 🔴 | 🔴 | v45 `runTurn`; Dawid took no. 10 `run_turn_10_smuga` (#43) |
+| Run stop | 🟡 | 🟡 | 🔴 | 🔴 | Dawid took no. 1 `run_stop_01_poslizg` (#43) |
 | Ground dash | 🟡 | 🟡 | 🔴 | 🔴 | v45 `dash` |
 | Air dash | ⚪ | 🟡 | 🔴 | 🔴 | red has no air dash |
 | Crouch | 🟡 | 🟡 | 🔴 | 🔴 | v45 `crouch40` |
