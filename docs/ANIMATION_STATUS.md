@@ -34,11 +34,11 @@ Notes:
 | Ground dodge | 🟡 | 🟡 | 🔴 | 🔴 | v45 `misc403` (low dodge), short |
 | Air dodge | ⚪ | 🟡 | 🔴 | 🔴 | red: air block only |
 | **Jumps** | | | | | |
-| Jump up (start / rise / apex / fall / land) | 🟡 | 🟡 | 🔴 | 🔴 | v45 `jump`; split into state clips |
+| Jump up (start / rise / apex / fall / land) | 🟡 | 🟡 | 🔴 | 🔴 | v45 `jump`, split into state clips; new: `variants/red/jump_up_*`, waiting for Dawid's pick (#43) |
 | Side jump | 🟡 | 🟡 | 🔴 | 🔴 | v45 `sideJump` |
 | Walk jump | 🟡 | 🟡 | 🔴 | 🔴 | v45 `walkJump` |
-| Run jump | 🟡 | 🟡 | 🔴 | 🔴 | v45 `runJump` |
-| Double jump | 🔴 | 🟡 | 🔴 | 🔴 |  |
+| Run jump | 🟡 | 🟡 | 🔴 | 🔴 | v45 `runJump`; new: `variants/red/jump_run_*`, waiting for Dawid's pick (#43) |
+| Double jump | 🟡 | 🟡 | 🔴 | 🔴 | `variants/red/jump_double_*`, waiting for Dawid's pick (#43) |
 | Fast fall | 🟡 | 🟡 | 🔴 | 🔴 | v45 `fastDrop` |
 | Landing light / heavy | 🔴 | 🟡 | 🔴 | 🔴 |  |
 | Drop through platform | 🔴 | 🟡 | 🔴 | 🔴 |  |
