@@ -13,6 +13,9 @@ const Red := preload("res://tools/variants/figure_red.gd")
 const LEGS: Dictionary = {"down": 21.0, "path": 38.0, "lift": 0.8, "split": 0.84}
 const RUN_FIRE: float = 0.45
 const WALK_FIRE: float = 0.25
+## What Dawid picked (2026-12-25): everything into, out of and from the run and the walk is joined to these.
+const PICKED_RUN: String = "run_08_ramiona_w_tyl"
+const PICKED_WALK: String = "walk_06_na_karku"
 ## The sword on the right shoulder, the point up behind him.
 const ON_SHOULDER: Dictionary = {"r": [9, -9], "a": 146, "l": [-3, -18]}
 
@@ -31,6 +34,23 @@ static func _travelling(spec: Dictionary, speed: float, fire: float) -> Dictiona
 				key[1][foot] = [key[1][foot][0] + on, key[1][foot][1]]
 	spec["effects"] = [{"k": "fire_trail", "f": 0, "len": int(spec["keys"][-1][0]), "size": fire}]
 	return spec
+
+
+## The first drawing of the picked run, the front foot just down.
+static func stride() -> Dictionary:
+	return _first(_runs(), PICKED_RUN)
+
+
+## The first drawing of the picked walk, both feet on the ground.
+static func step() -> Dictionary:
+	return _first(_walks(), PICKED_WALK)
+
+
+static func _first(specs: Array[Dictionary], id: String) -> Dictionary:
+	for spec: Dictionary in specs:
+		if spec["id"] == id:
+			return spec["start"].duplicate(true)
+	return {}
 
 
 static func _run(id: String, notes: String, stance: int, flight: int, base: Dictionary, arms: Dictionary = {}, pump: Dictionary = {}, legs: Dictionary = {}) -> Dictionary:

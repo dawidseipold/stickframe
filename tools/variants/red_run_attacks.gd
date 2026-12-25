@@ -1,9 +1,11 @@
 extends RefCounted
 ## Red's attacks out of the run (#43), ten each: a light one that runs on, a heavy one that ends in a brake.
-## They start in the first drawing of his run and keep its speed (about 8 pixels a tick). Both sides.
+## They start in the first drawing of the v44 run and keep its speed (about 8 pixels a tick); the two Dawid picked, light
+## no. 3 and heavy no. 5, start in the run he picked (red_moving.gd) and keep that one's speed. Both sides.
 
 const Kit := preload("res://tools/variants/variant_kit.gd")
 const Red := preload("res://tools/variants/figure_red.gd")
+const Moving := preload("res://tools/variants/red_moving.gd")
 
 ## The foot planted under him, the sword still dragging: every one of them pushes off from here.
 const PUSH: Dictionary = {"x": 30, "h": 17, "lean": 54, "bow": -3, "head": 20, "r": [-18, -5], "a": 199, "f": [36, 0], "b": [6, 9]}
@@ -31,10 +33,11 @@ static func _light() -> Array[Dictionary]:
 			[2, {"x": 74, "h": 29, "lean": 10, "yaw": 205, "a": 182}, "hit"],
 			[5, {"x": 116, "h": 19, "lean": 40, "bow": -3, "head": 20, "yaw": 360, "r": [-18, -7], "a": 196, "fa": [-20, 10], "b": [124, 0]}, "out"]], 162, 5, _fire([Red.slash(4, 8, 3)])),
 		Red.run_on("attack_run_light_03_pchniecie", "Lunge: the sword comes over the shoulder, he throws himself flat after its point and lands running.", [
-			[4, Kit.mix(PUSH, {"h": 19, "lean": 36, "r": [-9, 11], "a": 122})],
-			[3, {"x": 54, "h": 20, "lean": 40, "bow": -4, "head": 22, "r": [-9, -4], "a": 8, "f": [38, 2], "b": [66, 8]}, "in"],
-			[2, {"x": 84, "h": 24, "lean": 74, "bow": -1, "head": 10, "r": [19, 3], "a": 0, "fa": [-26, 8], "ba": [-19, 18]}, "hit"],
-			[5, {"x": 128, "h": 22, "lean": 70, "bow": -2, "head": 14, "r": [17, 0], "a": -4, "fa": [-27, 7], "ba": [12, 16]}, "lin"]], 184, 7, _fire([{"k": "blaze_lance", "f": 9, "len": 6, "angle": 0}])),
+			[4, Kit.mix(PUSH, {"x": 38, "h": 19, "lean": 40, "r": [-9, 11], "a": 122, "grip": true, "f": [21, 0.6], "ba": [11, 9]})],
+			[3, {"x": 64, "h": 20, "lean": 40, "bow": -4, "head": 22, "r": [-9, -4], "a": 8, "fa": [-20, 14], "ba": [15, 11]}, "in"],
+			[2, {"x": 94, "h": 24, "lean": 74, "bow": -1, "head": 10, "r": [19, 3], "a": 0, "fa": [-26, 8], "ba": [-19, 18]}, "hit"],
+			[5, {"x": 140, "h": 22, "lean": 72, "bow": -2, "head": 14, "r": [17, 0], "a": -4, "fa": [12, 13], "ba": [-27, 7]}, "lin"]], 206, 7,
+			Kit.mix({"start": Moving.stride()}, _fire([{"k": "blaze_lance", "f": 9, "len": 6, "angle": 0}]))),
 		Red.run_on("attack_run_light_04_salto", "Somersault: a low roll in the air over his own sword, which comes down in front of him with his whole weight.", [
 			[4, PUSH],
 			[5, {"x": 74, "h": 52, "lean": 30, "bow": -5, "head": 24, "flip": 170, "r": [10, 12], "a": 118, "fa": [15, 9], "ba": [11, 14]}, "lin"],
@@ -107,11 +110,11 @@ static func _heavy() -> Array[Dictionary]:
 			[3, {"x": 142, "h": 14, "lean": 60, "bow": -5, "head": 8, "r": [17, -8], "a": -368, "f": [156, 0], "b": [118, 0]}, "hit"]],
 			{"x": 162, "h": 14, "f": [177, 0], "b": [138, 0]}, 164, {"effects": [Red.slash(4, 5, 7), Red.slash(8, 7, 8, 1.1), Red.slash(15, 5, 9, 1.4), Red.pillar(18, 190, 1.0, 5)]}),
 		brake.call("attack_run_heavy_05_szarza", "Charge: the run goes straight into the point, he slides behind it on both feet and the lance of fire shoots out.", [
-			[5, Kit.mix(PUSH, {"x": 40, "h": 18, "lean": 40, "r": [-10, -3], "a": 164, "f": [50, 0], "b": [22, 5]})],
-			[4, {"x": 74, "h": 17, "lean": 50, "bow": -4, "head": 20, "r": [-9, -3], "a": 4, "grip": true, "g": -5, "fa": [16, 12], "ba": [-20, 12]}, "in"],
+			[5, Kit.mix(PUSH, {"x": 46, "h": 18, "lean": 44, "r": [-10, -3], "a": 164, "fa": [-20, 14], "ba": [14, 9]})],
+			[4, {"x": 80, "h": 17, "lean": 50, "bow": -4, "head": 20, "r": [-9, -3], "a": 4, "grip": true, "g": -5, "fa": [16, 12], "ba": [-20, 12]}, "in"],
 			[2, {"x": 104, "h": 17, "lean": 64, "bow": -4, "head": 16, "r": [19, 2], "a": 0, "f": [122, 0], "b": [76, 0]}, "hit"],
 			[6, {"x": 134, "h": 15, "f": [152, 0], "b": [106, 0]}, "out"]],
-			{"x": 142, "h": 15, "f": [160, 0], "b": [114, 0]}, 142, {"effects": [{"k": "blaze_lance", "f": 11, "len": 9, "angle": 0, "size": 1.6, "seed": 3}, Red.burst(11, 0.9, 4, [168, 24])]}),
+			{"x": 142, "h": 15, "f": [160, 0], "b": [114, 0]}, 142, {"start": Moving.stride(), "effects": [{"k": "blaze_lance", "f": 11, "len": 9, "angle": 0, "size": 1.6, "seed": 3}, Red.burst(11, 0.9, 4, [168, 24])]}),
 		brake.call("attack_run_heavy_06_taran", "Ram: the shoulder goes in with the whole run behind it, and while the opponent flies the sword is torn up under him.", [
 			[4, PUSH],
 			[4, {"x": 70, "h": 18, "lean": 50, "bow": -5, "head": 24, "r": [-17, -6], "a": 199, "l": [6, -10], "f": [88, 0], "b": [48, 0]}, "hit"],

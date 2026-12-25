@@ -21,12 +21,12 @@ Notes:
 |---|---|---|---|---|---|
 | **Locomotion** | | | | | |
 | Idle / stance | 🟡 | 🟡 | 🔴 | 🔴 | v45 `idle` |
-| Walk | 🟡 | 🟡 | 🔴 | 🔴 | v45 `walk`; new: `variants/red/walk_*`, waiting for Dawid's pick (#43) |
-| Walk turn | 🟡 | 🟡 | 🔴 | 🔴 | v45 `walkTurn` |
-| Run start | 🟡 | 🟡 | 🔴 | 🔴 | v45 `runStart` |
-| Run | 🟡 | 🟡 | 🔴 | 🔴 | v45 `run`; new: `variants/red/run_*`, waiting for Dawid's pick (#43) |
-| Run turn / brake | 🟡 | 🟡 | 🔴 | 🔴 | v45 `runTurn` |
-| Run stop | 🔴 | 🟡 | 🔴 | 🔴 |  |
+| Walk | 🟡 | 🟡 | 🔴 | 🔴 | v45 `walk`; Dawid took no. 6 `walk_06_na_karku` (#43) |
+| Walk turn | 🟡 | 🟡 | 🔴 | 🔴 | v45 `walkTurn`; new: `variants/red/walk_turn_*`, waiting for Dawid's pick (#43) |
+| Run start | 🟡 | 🟡 | 🔴 | 🔴 | v45 `runStart`; new: `variants/red/run_start_*`, waiting for Dawid's pick (#43) |
+| Run | 🟡 | 🟡 | 🔴 | 🔴 | v45 `run`; Dawid took no. 8 `run_08_ramiona_w_tyl` (#43) |
+| Run turn / brake | 🟡 | 🟡 | 🔴 | 🔴 | v45 `runTurn`; new: `variants/red/run_turn_*`, waiting for Dawid's pick (#43) |
+| Run stop | 🟡 | 🟡 | 🔴 | 🔴 | `variants/red/run_stop_*`, waiting for Dawid's pick (#43) |
 | Ground dash | 🟡 | 🟡 | 🔴 | 🔴 | v45 `dash` |
 | Air dash | ⚪ | 🟡 | 🔴 | 🔴 | red has no air dash |
 | Crouch | 🟡 | 🟡 | 🔴 | 🔴 | v45 `crouch40` |
