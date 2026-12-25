@@ -8,6 +8,7 @@ Owner: Dawid. Newest first. A newer line wins over an older one and over everyth
 - **Light attack ahead** (Dawid 2026-12-22): no. 4 *Obrót* (`attack_side_light_04_obrot`). No. 8 *Fala* and 10 *Taran* suit the diagonal, so they are in that pool too; still to be seen.
 - **Light attack diagonally up** (Dawid 2026-12-22): no. 7 *Kop* (`attack_diag_light_07_kop`). **Straight up:** no. 1, his own old *Wybicie* (v44 `attack3`).
 - **Heavy ground attacks** (Dawid 2026-12-22): ahead no. 7 *Szarża* (`attack_side_heavy_07_szarza`), diagonally up no. 9 *Fala* (`attack_diag_heavy_09_fala`), up no. 8 *Śmigło* (`attack_up_heavy_08_smiglo`).
+- **Overhead and run attacks** (Dawid 2026-12-25): overhead light no. 5 *Tupnięcie* (`attack_over_light_05_tupniecie`), heavy no. 6 *Wielkie koło* (`attack_over_heavy_06_wielkie_kolo`); out of the run light no. 3 *Pchnięcie* (`attack_run_light_03_pchniecie`), heavy no. 5 *Szarża* (`attack_run_heavy_05_szarza`).
 
 ## 2026-12-22: blue's animation set (#231)
 - **Blue gets a full animation set in variants** (Dawid, 2026-12-21/22): 10 variants of each of his 3 skills, 20 ults, 5 variants of every other move in [ANIMATION_STATUS.md](ANIMATION_STATUS.md). He approved the storyboards and the full list of moves.
