@@ -43,11 +43,11 @@ Notes:
 | Landing light / heavy | 🟡 | 🟡 | 🔴 | 🔴 | Dawid took light no. 1 `land_light_01_spokojnie`, heavy no. 3 `land_heavy_03_krater` (#43) |
 | Drop through platform | 🟡 | 🟡 | 🔴 | 🔴 | `variants/red/platform_drop_*`: Dawid took none (they stopped in the air), corrected, waiting for his pick (#43) |
 | **Wall and ledge** | | | | | |
-| Walk / run up to wall | 🟡 | 🟡 | 🔴 | 🔴 | v45 `wallWalk`, `wallRun` |
-| Idle against wall | 🟡 | 🟡 | 🔴 | 🔴 | v45 `wallIdle` |
-| Wall slide | 🟡 | ⚪ | 🔴 | 🔴 | v45 `wallSlide40`; blue stands on his spear stuck in the wall instead |
+| Walk / run up to wall | 🟡 | 🟡 | 🔴 | 🔴 | v45 `wallWalk`, `wallRun`; new: `variants/red/wall_approach_*`, `wall_run_in_*`, waiting for Dawid's pick (#43) |
+| Idle against wall | 🟡 | 🟡 | 🔴 | 🔴 | v45 `wallIdle`; new: `variants/red/wall_idle_*` (one pool with the approach), waiting for Dawid's pick (#43) |
+| Wall slide | 🟡 | ⚪ | 🔴 | 🔴 | v45 `wallSlide40`; new: `variants/red/wall_slide_*`, waiting for Dawid's pick (#43); blue stands on his spear stuck in the wall instead |
 | Wall jump | ⚪ | 🟡 | 🔴 | 🔴 | red: no wall jump |
-| Ledge hang | 🟡 | 🟡 | 🔴 | 🔴 | v45 `wallHang` (Z1) |
+| Ledge hang | 🟡 | 🟡 | 🔴 | 🔴 | v45 `wallHang` (Z1); new, with the grab: `variants/red/ledge_grab_*`, waiting for Dawid's pick (#43); climb, jump away and attack follow the picked hang |
 | Ledge look (8 directions) | 🟡 | 🟡 | 🔴 | 🔴 | v45 `wallLook*` |
 | Ledge climb | 🟡 | 🟡 | 🔴 | 🔴 | v45 `wallClimb` (W2) |
 | Ledge jump away | 🟡 | 🟡 | 🔴 | 🔴 | v45 J01–J10; candidates J03, J07, J10 |
