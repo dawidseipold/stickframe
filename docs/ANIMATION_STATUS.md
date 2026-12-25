@@ -36,22 +36,22 @@ Notes:
 | **Jumps** | | | | | |
 | Jump up (start / rise / apex / fall / land) | 🟡 | 🟡 | 🔴 | 🔴 | v45 `jump`, split into state clips; Dawid took this old clip (#43) |
 | Side jump | 🟡 | 🟡 | 🔴 | 🔴 | v45 `sideJump`; Dawid took this old clip (#43) |
-| Walk jump | 🟡 | 🟡 | 🔴 | 🔴 | v45 `walkJump`; Dawid took this old clip (#43) |
-| Run jump | 🟡 | 🟡 | 🔴 | 🔴 | v45 `runJump`; Dawid took this old clip (#43) |
+| Walk jump | 🟡 | 🟡 | 🔴 | 🔴 | v45 `walkJump`; Dawid took this old clip, fitted to his walk: `jump_walk_01_stary` (#43) |
+| Run jump | 🟡 | 🟡 | 🔴 | 🔴 | v45 `runJump`; Dawid took this old clip, fitted to his run: `jump_run_01_stary` (#43) |
 | Double jump | 🟡 | 🟡 | 🔴 | 🔴 | Dawid took no. 7 `jump_double_07_sruba` (#43) |
 | Fast fall | 🟡 | 🟡 | 🔴 | 🔴 | v45 `fastDrop`; Dawid took no. 2 `fast_fall_02_wbicie` (#43) |
 | Landing light / heavy | 🟡 | 🟡 | 🔴 | 🔴 | Dawid took light no. 1 `land_light_01_spokojnie`, heavy no. 3 `land_heavy_03_krater` (#43) |
-| Drop through platform | 🟡 | 🟡 | 🔴 | 🔴 | `variants/red/platform_drop_*`: Dawid took none (they stopped in the air), corrected, waiting for his pick (#43) |
+| Drop through platform | 🟡 | 🟡 | 🔴 | 🔴 | Dawid took no. 1 `platform_drop_01_spokojnie` (#43) |
 | **Wall and ledge** | | | | | |
-| Walk / run up to wall | 🟡 | 🟡 | 🔴 | 🔴 | v45 `wallWalk`, `wallRun`; new: `variants/red/wall_approach_*`, `wall_run_in_*`, waiting for Dawid's pick (#43) |
-| Idle against wall | 🟡 | 🟡 | 🔴 | 🔴 | v45 `wallIdle`; new: `variants/red/wall_idle_*` (one pool with the approach), waiting for Dawid's pick (#43) |
-| Wall slide | 🟡 | ⚪ | 🔴 | 🔴 | v45 `wallSlide40`; new: `variants/red/wall_slide_*`, waiting for Dawid's pick (#43); blue stands on his spear stuck in the wall instead |
+| Walk / run up to wall | 🟡 | 🟡 | 🔴 | 🔴 | v45 `wallWalk`, `wallRun`; Dawid took no. 2 `wall_approach_02_dlon` and no. 3 `wall_run_in_03_bark`, without its explosion (#43) |
+| Idle against wall | 🟡 | 🟡 | 🔴 | 🔴 | v45 `wallIdle`; Dawid took no. 2 `wall_idle_02_dlon` (#43) |
+| Wall slide | 🟡 | ⚪ | 🔴 | 🔴 | v45 `wallSlide40`; Dawid took no. 2 `wall_slide_02_ostrze` (#43); blue stands on his spear stuck in the wall instead |
 | Wall jump | ⚪ | 🟡 | 🔴 | 🔴 | red: no wall jump |
-| Ledge hang | 🟡 | 🟡 | 🔴 | 🔴 | v45 `wallHang` (Z1); new, with the grab: `variants/red/ledge_grab_*`, waiting for Dawid's pick (#43); climb, jump away and attack follow the picked hang |
+| Ledge hang | 🟡 | 🟡 | 🔴 | 🔴 | v45 `wallHang` (Z1); Dawid took this old hang (#43) |
 | Ledge look (8 directions) | 🟡 | 🟡 | 🔴 | 🔴 | v45 `wallLook*` |
-| Ledge climb | 🟡 | 🟡 | 🔴 | 🔴 | v45 `wallClimb` (W2) |
-| Ledge jump away | 🟡 | 🟡 | 🔴 | 🔴 | v45 J01–J10; candidates J03, J07, J10 |
-| Ledge attack | 🔴 | 🟡 | 🔴 | 🔴 |  |
+| Ledge climb | 🟡 | 🟡 | 🔴 | 🔴 | v45 `wallClimb` (W2); new: `variants/red/ledge_climb_*`, waiting for Dawid's pick (#43) |
+| Ledge jump away | 🟡 | 🟡 | 🔴 | 🔴 | v45 J01–J10; candidates J03, J07, J10; new: `variants/red/ledge_jump_*`, waiting for Dawid's pick (#43) |
+| Ledge attack | 🟡 | 🟡 | 🔴 | 🔴 | `variants/red/ledge_attack_*`, waiting for Dawid's pick (#43) |
 | **Ground attacks (light + heavy each)** | | | | | |
 | Forward | 🟡 | 🟡 | 🔴 | 🔴 | v45 `attack1` Wypad, `variant3` Przebicie (one clip each, no L/H split); light: `variants/red/attack_side_light_*`, eight new next to these two, Dawid took no. 4 `attack_side_light_04_obrot`; heavy: no. 7 `attack_side_heavy_07_szarza` (#43) |
 | Up-forward | 🟡 | 🟡 | 🔴 | 🔴 | v45 `attack2` Podcięcie, `variant4` Skos; light: Dawid took no. 7 `attack_diag_light_07_kop`; heavy: no. 9 `attack_diag_heavy_09_fala` (#43) |
