@@ -59,11 +59,11 @@ Notes:
 | Overhead | 🟡 | ⚪ | 🔴 | 🔴 | wanted for red (Dawid 2026-12-15); own input: down + attack; light no. 5 `attack_over_light_05_tupniecie`, heavy no. 6 `attack_over_heavy_06_wielkie_kolo` (#43) |
 | Run attack | 🟡 | 🟡 | 🔴 | 🔴 | light no. 3 `attack_run_light_03_pchniecie`, heavy no. 5 `attack_run_heavy_05_szarza` (#43) |
 | **Air attacks (light + heavy each)** | | | | | |
-| Forward | 🟡 | 🟡 | 🔴 | 🔴 | v45 `air2`; light: `variants/red/attack_air_side_light_*`, waiting for Dawid's pick (#43) |
-| Up | 🟡 | 🟡 | 🔴 | 🔴 | v45 `air1`; light: `variants/red/attack_air_up_light_*`, waiting for Dawid's pick (#43) |
-| Down | 🟡 | 🟡 | 🔴 | 🔴 | v45 `air4`; light: `variants/red/attack_air_down_light_*`, waiting for Dawid's pick (#43) |
-| Down-forward | 🟡 | 🟡 | 🔴 | 🔴 | v45 `air3`; light: `variants/red/attack_air_diag_down_light_*`, waiting for Dawid's pick (#43) |
-| Up-forward | 🟡 | 🟡 | 🔴 | 🔴 | v45 `air0`; light: `variants/red/attack_air_diag_up_light_*`, waiting for Dawid's pick (#43) |
+| Forward | 🟡 | 🟡 | 🔴 | 🔴 | v45 `air2`; light: `variants/red/attack_air_side_light_*`, heavy: `attack_air_side_heavy_*`, waiting for Dawid's pick (#43) |
+| Up | 🟡 | 🟡 | 🔴 | 🔴 | v45 `air1`; light: `variants/red/attack_air_up_light_*`, heavy: `attack_air_up_heavy_*`, waiting for Dawid's pick (#43) |
+| Down | 🟡 | 🟡 | 🔴 | 🔴 | v45 `air4`; light: `variants/red/attack_air_down_light_*`, heavy: `attack_air_down_heavy_*`, waiting for Dawid's pick (#43) |
+| Down-forward | 🟡 | 🟡 | 🔴 | 🔴 | v45 `air3`; light: `variants/red/attack_air_diag_down_light_*`, heavy: `attack_air_diag_down_heavy_*`, waiting for Dawid's pick (#43) |
+| Up-forward | 🟡 | 🟡 | 🔴 | 🔴 | v45 `air0`; light: `variants/red/attack_air_diag_up_light_*`, heavy: `attack_air_diag_up_heavy_*`, waiting for Dawid's pick (#43) |
 | **Block** | | | | | |
 | Ground block (5 directions, 3 animations) | 🟡 | 🟡 | 🔴 | 🔴 | v45 `groundBlock*` |
 | Air block (8 directions, 5 animations) | 🟡 | 🟡 | 🔴 | 🔴 | v45 `airBlock*` |
