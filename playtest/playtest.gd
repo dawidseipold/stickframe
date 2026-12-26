@@ -62,7 +62,7 @@ F1     this help                                  F2           swap characters
 F3     what the second one does                   F4           speed 1, 1/2, 1/4, 1/10
 F6     zoom                                       F7           knock-outs on / off
 P      pause      N    one tick                   Backspace    start again
-F11    full screen                                F8           speed test (35 s)"""
+F11    full screen                                F9           speed test (35 s)"""
 
 var fighters: Array[PTFighter] = []
 var inputs_pads: Array[int] = [-1, -1]
@@ -497,7 +497,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			_zoom = (_zoom + 1) % VIEW_LABELS.size()
 		KEY_F7:
 			knock_outs = not knock_outs
-		KEY_F8:
+		KEY_F9:
 			if _test_panel.visible:
 				_test_panel.hide()
 			else:
@@ -555,7 +555,7 @@ func _next_test() -> void:
 		var refresh: float = DisplayServer.screen_get_refresh_rate()
 		if refresh > 0.0:
 			_test_rows.append("Your screen shows a new picture every %.1f ms." % (1000.0 / refresh))
-		_test_rows.append("F8 closes this.")
+		_test_rows.append("F9 closes this.")
 		_test_text.text = "\n".join(_test_rows)
 		_test_panel.show()
 		print(_test_text.text)
