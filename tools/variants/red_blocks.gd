@@ -1,7 +1,8 @@
 extends RefCounted
 ## Red's block ahead, on the ground and in the air (#43): up in three ticks, the blow lands on the wide blade, the whole
-## body takes it, and out. No. 1 of both pools is the v44 clip (groundBlock, airBlock), the new ones start at 2. The
-## other directions follow once Dawid has picked. The game holds the guard before the marker impact. Both sides.
+## body takes it, and out. No. 1 of both pools is the v44 clip (groundBlock, airBlock), the new ones start at 2. Dawid
+## picked no. 2 of both (2026-12-26), so that one is there in every direction of the game: on the ground ahead, diagonally
+## up and up, in the air also diagonally down and down; the game turns him round for the ones behind him. The game holds the guard before the marker impact. Both sides.
 ## Key format: variant_kit.gd.
 
 const Kit := preload("res://tools/variants/variant_kit.gd")
@@ -13,11 +14,31 @@ const HELD: int = 5
 ## The blade upright ahead of him, both hands at the handle, the shoulder behind it.
 const WALL: Dictionary = {"h": 18, "lean": 30, "bow": -5, "head": 16, "r": [13, -12], "a": 88, "l": [13, -8]}
 const FEET: Dictionary = {"f": [13, 0], "b": [-21, 0]}
+## The picked block for the other directions: the blade across a blow from up ahead, from above, from below ahead and from
+## below. "guard" is how he holds it, "taken" the blow landing, "thrown" him shoving it away.
+const WAYS: Dictionary = {
+	"diag": {
+		"guard": {"lean": 18, "head": 4, "r": [16, -2], "a": 128, "l": [14, 1]},
+		"taken": {"lean": 16, "head": 14, "r": [11, -4], "a": 134, "l": [9, 0]},
+		"thrown": {"lean": 24, "head": 0, "r": [17, 5], "a": 118, "l": [15, 8]}},
+	"up": {
+		"guard": {"lean": 10, "head": -8, "r": [14, 11], "a": 172, "l": [10, 14]},
+		"taken": {"lean": 18, "head": 6, "r": [13, 5], "a": 176, "l": [9, 9]},
+		"thrown": {"lean": 4, "head": -10, "r": [11, 16], "a": 164, "l": [7, 18]}},
+	"diag_down": {
+		"guard": {"lean": 40, "head": 26, "r": [17, -4], "a": 44, "l": [14, -6]},
+		"taken": {"lean": 34, "head": 30, "r": [12, -4], "a": 50, "l": [9, -6]},
+		"thrown": {"lean": 52, "head": 22, "r": [17, -10], "a": 34, "l": [14, -11]}},
+	"down": {
+		"guard": {"lean": 52, "head": 28, "r": [-7, -18], "a": 6, "l": [0, -19]},
+		"taken": {"lean": 46, "head": 32, "r": [-7, -13], "a": 2, "l": [0, -14]},
+		"thrown": {"lean": 56, "head": 26, "r": [-6, -20], "a": 8, "l": [1, -20]}},
+}
 const LEGS: Dictionary = {"fa": [15, 13], "ba": [-5, 19]}
 
 
 static func clips() -> Array[Dictionary]:
-	return Red.both_sides(_ground() + _air())
+	return Red.both_sides(_ground() + _air() + _other_ways())
 
 
 ## Both feet on the ground round [param x], shoved there by the blow.
@@ -79,3 +100,25 @@ static func _air() -> Array[Dictionary]:
 		_in_air("block_air_side_07_skulony", "Shell: knees and all behind the flat of the blade, the blow rolls him back.", {"lean": 40, "bow": -6, "head": 18, "r": [17, -8], "a": 92, "l": [16, -4], "fa": [14, 6], "ba": [10, 9]}, [
 			[2, {"x": -8, "h": h + 1, "lean": 30, "r": [12, -8], "a": 98, "l": [12, -4], "ring": 2.5}, "hit"], [7, {"x": -28, "h": h + 3, "lean": 24}, "out"]], -30),
 	]
+
+
+## The picked block against blows from the other directions.
+static func _other_ways() -> Array[Dictionary]:
+	var h: float = Red.AIR["h"]
+	var out: Array[Dictionary] = []
+	for way: String in ["diag", "up"]:
+		var on: Dictionary = WAYS[way]
+		# A blow from above drives him into the ground more than back.
+		var push: float = 0.6 if way == "diag" else 0.2
+		out.append(_block("block_%s_02_twardy" % way, "Hard, the blow from %s: the blade across it, he goes down under it on both feet and throws it off with his whole body." % ("up ahead" if way == "diag" else "above"), Kit.mix({"h": 20}, on["guard"]), [
+			[2, _shoved(-9 * push, Kit.mix({"h": 14, "bow": -6, "ring": 2.5}, on["taken"])), "hit"], [7, _shoved(-19 * push, Kit.mix({"h": 12.5}, on["taken"])), "out"],
+			[3, Kit.mix({"x": -8 * push, "h": 24, "bow": -3}, on["thrown"]), "snap"], [3, {}]], -12 * push))
+	for way: String in ["diag", "up", "diag_down", "down"]:
+		var on: Dictionary = WAYS[way]
+		var from := Vector2.from_angle(deg_to_rad({"diag": 45.0, "up": 90.0, "diag_down": -45.0, "down": -90.0}[way]))
+		var tucked: Dictionary = {"fa": [16, 8], "ba": [8, 12]} if from.y > 0.0 else {"fa": [10, 7], "ba": [-15, 7]}
+		var open: Dictionary = {"fa": [8, 21], "ba": [-13, 19]} if from.y > 0.0 else {"fa": [14, 10], "ba": [-19, 8]}
+		out.append(_in_air("block_air_%s_02_twardy" % {"diag": "diag_up"}.get(way, way), "Hard, the blow from %s: small behind the blade, thrown the other way through the air, then he throws it off." % {"diag": "up ahead", "up": "above", "diag_down": "below ahead", "down": "below"}[way], Kit.mix(on["guard"], tucked), [
+			[2, Kit.mix(Kit.mix({"x": -9 * from.x, "h": h - 5 * from.y, "bow": -6, "ring": 2.5}, on["taken"]), tucked), "hit"], [6, {"x": -22 * from.x, "h": h - 13 * from.y}, "out"],
+			[3, Kit.mix(Kit.mix({"x": -20 * from.x, "h": h - 8 * from.y, "bow": -3}, on["thrown"]), open), "snap"], [2, {}]], -20 * from.x))
+	return out

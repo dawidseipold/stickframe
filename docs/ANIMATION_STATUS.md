@@ -65,12 +65,12 @@ Notes:
 | Down-forward | 🟡 | 🟡 | 🔴 | 🔴 | v45 `air3`; light: no. 5 `attack_air_diag_down_light_05_kop`; heavy: the v44 clip (#43) |
 | Up-forward | 🟡 | 🟡 | 🔴 | 🔴 | v45 `air0`; light: the v44 clip; heavy: the v44 clip (#43) |
 | **Block** | | | | | |
-| Ground block (5 directions, 3 animations) | 🟡 | 🟡 | 🔴 | 🔴 | v45 `groundBlock*`; new, ahead only until he picks: `variants/red/block_side_*`, waiting for Dawid's pick (#43) |
-| Air block (8 directions, 5 animations) | 🟡 | 🟡 | 🔴 | 🔴 | v45 `airBlock*`; new, ahead only until he picks: `variants/red/block_air_side_*`, waiting for Dawid's pick (#43) |
+| Ground block (5 directions, 3 animations) | 🟡 | 🟡 | 🔴 | 🔴 | v45 `groundBlock*`; Dawid took no. 2 `block_<way>_02_twardy` (#43) |
+| Air block (8 directions, 5 animations) | 🟡 | 🟡 | 🔴 | 🔴 | v45 `airBlock*`; Dawid took no. 2 `block_air_<way>_02_twardy` (#43) |
 | **Reactions** | | | | | |
-| Hit light / heavy (ground) | 🟡 | 🟡 | 🔴 | 🔴 | `variants/red/hit_light_*`, `hit_heavy_*`, waiting for Dawid's pick (#43) |
-| Hit in air / hitstun | 🟡 | 🟡 | 🔴 | 🔴 | `variants/red/hit_air_*`, waiting for Dawid's pick (#43) |
-| Poise break ground | 🟡 | 🟡 | 🔴 | 🔴 | v45 `groundBreak`; ragdoll in plugin; new: `variants/red/guard_break_*`, waiting for Dawid's pick (#43) |
+| Hit light / heavy (ground) | 🟡 | 🟡 | 🔴 | 🔴 | Dawid took light no. 2 `hit_light_02_brzuch`, heavy no. 6 `hit_heavy_06_miecz_ciagnie` (#43) |
+| Hit in air / hitstun | 🟡 | 🟡 | 🔴 | 🔴 | Dawid took no. 1 `hit_air_01_zgiety` (#43) |
+| Poise break ground | 🟡 | 🟡 | 🔴 | 🔴 | v45 `groundBreak`; ragdoll in plugin; Dawid took no. 2 `guard_break_02_kolano`, the sword deeper in the ground (#43) |
 | Poise break air | 🟡 | 🟡 | 🔴 | 🔴 | v45 `airBreak`; ragdoll in plugin; new: `variants/red/guard_break_air_*`, waiting for Dawid's pick (#43) |
 | Knockdown (ragdoll) | 🔴 | 🔴 | 🔴 | 🔴 | physics, see PHYSICS.md |
 | Get up quick (poise left) | 🟡 | 🟡 | 🔴 | 🔴 | `variants/red/get_up_0*`, waiting for Dawid's pick (#43) |

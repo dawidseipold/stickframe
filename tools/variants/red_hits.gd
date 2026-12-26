@@ -84,9 +84,11 @@ static func _broken() -> Array[Dictionary]:
 	var broken := func(id: String, notes: String, phases: Array, x: float, effects: Array = []) -> Dictionary:
 		return Red.seq(id, notes, phases, {"start": guard, "home": Red.IDLE, "back": 10, "end_x": x, "effects": effects, "fire": LICK, "trail": false, "tail": true, "end_hold": 4})
 	return [
-		broken.call("guard_break_02_kolano", "Knee: the arms fly open, two steps back, down on one knee, he holds himself up on the sword, breathing.", [
-			[2, Kit.mix(OPEN, {"x": -8, "h": 26, "fa": [12, 17]}), "hit"], [4, {"x": -20, "h": 24, "lean": -8, "head": 4, "f": [-5, 0], "ba": [-14, 17]}, "lin"], [5, {"x": -32, "h": 13, "lean": 34, "bow": -6, "head": 26, "R": [15, 33], "a": 270, "L": [13, 35], "f": [-20, 0], "b": [-52, 0]}, "in"],
-			[13, {"h": 14.5, "lean": 30, "head": 22}], [13, {"h": 12.5, "lean": 38, "head": 28}], [8, {"x": -31, "h": 21, "lean": 20, "r": [6, 2], "a": 172, "l": [7, -10], "b": [-44, 0]}, "in"]], -30, [Red.burst(11, 0.45, 3, [-17, 2])]),
+		# The blade sinks in: what is in the ground is not drawn, the tilt shortens it by that much.
+		broken.call("guard_break_02_kolano", "Knee: the arms fly open, two steps back, he rams the sword deep into the ground, sinks onto one knee and hangs on it, breathing; then he tears it out.", [
+			[2, Kit.mix(OPEN, {"x": -8, "h": 26, "fa": [12, 17]}), "hit"], [4, {"x": -20, "h": 25, "lean": -8, "head": 4, "f": [-5, 0], "ba": [-14, 17], "r": [2, 17], "a": 100, "l": [1, 17]}, "lin"],
+			[4, {"x": -30, "h": 19, "lean": 30, "bow": -6, "head": 24, "R": [16, 29], "a": 268, "tilt": 24, "L": [14, 32], "f": [-18, 0], "b": [-48, 0]}, "in", "stuck"], [2, {"x": -32, "h": 12.5, "lean": 44, "head": 26, "R": [17, 18], "tilt": 55, "L": [15, 21], "f": [-20, 0], "b": [-52, 0], "ring": 1.5}, "snap"],
+			[13, {"h": 14, "lean": 39, "head": 22}], [13, {"h": 12, "lean": 46, "head": 30}], [5, {"x": -33, "h": 17, "lean": 26, "head": 20, "R": [14, 25], "tilt": 38, "L": [12, 28]}, "in"], [4, {"x": -31, "h": 22, "lean": 16, "r": [2, 4], "a": 172, "tilt": 0, "l": [7, -10], "b": [-44, 0]}, "snap"]], -30, [Red.burst(9, 0.85, 3, [-14, 3]), Red.flames(11, -14, 0.4, 2), Red.burst(42, 0.4, 5, [-18, 2])]),
 		broken.call("guard_break_03_chwieje", "Reeling: the sword is knocked over his shoulder, he staggers after it, one leg, the other, bent double at the end.", [
 			[2, Kit.mix(OPEN, {"x": -8, "h": 26, "r": [-13, 8], "a": 158, "fa": [14, 16]}), "hit"], [6, {"x": -24, "h": 23, "lean": -12, "bow": -4, "r": [-17, -1], "a": 190, "l": [10, 4], "f": [-12, 0], "ba": [-13, 16]}], [7, {"x": -38, "h": 21, "lean": 14, "yaw": -40, "l": [14, -4], "fa": [10, 15], "b": [-50, 0]}],
 			[7, _feet(-46, 14, 14, {"h": 17, "lean": 50, "bow": -6, "head": 30, "yaw": 0, "r": [-10, -11], "a": 204, "l": [12, -14]}), "out"], [13, {"h": 18.5, "lean": 44, "head": 26}], [10, {"h": 17, "lean": 50, "head": 30}]], -44),
