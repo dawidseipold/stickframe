@@ -17,6 +17,8 @@ The first (and for now only) game using it is *The Destroyers*, a local 1v1 2.5D
 ## Working on the plugin
 Open this folder in Godot 4.8 (`project.godot` at the root is a development project with the plugin enabled), then click the **Stickframe** tab at the top. Headless checks: [tests/README.md](tests/README.md).
 
+The same project holds the [playtest](playtest/README.md): press F5 to play blue against red with the picked animations and their connections.
+
 ## Using it in a game
 Stickframe goes into a game as an ordinary Godot plugin (Dawid, 2026-12-20): `tools/package/make_addon.sh` packs `addons/stickframe/` into `build/stickframe-<version>.zip`; unzip it into the game's project folder and enable **Stickframe** in Project Settings > Plugins. The game uses only `runtime/` and `core/` at runtime (`SFSpritePlayer`, `SFGameAnimation`, `SFEventBus`, `SFFrameData`, `SFDebugOverlay`, `SFImpactDirector`, `SFCinematicPlayer`, `SFCameraTrackPlayer`); the editor part stays in the editor. How a baked move maps onto The Destroyers: [DATA_FORMATS.md](docs/DATA_FORMATS.md#mapping-to-the-destroyers).
 
@@ -24,6 +26,7 @@ Stickframe goes into a game as an ordinary Godot plugin (Dawid, 2026-12-20): `to
 | Doc | What it answers |
 |---|---|
 | [Vision](docs/VISION.md) | What Stickframe is, the pipeline in one page, what "done" feels like. |
+| [Handoff](docs/HANDOFF.md) | Where the work stands now (2026-12-26) and what comes next. |
 | [Decisions](docs/DECISIONS.md) | Every decision the owner made, with dates. Wins over anything older. |
 | [Architecture](docs/ARCHITECTURE.md) | Modules, plugin layout, editor vs runtime, how the game consumes it. |
 | [Editor and UI](docs/EDITOR_UI.md) | Screens, workflows, UI quality bar, feature list. |

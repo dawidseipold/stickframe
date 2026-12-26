@@ -1,0 +1,13 @@
+; The pixel loops of the stick model's effects in C++ (native/stickframe_fast). Optional: without the
+; library for a platform the same loops run in GDScript, only slower (SFFast).
+[configuration]
+
+entry_symbol = "stickframe_fast_init"
+compatibility_minimum = "4.4"
+; On Windows the editor then loads a copy, so `git pull` can replace the library while it is open.
+reloadable = true
+
+[libraries]
+
+linux.x86_64 = "res://addons/stickframe/core/fast/bin/libstickframe_fast.linux.x86_64.so"
+windows.x86_64 = "res://addons/stickframe/core/fast/bin/stickframe_fast.windows.x86_64.dll"

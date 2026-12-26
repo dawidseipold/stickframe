@@ -32,17 +32,17 @@ const LIGHT: float = 0.5
 const EMBER_GRAVITY: float = 210.0
 const ROOM: int = 14
 
+## The shapes in the order the C++ loop knows them.
+const SHAPES: Array[String] = ["slash", "burst", "jet", "ground", "pillar"]
+
 static var _noise: FastNoiseLite
 
 
 static func draw(image: Image, figure: Image, clip: SFStickClip, view: SFStickView, e: SFStickEffect, p: Dictionary, ctx: Dictionary) -> void:
-	if _noise == null:
-		_noise = FastNoiseLite.new()
-		_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-		_noise.fractal_octaves = 2
-		_noise.fractal_gain = 0.35
-		_noise.frequency = NOISE_FREQUENCY
-	_noise.seed = int(ctx[&"seed"])
+	if SFFast.is_available():
+		_draw_fast(image, figure, clip, view, e, p, ctx)
+		return
+	_noise = _make_noise(int(ctx[&"seed"]))
 	var iw: int = image.get_width()
 	var ih: int = image.get_height()
 	var t: float = ctx[&"t"]
@@ -113,6 +113,56 @@ static func draw(image: Image, figure: Image, clip: SFStickClip, view: SFStickVi
 	_embers(image, figure, view, p, ctx, swing, origin, floor_y, palette)
 
 
+static func _make_noise(seed: int) -> FastNoiseLite:
+	var noise := FastNoiseLite.new()
+	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	noise.fractal_octaves = 2
+	noise.fractal_gain = 0.35
+	noise.frequency = NOISE_FREQUENCY
+	noise.seed = seed
+	return noise
+
+
+## The same with the C++ loop. Its own noise each time, so several can draw at once on other threads.
+static func _draw_fast(image: Image, figure: Image, clip: SFStickClip, view: SFStickView, e: SFStickEffect, p: Dictionary, ctx: Dictionary) -> void:
+	var t: float = ctx[&"t"]
+	var size: float = ctx[&"size"]
+	var origin: Vector2 = view.to_screen(ctx[&"o"])
+	var floor_y: float = view.to_screen(Vector3((ctx[&"o"] as Vector3).x, 0.0, 0.0)).y
+	var shape: String = p[&"blaze"] if SHAPES.has(p[&"blaze"]) else "jet"
+	var swing: Dictionary = {}
+	var shift := Vector2.ZERO
+	var area := Rect2i()
+	var frame := Transform2D.IDENTITY
+	if shape == "slash":
+		swing = _swing_lines(clip, view, ctx)
+		if swing.is_empty():
+			return
+		var flown: float = maxf(0.0, t - float(swing[&"end"]))
+		shift = view.direction_on_screen(ctx[&"f"]) * float(p.get(&"fly", 0.0)) * flown * 0.001
+	else:
+		var along: Vector2 = view.direction_on_screen(ctx[&"h"] if shape == "ground" else ctx[&"f"])
+		along = along.normalized() if along.length_squared() > 1e-6 else Vector2.RIGHT
+		if shape == "pillar":
+			along = Vector2.RIGHT
+		frame = Transform2D(along, -along.orthogonal() if along.x < 0.0 else along.orthogonal(), origin)
+		area = _area(shape, p, ctx, frame)
+	var back: Transform2D = frame.affine_inverse()
+	var emit: float = minf(float(ctx[&"emit"]), 1e12)
+	var numbers := PackedFloat64Array([SHAPES.find(shape), t, float(p.get(&"life", 260.0)), float(p.get(&"warp", 7.0)) * size, shift.x, shift.y, floor_y,
+		float(bool(p.get(&"smoke", true))), float(bool(p.get(&"in_front", false))), size, float(p.get(&"reach", 40.0)) * size, float(p.get(&"width", 20.0)) * size,
+		float(p.get(&"grow_ms", 60.0)), emit, float(swing.get(&"end", 0.0)), back.x.x, back.x.y, back.y.x, back.y.y, back.origin.x, back.origin.y,
+		area.position.x, area.position.y, area.size.x, area.size.y])
+	var palette: Array = SFStickFx._palette(e)
+	var lines: PackedFloat64Array = swing.get(&"lines", PackedFloat64Array())
+	var drawn: Variant = SFFast.kernels().call(&"blaze", image.get_data(), figure.get_data(), image.get_width(), image.get_height(), numbers,
+		_make_noise(int(ctx[&"seed"])), lines, lines.size() / 5, SFFast.bytes(palette), palette.size())
+	if drawn == null:
+		return
+	SFFast.put(image, drawn)
+	_embers(image, figure, view, p, ctx, swing, origin, floor_y, palette)
+
+
 ## The figure's edge towards the fire takes its colour.
 static func _light(image: Image, figure: Image, area: Rect2i, heat: PackedFloat32Array, palette: Array) -> void:
 	var w: int = area.size.x
@@ -136,17 +186,43 @@ static func _light(image: Image, figure: Image, area: Rect2i, heat: PackedFloat3
 
 ## The band the blade swept: for every pixel when it passed (ms, -1 = never) and how far out on the blade
 ## (0 the inner edge, 1 the tip). {} when it did not swing.
-static func _swing(clip: SFStickClip, view: SFStickView, ctx: Dictionary, p: Dictionary, iw: int, ih: int) -> Dictionary:
-	var ms: float = 1000.0 / float(ctx[&"rate"])
-	var last: float = minf(float(ctx[&"t"]), float(ctx[&"emit"]))
-	var size: float = ctx[&"size"]
+static func _swing(clip: SFStickClip, view: SFStickView, ctx: Dictionary, _p: Dictionary, iw: int, ih: int) -> Dictionary:
+	var swing: Dictionary = _swing_lines(clip, view, ctx)
+	if swing.is_empty():
+		return {}
 	var when := PackedFloat32Array()
 	when.resize(iw * ih)
 	when.fill(-1.0)
 	var out := PackedFloat32Array()
 	out.resize(iw * ih)
-	var births: Array = []
 	var box := Rect2i()
+	var lines: PackedFloat64Array = swing[&"lines"]
+	for i in range(0, lines.size(), 5):
+		var from := Vector2(lines[i], lines[i + 1])
+		var to := Vector2(lines[i + 2], lines[i + 3])
+		var dots: int = ceili(from.distance_to(to) * 1.4)
+		for d in dots + 1:
+			var share: float = float(d) / dots
+			var at := Vector2i(from.lerp(to, share).round())
+			if at.x < 0 or at.y < 0 or at.x >= iw or at.y >= ih:
+				continue
+			when[at.y * iw + at.x] = lines[i + 4]
+			out[at.y * iw + at.x] = share
+			box = Rect2i(at, Vector2i.ONE) if box.size == Vector2i.ZERO else box.expand(at)
+	if box.size == Vector2i.ZERO:
+		return {}
+	swing.merge({&"when": when, &"out": out, &"box": box})
+	return swing
+
+
+## Where the burning part of the blade passed: lines (from, to, when, five numbers each), where embers
+## are born, and when the swing ended. {} when it did not swing.
+static func _swing_lines(clip: SFStickClip, view: SFStickView, ctx: Dictionary) -> Dictionary:
+	var ms: float = 1000.0 / float(ctx[&"rate"])
+	var last: float = minf(float(ctx[&"t"]), float(ctx[&"emit"]))
+	var size: float = ctx[&"size"]
+	var lines := PackedFloat64Array()
+	var births: Array = []
 	var end: float = 0.0
 	var before: Array = _blade(clip, ctx, view, 0.0)
 	var i: int = 1
@@ -167,23 +243,15 @@ static func _swing(clip: SFStickClip, view: SFStickView, ctx: Dictionary, p: Dic
 				var arm: Vector2 = (before[1] as Vector2).rotated(turn * u) * lerpf(1.0, (now[1] as Vector2).length() / maxf(1.0, (before[1] as Vector2).length()), u)
 				var from: Vector2 = root + arm * BLADE_FROM
 				var to: Vector2 = root + arm * (1.0 + (BLADE_TO - 1.0) * size)
-				var dots: int = ceili(from.distance_to(to) * 1.4)
-				for d in dots + 1:
-					var share: float = float(d) / dots
-					var at := Vector2i(from.lerp(to, share).round())
-					if at.x < 0 or at.y < 0 or at.x >= iw or at.y >= ih:
-						continue
-					when[at.y * iw + at.x] = born
-					out[at.y * iw + at.x] = share
-					box = Rect2i(at, Vector2i.ONE) if box.size == Vector2i.ZERO else box.expand(at)
+				lines.append_array(PackedFloat64Array([from.x, from.y, to.x, to.y, born]))
 				if s % 6 == 0:
 					births.append([to, (tip1 - tip0) / ms * 1000.0, born])
 			end = i * ms
 		before = now
 		i += 1
-	if box.size == Vector2i.ZERO:
+	if lines.is_empty():
 		return {}
-	return {&"when": when, &"out": out, &"box": box, &"births": births, &"end": end}
+	return {&"lines": lines, &"births": births, &"end": end}
 
 
 ## The blade on the screen [param ms] after the start: [hand, from the hand to the tip].

@@ -9,6 +9,9 @@ const REFS: String = "res://tests/data/stick_v44"
 const FX_REFS: String = "res://tests/data/stick_v44_fx"
 const SAVE_DIR: String = "user://test_stick"
 
+## The compilers may round a sine differently in the last place: a stray pixel is fine.
+const FAST_MAX_OFF: int = 4
+
 var _data: Dictionary
 
 
@@ -24,6 +27,7 @@ func _initialize() -> void:
 	_check_effects()
 	await _check_particles()
 	_check_skills()
+	await _check_fast()
 	await _check_bake()
 	await _check_workspace()
 	finish()
@@ -34,6 +38,28 @@ func _clip(source: String) -> Dictionary:
 		if c["source"] == source:
 			return c
 	return {}
+
+
+## The C++ loops (SFFast) draw the same pixels as the GDScript ones.
+func _check_fast() -> void:
+	if SFFast.kernels() == null:
+		print("skip the C++ loops: no library for this platform")
+		return
+	for at: Array in [["blue/attack_side_light_05_mlynek", 14], ["blue/attack_side_heavy_08_z_gory", 24], ["blue/skill2_08_wegorz", 60],
+			["red/attack_over_heavy_06_wielkie_kolo", 16], ["red/attack_side_heavy_07_szarza", 30]]:
+		var clip: SFStickClip = load("res://animations/variants/%s.tres" % at[0])
+		var pictures: Array[Image] = []
+		for fast: bool in [false, true]:
+			SFFast.enabled = fast
+			var view := SFStickView.new(0.0, Vector3.ZERO, Vector2(250, 250))
+			var frame: int = floori(at[1] * clip.rate / 60.0)
+			var image: Image = SFStickRaster.render(SFStickTiming.pose_at_tick(clip, at[1]), clip.color, Vector2i(560, 330), view)
+			SFStickFx.apply(image, clip, frame, view)
+			await SFStickParticles.new().draw(image, clip, at[1], view)
+			pictures.append(image)
+		SFFast.enabled = true
+		var off: int = _differing_pixels(pictures[0], pictures[1])
+		expect(off >= 0 and off <= FAST_MAX_OFF, "C++ draws %s like GDScript (%d pixels off)" % [at[0], off])
 
 
 ## Renders a v44 frame of an imported clip where v44 drew it (frame pixels).

@@ -33,6 +33,7 @@ addons/stickframe/
 │  │                             weapon swing, ragdoll settings, tuning
 │  ├─ deform/                    2D exaggeration (bone stretch per frame)
 │  ├─ fx/                        smear and weapon trail, fire, explosion, sparks, ice, water, wind (seeded)
+│  ├─ fast/                      SFFast: the effects' pixel loops in C++ (native/stickframe_fast), optional (#236)
 │  ├─ render/                    pixel look (palette, light, pixelation), cameras with their own pixel
 │  │                             scale, camera and shot solvers, fisheye and film passes
 │  ├─ events/                    event tracks, built-in and custom types, variables, editing helpers

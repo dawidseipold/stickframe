@@ -2,6 +2,9 @@
 
 Owner: Dawid. Newest first. A newer line wins over an older one and over everything in [legacy/](legacy/). Add a line whenever Dawid decides something; never rewrite history, strike it through instead.
 
+## 2026-12-26: effects in real time (#236)
+- **Effects must be usable in real time** (Dawid 2026-12-26): too much of them depends on the gameplay, so baking every case would take too many sprites. A skill used in the air must not show a flat ground under it.
+
 ## 2026-12-22: red's animation set (#43)
 - **All of red's moves are gone through again, one kind at a time, about ten versions each** (Dawid 2026-12-22): the moves he already has go into the same numbered pool as the new ones, and Dawid picks by number, as with blue.
 - **Red gets new fire effects with these moves, made by Claude** (Dawid 2026-12-22). For red's fire this wins over "visual effects are made by ChatGPT" (2026-12-20).

@@ -57,6 +57,9 @@ var _parts: Array[Dictionary] = []
 # {p, v, born, life, size, flat, seed}
 var _puffs: Array[Dictionary] = []
 var _chip_body: Dictionary = {}
+# The same grains and drawing in C++ (SFFast), or null: then all of it runs here. New grains wait in
+# _parts until the next tick or picture.
+var _fast: RefCounted
 
 
 func _init(s: SFIceSettings = null) -> void:
@@ -67,6 +70,7 @@ func _init(s: SFIceSettings = null) -> void:
 ## Starts again from no ice, everything fixed by the seed.
 func reset() -> void:
 	tick = -1
+	_fast = SFFast.make() if SFFast.is_available() else null
 	_plan = plan(settings)
 	_rng.seed = hash([settings.rng_seed, "ice build"])
 	_clusters.clear()
@@ -105,6 +109,8 @@ func step() -> void:
 		if tick >= int(m[&"born"]):
 			m[&"p"] = (m[&"p"] as Vector3) + (m[&"v"] as Vector3) * _DT
 			m[&"v"] = (m[&"v"] as Vector3) * 0.985
+	if _fast != null:
+		return
 	# Forget what is over (planned ones not yet born stay).
 	var keep: Array[Dictionary] = []
 	for q in _parts:
@@ -411,12 +417,8 @@ func _build_assembly(c: Dictionary) -> void:
 	var pieces: Array[Dictionary] = []
 	for layer: Array in [[0.82, 0.08, 0.55, 14], [1.0, 0.45, 0.9, 24]]:
 		var built: Array[Dictionary] = []
-		for cell in SFIceCrystal.fracture(_rng, planes, int(layer[3])):
-			var cen: Vector3 = _centre(SFIceCrystal.corners(cell[&"planes"]))
-			var b: Dictionary = SFIceCrystal.body(cell[&"planes"], cell[&"inner"], cen)
-			if (b[&"tris"] as PackedVector3Array).is_empty():
-				continue
-			built.append({&"body": b, &"home": cen * float(layer[0]), &"scale": float(layer[0])})
+		for b in SFIceCrystal.pieces(_rng, planes, int(layer[3])):
+			built.append({&"body": b, &"home": (b[&"centre"] as Vector3) * float(layer[0]), &"scale": float(layer[0])})
 		# Shuffle with our own generator (deterministic).
 		for i in range(built.size() - 1, 0, -1):
 			var j: int = _rng.randi_range(0, i)
@@ -842,20 +844,12 @@ func _fracture(c: Dictionary, crack: int) -> void:
 	var dmax: float = 0.1
 	for cr: Dictionary in crystals:
 		var wp: Array[Plane] = SFIceCrystal.transform_planes(cr[&"planes"], xf)
-		var cells: Array[Dictionary] = []
+		var count: int = 1
 		if float(cr[&"length"]) * xf.basis.get_scale().y > 0.45:
-			cells = SFIceCrystal.fracture(_rng, wp, clampi(int(float(cr[&"length"]) * 3.0), 3, 11))
-		else:
-			cells = [{&"planes": wp, &"inner": PackedByteArray(), &"seed": Vector3.ZERO}]
+			count = clampi(int(float(cr[&"length"]) * 3.0), 3, 11)
 		var ccen: Vector3 = _centre(SFIceCrystal.corners(wp))
-		for cell in cells:
-			var pts: PackedVector3Array = SFIceCrystal.corners(cell[&"planes"])
-			if pts.size() < 4:
-				continue
-			var cen: Vector3 = _centre(pts)
-			var b: Dictionary = SFIceCrystal.body(cell[&"planes"], cell[&"inner"], cen)
-			if (b[&"tris"] as PackedVector3Array).is_empty():
-				continue
+		for b in SFIceCrystal.pieces(_rng, wp, count):
+			var cen: Vector3 = b[&"centre"]
 			var dist: float = cen.distance_to(origin)
 			dmax = maxf(dmax, dist)
 			var outdir := Vector3(cen.x - ccen.x, (cen.y - ccen.y) * 0.3, cen.z - ccen.z)
@@ -915,10 +909,7 @@ func _sim_pieces() -> void:
 		v.y -= _GRAVITY * _DT
 		var pos: Vector3 = (p[&"pos"] as Vector3) + v * _DT
 		var basis: Basis = p[&"basis"]
-		var low: float = 1e9
-		for lv in ((p[&"body"] as Dictionary)[&"corners"] as PackedVector3Array):
-			low = minf(low, (basis * lv).y)
-		var floor_y: float = -low
+		var floor_y: float = -_lowest((p[&"body"] as Dictionary)[&"corners"], basis)
 		if pos.y < floor_y:
 			if absf(v.y) > 1.4 and float(p[&"rad"]) > 0.04:
 				_shatter_piece(p, v)
@@ -946,6 +937,15 @@ func _sim_pieces() -> void:
 			p[&"basis"] = Basis(ang.normalized(), ang.length() * _DT) * basis
 
 
+func _lowest(corners: PackedVector3Array, basis: Basis) -> float:
+	if _fast != null:
+		return _fast.call(&"crystal_lowest", corners, _numbers_of(Transform3D(basis)), corners.size())
+	var low: float = 1e9
+	for p in corners:
+		low = minf(low, (basis * p).y)
+	return low
+
+
 ## A hard landing: the piece bursts into tiny shards and powder sampled over its surface.
 func _shatter_piece(p: Dictionary, v: Vector3) -> void:
 	var b: Dictionary = p[&"body"]
@@ -955,6 +955,10 @@ func _shatter_piece(p: Dictionary, v: Vector3) -> void:
 		return
 	var xf := Transform3D(p[&"basis"], p[&"pos"])
 	var count: int = int(clampf(pow(float(p[&"rad"]), 2.0) * 900.0, 4.0, 220.0))
+	if _fast != null:
+		_hand_over()
+		_fast.call(&"parts_shatter", tris, PackedFloat64Array([n, count, tick, _ART_PIXEL]), _numbers_of(xf), PackedFloat64Array([v.x, v.z]), _rng)
+		return
 	for k in count:
 		var t: int = _rng.randi() % n
 		var u: float = _rng.randf()
@@ -976,6 +980,10 @@ func _shatter_piece(p: Dictionary, v: Vector3) -> void:
 ## Fixed-step motion: shards fly with drag and gravity and settle (then melt soon); powder floats
 ## and slows; dust drifts; charge motes follow their spiral path.
 func _sim_parts() -> void:
+	if _fast != null:
+		_hand_over()
+		_fast.call(&"parts_step", tick, _rng)
+		return
 	for q in _parts:
 		var born: int = q[&"born"]
 		if tick < born:
@@ -1009,6 +1017,68 @@ func _sim_parts() -> void:
 		q[&"v"] = v
 
 
+## Gives new grains to the C++ side.
+func _hand_over() -> void:
+	if _parts.is_empty():
+		return
+	var rows := PackedFloat64Array()
+	rows.resize(_parts.size() * 25)
+	var i: int = 0
+	for q in _parts:
+		var p: Vector3 = q[&"p"]
+		var v: Vector3 = q[&"v"]
+		rows[i] = p.x
+		rows[i + 1] = p.y
+		rows[i + 2] = p.z
+		rows[i + 3] = v.x
+		rows[i + 4] = v.y
+		rows[i + 5] = v.z
+		rows[i + 6] = q[&"kind"]
+		rows[i + 7] = q[&"born"]
+		rows[i + 8] = q[&"life"]
+		rows[i + 9] = q[&"size"]
+		rows[i + 10] = q[&"tone"]
+		rows[i + 11] = float(q[&"fl"])
+		rows[i + 12] = float(q.get(&"drift", false))
+		if q.has(&"path"):
+			var pa: Dictionary = q[&"path"]
+			rows[i + 14] = 1.0
+			for k in 3:
+				rows[i + 15 + k] = (pa[&"from"] as Vector3)[k]
+				rows[i + 18 + k] = (pa[&"to"] as Vector3)[k]
+				rows[i + 21 + k] = (pa[&"axis"] as Vector3)[k]
+			rows[i + 24] = pa[&"spin"]
+		i += 25
+	_fast.call(&"parts_add", rows, _parts.size())
+	_parts.clear()
+
+
+static func _numbers_of(xf: Transform3D) -> PackedFloat64Array:
+	var b: Basis = xf.basis
+	return PackedFloat64Array([b.x.x, b.y.x, b.z.x, b.x.y, b.y.y, b.z.y, b.x.z, b.y.z, b.z.z, xf.origin.x, xf.origin.y, xf.origin.z])
+
+
+## The whole picture by the C++ side: the bodies are only listed here (see _draw_body).
+func _render_fast() -> void:
+	_hand_over()
+	_shapes.clear()
+	_shape_rows.clear()
+	_draw_scene()
+	var mist := PackedFloat64Array()
+	for m in _puffs:
+		var age: int = tick - int(m[&"born"])
+		if age >= 0 and age <= int(m[&"life"]):
+			var p: Vector3 = m[&"p"]
+			var seed: Vector2 = m[&"seed"]
+			mist.append_array(PackedFloat64Array([p.x, p.y, p.z, m[&"size"], m[&"flat"], seed.x, seed.y, m[&"born"], m[&"life"]]))
+	var colours := PackedByteArray()
+	for c in _pal:
+		colours.append_array(c)
+	var numbers := PackedFloat64Array([_w, _h, _px, _origin.x, _origin.y, _facing, _view.x.x, _view.x.y, _view.x.z, _view.y.x, _view.y.y, _view.y.z,
+		_view.z.x, _view.z.y, _view.z.z, _light.x, _light.y, _light.z, tick, _OUTLINE_MIN_PIXELS if settings.outline else 0, _shapes.size() / 3])
+	_buf = _fast.call(&"ice_draw", _buf, numbers, colours, _shapes, _shape_rows, mist, mist.size() / 9)
+
+
 # --- Render ---------------------------------------------------------------------------------------
 
 var _w: int = 0
@@ -1022,6 +1092,9 @@ var _origin := Vector2.ZERO
 var _facing: float = 1.0
 var _view := Basis()
 var _light := Vector3.UP
+# Bodies of this picture for the C++ side: [triangles, normals, inner, ...] and 16 numbers each.
+var _shapes: Array = []
+var _shape_rows := PackedFloat64Array()
 
 
 ## The ice now as an image of [param image_size] art pixels at [param pixel_size] metres per
@@ -1039,15 +1112,18 @@ func render(image_size: Vector2i, pixel_size: float, origin: Vector2, facing: in
 	_light = (_view.x * l.x + _view.y * l.y + _view.z * l.z).normalized()
 	_buf = PackedByteArray()
 	_buf.resize(_w * _h * 4)
-	_depth = PackedFloat32Array()
-	_depth.resize(_w * _h)
-	_depth.fill(-INF)
-	_solid = PackedByteArray()
-	_solid.resize(_w * _h)
+	if _fast == null:
+		_depth = PackedFloat32Array()
+		_depth.resize(_w * _h)
+		_depth.fill(-INF)
+		_solid = PackedByteArray()
+		_solid.resize(_w * _h)
 	_pal.clear()
 	for c in s.get_colours():
 		_pal.append(PackedByteArray([c.r8, c.g8, c.b8, 255]))
-	if tick >= 0 and tick < int(_plan[&"total"]) - 1:
+	if tick >= 0 and tick < int(_plan[&"total"]) - 1 and _fast != null:
+		_render_fast()
+	elif tick >= 0 and tick < int(_plan[&"total"]) - 1:
 		_draw_scene()
 		_draw_parts()
 		_draw_mist()
@@ -1108,6 +1184,11 @@ func _draw_body(b: Dictionary, xf: Transform3D, bias: float, ground: bool, fade:
 	var tris: PackedVector3Array = b[&"tris"]
 	var normals: PackedVector3Array = b[&"normals"]
 	var inner: PackedByteArray = b[&"inner"]
+	if _fast != null:
+		_shapes.append_array([tris, normals, inner])
+		_shape_rows.append_array(_numbers_of(xf))
+		_shape_rows.append_array(PackedFloat64Array([bias, float(ground), fade, normals.size()]))
+		return
 	var nb: Basis = xf.basis.inverse().transposed()
 	var vz: Vector3 = _view.z
 	var half: Vector3 = (_light + vz).normalized()
