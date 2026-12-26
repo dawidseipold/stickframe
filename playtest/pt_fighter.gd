@@ -132,12 +132,7 @@ func _init(character_id: StringName) -> void:
 	character = character_id
 	_leftover.centered = false
 	_sprite.centered = false
-	var cut := ShaderMaterial.new()
-	cut.shader = preload("res://playtest/pt_leftover.gdshader")
-	var shades: Array[PackedByteArray] = SFStickRaster.shades(PTMoves.COLORS[character])
-	cut.set_shader_parameter(&"near_shade", Color8(shades[0][0], shades[0][1], shades[0][2]))
-	cut.set_shader_parameter(&"far_shade", Color8(shades[1][0], shades[1][1], shades[1][2]))
-	_leftover.material = cut
+	_leftover.material = leftover_material(character)
 	add_child(_leftover)
 	add_child(_sprite)
 	clip = PTClip.of(character, &"idle")
@@ -150,6 +145,15 @@ func _init(character_id: StringName) -> void:
 		_trail = SFStickEffect.make(&"weapon_trail", 0)
 	for name in PTMoves.SKILL_SLOTS + [&"ult"]:
 		options[name] = 0
+
+
+static func leftover_material(character_id: StringName) -> ShaderMaterial:
+	var cut := ShaderMaterial.new()
+	cut.shader = preload("res://playtest/pt_leftover.gdshader")
+	var shades: Array[PackedByteArray] = SFStickRaster.shades(PTMoves.COLORS[character_id])
+	cut.set_shader_parameter(&"near_shade", Color8(shades[0][0], shades[0][1], shades[0][2]))
+	cut.set_shader_parameter(&"far_shade", Color8(shades[1][0], shades[1][1], shades[1][2]))
+	return cut
 
 
 func place(at: Vector2, way: int) -> void:

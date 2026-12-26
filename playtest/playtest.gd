@@ -83,13 +83,16 @@ var _step_once: bool = false
 var _loop: bool = false
 var _again: Array = []
 
-## Clips being read on other threads: [task, box for the clip, part, needed to start].
+## Clips being read on other threads: [task, box for the clip, part, laid out at once, what it is].
 var _to_load: Array = []
 var _loading := Label.new()
 ## Clips whose pages go to the graphics card next, those being laid out [task, clip], those in use.
 var _to_send: Array[PTClip] = []
 var _making: Array = []
 var _held: Array[PTClip] = []
+var _warm: Array[Sprite2D] = []
+## Until everything is read and on the graphics card.
+var _preparing: bool = true
 var _test_step: int = -1
 var _test_rows := PackedStringArray()
 var _test_times := PackedFloat64Array()
@@ -134,13 +137,14 @@ func _ready() -> void:
 	_screen.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_screen)
 	_build_interface()
+	_build_warm()
 	_read_clips()
 	Input.joy_connection_changed.connect(func(_d: int, _c: bool) -> void: _share_pads())
 	_share_pads()
 
 
-## Reads every clip ahead, so no move waits for its pictures the first time. The game starts when the
-## moves are in; the other skills and ults follow while it runs.
+## Reads every clip ahead, so no move waits for its pictures the first time. The moves and the first
+## choices are laid out on pages at once, see _hold_picked for the others.
 func _read_clips() -> void:
 	for first: bool in [true, false]:
 		for character: StringName in PTMoves.CHARACTERS:
@@ -171,21 +175,41 @@ func _make_clip(box: Array, character: StringName, clip_name: String, part: Vect
 
 ## Puts pages of the clips in use on the graphics card: all before the start, one a frame while playing.
 func _send_pages() -> void:
-	var left: int = PAGES_AT_ONCE if fighters.is_empty() else 1
-	while left > 0 and not _to_send.is_empty():
-		left -= 1
-		if not _to_send[0].send_page():
+	var count: int = PAGES_AT_ONCE if _preparing else 1
+	for i in _warm.size():
+		_warm[i].texture = null
+		if i >= count or _to_send.is_empty():
+			continue
+		var made: PTClip = _to_send[0]
+		if not made.send_page():
 			_to_send.pop_front()
+		if not made.pages.is_empty():
+			_warm[i].texture = made.pages[-1]
 
 
-## The picked skills and ult of both, and only those, keep their pictures on the graphics card.
+## Every new page is drawn once at once, one pixel of it, with the shaders the fighters use, so the
+## graphics card has all of it at hand before the first real use.
+func _build_warm() -> void:
+	for i in PAGES_AT_ONCE:
+		var sprite := Sprite2D.new()
+		sprite.region_enabled = true
+		sprite.region_rect = Rect2(0, 0, 1, 1)
+		if i % 2 == 0:
+			sprite.material = PTFighter.leftover_material(&"blue")
+		_camera.add_child(sprite)
+		_warm.append(sprite)
+
+
+## The picked skills and ult of both, and the ones before and after them in the list, keep their pictures
+## on the graphics card, so the next choice is ready too.
 func _hold_picked() -> void:
 	var picked: Array[PTClip] = []
-	for f in fighters:
-		for slot: StringName in f.options:
-			var made: PTClip = PTClip.of(f.character, slot, f.options[slot])
-			if made != null:
-				picked.append(made)
+	for by: int in [0, 1, -1]:
+		for f in fighters:
+			for slot: StringName in f.options:
+				var made: PTClip = PTClip.of(f.character, slot, f.options[slot] + by)
+				if made != null and not made in picked:
+					picked.append(made)
 	for old in _held:
 		if not old in picked and not old.is_making:
 			old.free_pages()
@@ -251,7 +275,7 @@ func restart(entrances: bool) -> void:
 
 func _physics_process(_delta: float) -> void:
 	_take_read_clips()
-	if fighters.is_empty():
+	if _preparing:
 		return
 	if paused and not _step_once:
 		return
@@ -266,7 +290,12 @@ func _physics_process(_delta: float) -> void:
 func _take_read_clips() -> void:
 	_take_made_pages()
 	_send_pages()
-	if _to_load.is_empty() and not fighters.is_empty():
+	if not fighters.is_empty():
+		if _preparing:
+			_loading.text = "Loading pictures, %d clips to go" % (_to_send.size() + _making.size())
+			if _to_send.is_empty() and _making.is_empty():
+				_preparing = false
+				_loading.hide()
 		return
 	var waiting: Array = []
 	for l: Array in _to_load:
@@ -279,10 +308,8 @@ func _take_read_clips() -> void:
 			waiting.append(l)
 	_to_load = waiting
 	if fighters.is_empty():
-		var needed: int = _to_load.filter(func(l: Array) -> bool: return l[3]).size()
-		_loading.text = "Loading, %d clips to go" % needed
-		if needed == 0 and _to_send.is_empty():
-			_loading.hide()
+		_loading.text = "Loading, %d clips to go" % _to_load.size()
+		if _to_load.is_empty():
 			_begin(&"blue", &"red")
 
 
@@ -435,7 +462,7 @@ func _write_status() -> void:
 func _unhandled_key_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		PTInput.note_tap(event.physical_keycode)
-	if not event is InputEventKey or not event.pressed or event.echo and event.keycode != KEY_N or fighters.is_empty():
+	if not event is InputEventKey or not event.pressed or event.echo and event.keycode != KEY_N or _preparing:
 		return
 	match event.physical_keycode:
 		KEY_TAB:

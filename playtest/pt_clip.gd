@@ -5,7 +5,7 @@ extends RefCounted
 
 ## Feet this far above the clip's ground count as off it (stick pixels).
 const OFF_GROUND: float = 3.0
-const PAGE := Vector2i(2048, 1024)
+const PAGE := Vector2i(2048, 512)
 
 var character: StringName
 var name: String
