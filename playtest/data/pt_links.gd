@@ -62,7 +62,7 @@ const GROUPS: Array = [
 		["Walk > light", "open", [["right", 30], ["right light", 2], ["", 60]], [&"walk", &"light_side"]],
 		["Dash > light", "open", [["right dash", 2], ["", 12], ["light", 2], ["", 60]], [&"dash", &"light_side"]],
 		["Crouch > heavy up", "open", [["down", 25], ["up heavy", 2], ["", 90]], [&"crouch", &"heavy_up"]],
-		["Chain: light > diagonal > up > heavy", "near", [["light", 2], ["", 10], ["right up light", 2], ["", 13], ["up light", 2], ["", 20], ["heavy", 2], ["", 90]], [&"light_side", &"light_diag", &"light_up"]],
+		["Chain: light > diagonal > up > heavy", "near", [["light", 2], ["", 10], ["right up light", 2], ["", &"light_diag"], ["", 13], ["up light", 2], ["", &"light_up"], ["", 18], ["heavy", 2], ["", 90]], [&"light_side", &"light_diag", &"light_up", &"heavy_side"]],
 		["Attack the other way", "open", [["right light", 2], ["", 20], ["left light", 2], ["", 60]], [&"light_side", &"light_side"]],
 	]],
 	["Attacks in the air", [

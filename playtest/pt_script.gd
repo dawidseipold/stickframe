@@ -3,11 +3,14 @@ extends RefCounted
 ## Plays a connection of [PTLinks] on a fighter: what he holds each tick, and the blows he takes.
 
 const TIMEOUT: int = 240
+## He stands this long first, so the way out of the stance is seen too.
+const STAND_FIRST: int = 20
 
 var entry: Array
 var seen: Array[StringName] = []
 var _step: int = 0
 var _ticks: int = 0
+var _waited: int = 0
 var _fighter: PTFighter
 
 
@@ -37,6 +40,9 @@ func is_over() -> bool:
 ## What is held this tick.
 func next() -> PackedByteArray:
 	if is_over():
+		return PTInput.none()
+	if _waited < STAND_FIRST:
+		_waited += 1
 		return PTInput.none()
 	var step: Array = entry[2][_step]
 	var words := PackedStringArray()

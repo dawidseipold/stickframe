@@ -5,8 +5,8 @@ extends RefCounted
 enum Mode { PLAYER, STAND, BLOCK, FIGHT, JUMP }
 
 const LABELS: PackedStringArray = ["player 2", "stands", "blocks", "fights", "jumps"]
-const STRIKE_DISTANCE: float = 52.0
-const FAR_DISTANCE: float = 260.0
+const STRIKE_DISTANCE: float = 80.0
+const FAR_DISTANCE: float = 170.0
 const REST_TICKS: int = 45
 const COMBOS: PackedStringArray = ["light", "heavy", "up light", "up heavy", "block", "right light", "right heavy", "dash", "down heavy"]
 

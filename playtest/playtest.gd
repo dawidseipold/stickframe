@@ -7,10 +7,12 @@ const P1_START: float = -90.0
 const P2_START: float = 90.0
 const SPEEDS: PackedFloat32Array = [1.0, 0.5, 0.25, 0.1]
 ## Heights of the picture in stick pixels; the window shows them with whole pixels at 1080p.
-const VIEWS: PackedInt32Array = [270, 360, 540]
-const VIEW_LABELS: PackedStringArray = ["near", "middle", "far", "by itself"]
-const VIEW_AUTO: int = 3
+const VIEWS: PackedInt32Array = [270, 360, 540, 720]
+const VIEW_LABELS: PackedStringArray = ["near", "middle", "far", "whole", "by itself"]
+const VIEW_AUTO: int = 4
 const VIEW_ROOM: float = 170.0
+## The part of a view the two may fill before the next one is taken.
+const VIEW_FILL: float = 0.92
 const CAMERA_LIFT: float = 0.30
 const HITSTOP: Dictionary = {&"light": 4, &"heavy": 7}
 const WIN_AFTER: int = 70
@@ -247,7 +249,10 @@ func _move_camera() -> void:
 	var aspect: float = _screen.size.x / maxf(_screen.size.y, 1.0)
 	if _zoom == VIEW_AUTO and not alone:
 		var need: float = maxf((absf(a.x - b.x) + VIEW_ROOM) / aspect, absf(a.y - b.y) + VIEW_ROOM)
-		height = VIEWS[0] if need < 210.0 else (VIEWS[1] if need < 330.0 else VIEWS[2])
+		height = VIEWS[VIEWS.size() - 1]
+		for i in range(VIEWS.size() - 2, -1, -1):
+			if need < VIEWS[i] * VIEW_FILL:
+				height = VIEWS[i]
 	elif _zoom == VIEW_AUTO:
 		height = VIEWS[0]
 	_view_height = move_toward(_view_height, height, 6.0)
@@ -274,6 +279,8 @@ func _write_status() -> void:
 		_poise_bars[i].size.x = 300.0 * maxf(f.poise, 0.0) / PTFighter.POISE_MAX
 		_bars[i].color = PTMoves.COLORS[f.character]
 	var parts := PackedStringArray(["Tab lists", "F1 help"])
+	if _zoom != VIEW_AUTO:
+		parts.append("zoom: " + VIEW_LABELS[_zoom])
 	if speed_index > 0:
 		parts.append("speed %s" % ["1", "1/2", "1/4", "1/10"][speed_index])
 	if paused:
@@ -366,8 +373,8 @@ func _fill_lists() -> void:
 
 
 func _heading(list: ItemList, text: String) -> void:
-	var i: int = list.add_item(text, null, false)
-	list.set_item_disabled(i, true)
+	var i: int = list.add_item(text.to_upper(), null, false)
+	list.set_item_custom_fg_color(i, Color(INK, 0.6))
 
 
 func _fill_skills() -> void:
@@ -443,7 +450,6 @@ func _build_interface() -> void:
 		_lines.append(line)
 	_status.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	_status.position = Vector2(20, -34)
-	_status.add_theme_color_override(&"font_color", Color.WHITE)
 	ui.add_child(_status)
 	_loading.set_anchors_preset(Control.PRESET_CENTER)
 	_loading.text = "Loading"
@@ -537,6 +543,9 @@ func _theme() -> Theme:
 		t.set_stylebox(state, &"ItemList", hover)
 	for kind: StringName in [&"Label", &"CheckBox", &"ItemList"]:
 		t.set_color(&"font_color", kind, INK)
+	# Readable over the dark walls too.
+	t.set_color(&"font_outline_color", &"Label", Color(PAPER, 1.0))
+	t.set_constant(&"outline_size", &"Label", 5)
 	for state: StringName in [&"font_hover_color", &"font_pressed_color", &"font_hover_pressed_color", &"font_selected_color", &"font_hovered_color", &"font_hovered_selected_color"]:
 		t.set_color(state, &"CheckBox", INK)
 		t.set_color(state, &"ItemList", INK)
