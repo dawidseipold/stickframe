@@ -26,6 +26,7 @@ Stickframe goes into a game as an ordinary Godot plugin (Dawid, 2026-12-20): `to
 | Doc | What it answers |
 |---|---|
 | [Vision](docs/VISION.md) | What Stickframe is, the pipeline in one page, what "done" feels like. |
+| [Handoff](docs/HANDOFF.md) | Where the work stands now (2026-12-26) and what comes next. |
 | [Decisions](docs/DECISIONS.md) | Every decision the owner made, with dates. Wins over anything older. |
 | [Architecture](docs/ARCHITECTURE.md) | Modules, plugin layout, editor vs runtime, how the game consumes it. |
 | [Editor and UI](docs/EDITOR_UI.md) | Screens, workflows, UI quality bar, feature list. |

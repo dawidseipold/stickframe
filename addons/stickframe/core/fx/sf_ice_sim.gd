@@ -417,12 +417,8 @@ func _build_assembly(c: Dictionary) -> void:
 	var pieces: Array[Dictionary] = []
 	for layer: Array in [[0.82, 0.08, 0.55, 14], [1.0, 0.45, 0.9, 24]]:
 		var built: Array[Dictionary] = []
-		for cell in SFIceCrystal.fracture(_rng, planes, int(layer[3])):
-			var cen: Vector3 = _centre(SFIceCrystal.corners(cell[&"planes"]))
-			var b: Dictionary = SFIceCrystal.body(cell[&"planes"], cell[&"inner"], cen)
-			if (b[&"tris"] as PackedVector3Array).is_empty():
-				continue
-			built.append({&"body": b, &"home": cen * float(layer[0]), &"scale": float(layer[0])})
+		for b in SFIceCrystal.pieces(_rng, planes, int(layer[3])):
+			built.append({&"body": b, &"home": (b[&"centre"] as Vector3) * float(layer[0]), &"scale": float(layer[0])})
 		# Shuffle with our own generator (deterministic).
 		for i in range(built.size() - 1, 0, -1):
 			var j: int = _rng.randi_range(0, i)
@@ -848,20 +844,12 @@ func _fracture(c: Dictionary, crack: int) -> void:
 	var dmax: float = 0.1
 	for cr: Dictionary in crystals:
 		var wp: Array[Plane] = SFIceCrystal.transform_planes(cr[&"planes"], xf)
-		var cells: Array[Dictionary] = []
+		var count: int = 1
 		if float(cr[&"length"]) * xf.basis.get_scale().y > 0.45:
-			cells = SFIceCrystal.fracture(_rng, wp, clampi(int(float(cr[&"length"]) * 3.0), 3, 11))
-		else:
-			cells = [{&"planes": wp, &"inner": PackedByteArray(), &"seed": Vector3.ZERO}]
+			count = clampi(int(float(cr[&"length"]) * 3.0), 3, 11)
 		var ccen: Vector3 = _centre(SFIceCrystal.corners(wp))
-		for cell in cells:
-			var pts: PackedVector3Array = SFIceCrystal.corners(cell[&"planes"])
-			if pts.size() < 4:
-				continue
-			var cen: Vector3 = _centre(pts)
-			var b: Dictionary = SFIceCrystal.body(cell[&"planes"], cell[&"inner"], cen)
-			if (b[&"tris"] as PackedVector3Array).is_empty():
-				continue
+		for b in SFIceCrystal.pieces(_rng, wp, count):
+			var cen: Vector3 = b[&"centre"]
 			var dist: float = cen.distance_to(origin)
 			dmax = maxf(dmax, dist)
 			var outdir := Vector3(cen.x - ccen.x, (cen.y - ccen.y) * 0.3, cen.z - ccen.z)
@@ -921,10 +909,7 @@ func _sim_pieces() -> void:
 		v.y -= _GRAVITY * _DT
 		var pos: Vector3 = (p[&"pos"] as Vector3) + v * _DT
 		var basis: Basis = p[&"basis"]
-		var low: float = 1e9
-		for lv in ((p[&"body"] as Dictionary)[&"corners"] as PackedVector3Array):
-			low = minf(low, (basis * lv).y)
-		var floor_y: float = -low
+		var floor_y: float = -_lowest((p[&"body"] as Dictionary)[&"corners"], basis)
 		if pos.y < floor_y:
 			if absf(v.y) > 1.4 and float(p[&"rad"]) > 0.04:
 				_shatter_piece(p, v)
@@ -950,6 +935,15 @@ func _sim_pieces() -> void:
 		var ang: Vector3 = p[&"ang"]
 		if ang.length() > 0.01:
 			p[&"basis"] = Basis(ang.normalized(), ang.length() * _DT) * basis
+
+
+func _lowest(corners: PackedVector3Array, basis: Basis) -> float:
+	if _fast != null:
+		return _fast.call(&"crystal_lowest", corners, _numbers_of(Transform3D(basis)), corners.size())
+	var low: float = 1e9
+	for p in corners:
+		low = minf(low, (basis * p).y)
+	return low
 
 
 ## A hard landing: the piece bursts into tiny shards and powder sampled over its surface.

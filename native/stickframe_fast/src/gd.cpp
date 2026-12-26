@@ -20,8 +20,10 @@ FN(GDExtensionInterfaceClassdbRegisterExtensionClassMethod, reg_method);
 FN(GDExtensionInterfaceClassdbUnregisterExtensionClass, unreg_class);
 FN(GDExtensionInterfaceObjectMethodBindPtrcall, ptrcall);
 FN(GDExtensionInterfaceClassdbGetMethodBind, get_bind);
-static GDExtensionVariantFromTypeConstructorFunc from_bytes, from_int;
-static GDExtensionTypeFromVariantConstructorFunc to_bytes, to_doubles, to_vec3s, to_list, to_i, to_d, to_obj;
+static GDExtensionVariantFromTypeConstructorFunc from_bytes, from_int, from_real;
+static GDExtensionTypeFromVariantConstructorFunc to_bytes, to_doubles, to_vec3s, to_list, to_i, to_d, to_obj, to_pl;
+static GDExtensionPtrConstructor new_bytes;
+static GDExtensionPtrBuiltInMethod bytes_resize, list_size;
 static GDExtensionPtrDestructor free_bytes, free_doubles, free_vec3s, free_list;
 static GDExtensionMethodBindPtr rng_f, rng_range, rng_i, rng_bits, noise2, noise3;
 
@@ -59,6 +61,18 @@ bool init(GDExtensionInterfaceGetProcAddress get, GDExtensionClassLibraryPtr lib
 	GET(kill, GDExtensionInterfaceVariantGetPtrDestructor, "variant_get_ptr_destructor");
 	from_bytes = from(GDEXTENSION_VARIANT_TYPE_PACKED_BYTE_ARRAY);
 	from_int = from(GDEXTENSION_VARIANT_TYPE_INT);
+	from_real = from(GDEXTENSION_VARIANT_TYPE_FLOAT);
+	to_pl = to(GDEXTENSION_VARIANT_TYPE_PLANE);
+	GDExtensionInterfaceVariantGetPtrConstructor make;
+	GDExtensionInterfaceVariantGetPtrBuiltinMethod method;
+	GET(make, GDExtensionInterfaceVariantGetPtrConstructor, "variant_get_ptr_constructor");
+	GET(method, GDExtensionInterfaceVariantGetPtrBuiltinMethod, "variant_get_ptr_builtin_method");
+	new_bytes = make(GDEXTENSION_VARIANT_TYPE_PACKED_BYTE_ARRAY, 0);
+	Name name;
+	name_new(&name, "resize", true);
+	bytes_resize = method(GDEXTENSION_VARIANT_TYPE_PACKED_BYTE_ARRAY, &name, 848867239);
+	name_new(&name, "size", true);
+	list_size = method(GDEXTENSION_VARIANT_TYPE_ARRAY, &name, 3173160232);
 	to_bytes = to(GDEXTENSION_VARIANT_TYPE_PACKED_BYTE_ARRAY);
 	to_doubles = to(GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT64_ARRAY);
 	to_vec3s = to(GDEXTENSION_VARIANT_TYPE_PACKED_VECTOR3_ARRAY);
@@ -74,6 +88,12 @@ bool init(GDExtensionInterfaceGetProcAddress get, GDExtensionClassLibraryPtr lib
 }
 
 Bytes::Bytes(const void *var) { to_bytes(&a, (GDExtensionVariantPtr)var); }
+Bytes::Bytes(int64_t size) {
+	new_bytes(&a, nullptr);
+	const void *args[1] = {&size};
+	int64_t error;
+	bytes_resize(&a, args, &error, 1);
+}
 Bytes::~Bytes() { free_bytes(&a); }
 const uint8_t *Bytes::r() const { return bytes_r(&a, 0); }
 uint8_t *Bytes::w() { return bytes_w(&a, 0); }
@@ -87,10 +107,13 @@ const float *Vec3s::r() const { return (const float *)vec3s_r(&a, 0); }
 List::List(const void *var) { to_list(&a, (GDExtensionVariantPtr)var); }
 List::~List() { free_list(&a); }
 const void *List::at(int64_t i) const { return list_r(&a, i); }
+int64_t List::size() const { int64_t n = 0; list_size((GDExtensionTypePtr)&a, nullptr, &n, 0); return n; }
+void to_plane(const void *var, float *to) { to_pl(to, (GDExtensionVariantPtr)var); }
 int64_t to_int(const void *var) { int64_t v = 0; to_i(&v, (GDExtensionVariantPtr)var); return v; }
 double to_real(const void *var) { double v = 0; to_d(&v, (GDExtensionVariantPtr)var); return v; }
 GDExtensionObjectPtr to_object(const void *var) { GDExtensionObjectPtr o = nullptr; to_obj(&o, (GDExtensionVariantPtr)var); return o; }
 void ret_int(void *var, int64_t v) { from_int(var, &v); }
+void ret_real(void *var, double v) { from_real(var, &v); }
 
 double Rng::range(double lo, double hi) const { const void *a[2] = {&lo, &hi}; double r = 0; ptrcall(rng_range, o, a, &r); return r; }
 double Rng::unit() const { double r = 0; ptrcall(rng_f, o, nullptr, &r); return r; }

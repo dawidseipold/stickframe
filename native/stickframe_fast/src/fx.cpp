@@ -565,9 +565,14 @@ void parts_shatter(Self *self, const void *const *args, void *ret);
 void parts_clear(Self *self, const void *const *args, void *ret);
 void ice_draw(Self *, const void *const *, void *);
 
+void crystal_body(Self *self, const void *const *args, void *ret);
+void crystal_fracture(Self *self, const void *const *args, void *ret);
+void crystal_lowest(Self *self, const void *const *args, void *ret);
+
 const Entry METHODS[] = {
 	{"trail", 7, trail}, {"fire", 9, fire}, {"flames", 9, flames}, {"bolts", 10, bolts}, {"blaze", 10, blaze}, {"smear", 7, smear},
 	{"parts_add", 2, parts_add}, {"parts_step", 2, parts_step}, {"parts_shatter", 5, parts_shatter}, {"parts_clear", 0, parts_clear},
 	{"ice_draw", 7, ice_draw},
+	{"crystal_body", 1, crystal_body}, {"crystal_fracture", 3, crystal_fracture}, {"crystal_lowest", 3, crystal_lowest},
 };
 const int METHOD_COUNT = sizeof(METHODS) / sizeof(METHODS[0]);

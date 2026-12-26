@@ -18,6 +18,7 @@ void register_class();
 struct Bytes {
 	Packed a;
 	explicit Bytes(const void *var);
+	explicit Bytes(int64_t size);
 	~Bytes();
 	const uint8_t *r() const;
 	uint8_t *w();
@@ -40,11 +41,14 @@ struct List {
 	explicit List(const void *var);
 	~List();
 	const void *at(int64_t i) const;
+	int64_t size() const;
 };
 int64_t to_int(const void *var);
 double to_real(const void *var);
 GDExtensionObjectPtr to_object(const void *var);
+void to_plane(const void *var, float *to);  // normal, distance
 void ret_int(void *var, int64_t v);
+void ret_real(void *var, double v);
 
 // RandomNumberGenerator, the very one the script uses, so the numbers stay in the same order.
 struct Rng {

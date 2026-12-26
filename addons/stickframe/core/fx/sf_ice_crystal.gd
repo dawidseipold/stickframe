@@ -87,6 +87,8 @@ static func corners(planes: Array[Plane]) -> PackedVector3Array:
 ## drawn frosty white), corners: PackedVector3Array, radius: float}. Faces on planes flagged in
 ## [param inner] are fracture faces. Empty tris when the body is degenerate.
 static func body(planes: Array[Plane], inner: PackedByteArray = PackedByteArray(), offset: Vector3 = Vector3.ZERO) -> Dictionary:
+	if SFFast.is_available() and inner.is_empty() and offset == Vector3.ZERO:
+		return _read_bodies(SFFast.kernels().call(&"crystal_body", planes))[0]
 	var tris := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var flags := PackedByteArray()
@@ -191,6 +193,52 @@ static func fracture(rng: RandomNumberGenerator, planes: Array[Plane], count: in
 			inner.append(1)
 		cells.append({&"planes": cp, &"inner": inner, &"seed": seeds[i]})
 	return cells
+
+
+## The bodies of the Voronoi cells of the body, each round its own centre: [{body, centre}].
+## [param count] 1 = the body whole, as one piece.
+static func pieces(rng: RandomNumberGenerator, planes: Array[Plane], count: int) -> Array[Dictionary]:
+	if SFFast.is_available():
+		return _read_bodies(SFFast.kernels().call(&"crystal_fracture", planes, count, rng))
+	var out: Array[Dictionary] = []
+	var cells: Array[Dictionary] = [{&"planes": planes, &"inner": PackedByteArray()}]
+	if count > 1:
+		cells = fracture(rng, planes, count)
+	for cell in cells:
+		var pts: PackedVector3Array = corners(cell[&"planes"])
+		if pts.size() < 4:
+			continue
+		var centre := Vector3.ZERO
+		for p in pts:
+			centre += p
+		centre /= float(pts.size())
+		var b: Dictionary = body(cell[&"planes"], cell[&"inner"], centre)
+		if not (b[&"tris"] as PackedVector3Array).is_empty():
+			b[&"centre"] = centre
+			out.append(b)
+	return out
+
+
+## Bodies as the C++ side packs them (native/stickframe_fast/src/crystal.cpp).
+static func _read_bodies(data: PackedByteArray) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var at: int = 0
+	while at < data.size():
+		var points: int = data.decode_s32(at) * 12
+		var faces: int = data.decode_s32(at + 4)
+		var b: Dictionary = {&"radius": data.decode_float(at + 8),
+			&"centre": Vector3(data.decode_float(at + 12), data.decode_float(at + 16), data.decode_float(at + 20))}
+		at += 24
+		b[&"corners"] = data.slice(at, at + points).to_vector3_array()
+		at += points
+		b[&"tris"] = data.slice(at, at + faces * 36).to_vector3_array()
+		at += faces * 36
+		b[&"normals"] = data.slice(at, at + faces * 12).to_vector3_array()
+		at += faces * 12
+		b[&"inner"] = data.slice(at, at + faces)
+		at += faces
+		out.append(b)
+	return out
 
 
 ## Basis whose y axis is [param axis], turned [param twist] radians around it.
