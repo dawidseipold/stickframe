@@ -12,6 +12,8 @@ const LICK: float = 0.55
 ## Flat but not stiff (Dawid 2026-12-26): the back on the ground, one knee fallen a little up, the arms where they dropped,
 ## the head away from the opponent, the sword beyond it.
 const LYING: Dictionary = {"h": 3, "lean": -88, "bow": 0, "head": -56, "fa": [27, 0], "ba": [21, 0], "r": [-10, -1], "a": 180, "l": [12, 1]}
+## Flat on his face: the sword arm straight out ahead of him, the other one along his side (Dawid 2026-12-26).
+const PRONE: Dictionary = {"h": 3, "lean": 90, "bow": 0, "head": 34, "r": [19, -1], "a": 0, "l": [-18, -1]}
 ## Thrown up off the ground again a little by the fall.
 const BOUNCED: Dictionary = {"h": 9, "lean": -76, "bow": -4, "head": -24, "fa": [26, 6], "ba": [25, 4], "r": [-13, 6], "l": [15, 6]}
 const WALL: float = -58.0
@@ -45,6 +47,11 @@ static func _feet(x: float, front: float, back: float, more: Dictionary = {}) ->
 ## On his back at [param x], turned over [param flip] and with the sword at the nearest turn to [param a].
 static func _lie(x: float, flip: float = 0.0, a: float = 180.0, more: Dictionary = {}) -> Dictionary:
 	return Kit.mix(Kit.mix(LYING, {"x": x, "flip": flip, "a": Red.near(180.0 + flip, a)}), more)
+
+
+## On his face, the hips at [param x], the feet where the knees left them.
+static func _prone(x: float, more: Dictionary = {}) -> Dictionary:
+	return Kit.mix(Kit.mix(PRONE, {"x": x, "f": [x - 28.5, 0], "b": [x - 28, 0]}), more)
 
 
 ## Hits the ground on his back at [param x], bounces once and lies there for [param ticks].
@@ -103,11 +110,11 @@ static func _knockouts() -> Array[Dictionary]:
 		out.call("knockout_01_na_plecy", "On his back: the blow lifts him off his feet, he hits the ground flat and bounces once.", [
 			[2, Kit.mix(Hits.OPEN, {"x": -9, "h": 30, "fa": [16, 19], "ba": [10, 22]}), "hit"], [3, {"x": -24, "h": 36, "lean": -44, "head": -4, "r": [-10, 13], "a": 150, "l": [2, 16], "fa": [22, 8], "ba": [19, 13]}, "out"],
 			[6, {"x": -48, "h": 13, "lean": -72, "fa": [24, -4], "ba": [20, -9], "r": [-13, 9], "a": 164}, "in"]] + _down(-53, DEAD), [Red.burst(12, 0.6, 3, [-64, 3])]),
-		out.call("knockout_02_kolana", "Knees first: he stands there as if nothing happened, the knees give, he sinks back on his heels, sways, and rolls down onto his back, the legs and the arm sliding out after him.", [
-			[2, {"x": -4, "h": 25, "lean": -10, "bow": -3, "head": -18, "r": [4, -10], "a": 126, "l": [2, -17], "b": [-16, 0]}, "hit"], [5, {"x": -5, "h": 24.5, "lean": -5, "head": 4, "r": [3, -14], "a": 150}, "out"], [9, {"x": -3, "h": 23.5, "lean": 7, "bow": -4, "head": 34, "r": [1, -18], "a": 206, "l": [3, -19]}, "io"],
-			[5, {"x": -3, "h": 18.5, "lean": 12, "head": 38, "f": [-1, 0], "b": [-18, 0]}, "in"], [3, {"x": -4, "h": 11.5, "lean": 10, "head": 34, "f": [-13, 0], "b": [-21, 0], "r": [-2, -16], "a": 198, "l": [4, -15]}, "lin", "knees"], [5, {"h": 9.5, "lean": 20, "bow": -6, "head": 46, "l": [3, -18], "r": [-4, -16], "a": 192}, "out"],
-			[10, {"x": -6, "h": 9, "lean": 2, "bow": -5, "head": 38, "l": [2, -18]}, "io"], [7, {"x": -11, "h": 6.5, "lean": -26, "bow": -4, "head": 30, "f": [-1, 0], "b": [-13, 0], "r": [-7, -12], "a": 188, "l": [5, -12]}, "in"], [4, {"x": -15, "h": 4, "lean": -56, "bow": -4, "head": 28, "f": [6, 0], "b": [-3, 0], "r": [-11, -5], "a": 182, "l": [9, -3]}, "lin"],
-			[2, _lie(-17, 0.0, 180.0, {"lean": -80, "bow": -2, "head": 6, "f": [9, 0], "b": [1, 0], "l": [10, 3]}), "lin", "land"], [9, _lie(-18, 0.0, 180.0, {"head": -58, "f": [9, 0], "b": [4, 0]}), "in"], [12, _lie(-18, 0.0, 180.0, {"head": -52, "f": [9, 0], "b": [5, 0]}), "out"], [DEAD, {}]]),
+		out.call("knockout_02_kolana", "Knees first: he stands there as if nothing happened, the sword arm drops straight down, the knees give, he sways, and falls forward flat on his face, the arm with the sword stretched out ahead of him.", [
+			[2, {"x": -4, "h": 25, "lean": -10, "bow": -3, "head": -18, "r": [8, -9], "a": 124, "b": [-16, 0]}, "hit"], [5, {"x": -5, "h": 24.5, "lean": -4, "head": 6, "r": [12, -10], "a": 96}, "out"], [8, {"x": -3, "h": 24, "lean": 7, "bow": -4, "head": 34, "r": [9, -17], "a": -30, "l": [2, -19]}, "in"], [3, {"h": 23.5, "lean": 9, "a": -34}, "out"],
+			[5, {"x": -2, "h": 18.5, "lean": 13, "head": 38, "f": [-1, 0], "b": [-17, 0], "a": -25}, "in"], [3, {"x": -2, "h": 11.5, "lean": 11, "head": 34, "f": [-13, 0], "b": [-18, 0], "r": [11, -16], "a": -13}, "lin", "knees"], [5, {"h": 9.8, "lean": 19, "bow": -5, "head": 44, "r": [12, -15], "a": -12}, "out"],
+			[10, {"x": -1, "h": 10.5, "lean": 7, "bow": -4, "head": 40, "r": [10, -17], "a": -13, "l": [1, -19]}, "io"], [8, {"x": 4, "h": 9.5, "lean": 38, "bow": -4, "head": 34, "f": [-15, 0], "b": [-18, 0], "r": [16, -11], "a": -12, "l": [-2, -19]}, "in"], [4, {"x": 11, "h": 6, "lean": 70, "bow": -2, "head": 30, "f": [-15, 0], "b": [-17, 0], "r": [18, -6], "a": -5, "l": [-11, -8]}, "lin"],
+			[1, _prone(14), "lin", "land"], [3, _prone(15, {"h": 4, "lean": 85, "head": 16}), "out"], [4, _prone(15), "in"], [DEAD, {}]], [Red.burst(17, 0.35, 2, [34, 2])]),
 		out.call("knockout_03_salto", "Over: hit so hard that he turns over backwards one and a half times before the ground gets him.", [
 			[2, Kit.mix(Hits.OPEN, {"x": -10, "h": 32, "fa": [17, 14], "ba": [12, 18]}), "hit"], [5, {"x": -36, "h": 52, "lean": 24, "bow": -5.5, "head": 26, "flip": -200, "fa": [13, 8], "ba": [9, 12], "r": [-2, 10], "a": 130}, "lin"],
 			[5, {"x": -62, "h": 16, "lean": -46, "bow": -3, "flip": -360, "fa": [24, 2], "ba": [21, -4]}, "in"]] + _down(-68, DEAD, -360.0, 130.0), [Red.slash(2, 11, 6, 1.1), Red.burst(12, 0.7, 3, [-80, 3])]),

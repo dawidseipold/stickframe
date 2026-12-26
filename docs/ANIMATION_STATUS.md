@@ -20,7 +20,7 @@ Notes:
 | Slot | Red | Blue | Purple | Green | Notes (red) |
 |---|---|---|---|---|---|
 | **Locomotion** | | | | | |
-| Idle / stance | 🟡 | 🟡 | 🔴 | 🔴 | v45 `idle`; new: `variants/red/idle_*`, waiting for Dawid's pick (#43) |
+| Idle / stance | 🟡 | 🟡 | 🔴 | 🔴 | v45 `idle`; Dawid took no. 5 `idle_05_na_barku`; every ground move starts and ends in it (#43) |
 | Walk | 🟡 | 🟡 | 🔴 | 🔴 | v45 `walk`; Dawid took no. 6 `walk_06_na_karku` (#43) |
 | Walk turn | 🟡 | 🟡 | 🔴 | 🔴 | v45 `walkTurn`; Dawid took no. 4 `walk_turn_04_zarzuca` (#43) |
 | Run start | 🟡 | 🟡 | 🔴 | 🔴 | v45 `runStart`; Dawid took no. 10 `run_start_10_smuga` (#43) |
@@ -84,9 +84,9 @@ Notes:
 | Special 3 | 🟡 | 🟡 | 🔴 | 🔴 | v45 `skill3` + E-variants; Dawid redesigns |
 | Ultimate | 🟡 | 🟡 | 🔴 | 🔴 | v45 U01–U10, Dec 2026 tests; all rejected as final |
 | **Personality** | | | | | |
-| Taunts (up to 4) | 🟡 | 🟡 | 🔴 | 🔴 | v45 `aura`…`aura4`; "come on" preferred; new: `variants/red/taunt_*`, waiting for Dawid's pick (#43) |
-| Intro | 🟡 | 🟡 | 🔴 | 🔴 | `variants/red/intro_*`, waiting for Dawid's pick (#43) |
-| Victory | 🟡 | 🟡 | 🔴 | 🔴 | `variants/red/victory_*`, waiting for Dawid's pick (#43) |
+| Taunts (up to 4) | 🟡 | 🟡 | 🔴 | 🔴 | v45 `aura`…`aura4`; "come on" preferred; Dawid took no. 6 `taunt_06_chodz_tu` (#43) |
+| Intro | 🟡 | 🟡 | 🔴 | 🔴 | Dawid took no. 4 `intro_04_wyrywa` (#43) |
+| Victory | 🟡 | 🟡 | 🔴 | 🔴 | Dawid took no. 4 `victory_04_podrzut` (#43) |
 
 ## Blue's picks
 
@@ -117,3 +117,31 @@ What Dawid picked for blue (2026-12-22), accepted for now and to be polished by 
 | Wall bounce, knockout | `wall_bounce_02_kolano`, `knockout_03_na_plecy` |
 | Off balance, tired | `off_balance_02_do_tylu`, `tired_04_zwieszony` |
 | Entrance, taunt, victory | `intro_01_piorun`, `taunt_01_oparty_plecami`, `victory_03_z_nieba` |
+
+## Red's picks
+
+What Dawid picked for red (2026-12-22 to 26, #43), out of pools with the v44 clips in them. In `animations/variants/red/`, each also as `<id>_lewo`, facing left, except the ones fitted from v44's own drawings (`attack_up_light_01_stary`, `jump_up_01_stary`, `jump_side_01_stary`); a name after "v44" is in `animations/legacy_2d/red/`. The skills and the ult are not picked.
+
+| Move | Clip |
+|---|---|
+| Standing | `idle_05_na_barku` |
+| Walk, turn | `walk_06_na_karku`, `walk_turn_04_zarzuca` |
+| Run: start, run, turn, stop | `run_start_10_smuga`, `run_08_ramiona_w_tyl`, `run_turn_10_smuga`, `run_stop_01_poslizg` |
+| Dash, air dash | `dash_10_smuga`, `air_dash_06_wybicie` |
+| Crouch, step back | `crouch_03_zaczajony`, `step_back_03_odskok` |
+| Dodge, air dodge | `dodge_08_wybuch`, `air_dodge_06_smuga` |
+| Jumps: up, side, out of the walk, out of the run, second | `jump_up_01_stary`, `jump_side_01_stary`, `jump_walk_01_stary`, `jump_run_01_stary`, `jump_double_07_sruba` |
+| Fast fall, landings, platform | `fast_fall_02_wbicie`, `land_light_01_spokojnie`, `land_heavy_03_krater`, `platform_drop_01_spokojnie` |
+| At a wall: walk up, run in, stand, slide | `wall_approach_02_dlon`, `wall_run_in_03_bark`, `wall_idle_02_dlon`, `wall_slide_02_ostrze` |
+| Ledge: hang, looks, climb, jump, attack | v44 `wallHang`, `wallLook*`, `wallBack*`, `ledge_climb_04_wybicie`, `ledge_jump_10_smuga`, `ledge_attack_08_smuga` |
+| Light attacks: ahead, diagonal, up, overhead, out of the run | `attack_side_light_04_obrot`, `attack_diag_light_07_kop`, `attack_up_light_01_stary`, `attack_over_light_05_tupniecie`, `attack_run_light_03_pchniecie` |
+| Heavy attacks, same order | `attack_side_heavy_07_szarza`, `attack_diag_heavy_09_fala`, `attack_up_heavy_08_smiglo`, `attack_over_heavy_06_wielkie_kolo`, `attack_run_heavy_05_szarza` |
+| Light air attacks: ahead, up diagonal, up, down diagonal, down | v44 `air2`, `air0`, `air1`, `attack_air_diag_down_light_05_kop`, `attack_air_down_light_09_nurek` |
+| Heavy air attacks: ahead, up; up diagonal, down diagonal, down | `attack_air_side_heavy_05_dwa_salta`, `attack_air_up_heavy_02_podrzut`, v44 `air0`, `air3`, `air4` |
+| Block, ground and air | `block_<way>_02_twardy`, `block_air_<way>_02_twardy` |
+| Hits: light, heavy, air | `hit_light_02_brzuch`, `hit_heavy_06_miecz_ciagnie`, `hit_air_01_zgiety` |
+| Guard break: ground, air | `guard_break_02_kolano`, `guard_break_air_04_miecz_ciagnie` |
+| Getting up: quick, slow | `get_up_01_sprezynka`, `get_up_slow_04_ogien` |
+| Wall bounce, knockout | `wall_bounce_02_osuniecie`, `knockout_02_kolana` |
+| Off balance, tired | `off_balance_02_do_tylu`, `tired_05_kolano` |
+| Entrance, taunt, victory | `intro_04_wyrywa`, `taunt_06_chodz_tu`, `victory_04_podrzut` |

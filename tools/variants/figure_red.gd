@@ -1,12 +1,13 @@
 extends RefCounted
-## What red's variant clips share (#43): his stance and his run as in v44, both sides, the fire on the blade.
+## What red's variant clips share (#43): his stance, his run as in v44, both sides, the fire on the blade.
 ## The sword is heavy: it is dragged, swung through and carried, never held out for long. Key format: variant_kit.gd.
 
 const Kit := preload("res://tools/variants/variant_kit.gd")
 
-## v44 `idle`: the sword on his right shoulder, both hands at the handle.
-const IDLE: Dictionary = {"x": 0.0, "h": 27.0, "lean": -3.0, "bow": -1.4, "head": 36.0, "f": [8, 0], "b": [-7, 0],
-	"r": [10, -16], "a": 107.0, "l": [10, -15], "grip": false, "g": -5.0, "yaw": 0.0, "flip": 0.0, "roll": 0.0, "tilt": 0.0}
+## The stance Dawid picked (idle_05_na_barku, 2026-12-26): upright, the sword on the right shoulder in one hand, the other
+## arm hanging. Every ground move starts from it and returns to it.
+const IDLE: Dictionary = {"x": 0.0, "h": 27.0, "lean": 0.0, "bow": -2.0, "head": 26.0, "f": [9, 0], "b": [-8, 0],
+	"r": [9, -9], "a": 118.0, "l": [-3, -19], "grip": false, "g": -5.0, "yaw": 0.0, "flip": 0.0, "roll": 0.0, "tilt": 0.0}
 ## The first drawing of v44 `run`: low, the sword dragged behind in both hands, the front foot about to land.
 const RUN: Dictionary = {"x": 0.0, "h": 17.0, "lean": 67.0, "bow": -1.6, "head": 23.0, "f": [24, 1], "b": [-17, 11],
 	"r": [-17, -11], "a": 202.0, "grip": true, "g": -5.0, "yaw": 0.0, "flip": 0.0, "roll": 0.0, "tilt": 0.0}
