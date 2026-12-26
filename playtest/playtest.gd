@@ -95,6 +95,8 @@ var _warning := Label.new()
 var _to_send: Array[PTClip] = []
 var _making: Array = []
 var _held: Array[PTClip] = []
+## Pages no longer used, dropped one a frame.
+var _to_drop: Array = []
 var _warm: Array[Sprite2D] = []
 ## Until everything is read and on the graphics card.
 var _preparing: bool = true
@@ -116,6 +118,8 @@ var _panel: PanelContainer
 var _link_list := ItemList.new()
 var _clip_list := ItemList.new()
 var _skill_rows := VBoxContainer.new()
+## [player, number of the skill] -> the label with its name.
+var _skill_labels: Dictionary = {}
 var _loop_box := CheckBox.new()
 
 
@@ -218,7 +222,7 @@ func _hold_picked() -> void:
 					picked.append(made)
 	for old in _held:
 		if not old in picked and not old.is_making:
-			old.free_pages()
+			_to_drop.append_array(old.free_pages())
 			_to_send.erase(old)
 	for made in picked:
 		if made.places.is_empty() and not made.is_making:
@@ -236,7 +240,7 @@ func _take_made_pages() -> void:
 			if m[1] in _held:
 				_to_send.append(m[1])
 			else:
-				m[1].free_pages()
+				_to_drop.append_array(m[1].free_pages())
 
 
 func _fit_interface() -> void:
@@ -296,6 +300,7 @@ func _physics_process(_delta: float) -> void:
 func _take_read_clips() -> void:
 	_take_made_pages()
 	_send_pages()
+	_to_drop.pop_back()
 	if not fighters.is_empty():
 		if _preparing:
 			_loading.text = "Loading pictures, %d clips to go" % (_to_send.size() + _making.size())
@@ -519,7 +524,7 @@ func _change_skill(player: int, index: int, by: int) -> void:
 		return
 	fighters[player].options[slot] = posmod(fighters[player].options[slot] + by, count)
 	_hold_picked()
-	_fill_skills()
+	_name_skill(player, index)
 
 
 # --- Speed test ---------------------------------------------------------------------------------------------
@@ -628,6 +633,7 @@ func _heading(list: ItemList, text: String) -> void:
 func _fill_skills() -> void:
 	for child in _skill_rows.get_children():
 		child.queue_free()
+	_skill_labels.clear()
 	for player in 2:
 		var f: PTFighter = fighters[player]
 		var title := Label.new()
@@ -645,7 +651,8 @@ func _fill_skills() -> void:
 			var play_it := _button("play", func() -> void: _stop_script(); f.perform(slots[i]))
 			row.add_child(play_it)
 			var label := Label.new()
-			label.text = "%s  %d/%d  %s" % [["H", "H+ahead", "H+down", "H+up", "H+G"][i], f.options[slots[i]] + 1, names.size(), names[f.options[slots[i]]]]
+			_skill_labels[[player, i]] = label
+			_name_skill(player, i)
 			label.clip_text = true
 			label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			label.add_theme_font_size_override(&"font_size", 13)
@@ -656,6 +663,14 @@ func _fill_skills() -> void:
 			note.text = "Red's new skills and ult are not made yet:\nhis old v44 skills stand in."
 			note.add_theme_font_size_override(&"font_size", 13)
 			_skill_rows.add_child(note)
+
+
+func _name_skill(player: int, index: int) -> void:
+	var f: PTFighter = fighters[player]
+	var slot: StringName = (PTMoves.SKILL_SLOTS + ([&"ult"] as Array[StringName]))[index]
+	var names: PackedStringArray = PTMoves.options(f.character, slot)
+	_skill_labels[[player, index]].text = "%s  %d/%d  %s" % [["H", "H+ahead", "H+down", "H+up", "H+G"][index],
+		f.options[slot] + 1, names.size(), names[f.options[slot]]]
 
 
 # --- Building the interface -----------------------------------------------------------------------------------

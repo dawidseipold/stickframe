@@ -190,10 +190,14 @@ func is_ready() -> bool:
 	return not pages.is_empty() and _pages_due.is_empty()
 
 
-func free_pages() -> void:
-	pages.clear()
-	places.clear()
-	_pages_due.clear()
+## Lets the pictures go. Returned are the pages, to be dropped one by one: all at once stops the game for
+## a moment.
+func free_pages() -> Array:
+	var out: Array = pages + _pages_due
+	pages = []
+	places = []
+	_pages_due = []
+	return out
 
 
 ## Number of the picture of [param tick] in the bake.

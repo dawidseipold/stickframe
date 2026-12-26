@@ -190,14 +190,25 @@ const SKILL_PREFIXES: Dictionary = {
 const RED_SKILLS: Dictionary = {&"skill1": ["skill1"], &"skill2": ["skill2"], &"skill3": [], &"skill4": [], &"ult": []}
 
 
+static var _options: Dictionary = {}
+
+
 ## The file of clip [param clip_name] of [param character].
 static func path_of(character: StringName, clip_name: String) -> String:
 	var path: String = VARIANTS % [character, clip_name]
 	return path if ResourceLoader.exists(path) else LEGACY % [character, clip_name]
 
 
-## Clip names of [param slot] to choose from (one for every slot but the skills and the ult).
+## Clip names of [param slot] to choose from (one for every slot but the skills and the ult). Remembered,
+## because skills are looked up in the folder and this is asked while playing.
 static func options(character: StringName, slot: StringName) -> PackedStringArray:
+	var key: String = "%s/%s" % [character, slot]
+	if not _options.has(key):
+		_options[key] = _find_options(character, slot)
+	return _options[key]
+
+
+static func _find_options(character: StringName, slot: StringName) -> PackedStringArray:
 	var out := PackedStringArray()
 	if CHARACTERS[character].has(slot):
 		var entry: Variant = CHARACTERS[character][slot]
