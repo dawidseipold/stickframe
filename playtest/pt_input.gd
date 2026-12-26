@@ -116,12 +116,21 @@ static func from_words(words: String) -> PackedByteArray:
 	return out
 
 
+## Keys that went down since the last tick, so a tap shorter than a tick counts too.
+static var _taps: Dictionary = {}
+
+
+static func note_tap(key: Key) -> void:
+	_taps[key] = true
+
+
 static func from_devices(player: int, pad: int) -> PackedByteArray:
 	var out: PackedByteArray = none()
 	for i in COUNT:
 		for key: Key in KEYS[player][i]:
-			if Input.is_physical_key_pressed(key):
+			if Input.is_physical_key_pressed(key) or _taps.has(key):
 				out[i] = 1
+			_taps.erase(key)
 		if pad >= 0:
 			for button: JoyButton in PAD[i]:
 				if Input.is_joy_button_pressed(pad, button):

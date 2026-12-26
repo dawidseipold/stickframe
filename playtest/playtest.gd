@@ -13,6 +13,10 @@ const VIEW_AUTO: int = 4
 const VIEW_ROOM: float = 170.0
 ## The part of a view the two may fill before the next one is taken.
 const VIEW_FILL: float = 0.92
+## Below this enlargement whole pixels would change the view too much.
+const WHOLE_FROM: float = 1.75
+## Window height the interface is drawn for; it grows with bigger windows.
+const INTERFACE_HEIGHT: float = 720.0
 const CAMERA_LIFT: float = 0.30
 const HITSTOP: Dictionary = {&"light": 4, &"heavy": 7}
 const WIN_AFTER: int = 70
@@ -43,7 +47,8 @@ Tab    lists: connections, clips, skills          1 2 3 4 5    next skill 1-4, u
 F1     this help                                  F2           swap characters
 F3     what the second one does                   F4           speed 1, 1/2, 1/4, 1/10
 F6     zoom                                       F7           knock-outs on / off
-P      pause      N    one tick                   Backspace    start again"""
+P      pause      N    one tick                   Backspace    start again
+F11    full screen"""
 
 var fighters: Array[PTFighter] = []
 var inputs_pads: Array[int] = [-1, -1]
@@ -86,6 +91,9 @@ func _ready() -> void:
 	get_window().title = "Stickframe playtest"
 	if DisplayServer.get_name() != "headless":
 		get_window().min_size = Vector2i(960, 540)
+		get_window().size_changed.connect(_fit_interface)
+		get_window().mode = Window.MODE_MAXIMIZED
+		_fit_interface()
 	_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	_view.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
 	_view.disable_3d = true
@@ -109,6 +117,10 @@ func _ready() -> void:
 	_load_total = _to_load.size()
 	Input.joy_connection_changed.connect(func(_d: int, _c: bool) -> void: _share_pads())
 	_share_pads()
+
+
+func _fit_interface() -> void:
+	get_window().content_scale_factor = maxf(1.0, get_window().size.y / INTERFACE_HEIGHT)
 
 
 ## The first pad belongs to player 1, the second to player 2.
@@ -255,7 +267,7 @@ func _move_camera() -> void:
 				height = VIEWS[i]
 	elif _zoom == VIEW_AUTO:
 		height = VIEWS[0]
-	_view_height = move_toward(_view_height, height, 6.0)
+	_view_height = move_toward(_view_height, _whole_pixels(height), 6.0)
 	_view.size = Vector2i(roundi(_view_height * aspect / 2.0) * 2, roundi(_view_height / 2.0) * 2)
 	var target := Vector2(middle.x, minf(middle.y + 20.0 - _view_height * (0.5 - CAMERA_LIFT) + 10.0, -_view_height * 0.5 + _view_height * CAMERA_LIFT * 0.7))
 	if _panel.visible:
@@ -264,6 +276,13 @@ func _move_camera() -> void:
 	if _camera.position.distance_to(target) > 700.0:
 		to = target
 	_camera.position = to
+
+
+## The height nearest to [param height] at which one drawn pixel is a whole number of screen pixels.
+func _whole_pixels(height: float) -> float:
+	var screen: float = get_window().size.y
+	var times: float = roundf(screen / height)
+	return height if times < 2.0 or screen / height < WHOLE_FROM else screen / times
 
 
 func _write_status() -> void:
@@ -295,6 +314,8 @@ func _write_status() -> void:
 # --- Keys --------------------------------------------------------------------------------------------------
 
 func _unhandled_key_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		PTInput.note_tap(event.physical_keycode)
 	if not event is InputEventKey or not event.pressed or event.echo and event.keycode != KEY_N or fighters.is_empty():
 		return
 	match event.physical_keycode:
@@ -312,6 +333,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			_zoom = (_zoom + 1) % VIEW_LABELS.size()
 		KEY_F7:
 			knock_outs = not knock_outs
+		KEY_F11:
+			var full: bool = get_window().mode == Window.MODE_FULLSCREEN
+			get_window().mode = Window.MODE_MAXIMIZED if full else Window.MODE_FULLSCREEN
 		KEY_P, KEY_ESCAPE:
 			paused = not paused
 		KEY_N:

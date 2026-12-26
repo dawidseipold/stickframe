@@ -3,10 +3,10 @@ extends RefCounted
 ## Pictures of a clip, one per tick and facing, as the playtest shows them (#234): the figure with
 ## all its effects, drawn by the same code as Stickframe's preview and bake. A picture is an array
 ## [x, y, width, height, pixels]: where its corner sits from the clip's origin, and its RGBA pixels
-## packed with Zstandard.
+## packed as lossless WebP.
 
 const DIR: String = "res://playtest/baked"
-const VERSION: int = 1
+const VERSION: int = 2
 ## Room for drawings that reach past the figure: weapon and trail, then skills drawn on the stick model.
 const FIGURE_ROOM: float = 90.0
 const SKILL_ROOM: float = 230.0
@@ -24,7 +24,12 @@ static func is_fresh(character: StringName, path: String) -> bool:
 	if file == null or file.get_32() != VERSION:
 		return false
 	var hash_then: String = file.get_pascal_string()
-	return not FileAccess.file_exists(path) or hash_then == FileAccess.get_md5(path)
+	return not FileAccess.file_exists(path) or hash_then == _mark(path)
+
+
+## Changes when the clip's file does, but not with the line ends git gives it on Windows.
+static func _mark(path: String) -> String:
+	return FileAccess.get_file_as_string(path).replace("\r", "").md5_text()
 
 
 ## {ticks_right, ticks_left: PackedInt32Array (tick -> picture), pictures: Array} or {} when not baked.
@@ -55,9 +60,11 @@ static func bake(character: StringName, path: String, clip: SFStickClip, facings
 		data[&"ticks_left" if left else &"ticks_right"] = ticks
 	var file := FileAccess.open(file_of(character, path), FileAccess.WRITE)
 	file.store_32(VERSION)
-	file.store_pascal_string(FileAccess.get_md5(path))
+	file.store_pascal_string(_mark(path))
 	file.store_var(data)
-	return file.get_position()
+	var size: int = file.get_position()
+	file.close()
+	return size
 
 
 ## One tick of [param clip] with its effects. A coroutine when the clip has simulated effects.
@@ -81,15 +88,17 @@ static func pack(image: Image, origin: Vector2) -> Array:
 		return [0, 0, 0, 0, PackedByteArray()]
 	var cut: Image = image.get_region(used)
 	return [used.position.x - int(origin.x), used.position.y - int(origin.y), used.size.x, used.size.y,
-		cut.get_data().compress(FileAccess.COMPRESSION_ZSTD)]
+		cut.save_webp_to_buffer(false)]
 
 
 ## A picture's pixels as an image, or null when it is empty.
 static func unpack(picture: Array) -> Image:
 	if picture[2] <= 0:
 		return null
-	var bytes: PackedByteArray = picture[4].decompress(picture[2] * picture[3] * 4, FileAccess.COMPRESSION_ZSTD)
-	return Image.create_from_data(picture[2], picture[3], false, Image.FORMAT_RGBA8, bytes)
+	var image := Image.new()
+	image.load_webp_from_buffer(picture[4])
+	image.convert(Image.FORMAT_RGBA8)
+	return image
 
 
 ## The part of clip space the clip and its effects can reach.
