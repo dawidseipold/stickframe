@@ -36,6 +36,8 @@ const TESTS: Array = [
 const TEST_SKIP: int = 10
 const PANEL_WIDTH: float = 380.0
 
+const NO_PICTURES: String = "%d clips have no ready pictures, so they are drawn live and STUTTER.\nplaytest/baked/ is not in git: copy it here or make it, see playtest/README.md"
+const WARNING_INK: Color = Color("#c4161c")
 const INK: Color = Color("#2b2a29")
 const PAPER: Color = Color(0.98, 0.975, 0.96, 0.94)
 
@@ -86,6 +88,9 @@ var _again: Array = []
 ## Clips being read on other threads: [task, box for the clip, part, laid out at once, what it is].
 var _to_load: Array = []
 var _loading := Label.new()
+## Clips read without their pictures: those are drawn while playing, which stutters.
+var _without_pictures: int = 0
+var _warning := Label.new()
 ## Clips whose pages go to the graphics card next, those being laid out [task, clip], those in use.
 var _to_send: Array[PTClip] = []
 var _making: Array = []
@@ -302,6 +307,10 @@ func _take_read_clips() -> void:
 		if WorkerThreadPool.is_task_completed(l[0]):
 			WorkerThreadPool.wait_for_task_completion(l[0])
 			PTClip.keep(l[1][0], l[2])
+			if l[1][0].baked.is_empty():
+				_without_pictures += 1
+				_warning.text = NO_PICTURES % _without_pictures
+				_warning.show()
 			if l[3]:
 				_to_send.append(l[1][0])
 		else:
@@ -451,7 +460,7 @@ func _write_status() -> void:
 	if not knock_outs:
 		parts.append("no knock-outs")
 	if not fighters[0].clip.is_baked(fighters[0].facing < 0) and not fighters[0].clip.is_baked(false):
-		parts.append("NO READY PICTURES: SLOW (playtest/README.md)")
+		parts.append("this clip has no ready pictures")
 	if script_running != null:
 		parts.append("showing: " + String(script_running.entry[0]))
 	_status.text = "     ".join(parts)
@@ -688,6 +697,11 @@ func _build_interface() -> void:
 	_loading.position = Vector2(20, -34)
 	_loading.text = "Loading"
 	ui.add_child(_loading)
+	_warning.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	_warning.position = Vector2(20, -90)
+	_warning.add_theme_color_override(&"font_color", WARNING_INK)
+	_warning.hide()
+	ui.add_child(_warning)
 	_build_panel(ui)
 	var help_text := Label.new()
 	help_text.text = HELP
