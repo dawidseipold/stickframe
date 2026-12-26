@@ -27,12 +27,12 @@ Notes:
 | Run | 🟡 | 🟡 | 🔴 | 🔴 | v45 `run`; Dawid took no. 8 `run_08_ramiona_w_tyl` (#43) |
 | Run turn / brake | 🟡 | 🟡 | 🔴 | 🔴 | v45 `runTurn`; Dawid took no. 10 `run_turn_10_smuga` (#43) |
 | Run stop | 🟡 | 🟡 | 🔴 | 🔴 | Dawid took no. 1 `run_stop_01_poslizg` (#43) |
-| Ground dash | 🟡 | 🟡 | 🔴 | 🔴 | v45 `dash`; new: `variants/red/dash_*`, waiting for Dawid's pick (#43) |
-| Air dash | 🟡 | 🟡 | 🔴 | 🔴 | new: `variants/red/air_dash_*`, waiting for Dawid's pick (#43) |
-| Crouch | 🟡 | 🟡 | 🔴 | 🔴 | v45 `crouch40`; new: `variants/red/crouch_*`, waiting for Dawid's pick (#43) |
-| Step back | 🟡 | 🟡 | 🔴 | 🔴 | v45 `misc402`; new: `variants/red/step_back_*`, waiting for Dawid's pick (#43) |
-| Ground dodge | 🟡 | 🟡 | 🔴 | 🔴 | v45 `misc403` (low dodge), short; new: `variants/red/dodge_*`, waiting for Dawid's pick (#43) |
-| Air dodge | 🟡 | 🟡 | 🔴 | 🔴 | new: `variants/red/air_dodge_*`, waiting for Dawid's pick (#43) |
+| Ground dash | 🟡 | 🟡 | 🔴 | 🔴 | v45 `dash`; Dawid took no. 10 `dash_10_smuga` (#43) |
+| Air dash | 🟡 | 🟡 | 🔴 | 🔴 | Dawid took no. 6 `air_dash_06_wybicie` (#43) |
+| Crouch | 🟡 | 🟡 | 🔴 | 🔴 | v45 `crouch40`; Dawid took no. 3 `crouch_03_zaczajony` (#43) |
+| Step back | 🟡 | 🟡 | 🔴 | 🔴 | v45 `misc402`; Dawid took no. 3 `step_back_03_odskok` (#43) |
+| Ground dodge | 🟡 | 🟡 | 🔴 | 🔴 | v45 `misc403` (low dodge), short; Dawid took no. 8 `dodge_08_wybuch` (#43) |
+| Air dodge | 🟡 | 🟡 | 🔴 | 🔴 | Dawid took no. 6 `air_dodge_06_smuga` (#43) |
 | **Jumps** | | | | | |
 | Jump up (start / rise / apex / fall / land) | 🟡 | 🟡 | 🔴 | 🔴 | v45 `jump`, split into state clips; Dawid took this old clip (#43) |
 | Side jump | 🟡 | 🟡 | 🔴 | 🔴 | v45 `sideJump`; Dawid took this old clip (#43) |
@@ -71,13 +71,13 @@ Notes:
 | Hit light / heavy (ground) | 🟡 | 🟡 | 🔴 | 🔴 | `variants/red/hit_light_*`, `hit_heavy_*`, waiting for Dawid's pick (#43) |
 | Hit in air / hitstun | 🟡 | 🟡 | 🔴 | 🔴 | `variants/red/hit_air_*`, waiting for Dawid's pick (#43) |
 | Poise break ground | 🟡 | 🟡 | 🔴 | 🔴 | v45 `groundBreak`; ragdoll in plugin; new: `variants/red/guard_break_*`, waiting for Dawid's pick (#43) |
-| Poise break air | 🟡 | 🟡 | 🔴 | 🔴 | v45 `airBreak`; ragdoll in plugin |
+| Poise break air | 🟡 | 🟡 | 🔴 | 🔴 | v45 `airBreak`; ragdoll in plugin; new: `variants/red/guard_break_air_*`, waiting for Dawid's pick (#43) |
 | Knockdown (ragdoll) | 🔴 | 🔴 | 🔴 | 🔴 | physics, see PHYSICS.md |
-| Get up quick (poise left) | 🔴 | 🟡 | 🔴 | 🔴 |  |
-| Get up slow (after ragdoll) | 🔴 | 🟡 | 🔴 | 🔴 |  |
-| Wall bounce | 🔴 | 🟡 | 🔴 | 🔴 |  |
-| KO | 🔴 | 🟡 | 🔴 | 🔴 |  |
-| Fatigue / loss of balance | 🟡 | 🟡 | 🔴 | 🔴 | v45 `misc404`, `misc405` |
+| Get up quick (poise left) | 🟡 | 🟡 | 🔴 | 🔴 | `variants/red/get_up_0*`, waiting for Dawid's pick (#43) |
+| Get up slow (after ragdoll) | 🟡 | 🟡 | 🔴 | 🔴 | `variants/red/get_up_slow_*`, waiting for Dawid's pick (#43) |
+| Wall bounce | 🟡 | 🟡 | 🔴 | 🔴 | `variants/red/wall_bounce_*`, waiting for Dawid's pick (#43) |
+| KO | 🟡 | 🟡 | 🔴 | 🔴 | `variants/red/knockout_*`, waiting for Dawid's pick (#43) |
+| Fatigue / loss of balance | 🟡 | 🟡 | 🔴 | 🔴 | v45 `misc404`, `misc405`; new: `variants/red/tired_*`, `off_balance_*`, waiting for Dawid's pick (#43) |
 | **Skills** | | | | | |
 | Special 1 | 🟡 | 🟡 | 🔴 | 🔴 | v45 `skill1`; Dawid redesigns |
 | Special 2 | 🟡 | 🟡 | 🔴 | 🔴 | v45 `skill2` S10; Dawid redesigns |
