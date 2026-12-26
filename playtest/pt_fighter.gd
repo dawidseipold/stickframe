@@ -47,11 +47,15 @@ const HISTORY: int = 24
 const CANVAS := Vector2i(260, 230)
 const CANVAS_AT := Vector2(130.0, 140.0)
 
+## A strike can land this long after its impact; ice and fire of a skill keep growing for longer.
+const HIT_TICKS: int = 3
+const SKILL_HIT_TICKS: int = 18
 const HP_MAX: float = 100.0
 const POISE_MAX: float = 100.0
 const POISE_REGEN: float = 0.12
 const TIRED_HP: float = 0.25
 const DAMAGE: Dictionary = {&"light": 4.0, &"heavy": 9.0, &"skill": 9.0}
+const ULT_DAMAGE: float = 35.0
 const POISE_DAMAGE: Dictionary = {&"light": 16.0, &"heavy": 34.0, &"skill": 34.0}
 const DIRECTIONS: Dictionary = {
 	Vector2i(0, 1): &"look_up", Vector2i(1, 1): &"look_up_forward", Vector2i(1, 0): &"look_forward",
@@ -284,7 +288,7 @@ func _think() -> void:
 		&"wall":
 			_think_wall()
 		&"lie":
-			if _state_ticks >= LIE_TICKS and hp > 0.0:
+			if _state_ticks >= LIE_TICKS and hp > 0.0 and (opponent == null or opponent.state != &"ult"):
 				var slow: bool = hp < HP_MAX * 0.5
 				play(&"move", &"get_up_slow" if slow else &"get_up", {"link": 4})
 
@@ -703,7 +707,14 @@ func suffer_ult(by: PTFighter) -> void:
 	var made: PTClip = PTClip.named(by.character, by.clip.name + "_opponent")
 	facing = by.facing
 	speed = Vector2.ZERO
-	play(&"ult_victim", &"ult_opponent", {"clip": made, "origin": by._origin, "next": _lie, "link": 6})
+	play(&"ult_victim", &"ult_opponent", {"clip": made, "origin": by._origin, "next": _end_ult_victim, "link": 6})
+
+
+## The thrown one stays down until the ult is over; it leaves him alive, the scene goes on.
+func _end_ult_victim() -> void:
+	hp = maxf(hp - ULT_DAMAGE, 1.0)
+	body.y = _origin.y
+	_lie()
 
 
 ## Plays [param name] by itself: for the list of clips, entrances and the winner.
@@ -835,6 +846,12 @@ func _move_with_clip(before: int, over: bool) -> void:
 		else:
 			body.y = _origin.y + clip.hips[tick].y + _stand
 		return
+	if state in [&"hang", &"ult", &"ult_victim", &"intro"]:
+		# Lying down, the hips are lower than standing: never under the scene's ground.
+		var off_ground: bool = clip.in_air(tick) or clip.feet[tick] < -PTClip.OFF_GROUND
+		var up: float = clip.hips[tick].y + _stand if off_ground else 0.0
+		body.y = _origin.y + (up if state == &"hang" else minf(up, 0.0))
+		return
 	if clip.in_air(tick):
 		body.y = _origin.y + clip.hips[tick].y + _stand
 		# Coming down onto something higher than the clip's own ground.
@@ -843,9 +860,6 @@ func _move_with_clip(before: int, over: bool) -> void:
 			if body.y >= floor_y and tick < clip.air_to - 2:
 				body.y = floor_y
 				_land()
-		return
-	if state in [&"hang", &"ult", &"ult_victim", &"intro"]:
-		body.y = _origin.y + (clip.hips[tick].y + _stand if clip.feet[tick] < -PTClip.OFF_GROUND else 0.0)
 		return
 	var ground: float = _origin.y + (clip.feet[tick] if clip.clip.has_wall() and not is_nan(clip.clip.wall_top) else 0.0)
 	if before < clip.air_to and tick >= clip.air_to and clip.air_to > clip.air_from or not loops or slot in [&"run", &"walk"]:
@@ -1008,8 +1022,9 @@ func _strike() -> void:
 	if not state in [&"attack", &"air_move", &"skill"] or opponent == null:
 		return
 	var impacts: PackedInt32Array = clip.impacts()
+	var reach: int = SKILL_HIT_TICKS if state == &"skill" else HIT_TICKS
 	for i in impacts.size():
-		if _hit_done.has(i) or tick < impacts[i] or tick > impacts[i] + 3:
+		if _hit_done.has(i) or tick < impacts[i] or tick > impacts[i] + reach:
 			continue
 		if _touches(opponent):
 			_hit_done.append(i)
