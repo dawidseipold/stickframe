@@ -78,6 +78,8 @@ static func draw(image: Image, figure: Image, clip: SFStickClip, frame: int, ext
 	var ctx: Dictionary = _context(clip, e, p, frame, t)
 	if SFStickEffect.category_of(e.kind) == &"lightning":
 		_lightning(image, figure, clip, view, e, p, ctx)
+	elif p.has(&"blaze"):
+		SFStickBlaze.draw(image, figure, clip, view, e, p, ctx)
 	else:
 		_fire(image, figure, clip, view, e, p, ctx)
 
