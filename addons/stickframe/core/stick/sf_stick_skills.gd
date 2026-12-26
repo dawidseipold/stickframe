@@ -478,10 +478,13 @@ static func _spawn_wave(ctx: Dictionary, p: Dictionary, b: float) -> Array:
 static func _lightning(image: Image, figure: Image, clip: SFStickClip, view: SFStickView, e: SFStickEffect, p: Dictionary, ctx: Dictionary) -> void:
 	var iw: int = image.get_width()
 	var ih: int = image.get_height()
+	var bolts: Array = _bolts(clip, view, ctx, p)
+	if SFFast.is_available():
+		_lightning_fast(image, figure, e, p, bolts, ctx[&"size"])
+		return
 	var field := PackedByteArray()
 	field.resize(iw * ih)
 	var box: Array = [Rect2i()]
-	var bolts: Array = _bolts(clip, view, ctx, p)
 	for bolt: Array in bolts:
 		_draw_bolt(field, iw, ih, box, bolt, ctx)
 	if (box[0] as Rect2i).size == Vector2i.ZERO:
@@ -502,6 +505,26 @@ static func _lightning(image: Image, figure: Image, clip: SFStickClip, view: SFS
 				if v >= BOLT_LEVELS[k]:
 					band = k
 			image.set_pixel(xx, yy, bands[band])
+
+
+static func _lightning_fast(image: Image, figure: Image, e: SFStickEffect, p: Dictionary, bolts: Array, size: float) -> void:
+	var rows := PackedFloat64Array()
+	for bolt: Array in bolts:
+		var a: Vector2 = bolt[0]
+		if bolt.size() == 3:
+			rows.append_array(PackedFloat64Array([1, a.x, a.y, bolt[1], 0, bolt[2], 0, 0, 0, 0]))
+		else:
+			var b: Vector2 = bolt[1]
+			rows.append_array(PackedFloat64Array([0, a.x, a.y, b.x, b.y, bolt[2], int(bolt[3]), bolt[4], int(bolt[5]), bolt[6]]))
+	if rows.is_empty():
+		return
+	var colour: Color = e.color if e.color.a > 0.0 else BOLT_COLOUR
+	# As bytes the way an image stores them.
+	var bands := Image.create_empty(4, 1, false, Image.FORMAT_RGBA8)
+	for k in 4:
+		bands.set_pixel(k, 0, [colour.darkened(0.3), colour, colour.lerp(Color.WHITE, 0.6), Color.WHITE][k])
+	SFFast.put(image, SFFast.kernels().call(&"bolts", image.get_data(), figure.get_data(), image.get_width(), image.get_height(), rows, bolts.size(),
+		size, int(bool(p.get(&"in_front", false))), PackedFloat64Array(BOLT_LEVELS), bands.get_data()))
 
 
 ## The bolts on screen now: [from, to, strength 0-1, seed, roughness, branches, draw fraction] in

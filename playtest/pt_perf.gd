@@ -79,6 +79,7 @@ func _text() -> String:
 	var lines := PackedStringArray([
 		"Godot %s, %s, %s" % [Engine.get_version_info()[&"string"], OS.get_name(), "debug" if OS.is_debug_build() else "release"],
 		"card %s, %s %s" % [RenderingServer.get_video_adapter_name(), RenderingServer.get_current_rendering_driver_name(), RenderingServer.get_video_adapter_api_version()],
+		"effects drawn in %s" % ("C++" if SFFast.is_available() else "GDScript (slow: the library did not load)"),
 		"processor %s, %d threads" % [OS.get_processor_name(), OS.get_processor_count()],
 		"window %s, screen %.0f Hz, vsync %d" % [window, DisplayServer.screen_get_refresh_rate(), DisplayServer.window_get_vsync_mode()],
 		"pictures on the card %.0f MB, memory %.0f MB" % [Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1e6, OS.get_static_memory_usage() / 1e6],

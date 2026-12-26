@@ -118,8 +118,9 @@ static func _emitter(pose: SFStickPose, view: SFStickView) -> PackedFloat32Array
 	return PackedFloat32Array([root.x, root.y, angle, TIP[w] * pose.weapon_size * dir.length()])
 
 
-## v44 `curve18`: Hermite path of the emitter from drawing m+1 to drawing m (newest first).
-static func _path(hist: Array, m: int, view: SFStickView, amount: float) -> Callable:
+## v44 `curve18`: Hermite path of the emitter from drawing m+1 to drawing m (newest first), as numbers:
+## start, way, tangent at both ends (four each: x, y, angle, reach), then its time.
+static func _path_numbers(hist: Array, m: int, view: SFStickView, amount: float) -> PackedFloat64Array:
 	var point := func(i: int) -> PackedFloat32Array: return _emitter(hist[i][0], view)
 	var same := func(i: int, k: int) -> bool: return (hist[i][0] as SFStickPose).weapon == (hist[k][0] as SFStickPose).weapon
 	var a: PackedFloat32Array = point.call(m + 1)
@@ -142,6 +143,21 @@ static func _path(hist: Array, m: int, view: SFStickView, amount: float) -> Call
 		d.append(v)
 		l.append(tangent.call(v, diff.call(a[i], pp[i], i) * dt / hist[m + 2][1]) if has_p else v)
 		r.append(tangent.call(v, diff.call(nn[i], b[i], i) * dt / hist[m][1]) if has_n else v)
+	var out := PackedFloat64Array()
+	for part: PackedFloat32Array in [a, d, l, r]:
+		for v in part:
+			out.append(v)
+	out.append(dt)
+	return out
+
+
+static func _path(hist: Array, m: int, view: SFStickView, amount: float) -> Callable:
+	var numbers: PackedFloat64Array = _path_numbers(hist, m, view, amount)
+	var a: PackedFloat64Array = numbers.slice(0, 4)
+	var d: PackedFloat64Array = numbers.slice(4, 8)
+	var l: PackedFloat64Array = numbers.slice(8, 12)
+	var r: PackedFloat64Array = numbers.slice(12, 16)
+	var dt: float = numbers[16]
 	return func(t: float) -> Dictionary:
 		var u: float = 1.0 - t
 		var at := func(i: int) -> float: return a[i] + d[i] * t * t * (3.0 - 2.0 * t) + l[i] * t * u * u - r[i] * t * t * u
@@ -158,6 +174,22 @@ static func _path(hist: Array, m: int, view: SFStickView, amount: float) -> Call
 		return {&"x": x, &"y": y, &"dx": dx, &"dy": dy, &"c": c, &"s": s, &"r": rr, &"vx": vx, &"vy": vy, &"speed": Vector2(vx, vy).length(), &"tx": x + c * rr, &"ty": y + s * rr}
 
 
+## [the weapon's paths back in time as numbers, each with the age it starts at; how many], while the
+## weapon stays the same and younger than [param window_ms].
+static func _segments(hist: Array, view: SFStickView, elapsed_ms: float, window_ms: float) -> Array:
+	var out := PackedFloat64Array()
+	var count: int = 0
+	var age: float = elapsed_ms
+	while count + 1 < hist.size() and age < window_ms:
+		if (hist[count + 1][0] as SFStickPose).weapon != (hist[0][0] as SFStickPose).weapon:
+			break
+		out.append_array(_path_numbers(hist, count, view, CURVE))
+		out.append(age)
+		age += hist[count + 1][1]
+		count += 1
+	return [out, count]
+
+
 static func trail(image: Image, hist: Array, elapsed_ms: float, view: SFStickView, e: SFStickEffect, at: int = 0) -> void:
 	if hist.size() < 2:
 		return
@@ -165,6 +197,15 @@ static func trail(image: Image, hist: Array, elapsed_ms: float, view: SFStickVie
 	var threshold: float = e.threshold if e.threshold > 0.0 else THRESHOLD[w]
 	var life: float = e.life_ms if e.life_ms > 0.0 else TRAIL_LIFE_MS
 	var width: float = 100.0 * e.size_at(at)
+	var ink: Array = CLEAVER_INK if w == SFStickPose.Weapon.CLEAVER else STEEL_INK
+	if e.color.a > 0.0:
+		ink = [_rgb(e.color.darkened(0.6)), _rgb(e.color.darkened(0.3)), _rgb(e.color)]
+	if SFFast.is_available():
+		var numbers := PackedFloat64Array([life, threshold, RADIUS[w], SPAN[w], width, float(w == SFStickPose.Weapon.CLEAVER), CURVE])
+		var segments: Array = _segments(hist, view, elapsed_ms, life)
+		if segments[1] > 0:
+			SFFast.put(image, SFFast.kernels().call(&"trail", image.get_data(), image.get_width(), image.get_height(), segments[0], segments[1], numbers, SFFast.bytes(ink)))
+		return
 	var data: Array = []  # [x, y, dx, dy, speed, age_s, radius]
 	var age: float = elapsed_ms
 	var m: int = 0
@@ -233,9 +274,6 @@ static func trail(image: Image, hist: Array, elapsed_ms: float, view: SFStickVie
 					var z: int = yy * iw + xx
 					field[z] = maxi(field[z], mini(255, roundi(v * 255.0)))
 	_filter(field, iw, ih, CURVE, box.grow(1))
-	var ink: Array = CLEAVER_INK if w == SFStickPose.Weapon.CLEAVER else STEEL_INK
-	if e.color.a > 0.0:
-		ink = [_rgb(e.color.darkened(0.6)), _rgb(e.color.darkened(0.3)), _rgb(e.color)]
 	var area: Rect2i = box.grow(1).intersection(Rect2i(0, 0, iw, ih))
 	for yy in range(area.position.y, area.end.y):
 		for xx in range(area.position.x, area.end.x):
@@ -314,6 +352,16 @@ static func fire(image: Image, figure: Image, hist: Array, elapsed_ms: float, se
 	if hist.is_empty():
 		return
 	var energy: float = FIRE_ENERGY * e.size_at(at)
+	if SFFast.is_available():
+		# The blade as it is now, then its path back in time.
+		var still: PackedFloat32Array = _emitter(hist[0][0], view)
+		var numbers := PackedFloat64Array([still[0], still[1], still[2], still[3], 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, maxf(1.0, elapsed_ms), 0.0])
+		var segments: Array = _segments(hist, view, elapsed_ms, FIRE_WINDOW_MS)
+		numbers.append_array(segments[0])
+		var palette: Array = _palette(e)
+		SFFast.put(image, SFFast.kernels().call(&"fire", image.get_data(), figure.get_data(), image.get_width(), image.get_height(), numbers, int(segments[1]) + 1,
+			PackedFloat64Array([energy, seconds, FIRE_WINDOW_MS, CURVE]), SFFast.bytes(palette), palette.size()))
+		return
 	var flames: Array = []
 	var w: int = (hist[0][0] as SFStickPose).weapon
 	# Licks on the blade as it is now.
@@ -346,6 +394,13 @@ static func _palette(e: SFStickEffect) -> Array:
 ## pixels the figure doesn't cover (steel ink stays unless the fire is at its hottest).
 static func _raster_flames(image: Image, figure: Image, flames: Array, palette: Array) -> void:
 	if flames.is_empty():
+		return
+	if SFFast.is_available():
+		var rows := PackedFloat64Array()
+		for f: Array in flames:
+			rows.append_array(PackedFloat64Array(f))
+		SFFast.put(image, SFFast.kernels().call(&"flames", image.get_data(), figure.get_data(), image.get_width(), image.get_height(), rows, flames.size(),
+			CURVE, SFFast.bytes(palette), palette.size()))
 		return
 	var iw: int = image.get_width()
 	var ih: int = image.get_height()
@@ -480,6 +535,14 @@ static func smear(image: Image, hist: Array, time_ms: float, view: SFStickView, 
 		var pa: Vector2 = view.to_screen(a.points[i])
 		var pb: Vector2 = view.to_screen(b.points[i])
 		stations.append([p.x, p.y, (p.x - pa.x) * 1000.0 / dt, (p.y - pa.y) * 1000.0 / dt, (pa.x - pb.x) * 1000.0 / last, (pa.y - pb.y) * 1000.0 / last])
+	if SFFast.is_available():
+		var joints := PackedFloat64Array()
+		for g: Array in stations:
+			joints.append_array(PackedFloat64Array(g))
+		var tones: Array[PackedByteArray] = SFStickRaster.shades(color)
+		SFFast.put(image, SFFast.kernels().call(&"smear", image.get_data(), image.get_width(), image.get_height(), joints, stations.size(),
+			PackedFloat64Array([PULSE * e.size, time_ms, SMEAR_OUT, SMEAR_IN, SMEAR_MARGIN]), tones[0] + tones[1]))
+		return
 	var w: int = image.get_width()
 	var h: int = image.get_height()
 	var src: PackedByteArray = image.get_data()
