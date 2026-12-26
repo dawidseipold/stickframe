@@ -17,10 +17,23 @@ const VIEW_FILL: float = 0.92
 const WHOLE_FROM: float = 1.75
 ## Window height the interface is drawn for; it grows with bigger windows.
 const INTERFACE_HEIGHT: float = 720.0
+const PAGES_AT_ONCE: int = 6
 const CAMERA_LIFT: float = 0.30
+## Ticks everything stands still when a strike lands. Skills have none: many hits in a row looked like lag.
 const HITSTOP: Dictionary = {&"light": 4, &"heavy": 7}
 const WIN_AFTER: int = 70
 const AGAIN_AFTER: int = 330
+## The speed test: name, what is pressed.
+const TESTS: Array = [
+	["standing", [["", 200]]],
+	["skill 1", [["special", 2], ["", 200]]],
+	["skill 2", [["right special", 2], ["", 200]]],
+	["skill 3", [["down", 1], ["down special", 2], ["", 200]]],
+	["skill 4", [["up", 1], ["up special", 2], ["", 200]]],
+	["ult", [["special heavy", 2], ["", 600]]],
+	["standing again", [["", 200]]],
+]
+const TEST_SKIP: int = 10
 const PANEL_WIDTH: float = 380.0
 
 const INK: Color = Color("#2b2a29")
@@ -47,7 +60,7 @@ F1     this help                                  F2           swap characters
 F3     what the second one does                   F4           speed 1, 1/2, 1/4, 1/10
 F6     zoom                                       F7           knock-outs on / off
 P      pause      N    one tick                   Backspace    start again
-F11    full screen"""
+F11    full screen                                F8           speed test (35 s)"""
 
 var fighters: Array[PTFighter] = []
 var inputs_pads: Array[int] = [-1, -1]
@@ -73,6 +86,17 @@ var _again: Array = []
 ## Clips being read on other threads: [task, box for the clip, part, needed to start].
 var _to_load: Array = []
 var _loading := Label.new()
+## Clips whose pages go to the graphics card next, those being laid out [task, clip], those in use.
+var _to_send: Array[PTClip] = []
+var _making: Array = []
+var _held: Array[PTClip] = []
+var _test_step: int = -1
+var _test_rows := PackedStringArray()
+var _test_times := PackedFloat64Array()
+var _test_vsync: DisplayServer.VSyncMode = DisplayServer.VSYNC_ENABLED
+var _test_text := Label.new()
+var _test_panel: PanelContainer
+var _frame_ms: float = 16.0
 var _names: Array[Label] = []
 var _lines: Array[Label] = []
 var _bars: Array[ColorRect] = []
@@ -135,8 +159,54 @@ func _read_clip(character: StringName, clip_name: String, part: Vector2i, first:
 		return
 	known[key] = true
 	var box: Array = [null]
-	var task: int = WorkerThreadPool.add_task(func() -> void: box[0] = PTClip.new(character, clip_name, part))
+	var task: int = WorkerThreadPool.add_task(func() -> void: _make_clip(box, character, clip_name, part, first))
 	_to_load.append([task, box, part, first, [character, clip_name, part]])
+
+
+func _make_clip(box: Array, character: StringName, clip_name: String, part: Vector2i, with_pages: bool) -> void:
+	box[0] = PTClip.new(character, clip_name, part)
+	if with_pages:
+		box[0].make_pages()
+
+
+## Puts pages of the clips in use on the graphics card: all before the start, one a frame while playing.
+func _send_pages() -> void:
+	var left: int = PAGES_AT_ONCE if fighters.is_empty() else 1
+	while left > 0 and not _to_send.is_empty():
+		left -= 1
+		if not _to_send[0].send_page():
+			_to_send.pop_front()
+
+
+## The picked skills and ult of both, and only those, keep their pictures on the graphics card.
+func _hold_picked() -> void:
+	var picked: Array[PTClip] = []
+	for f in fighters:
+		for slot: StringName in f.options:
+			var made: PTClip = PTClip.of(f.character, slot, f.options[slot])
+			if made != null:
+				picked.append(made)
+	for old in _held:
+		if not old in picked and not old.is_making:
+			old.free_pages()
+			_to_send.erase(old)
+	for made in picked:
+		if made.places.is_empty() and not made.is_making:
+			made.is_making = true
+			_making.append([WorkerThreadPool.add_task(made.make_pages), made])
+	_held = picked
+
+
+func _take_made_pages() -> void:
+	for m: Array in _making.duplicate():
+		if WorkerThreadPool.is_task_completed(m[0]):
+			WorkerThreadPool.wait_for_task_completion(m[0])
+			_making.erase(m)
+			m[1].is_making = false
+			if m[1] in _held:
+				_to_send.append(m[1])
+			else:
+				m[1].free_pages()
 
 
 func _fit_interface() -> void:
@@ -160,6 +230,7 @@ func _begin(first: StringName, second: StringName) -> void:
 		fighters.push_front(f)
 	fighters[0].opponent = fighters[1]
 	fighters[1].opponent = fighters[0]
+	_hold_picked()
 	restart(true)
 	_fill_lists()
 
@@ -193,26 +264,30 @@ func _physics_process(_delta: float) -> void:
 
 
 func _take_read_clips() -> void:
-	if _to_load.is_empty():
+	_take_made_pages()
+	_send_pages()
+	if _to_load.is_empty() and not fighters.is_empty():
 		return
 	var waiting: Array = []
 	for l: Array in _to_load:
 		if WorkerThreadPool.is_task_completed(l[0]):
 			WorkerThreadPool.wait_for_task_completion(l[0])
 			PTClip.keep(l[1][0], l[2])
+			if l[3]:
+				_to_send.append(l[1][0])
 		else:
 			waiting.append(l)
 	_to_load = waiting
 	if fighters.is_empty():
 		var needed: int = _to_load.filter(func(l: Array) -> bool: return l[3]).size()
 		_loading.text = "Loading, %d clips to go" % needed
-		if needed == 0:
+		if needed == 0 and _to_send.is_empty():
 			_loading.hide()
 			_begin(&"blue", &"red")
 
 
 func _exit_tree() -> void:
-	for l: Array in _to_load:
+	for l: Array in _to_load + _making:
 		WorkerThreadPool.wait_for_task_completion(l[0])
 
 
@@ -223,10 +298,10 @@ func _tick() -> void:
 	elif script_running == null:
 		held[1] = dummy.next(fighters[1], fighters[0])
 	if script_running != null:
-		if held[0].has(1):
+		if held[0].has(1) and _test_step < 0:
 			# Taking over with the keys ends the list's show.
 			_stop_script()
-		elif script_running.is_over():
+		elif script_running.is_over() and _test_step < 0:
 			_script_over()
 		if script_running != null:
 			held = [script_running.next(), PTInput.none()]
@@ -285,6 +360,8 @@ func _follow_round() -> void:
 
 
 func _on_struck(_by: PTFighter, slot: StringName, _impact: int) -> void:
+	if String(slot).contains("skill"):
+		return
 	_hitstop = HITSTOP[&"light"] if String(slot).contains("light") else HITSTOP[&"heavy"]
 
 
@@ -335,7 +412,9 @@ func _write_status() -> void:
 		_bars[i].size.x = 300.0 * maxf(f.hp, 0.0) / PTFighter.HP_MAX
 		_poise_bars[i].size.x = 300.0 * maxf(f.poise, 0.0) / PTFighter.POISE_MAX
 		_bars[i].color = PTMoves.COLORS[f.character]
-	var parts := PackedStringArray(["Tab lists", "F1 help"])
+	var parts := PackedStringArray(["Tab lists", "F1 help", "%d FPS" % roundi(1000.0 / maxf(_frame_ms, 0.01))])
+	if _test_step >= 0:
+		parts.append("SPEED TEST, hands off the keys")
 	if _zoom != VIEW_AUTO:
 		parts.append("zoom: " + VIEW_LABELS[_zoom])
 	if speed_index > 0:
@@ -373,6 +452,11 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			_zoom = (_zoom + 1) % VIEW_LABELS.size()
 		KEY_F7:
 			knock_outs = not knock_outs
+		KEY_F8:
+			if _test_panel.visible:
+				_test_panel.hide()
+			else:
+				_start_speed_test()
 		KEY_F11:
 			var full: bool = get_window().mode == Window.MODE_FULLSCREEN
 			get_window().mode = Window.MODE_MAXIMIZED if full else Window.MODE_FULLSCREEN
@@ -394,7 +478,65 @@ func _change_skill(player: int, index: int, by: int) -> void:
 	if count == 0:
 		return
 	fighters[player].options[slot] = posmod(fighters[player].options[slot] + by, count)
+	_hold_picked()
 	_fill_skills()
+
+
+# --- Speed test ---------------------------------------------------------------------------------------------
+
+## Measures real frames on this computer: standing, then every picked skill and the ult, with the screen's
+## limit off, and shows them side by side. If a skill takes as long as standing still, its effects cost nothing
+## that could be seen.
+func _start_speed_test() -> void:
+	if _test_step >= 0:
+		return
+	_test_rows = PackedStringArray(["SPEED TEST: %s, %s" % [RenderingServer.get_video_adapter_name(), get_window().size],
+		"%-26s %9s %9s %9s %9s" % ["", "frames/s", "average", "slowest 1%", "slowest"]])
+	_test_vsync = DisplayServer.window_get_vsync_mode()
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	paused = false
+	speed_index = 0
+	_test_step = 0
+	_next_test()
+
+
+func _next_test() -> void:
+	_test_times.clear()
+	_stop_script()
+	if _test_step >= TESTS.size():
+		_test_step = -1
+		DisplayServer.window_set_vsync_mode(_test_vsync)
+		_test_rows.append("")
+		var refresh: float = DisplayServer.screen_get_refresh_rate()
+		if refresh > 0.0:
+			_test_rows.append("Your screen shows a new picture every %.1f ms." % (1000.0 / refresh))
+		_test_rows.append("F8 closes this.")
+		_test_text.text = "\n".join(_test_rows)
+		_test_panel.show()
+		print(_test_text.text)
+		restart(false)
+		return
+	script_running = PTScript.new(fighters[0], [TESTS[_test_step][0], "near", TESTS[_test_step][1], []])
+
+
+func _process(delta: float) -> void:
+	_frame_ms = lerpf(_frame_ms, delta * 1000.0, 0.05)
+	if _test_step < 0:
+		return
+	_test_times.append(delta * 1000.0)
+	if script_running != null and not script_running.is_over():
+		return
+	# The first frames still belong to the change of scene.
+	var times: PackedFloat64Array = _test_times.slice(mini(TEST_SKIP, _test_times.size() - 1))
+	var total: float = 0.0
+	for t in times:
+		total += t
+	times.sort()
+	var average: float = total / times.size()
+	_test_rows.append("%-26s %9d %6.2f ms %7.2f ms %6.2f ms" % [TESTS[_test_step][0], roundi(1000.0 / average), average,
+		times[int(times.size() * 0.99)], times[-1]])
+	_test_step += 1
+	_next_test()
 
 
 # --- Lists ---------------------------------------------------------------------------------------------------
@@ -519,18 +661,26 @@ func _build_interface() -> void:
 	_loading.text = "Loading"
 	ui.add_child(_loading)
 	_build_panel(ui)
-	_help = PanelContainer.new()
-	var text := Label.new()
-	text.text = HELP
+	var help_text := Label.new()
+	help_text.text = HELP
+	_help = _text_panel(help_text)
+	ui.add_child(_help)
+	_test_panel = _text_panel(_test_text)
+	_test_panel.hide()
+	ui.add_child(_test_panel)
+
+
+func _text_panel(text: Label) -> PanelContainer:
+	var panel := PanelContainer.new()
 	var mono := SystemFont.new()
 	mono.font_names = PackedStringArray(["Consolas", "DejaVu Sans Mono", "monospace"])
 	text.add_theme_font_override(&"font", mono)
 	text.add_theme_font_size_override(&"font_size", 14)
-	_help.add_child(text)
-	_help.set_anchors_preset(Control.PRESET_CENTER)
-	_help.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_help.grow_vertical = Control.GROW_DIRECTION_BOTH
-	ui.add_child(_help)
+	panel.add_child(text)
+	panel.set_anchors_preset(Control.PRESET_CENTER)
+	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	return panel
 
 
 func _build_panel(ui: Control) -> void:

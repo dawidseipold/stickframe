@@ -5,6 +5,7 @@ extends RefCounted
 
 ## Feet this far above the clip's ground count as off it (stick pixels).
 const OFF_GROUND: float = 3.0
+const PAGE := Vector2i(2048, 1024)
 
 var character: StringName
 var name: String
@@ -23,6 +24,14 @@ var air_to: int = 0
 var marks: Dictionary = {}
 var baked: Dictionary = {}
 
+## The clip's pictures side by side on the graphics card: [page, region] per picture (null = empty),
+## so showing one is only choosing a part of a texture.
+var places: Array = []
+var pages: Array[Texture2D] = []
+## Being laid out on another thread right now.
+var is_making: bool = false
+
+var _pages_due: Array[Image] = []
 var _live: Dictionary = {}
 var _drawing: Dictionary = {}
 var _particles: SFStickParticles
@@ -131,6 +140,65 @@ func in_air(tick: int) -> bool:
 ## Way the hips go from [param tick] - 1 to [param tick].
 func step(tick: int) -> Vector2:
 	return hips[clampi(tick, 0, length - 1)] - hips[clampi(tick - 1, 0, length - 1)]
+
+
+## Lays the pictures out on pages; can run on any thread. [method send_page] then hands them over.
+func make_pages() -> void:
+	if baked.is_empty() or not places.is_empty():
+		return
+	var out: Array = []
+	var images: Array[Image] = []
+	var at := Vector2i.ZERO
+	var row: int = 0
+	for picture: Array in baked[&"pictures"]:
+		var size := Vector2i(picture[2], picture[3])
+		if size.x <= 0:
+			out.append(null)
+			continue
+		if at.x + size.x > PAGE.x:
+			at = Vector2i(0, at.y + row)
+			row = 0
+		if images.is_empty() or at.y + size.y > images[-1].get_height():
+			images.append(Image.create_empty(maxi(PAGE.x, size.x), maxi(PAGE.y, size.y), false, Image.FORMAT_RGBA8))
+			at = Vector2i.ZERO
+			row = 0
+		images[-1].blit_rect(PTBake.unpack(picture), Rect2i(Vector2i.ZERO, size), at)
+		out.append([images.size() - 1, Rect2(at, size)])
+		at.x += size.x + 1
+		row = maxi(row, size.y + 1)
+	# Keep only the used part of every page.
+	for i in images.size():
+		var used := Vector2i.ONE
+		for place: Variant in out:
+			if place != null and place[0] == i:
+				used = used.max(Vector2i((place[1] as Rect2).end))
+		images[i].crop(used.x, used.y)
+	_pages_due = images
+	places = out
+
+
+## Puts the next page on the graphics card; false when all are there.
+func send_page() -> bool:
+	if _pages_due.is_empty():
+		return false
+	pages.append(ImageTexture.create_from_image(_pages_due.pop_front()))
+	return not _pages_due.is_empty()
+
+
+## Whether every picture can be shown from the graphics card.
+func is_ready() -> bool:
+	return not pages.is_empty() and _pages_due.is_empty()
+
+
+func free_pages() -> void:
+	pages.clear()
+	places.clear()
+	_pages_due.clear()
+
+
+## Number of the picture of [param tick] in the bake.
+func picture_index(tick: int, left: bool) -> int:
+	return baked[&"ticks_left" if left else &"ticks_right"][first + tick]
 
 
 func is_baked(left: bool) -> bool:

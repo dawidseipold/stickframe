@@ -1179,7 +1179,7 @@ func show_tick() -> void:
 	_history.push_front([PTPose.world(pose, yaw, at), 1000.0 / 60.0])
 	if _history.size() > HISTORY:
 		_history.resize(HISTORY)
-	if _waited < WAIT_MAX and _jobs.any(func(job: Dictionary) -> bool: return not WorkerThreadPool.is_task_completed(job[&"task"])):
+	if _waited < WAIT_MAX and _jobs.any(func(job: Dictionary) -> bool: return job.has(&"task") and not WorkerThreadPool.is_task_completed(job[&"task"])):
 		# Not drawn yet: the last picture stays a tick longer, the game doesn't wait.
 		_waited += 1
 		if not _rest.is_empty():
@@ -1193,11 +1193,21 @@ func show_tick() -> void:
 		picture = clip.picture(tick, left and not mirrored)
 		if picture != null:
 			var where: Vector2 = _origin.round() + Vector2(-picture[0] - picture[2] if mirrored else picture[0], picture[1])
-			_paint(_sprite, func() -> Image: return PTBake.unpack(picture), where, mirrored)
+			_show_picture(_sprite, clip, clip.picture_index(tick, left and not mirrored) if clip.is_ready() else -1, picture, where, mirrored)
 	if picture == null:
 		var history: Array = _history.slice(0) if slot != &"ult_opponent" else []
 		_paint(_sprite, _draw_live.bind(pose, yaw, at, history, _time), at.round() - CANVAS_AT)
 	_show_rest()
+
+
+## A picture of [param from]: from the graphics card, or unpacked while its pages are not there yet.
+func _show_picture(sprite: Sprite2D, from: PTClip, index: int, picture: Array, where: Vector2, flipped: bool = false) -> void:
+	if index < 0:
+		_paint(sprite, func() -> Image: return PTBake.unpack(picture), where, flipped)
+		return
+	var place: Variant = from.places[index]
+	_jobs.append({&"sprite": sprite, &"where": where, &"flipped": flipped, &"page": null if place == null else from.pages[place[0]],
+		&"region": Rect2() if place == null else place[1]})
 
 
 ## Pictures are unpacked and drawn on other threads, so a tick never waits for a big one. They show at
@@ -1211,14 +1221,21 @@ func _paint(sprite: Sprite2D, draw: Callable, where: Vector2, flipped: bool = fa
 ## Shows what was last painted, waiting for it if it isn't done.
 func settle_picture() -> void:
 	for job in _jobs:
-		WorkerThreadPool.wait_for_task_completion(job[&"task"])
 		var sprite: Sprite2D = job[&"sprite"]
-		var image: Image = job[&"image"]
-		sprite.texture = null if image == null else ImageTexture.create_from_image(image)
+		var region := Rect2()
+		if job.has(&"task"):
+			WorkerThreadPool.wait_for_task_completion(job[&"task"])
+			var image: Image = job[&"image"]
+			sprite.texture = null if image == null else ImageTexture.create_from_image(image)
+		else:
+			sprite.texture = job[&"page"]
+			region = job[&"region"]
+		sprite.region_enabled = region.has_area()
+		sprite.region_rect = region
 		sprite.position = job[&"where"]
 		sprite.flip_h = job[&"flipped"]
 		if job.has(&"box"):
-			(sprite.material as ShaderMaterial).set_shader_parameter(&"box", job[&"box"])
+			(sprite.material as ShaderMaterial).set_shader_parameter(&"box", job[&"box"] + Vector4(region.position.x, region.position.y, region.position.x, region.position.y))
 	_jobs.clear()
 	_waited = 0
 
@@ -1283,7 +1300,7 @@ func _show_rest() -> void:
 		_leftover.texture = null
 		return
 	var at := Vector2(picture[0], picture[1])
-	_paint(_leftover, func() -> Image: return PTBake.unpack(picture), _rest[2] + at)
+	_show_picture(_leftover, from, from.picture_index(_rest[1], left) if from.is_ready() else -1, picture, _rest[2] + at)
 	_jobs[-1][&"box"] = _figure_box(from.poses[_rest[1]], left, at)
 
 
