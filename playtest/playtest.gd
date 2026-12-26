@@ -307,7 +307,8 @@ func _take_read_clips() -> void:
 		if WorkerThreadPool.is_task_completed(l[0]):
 			WorkerThreadPool.wait_for_task_completion(l[0])
 			PTClip.keep(l[1][0], l[2])
-			if l[1][0].baked.is_empty():
+			# The ults' opponents are only a figure, which is quick enough to draw live.
+			if l[1][0].baked.is_empty() and not l[1][0].name.ends_with("_opponent"):
 				_without_pictures += 1
 				_warning.text = NO_PICTURES % _without_pictures
 				_warning.show()
