@@ -123,6 +123,9 @@ var _sprite := Sprite2D.new()
 var _leftover := Sprite2D.new()
 ## Pictures being painted: {task, sprite, where, flipped, image}.
 var _jobs: Array[Dictionary] = []
+## For PTPerf: ticks that kept the last picture because the next was not drawn yet, and the longest drawing.
+static var late_ticks: int = 0
+static var longest_paint_ms: float = 0.0
 var _waited: int = 0
 # Effects of a clip that was cut short, still running where they were: clip, tick, origin, left.
 var _rest: Array = []
@@ -1186,6 +1189,7 @@ func show_tick() -> void:
 	if _waited < WAIT_MAX and _jobs.any(func(job: Dictionary) -> bool: return job.has(&"task") and not WorkerThreadPool.is_task_completed(job[&"task"])):
 		# Not drawn yet: the last picture stays a tick longer, the game doesn't wait.
 		_waited += 1
+		late_ticks += 1
 		if not _rest.is_empty():
 			_rest[1] += 1
 		return
@@ -1218,7 +1222,10 @@ func _show_picture(sprite: Sprite2D, from: PTClip, index: int, picture: Array, w
 ## the next tick, all of them one tick late alike.
 func _paint(sprite: Sprite2D, draw: Callable, where: Vector2, flipped: bool = false) -> void:
 	var job: Dictionary = {&"sprite": sprite, &"where": where, &"flipped": flipped}
-	job[&"task"] = WorkerThreadPool.add_task(func() -> void: job[&"image"] = draw.call(), true)
+	job[&"task"] = WorkerThreadPool.add_task(func() -> void:
+		var from: int = Time.get_ticks_usec()
+		job[&"image"] = draw.call()
+		job[&"ms"] = (Time.get_ticks_usec() - from) / 1000.0, true)
 	_jobs.append(job)
 
 
@@ -1230,6 +1237,7 @@ func settle_picture() -> void:
 		if job.has(&"task"):
 			WorkerThreadPool.wait_for_task_completion(job[&"task"])
 			var image: Image = job[&"image"]
+			longest_paint_ms = maxf(longest_paint_ms, job[&"ms"])
 			sprite.texture = null if image == null else ImageTexture.create_from_image(image)
 		else:
 			sprite.texture = job[&"page"]

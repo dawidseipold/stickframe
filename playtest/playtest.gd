@@ -98,6 +98,7 @@ var _held: Array[PTClip] = []
 var _warm: Array[Sprite2D] = []
 ## Until everything is read and on the graphics card.
 var _preparing: bool = true
+var _perf := PTPerf.new()
 var _test_step: int = -1
 var _test_rows := PackedStringArray()
 var _test_times := PackedFloat64Array()
@@ -301,6 +302,7 @@ func _take_read_clips() -> void:
 			if _to_send.is_empty() and _making.is_empty():
 				_preparing = false
 				_loading.hide()
+				_perf.loaded()
 		return
 	var waiting: Array = []
 	for l: Array in _to_load:
@@ -324,6 +326,7 @@ func _take_read_clips() -> void:
 
 
 func _exit_tree() -> void:
+	_perf.finish()
 	for l: Array in _to_load + _making:
 		WorkerThreadPool.wait_for_task_completion(l[0])
 
@@ -558,6 +561,8 @@ func _next_test() -> void:
 
 func _process(delta: float) -> void:
 	_frame_ms = lerpf(_frame_ms, delta * 1000.0, 0.05)
+	if not _preparing and not paused:
+		_perf.add(delta * 1000.0, fighters, "pages to send %d, being laid out %d" % [_to_send.size(), _making.size()])
 	if _test_step < 0:
 		return
 	_test_times.append(delta * 1000.0)
