@@ -606,7 +606,8 @@ static func _limb_out(pts: PackedVector3Array, root: int, first: int, to: Vector
 static func _on_stage(s: Dictionary) -> Vector3:
 	if s.has("stuck"):
 		var angle: float = deg_to_rad(s["stuck"])
-		return Vector3(cos(angle), -sin(angle), 0.0)
+		var tilt: float = deg_to_rad(s.get("tilt", 0.0))
+		return Vector3(cos(angle) * cos(tilt), -sin(angle) * cos(tilt), sin(tilt))
 	var a: float = deg_to_rad(s["a"])
 	return Basis(Vector3.UP, deg_to_rad(-s["yaw"])) * Basis(Vector3.BACK, deg_to_rad(s["flip"])) * Vector3(cos(a), -sin(a), 0.0)
 

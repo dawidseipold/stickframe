@@ -20,7 +20,7 @@ Notes:
 | Slot | Red | Blue | Purple | Green | Notes (red) |
 |---|---|---|---|---|---|
 | **Locomotion** | | | | | |
-| Idle / stance | 🟡 | 🟡 | 🔴 | 🔴 | v45 `idle` |
+| Idle / stance | 🟡 | 🟡 | 🔴 | 🔴 | v45 `idle`; new: `variants/red/idle_*`, waiting for Dawid's pick (#43) |
 | Walk | 🟡 | 🟡 | 🔴 | 🔴 | v45 `walk`; Dawid took no. 6 `walk_06_na_karku` (#43) |
 | Walk turn | 🟡 | 🟡 | 🔴 | 🔴 | v45 `walkTurn`; Dawid took no. 4 `walk_turn_04_zarzuca` (#43) |
 | Run start | 🟡 | 🟡 | 🔴 | 🔴 | v45 `runStart`; Dawid took no. 10 `run_start_10_smuga` (#43) |
@@ -71,22 +71,22 @@ Notes:
 | Hit light / heavy (ground) | 🟡 | 🟡 | 🔴 | 🔴 | Dawid took light no. 2 `hit_light_02_brzuch`, heavy no. 6 `hit_heavy_06_miecz_ciagnie` (#43) |
 | Hit in air / hitstun | 🟡 | 🟡 | 🔴 | 🔴 | Dawid took no. 1 `hit_air_01_zgiety` (#43) |
 | Poise break ground | 🟡 | 🟡 | 🔴 | 🔴 | v45 `groundBreak`; ragdoll in plugin; Dawid took no. 2 `guard_break_02_kolano`, the sword deeper in the ground (#43) |
-| Poise break air | 🟡 | 🟡 | 🔴 | 🔴 | v45 `airBreak`; ragdoll in plugin; new: `variants/red/guard_break_air_*`, waiting for Dawid's pick (#43) |
+| Poise break air | 🟡 | 🟡 | 🔴 | 🔴 | v45 `airBreak`; ragdoll in plugin; Dawid took no. 4 `guard_break_air_04_miecz_ciagnie` (#43) |
 | Knockdown (ragdoll) | 🔴 | 🔴 | 🔴 | 🔴 | physics, see PHYSICS.md |
-| Get up quick (poise left) | 🟡 | 🟡 | 🔴 | 🔴 | `variants/red/get_up_0*`, waiting for Dawid's pick (#43) |
-| Get up slow (after ragdoll) | 🟡 | 🟡 | 🔴 | 🔴 | `variants/red/get_up_slow_*`, waiting for Dawid's pick (#43) |
-| Wall bounce | 🟡 | 🟡 | 🔴 | 🔴 | `variants/red/wall_bounce_*`, waiting for Dawid's pick (#43) |
-| KO | 🟡 | 🟡 | 🔴 | 🔴 | `variants/red/knockout_*`, waiting for Dawid's pick (#43) |
-| Fatigue / loss of balance | 🟡 | 🟡 | 🔴 | 🔴 | v45 `misc404`, `misc405`; new: `variants/red/tired_*`, `off_balance_*`, waiting for Dawid's pick (#43) |
+| Get up quick (poise left) | 🟡 | 🟡 | 🔴 | 🔴 | Dawid took no. 1 `get_up_01_sprezynka` (#43) |
+| Get up slow (after ragdoll) | 🟡 | 🟡 | 🔴 | 🔴 | Dawid took no. 4 `get_up_slow_04_ogien` (#43) |
+| Wall bounce | 🟡 | 🟡 | 🔴 | 🔴 | Dawid took no. 2 `wall_bounce_02_osuniecie` (#43) |
+| KO | 🟡 | 🟡 | 🔴 | 🔴 | Dawid took no. 2 `knockout_02_kolana` (#43) |
+| Fatigue / loss of balance | 🟡 | 🟡 | 🔴 | 🔴 | v45 `misc404`, `misc405`; Dawid took `tired_05_kolano` and `off_balance_02_do_tylu` (#43) |
 | **Skills** | | | | | |
 | Special 1 | 🟡 | 🟡 | 🔴 | 🔴 | v45 `skill1`; Dawid redesigns |
 | Special 2 | 🟡 | 🟡 | 🔴 | 🔴 | v45 `skill2` S10; Dawid redesigns |
 | Special 3 | 🟡 | 🟡 | 🔴 | 🔴 | v45 `skill3` + E-variants; Dawid redesigns |
 | Ultimate | 🟡 | 🟡 | 🔴 | 🔴 | v45 U01–U10, Dec 2026 tests; all rejected as final |
 | **Personality** | | | | | |
-| Taunts (up to 4) | 🟡 | 🟡 | 🔴 | 🔴 | v45 `aura`…`aura4`; "come on" preferred |
-| Intro | 🔴 | 🟡 | 🔴 | 🔴 |  |
-| Victory | 🔴 | 🟡 | 🔴 | 🔴 |  |
+| Taunts (up to 4) | 🟡 | 🟡 | 🔴 | 🔴 | v45 `aura`…`aura4`; "come on" preferred; new: `variants/red/taunt_*`, waiting for Dawid's pick (#43) |
+| Intro | 🟡 | 🟡 | 🔴 | 🔴 | `variants/red/intro_*`, waiting for Dawid's pick (#43) |
+| Victory | 🟡 | 🟡 | 🔴 | 🔴 | `variants/red/victory_*`, waiting for Dawid's pick (#43) |
 
 ## Blue's picks
 

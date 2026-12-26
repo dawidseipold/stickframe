@@ -1,7 +1,7 @@
 extends RefCounted
 ## Red losing his balance and standing tired (#43). No. 1 of both pools is the v44 clip (misc405, misc404), the new ones
-## start at 2. Tired is a loop of one heavy breath, nothing burns. The free arm hangs or carries weight, it never rests on
-## the blade; the back is never hollow. Both sides. Key format: variant_kit.gd.
+## start at 2. Tired is a loop of one heavy breath, nothing burns. He keeps hold of the sword (Dawid 2026-12-26); a free
+## arm hangs or carries weight, it never rests on the blade; the back is never hollow. Both sides. Key format: variant_kit.gd.
 
 const Kit := preload("res://tools/variants/variant_kit.gd")
 const Red := preload("res://tools/variants/figure_red.gd")
@@ -25,8 +25,8 @@ static func _off_balance() -> Array[Dictionary]:
 	var lost := func(id: String, notes: String, phases: Array, x: float, effects: Array = []) -> Dictionary:
 		return Red.seq(id, notes, phases, {"start": Red.IDLE, "home": Red.IDLE, "back": 9, "end_x": x, "effects": effects, "fire": LICK, "trail": false})
 	return [
-		lost.call("off_balance_02_do_tylu", "Back: the sword tips over his shoulder and pulls him over his heels, the back foot stamps down and stops it.", [
-			[6, {"x": -6, "h": 28, "lean": -18, "bow": -3, "head": 16, "r": [-10, 6], "a": 162, "l": [13, 4], "fa": [14, 20], "b": [-7, 0]}, "in"], [4, _feet(-19, 13, 17, {"h": 18, "lean": 18, "bow": -6, "head": 28, "r": [-14, -4], "a": 188, "l": [12, -10], "ring": 2.0}), "in", "land"], [6, {"h": 17, "head": 32}, "out"]], -18),
+		lost.call("off_balance_02_do_tylu", "Back: he tips over his heels with the sword still held on his shoulder in both hands, the back foot stamps down far behind him and stops it.", [
+			[6, {"x": -6, "h": 28, "lean": -19, "bow": -3, "head": 18, "r": [9, -13], "a": 124, "l": [10, -12], "fa": [14, 20], "b": [-7, 0]}, "in"], [4, _feet(-19, 13, 17, {"h": 18, "lean": 16, "bow": -6, "head": 28, "r": [11, -13], "a": 112, "l": [12, -12]}), "in", "land"], [6, {"h": 16.5, "lean": 20, "head": 32, "a": 104}, "out"]], -18),
 		lost.call("off_balance_03_do_przodu", "Forward: the sword falls off the shoulder ahead of him and drags him two steps after it.", [
 			[5, {"x": 6, "h": 26, "lean": 34, "bow": -5, "head": 20, "r": [17, -4], "a": 24, "l": [-10, -4], "ba": [4, 17]}, "in"], [4, {"x": 18, "h": 20, "lean": 52, "r": [16, -10], "a": -18, "f": [30, 0], "b": [8, 0]}, "in"], [4, _feet(28, 14, 16, {"h": 17, "lean": 46, "bow": -6, "head": 26, "r": [15, -8], "a": -30, "l": [-12, -6], "ring": 2.0}), "out", "land"], [5, {}], [4, {"x": 26, "h": 22, "lean": 24, "r": [10, -4], "a": 70, "l": [6, -14]}, "in"]], 25, [Red.burst(10, 0.35, 2, [66, 3])]),
 		lost.call("off_balance_04_na_jednej", "One leg: he hops back on one foot, the arm rowing, until the other one finds the ground.", [
