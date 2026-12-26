@@ -21,7 +21,7 @@ A new clip starts at once, so nothing is slower to answer. For its first 3 to 7 
 | `pt_bake.gd`, `pt_clip.gd` | clips drawn ahead of time |
 
 ## Baked pictures
-Ice, lightning and fire are too slow to draw while playing, so `playtest/baked/` (not in git) holds every tick as a picture. Without it the game still runs, but draws those clips live and stutters. To make it (a few seconds per clip on a graphics card, long without one; only changed clips are done again):
+Ice, lightning and fire are too slow to draw while playing, so `playtest/baked/` (not in git) holds every tick as a picture. All of them are read when the game starts, and unpacking and drawing run on other threads, so a move never waits for its picture (it shows one tick late, all pictures alike). Without the folder the game still runs, but draws those clips live, stutters and says so at the bottom. To make it (a few seconds per clip on a graphics card, long without one; only changed clips are done again):
 
 ```
 godot --path . --script res://tools/playtest/bake_playtest.gd

@@ -21,7 +21,6 @@ const CAMERA_LIFT: float = 0.30
 const HITSTOP: Dictionary = {&"light": 4, &"heavy": 7}
 const WIN_AFTER: int = 70
 const AGAIN_AFTER: int = 330
-const LOADS_PER_FRAME: int = 6
 const PANEL_WIDTH: float = 380.0
 
 const INK: Color = Color("#2b2a29")
@@ -71,8 +70,8 @@ var _step_once: bool = false
 var _loop: bool = false
 var _again: Array = []
 
+## Clips being read on other threads: [task, box for the clip, part, needed to start].
 var _to_load: Array = []
-var _load_total: int = 1
 var _loading := Label.new()
 var _names: Array[Label] = []
 var _lines: Array[Label] = []
@@ -111,12 +110,33 @@ func _ready() -> void:
 	_screen.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_screen)
 	_build_interface()
-	for character: StringName in PTMoves.CHARACTERS:
-		for slot: StringName in PTMoves.CHARACTERS[character]:
-			_to_load.append([character, slot])
-	_load_total = _to_load.size()
+	_read_clips()
 	Input.joy_connection_changed.connect(func(_d: int, _c: bool) -> void: _share_pads())
 	_share_pads()
+
+
+## Reads every clip ahead, so no move waits for its pictures the first time. The game starts when the
+## moves are in; the other skills and ults follow while it runs.
+func _read_clips() -> void:
+	for first: bool in [true, false]:
+		for character: StringName in PTMoves.CHARACTERS:
+			var parts: Dictionary = {}
+			for slot: StringName in PTMoves.CHARACTERS[character].keys() + PTMoves.SKILL_SLOTS + [&"ult"]:
+				var names: PackedStringArray = PTMoves.options(character, slot)
+				for i in (mini(names.size(), 1) if first else names.size()):
+					_read_clip(character, names[i], PTMoves.part_of(character, slot), first, parts)
+					if slot == &"ult" and ResourceLoader.exists(PTMoves.path_of(character, names[i] + "_opponent")):
+						_read_clip(character, names[i] + "_opponent", Vector2i(0, -1), first, parts)
+
+
+func _read_clip(character: StringName, clip_name: String, part: Vector2i, first: bool, known: Dictionary) -> void:
+	var key: String = "%s%s" % [clip_name, part]
+	if known.has(key) or _to_load.any(func(l: Array) -> bool: return l[4] == [character, clip_name, part]):
+		return
+	known[key] = true
+	var box: Array = [null]
+	var task: int = WorkerThreadPool.add_task(func() -> void: box[0] = PTClip.new(character, clip_name, part))
+	_to_load.append([task, box, part, first, [character, clip_name, part]])
 
 
 func _fit_interface() -> void:
@@ -159,8 +179,8 @@ func restart(entrances: bool) -> void:
 # --- Time ----------------------------------------------------------------------------------------------
 
 func _physics_process(_delta: float) -> void:
-	if not _to_load.is_empty():
-		_load_some()
+	_take_read_clips()
+	if fighters.is_empty():
 		return
 	if paused and not _step_once:
 		return
@@ -172,14 +192,28 @@ func _physics_process(_delta: float) -> void:
 	_tick()
 
 
-func _load_some() -> void:
-	for i in mini(LOADS_PER_FRAME, _to_load.size()):
-		var next: Array = _to_load.pop_back()
-		PTClip.of(next[0], next[1])
-	_loading.text = "Loading %d%%" % roundi(100.0 * (_load_total - _to_load.size()) / _load_total)
+func _take_read_clips() -> void:
 	if _to_load.is_empty():
-		_loading.hide()
-		_begin(&"blue", &"red")
+		return
+	var waiting: Array = []
+	for l: Array in _to_load:
+		if WorkerThreadPool.is_task_completed(l[0]):
+			WorkerThreadPool.wait_for_task_completion(l[0])
+			PTClip.keep(l[1][0], l[2])
+		else:
+			waiting.append(l)
+	_to_load = waiting
+	if fighters.is_empty():
+		var needed: int = _to_load.filter(func(l: Array) -> bool: return l[3]).size()
+		_loading.text = "Loading, %d clips to go" % needed
+		if needed == 0:
+			_loading.hide()
+			_begin(&"blue", &"red")
+
+
+func _exit_tree() -> void:
+	for l: Array in _to_load:
+		WorkerThreadPool.wait_for_task_completion(l[0])
 
 
 func _tick() -> void:
@@ -215,6 +249,10 @@ func _tick() -> void:
 func _show_all() -> void:
 	for f in fighters:
 		f.show_tick()
+	if paused or speed_index > 0:
+		# Looked at tick by tick: show this tick, not the one before.
+		for f in fighters:
+			f.settle_picture()
 	_move_camera()
 	_write_status()
 
@@ -306,6 +344,8 @@ func _write_status() -> void:
 		parts.append("PAUSED, N: one tick")
 	if not knock_outs:
 		parts.append("no knock-outs")
+	if not fighters[0].clip.is_baked(fighters[0].facing < 0) and not fighters[0].clip.is_baked(false):
+		parts.append("NO READY PICTURES: SLOW (playtest/README.md)")
 	if script_running != null:
 		parts.append("showing: " + String(script_running.entry[0]))
 	_status.text = "     ".join(parts)

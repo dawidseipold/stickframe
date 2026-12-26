@@ -38,10 +38,25 @@ static func of(character_id: StringName, slot: StringName, option: int = 0) -> P
 
 
 static func named(character_id: StringName, clip_name: String, part: Vector2i = Vector2i(0, -1)) -> PTClip:
-	var key: String = "%s/%s/%s" % [character_id, clip_name, part]
+	var key: String = _key(character_id, clip_name, part)
 	if not _cache.has(key):
 		_cache[key] = PTClip.new(character_id, clip_name, part)
 	return _cache[key]
+
+
+static func _key(character_id: StringName, clip_name: String, part: Vector2i) -> String:
+	return "%s/%s/%s" % [character_id, clip_name, part]
+
+
+static func is_loaded(character_id: StringName, clip_name: String, part: Vector2i = Vector2i(0, -1)) -> bool:
+	return _cache.has(_key(character_id, clip_name, part))
+
+
+## Takes a clip made on another thread, unless it was needed and made before.
+static func keep(made: PTClip, part: Vector2i) -> void:
+	var key: String = _key(made.character, made.name, part)
+	if not _cache.has(key):
+		_cache[key] = made
 
 
 ## Forgets every clip, e.g. after they were changed in the editor.

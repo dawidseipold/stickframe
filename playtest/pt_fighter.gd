@@ -44,6 +44,10 @@ const GUARD_TICKS: int = 45
 const BREATH_TICKS: float = 105.0
 const BREATH: float = 0.9
 const HISTORY: int = 24
+## Room around the joints for the body's thickness and the weapon, when a figure is taken out of a picture.
+const FIGURE_MARGIN: float = 22.0
+## Ticks a slow picture may be late before the game waits for it.
+const WAIT_MAX: int = 3
 const CANVAS := Vector2i(260, 230)
 const CANVAS_AT := Vector2(130.0, 140.0)
 
@@ -117,6 +121,9 @@ var _fire: SFStickEffect
 
 var _sprite := Sprite2D.new()
 var _leftover := Sprite2D.new()
+## Pictures being painted: {task, sprite, where, flipped, image}.
+var _jobs: Array[Dictionary] = []
+var _waited: int = 0
 # Effects of a clip that was cut short, still running where they were: clip, tick, origin, left.
 var _rest: Array = []
 
@@ -125,6 +132,12 @@ func _init(character_id: StringName) -> void:
 	character = character_id
 	_leftover.centered = false
 	_sprite.centered = false
+	var cut := ShaderMaterial.new()
+	cut.shader = preload("res://playtest/pt_leftover.gdshader")
+	var shades: Array[PackedByteArray] = SFStickRaster.shades(PTMoves.COLORS[character])
+	cut.set_shader_parameter(&"near_shade", Color8(shades[0][0], shades[0][1], shades[0][2]))
+	cut.set_shader_parameter(&"far_shade", Color8(shades[1][0], shades[1][1], shades[1][2]))
+	_leftover.material = cut
 	add_child(_leftover)
 	add_child(_sprite)
 	clip = PTClip.of(character, &"idle")
@@ -1166,44 +1179,71 @@ func show_tick() -> void:
 	_history.push_front([PTPose.world(pose, yaw, at), 1000.0 / 60.0])
 	if _history.size() > HISTORY:
 		_history.resize(HISTORY)
+	if _waited < WAIT_MAX and _jobs.any(func(job: Dictionary) -> bool: return not WorkerThreadPool.is_task_completed(job[&"task"])):
+		# Not drawn yet: the last picture stays a tick longer, the game doesn't wait.
+		_waited += 1
+		if not _rest.is_empty():
+			_rest[1] += 1
+		return
+	settle_picture()
 	var picture: Variant = null
-	_sprite.flip_h = false
 	if not live:
 		var left: bool = facing < 0
 		var mirrored: bool = left and not clip.is_baked(true) and clip.is_baked(false)
 		picture = clip.picture(tick, left and not mirrored)
 		if picture != null:
-			_sprite.texture = _texture(picture)
-			_sprite.flip_h = mirrored
-			_sprite.position = _origin.round() + Vector2(-picture[0] - picture[2] if mirrored else picture[0], picture[1])
+			var where: Vector2 = _origin.round() + Vector2(-picture[0] - picture[2] if mirrored else picture[0], picture[1])
+			_paint(_sprite, func() -> Image: return PTBake.unpack(picture), where, mirrored)
 	if picture == null:
-		_draw_live(pose, yaw, at, slot != &"ult_opponent")
+		var history: Array = _history.slice(0) if slot != &"ult_opponent" else []
+		_paint(_sprite, _draw_live.bind(pose, yaw, at, history, _time), at.round() - CANVAS_AT)
 	_show_rest()
 
 
-func _texture(picture: Array) -> Texture2D:
-	var image: Image = PTBake.unpack(picture)
-	return null if image == null else ImageTexture.create_from_image(image)
+## Pictures are unpacked and drawn on other threads, so a tick never waits for a big one. They show at
+## the next tick, all of them one tick late alike.
+func _paint(sprite: Sprite2D, draw: Callable, where: Vector2, flipped: bool = false) -> void:
+	var job: Dictionary = {&"sprite": sprite, &"where": where, &"flipped": flipped}
+	job[&"task"] = WorkerThreadPool.add_task(func() -> void: job[&"image"] = draw.call(), true)
+	_jobs.append(job)
 
 
-func _draw_live(pose: SFStickPose, yaw: float, at: Vector2, armed: bool) -> void:
+## Shows what was last painted, waiting for it if it isn't done.
+func settle_picture() -> void:
+	for job in _jobs:
+		WorkerThreadPool.wait_for_task_completion(job[&"task"])
+		var sprite: Sprite2D = job[&"sprite"]
+		var image: Image = job[&"image"]
+		sprite.texture = null if image == null else ImageTexture.create_from_image(image)
+		sprite.position = job[&"where"]
+		sprite.flip_h = job[&"flipped"]
+		if job.has(&"box"):
+			(sprite.material as ShaderMaterial).set_shader_parameter(&"box", job[&"box"])
+	_jobs.clear()
+	_waited = 0
+
+
+func _exit_tree() -> void:
+	settle_picture()
+
+
+## The figure drawn now, with its trail, smear and fire when there is a [param history] to draw them from.
+func _draw_live(pose: SFStickPose, yaw: float, at: Vector2, history: Array, time: int) -> Image:
 	var corner: Vector2 = at.round() - CANVAS_AT
-	var hips: Vector3 = pose.points[2]
-	var view := SFStickView.new(yaw, hips, CANVAS_AT + (at - at.round()))
+	var view := SFStickView.new(yaw, pose.points[2], CANVAS_AT + (at - at.round()))
 	var image: Image = SFStickRaster.render(pose, PTMoves.COLORS[character], CANVAS, view)
-	if armed and _history.size() > 1:
+	if history.size() > 1:
 		var world := SFStickView.new(0.0, Vector3.ZERO, Vector2.ZERO)
 		world.snap = false
 		world.anchor = -corner
 		world.update()
 		var figure: Image = image.duplicate()
-		SFStickFx.smear(image, _history, _time * 1000.0 / 60.0, world, PTMoves.COLORS[character], _smear)
+		SFStickFx.smear(image, history, time * 1000.0 / 60.0, world, PTMoves.COLORS[character], _smear)
 		if _fire != null and pose.weapon != SFStickPose.Weapon.NONE:
-			SFStickFx.fire(image, figure, _history, 0.0, _time / 60.0, world, _fire)
+			SFStickFx.fire(image, figure, history, 0.0, time / 60.0, world, _fire)
 		elif _trail != null and pose.weapon != SFStickPose.Weapon.NONE:
-			SFStickFx.trail(image, _history, 0.0, world, _trail)
-	_sprite.texture = ImageTexture.create_from_image(image)
-	_sprite.position = corner
+			SFStickFx.trail(image, history, 0.0, world, _trail)
+	return image
 
 
 ## Falling: from the drawing in the air towards the first drawing of the landing, by speed.
@@ -1242,28 +1282,18 @@ func _show_rest() -> void:
 	if picture == null or picture[2] <= 0:
 		_leftover.texture = null
 		return
-	var image: Image = PTBake.unpack(picture)
-	_cut_figure(image, Vector2(picture[0], picture[1]), from.poses[_rest[1]], left)
-	_leftover.texture = ImageTexture.create_from_image(image)
-	_leftover.position = _rest[2] + Vector2(picture[0], picture[1])
+	var at := Vector2(picture[0], picture[1])
+	_paint(_leftover, func() -> Image: return PTBake.unpack(picture), _rest[2] + at)
+	_jobs[-1][&"box"] = _figure_box(from.poses[_rest[1]], left, at)
 
 
-## Takes the figure (its own colours and the black weapon) out of a picture, leaving the effects.
-func _cut_figure(image: Image, corner: Vector2, pose: SFStickPose, left: bool) -> void:
-	var box := Rect2(pose.points[2].x * (-1.0 if left else 1.0), pose.points[2].y, 0.0, 0.0)
+## Where the figure and its weapon are in a picture whose corner is at [param corner]; the leftover's
+## shader takes them out there and leaves the effects.
+func _figure_box(pose: SFStickPose, left: bool, corner: Vector2) -> Vector4:
+	var side: float = -1.0 if left else 1.0
+	var box := Rect2(pose.points[2].x * side, pose.points[2].y, 0.0, 0.0)
 	var tip: Vector3 = pose.weapon_root() + pose.weapon_direction() * SFStickFx.TIP[pose.weapon] * pose.weapon_size
-	for p in Array(pose.points) + [pose.weapon_root(), tip]:
-		box = box.expand(Vector2(p.x * (-1.0 if left else 1.0), p.y))
-	box.position -= corner
-	var area: Rect2i = Rect2i(box.grow(22.0)).intersection(Rect2i(0, 0, image.get_width(), image.get_height()))
-	var data: PackedByteArray = image.get_data()
-	var width: int = image.get_width()
-	var drop: Dictionary = {0: true}
-	for shade in SFStickRaster.shades(PTMoves.COLORS[character]):
-		drop[shade[0] << 16 | shade[1] << 8 | shade[2]] = true
-	for y in range(area.position.y, area.end.y):
-		for x in range(area.position.x, area.end.x):
-			var i: int = 4 * (y * width + x)
-			if data[i + 3] > 0 and drop.has(data[i] << 16 | data[i + 1] << 8 | data[i + 2]):
-				data[i + 3] = 0
-	image.set_data(width, image.get_height(), false, Image.FORMAT_RGBA8, data)
+	for p: Vector3 in Array(pose.points) + [pose.weapon_root(), tip]:
+		box = box.expand(Vector2(p.x * side, p.y))
+	box = box.grow(FIGURE_MARGIN)
+	return Vector4(box.position.x - corner.x, box.position.y - corner.y, box.end.x - corner.x, box.end.y - corner.y)
