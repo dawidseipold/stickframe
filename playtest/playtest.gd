@@ -684,7 +684,8 @@ func _build_interface() -> void:
 	_status.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	_status.position = Vector2(20, -34)
 	ui.add_child(_status)
-	_loading.set_anchors_preset(Control.PRESET_CENTER)
+	_loading.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	_loading.position = Vector2(20, -34)
 	_loading.text = "Loading"
 	ui.add_child(_loading)
 	_build_panel(ui)
